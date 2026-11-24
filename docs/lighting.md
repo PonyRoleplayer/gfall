@@ -110,12 +110,20 @@ Per frame, in the castle at far 1400 (host count, default range):
 
 Testing each decal on its own is what keeps the drawn count low: a visible light's decals are mostly behind the camera, off the glass, or behind a wall. The pass costs its tests, those polygons, and fill only where light lands. None of this is measured on the 233 yet. The counts above are from before the decals were cut to their pictures' colour (Black fill): the hold's decals are 4% fewer now.
 
+## The eye's light
+
+`gfx_eye_light()` gives a game the light at the camera, for its first-person pictures (GFALL tints the hand and the weapon by it, through their palette: `docs/pictures.md`, A new palette). It is 0xRRGGBB, white for unlit: the colour a sprite standing at the eye was drawn with last frame.
+- **The formula is the sprites'.** Indoors, the ambient raised by the lights round it (`light_point_rgb`, as `light_sprite_rgb`). Outdoors, the daylight's sprite colour raised by the lit lamps (`light_point_over`, as `light_sprite_over`). Both share the sums `raised` and `raised_over` with the sprites, so the two cannot drift apart, and hostcheck holds a point to a sprite standing there.
+- **Worked out once a world frame** in `draw_frame`, beside the sprites' daylight colour: one walk over every light of the scene, a distance test each and a falloff for those in reach (`light_point`). No shadow test, as for any sprite, so a torch through a wall counts. About 20 µs at 300 lights on the 233, unmeasured.
+- **Eased** over `LIGHT_EYE_EASE` (0.2 s) of real time (`light_ease_rgb`), so walking past a light is smooth. It does not flicker, as sprites do not, so a torch does not strobe the hand. A new place starts it afresh (`draw_prepare`): no ease from the last place's light.
+- **White** in a screen frame (`gfx_frame(cam, 0)`), where it keeps its world value for the return, and wherever nothing is lit: lights off, a place with no lights, outdoors with the lamps out and no daylight.
+
 ## A streamed world
 
 `light_stream_begin` puts `light.c` in stream mode for a stream's scene (`docs/streaming.md`, Lights): each light's decals in a heap of its slot's, freed with the chunk; `light_corners_of(i)` is the corner array light i's decals index (`light_corners()` is 0 then), and `draw_lights` takes it per light. A light with no decals is skipped before anything else in the pass, as most of a stream's 1936 are. The cutting is queued when a chunk comes or goes and done under a budget by `light_stream_service`; a lamp's neighbours' pools are cut again when a chunk arrives or leaves beside them, and the result is the same as cutting all at once (tested). The rebase moves every decal, its box and its plane (`light_stream_shift`). An outdoor stream's lamp casts no shadow (`seen` passes everything): the rays were 97% of the cut. Daggerfall's middle, 25 chunks: 114 lamps, 4435 decals. A dungeon's stream (not outdoor) keeps the rays, so a torch does not light the next corridor through its wall. Its cut goes a face at a time across the service's calls, given up and queued again when a slot drops or the origin moves. Frames draw between those calls, so `g_count[i]` is only ever decals stored and ready to draw: it is 0 from `cut_start` until `cut_finish` publishes them, and the cut in progress counts by `g_ndecal` in the scratch. `draw_lights` walks what `light_box` and `light_decals` report with no further check, so a count raised during the cut is a null read. A light being cut again therefore shows no pool until its cut is done. Privateer's Hold by block cuts the same 1667 decals as loaded whole (`docs/streaming.md`, Dungeons).
 
 ## Not done
 
-- No player light, no flicker, no light from windows outdoors at night.
+- No player light (a carried torch), no light from windows outdoors at night. A carried torch would be a light the game owns, moved with the eye each frame: it would raise the walls by decals like any light, and it would feed the eye's light and the sprites round it through the same sums.
 - Models are not lit by distance from the camera; only the place's lights and the ambient.
 - The first two fields of a light record are not understood. Neither says which lights flicker.

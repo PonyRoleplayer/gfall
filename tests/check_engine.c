@@ -4450,8 +4450,51 @@ static void check_lights(void)
     check_expect(((lit >> 16) & 255) > ((amb >> 16) & 255) && ((lit >> 16) & 255) >= ((lit >> 8) & 255)
                  && light_sprite_rgb(1) == 0xffffffu,
                  "sprite light is not ambient raised by a warm light, or a glowing flat is not white");
+    /*
+     * The eye's light (gfx_eye_light): a point where sprite 0 stands gets
+     * sprite 0's colour, by the same sum worked out on the call; out of
+     * every light's reach, the ambient. Outdoors, the daylight raised by
+     * the lit lamps as the sprite is, and the daylight itself where none
+     * reaches or the lamps are out.
+     */
+    check_expect(light_point_rgb(sprites[0].x, sprites[0].y, sprites[0].z) == lit
+                 && light_point_rgb(0.0f, 0.0f, -500.0f) == amb,
+                 "the light at a point is not a sprite's there, or out of reach not the ambient");
+    {
+        const df_u32 moon = 0x404060u;
+        df_u32 here;
+
+        scene.outdoor = 1;
+        light_set_lamps(255);
+        light_build(&scene);
+        here = light_point_over(sprites[0].x, sprites[0].y, sprites[0].z, moon);
+        check_expect(here == light_sprite_over(0, moon) && here != moon
+                     && light_point_over(0.0f, 0.0f, -500.0f, moon) == moon,
+                     "outdoors the light at a point is not a sprite's there under the lamps");
+        light_set_lamps(0);
+        check_expect(light_point_over(sprites[0].x, sprites[0].y, sprites[0].z, moon) == moon,
+                     "outdoors a point was raised by lamps that are out");
+        light_set_lamps(255);
+        scene.outdoor = 0;
+        light_build(&scene);
+    }
+    /* Its ease: halfway in half the span, all of it past the span, a snap at once, nothing in no time. */
+    {
+        float state[3] = {0.0f, 0.0f, 0.0f};
+        df_u32 c;
+
+        c = light_ease_rgb(state, 0xffffffu, LIGHT_EYE_EASE * 0.5f, LIGHT_EYE_EASE);
+        check_expect(((c >> 16) & 255u) >= 127u && ((c >> 16) & 255u) <= 128u && (c & 255u) == ((c >> 16) & 255u),
+                     "the eye's light did not ease halfway in half its span");
+        check_expect(light_ease_rgb(state, 0xffffffu, LIGHT_EYE_EASE * 2.0f, LIGHT_EYE_EASE) == 0xffffffu,
+                     "the eye's light did not arrive past its span");
+        check_expect(light_ease_rgb(state, 0x204060u, -1.0f, LIGHT_EYE_EASE) == 0x204060u
+                     && light_ease_rgb(state, 0x204060u, 0.0f, LIGHT_EYE_EASE) == 0x204060u,
+                     "a snap did not take the eye's light at once, or no time moved it");
+    }
     light_set_on(0);
-    check_expect(light_sprite_rgb(0) == 0xffffffu && light_ambient_rgb() == 0xffffffu,
+    check_expect(light_sprite_rgb(0) == 0xffffffu && light_ambient_rgb() == 0xffffffu
+                 && light_point_rgb(sprites[0].x, sprites[0].y, sprites[0].z) == 0xffffffu,
                  "lights off did not draw full bright");
     light_set_on(1);
     light.z = 140.0f;

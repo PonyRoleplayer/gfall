@@ -1489,21 +1489,80 @@ df_u32 light_ambient_rgb(void)
     return rgb(g_ambient, g_ambient, g_ambient);
 }
 
+/* Indoors: the same sum the decals give a wall, ambient times (1 + light), from a point's light l. */
+static df_u32 raised(const df_u8 *l)
+{
+    return rgb(g_ambient * (255 + l[0]) / 255,
+               g_ambient * (255 + l[1]) / 255,
+               g_ambient * (255 + l[2]) / 255);
+}
+
+/*
+ * Outdoors: base times (1 + passes * lamp colour * light), what
+ * LAMP_PASSES decals give a wall, near enough, from a point's light l.
+ * Each product stays under 2^31.
+ */
+static df_u32 raised_over(const df_u8 *l, df_u32 base)
+{
+    int r;
+    int g;
+    int b;
+
+    r = (int)((base >> 16) & 255u);
+    g = (int)((base >> 8) & 255u);
+    b = (int)(base & 255u);
+    return rgb(r + r * (l[0] * g_lamps / 255) * LAMP_PASSES * LAMP_R / (255 * 255),
+               g + g * (l[1] * g_lamps / 255) * LAMP_PASSES * LAMP_G / (255 * 255),
+               b + b * (l[2] * g_lamps / 255) * LAMP_PASSES * LAMP_B / (255 * 255));
+}
+
 df_u32 light_sprite_rgb(int s)
 {
-    const df_u8 *l;
-
     if (!light_active() || s < 0 || s >= g_nsprites) {
         return 0xffffffu;
     }
     if (g_scene->sprites[s].glow) {
         return 0xffffffu;
     }
-    /* The same sum the decals give a wall: ambient times (1 + light). */
-    l = &g_sprite_light[s * 3];
-    return rgb(g_ambient * (255 + l[0]) / 255,
-               g_ambient * (255 + l[1]) / 255,
-               g_ambient * (255 + l[2]) / 255);
+    return raised(&g_sprite_light[s * 3]);
+}
+
+df_u32 light_point_rgb(float x, float y, float z)
+{
+    df_u8 l[3];
+
+    if (!light_active() || !g_scene) {
+        return 0xffffffu;
+    }
+    light_point(g_scene, x, y, z, l);
+    return raised(l);
+}
+
+df_u32 light_point_over(float x, float y, float z, df_u32 base)
+{
+    df_u8 l[3];
+
+    if (!g_scene || !light_active()) {
+        return base;
+    }
+    light_point(g_scene, x, y, z, l);
+    return raised_over(l, base);
+}
+
+df_u32 light_ease_rgb(float state[3], df_u32 target, float secs, float span)
+{
+    float want[3];
+    float part;
+    int i;
+
+    want[0] = (float)((target >> 16) & 255u);
+    want[1] = (float)((target >> 8) & 255u);
+    want[2] = (float)(target & 255u);
+    part = secs < 0.0f || span <= 0.0f || secs >= span ? 1.0f : secs / span;
+    for (i = 0; i < 3; i++) {
+        state[i] += (want[i] - state[i]) * part;
+    }
+    return rgb(df_iround(state[0]), df_iround(state[1]), df_iround(state[2]));
 }
 
 df_u32 light_model_rgb(int m, df_u32 base)
@@ -1519,18 +1578,11 @@ df_u32 light_model_rgb(int m, df_u32 base)
         return base;
     }
     l = &g_mover_light[i * 3];
-    return rgb(g_ambient * (255 + l[0]) / 255,
-               g_ambient * (255 + l[1]) / 255,
-               g_ambient * (255 + l[2]) / 255);
+    return raised(l);
 }
 
 df_u32 light_sprite_over(int s, df_u32 base)
 {
-    const df_u8 *l;
-    int r;
-    int g;
-    int b;
-
     if (s < 0 || s >= g_nsprites || !g_scene) {
         return base;
     }
@@ -1540,17 +1592,7 @@ df_u32 light_sprite_over(int s, df_u32 base)
     if (!light_active()) {
         return base;
     }
-    /*
-     * base times (1 + passes * lamp colour * light): what LAMP_PASSES
-     * decals give a wall, near enough. Each product stays under 2^31.
-     */
-    l = &g_sprite_light[s * 3];
-    r = (int)((base >> 16) & 255u);
-    g = (int)((base >> 8) & 255u);
-    b = (int)(base & 255u);
-    return rgb(r + r * (l[0] * g_lamps / 255) * LAMP_PASSES * LAMP_R / (255 * 255),
-               g + g * (l[1] * g_lamps / 255) * LAMP_PASSES * LAMP_G / (255 * 255),
-               b + b * (l[2] * g_lamps / 255) * LAMP_PASSES * LAMP_B / (255 * 255));
+    return raised_over(&g_sprite_light[s * 3], base);
 }
 
 /*

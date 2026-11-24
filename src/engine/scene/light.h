@@ -120,6 +120,25 @@ df_u32 light_ambient_rgb(void);
  */
 df_u32 light_sprite_over(int s, df_u32 base);
 /*
+ * The colour a sprite standing at x, y, z would be drawn with now: as
+ * light_sprite_rgb indoors, and outdoors as light_sprite_over with base
+ * the daylight's sprite colour. Worked out on the call, not at load: one
+ * walk over every light of the scene, a distance test each and a falloff
+ * for those in reach, no shadow test (a light through a wall counts, as
+ * for any sprite). For one point a frame, the camera's eye (gfx_eye_light),
+ * never one per sprite.
+ */
+df_u32 light_point_rgb(float x, float y, float z);
+df_u32 light_point_over(float x, float y, float z, df_u32 base);
+/*
+ * A colour eased toward target, state its three channels 0..255 kept by
+ * the caller: secs / span of the way there, all of it at span or past it,
+ * or when secs is below 0 (a snap: a new place). 0xRRGGBB of the state
+ * after. LIGHT_EYE_EASE is the eye's span (gfx_eye_light).
+ */
+#define LIGHT_EYE_EASE 0.2f
+df_u32 light_ease_rgb(float state[3], df_u32 target, float secs, float span);
+/*
  * Outdoors a lamp's light is this many layers deep, wall * (1 + x)^2: a
  * layer at most doubles a pixel, and a night street starts dark. Two
  * take the ground under a lamp from moonlight to most of its colour.

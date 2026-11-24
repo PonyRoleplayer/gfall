@@ -613,6 +613,23 @@ static const Image *g_inv_img[INV_SLOTS];
 static float g_inv_w[INV_SLOTS];
 static float g_inv_h[INV_SLOTS];
 
+/*
+ * The eye's light (gfx_eye_light): the colour a sprite at the camera was
+ * drawn with, worked out once a world frame and eased over
+ * LIGHT_EYE_EASE, for a game's first-person pictures. A new place starts
+ * it where it is (no ease from the last place's light); a screen frame
+ * answers white and keeps it for the world's return.
+ */
+static float g_eye[3] = {255.0f, 255.0f, 255.0f};
+static df_u32 g_eye_rgb = 0xffffffu;
+static int g_eye_snap = 1;
+static int g_eye_world;
+
+df_u32 draw_eye_light(void)
+{
+    return g_eye_world ? g_eye_rgb : 0xffffffu;
+}
+
 void draw_prepare(void)
 {
     int i;
@@ -620,6 +637,7 @@ void draw_prepare(void)
     for (i = 0; i < INV_SLOTS; i++) {
         g_inv_img[i] = 0;
     }
+    g_eye_snap = 1;
 }
 
 static void image_scale(const Image *img, int slot, float *inv_w, float *inv_h)
@@ -3244,6 +3262,8 @@ static void draw_screen(const Camera *cam)
     if (secs < 0.0f || secs > 1.0f) {
         secs = 0.0f;
     }
+    /* No place, no light: the eye answers white (its world colour is kept). */
+    g_eye_world = 0;
     ambience_idle();
     glide_clear();
     if (g_under) {
@@ -3613,6 +3633,12 @@ void draw_frame(const Camera *cam, const Level *level)
     g_vis_sprites = norder;
     cap_warn(&g_cap_sprites, norder, "sprites");
     sprite_day = lit ? daylight_sprite(&dl, basis.fx, basis.fz) : 0xffffffu;
+    /* The eye's light: what a sprite at the camera gets, by the same calls as the sprites below; one light walk. */
+    g_eye_rgb = light_ease_rgb(g_eye, outdoor ? light_point_over(cam->x, cam->y, cam->z, sprite_day)
+                                              : light_point_rgb(cam->x, cam->y, cam->z),
+                               g_eye_snap ? -1.0f : real_secs, LIGHT_EYE_EASE);
+    g_eye_snap = 0;
+    g_eye_world = 1;
     for (oi = 0; oi < norder; oi++) {
         /* One colour per sprite from the lights around it; torches full bright. */
         glide_tint(outdoor ? light_sprite_over(order[oi], sprite_day)

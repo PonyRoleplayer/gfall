@@ -1,6 +1,7 @@
 #ifndef DF_DRAW_H
 #define DF_DRAW_H
 
+#include "engine/core/df.h"
 #include "engine/gfx/camera.h"
 
 struct Level;
@@ -55,6 +56,8 @@ int draw_frame_time(float *avg_ms, float *worst_ms);
 void draw_view(float *far_now, float *fog_near, float *fog_far);
 /* Forget what the last level left in draw's caches. gfx_prepare calls it. */
 void draw_prepare(void);
+/* The eye's light, gfx_eye_light. */
+df_u32 draw_eye_light(void);
 /*
  * Hold the frame on the glass, dimmed, with text in the middle
  * ("Loading..."), while a place loads with the card open. Swaps it to

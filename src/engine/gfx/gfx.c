@@ -381,6 +381,11 @@ int gfx_paused(void)
     return console_open() || draw_pause();
 }
 
+df_u32 gfx_eye_light(void)
+{
+    return draw_eye_light();
+}
+
 void gfx_set_pause(int on)
 {
     draw_set_pause(on);

@@ -143,6 +143,18 @@ void gfx_frame(const Camera *cam, const Level *level);
  */
 int gfx_paused(void);
 /*
+ * The light at the camera, for a game's first-person pictures (the hand
+ * and the weapon): 0xRRGGBB, white for unlit, the colour a sprite
+ * standing at the eye was drawn with last frame. Indoors the ambient
+ * raised by the lights round it, outdoors the daylight raised by the lit
+ * lamps, as every sprite (docs/lighting.md, The eye's light). Worked out
+ * once a world frame, one walk over the place's lights, eased over
+ * LIGHT_EYE_EASE (0.2 s) so moving between lights is smooth, started
+ * afresh at each place. White in a screen frame (gfx_frame(cam, 0)) and
+ * when nothing is lit.
+ */
+df_u32 gfx_eye_light(void);
+/*
  * The game's pause, for its screens and menus: 1 stands the world still
  * as the console does, but the frame is still drawn under the screen and
  * the keys still reach input_read. 0 lets it go on. The console's own
