@@ -120,6 +120,11 @@ int movie_play_file(const char *name)
     return 1;
 }
 
+void movie_play_story(void)
+{
+    movie_play(MOVIE_OPENING); movie_play(MOVIE_OPENING_2); movie_play_file(MOVIE_OPENING_3);
+}
+
 int movie_play(int number)
 {
     char name[MOVIE_NAME];

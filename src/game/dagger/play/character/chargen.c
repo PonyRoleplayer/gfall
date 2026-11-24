@@ -4,6 +4,8 @@
 #include "game/dagger/play/quests/quest.h"
 
 #include "game/dagger/play/character/kit.h"
+#include "game/dagger/play/config.h"
+#include "game/dagger/play/ui/movie.h"
 #include "game/dagger/tables/tables.h"
 
 #include "engine/core/mem.h"
@@ -435,6 +437,8 @@ static void enter_world(void)
         return;
     }
     quest_start_initial_later();
+    /* The new game's cinematic comes after the character is made and before the world shows (newgame, func_0003A3CE.c 289); nothing else moves while it plays. */
+    if (!(game_config()->flags & CONFIG_FLAG_SKIP_OPENING)) { movie_play_story(); }
     g_mode = UI_WORLD;
     caption("Privateer's Hold");
 }

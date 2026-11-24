@@ -6,7 +6,7 @@
 #include "game/dagger/play/input/steer.h"
 
 #define CONFIG_FILE "gfall\\settings.cfg"
-/* Config.flags: bit 0 full screen, bit 1 head bob (the original's two view switches, which a save keeps), and bit 2, ours: the opening's logo and movies are not played at start (`skip_opening=on`; a key still skips each one when played). */
+/* Config.flags: bit 0 full screen, bit 1 head bob (the original's two view switches, which a save keeps), and bit 2, ours: the logo at start and the new game's three movies are not played (`skip_opening=on`; a key still skips each one when played). */
 #define CONFIG_FLAG_SKIP_OPENING 4
 #define CONFIG_FLAGS_MOST 7
 enum { BOW_STYLE_AUTO, BOW_STYLE_CLASSIC, BOW_STYLE_DRAW, BOW_STYLES };

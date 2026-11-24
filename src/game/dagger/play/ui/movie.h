@@ -15,6 +15,9 @@
 #define MOVIE_OPENING_3 "DAG2.VID"
 #define MOVIE_DEATH 12
 
+/* The new game's cinematic (intro_play_movie, intro.c 48..69), played after the character is made and before the player is placed: the Iliac Bay's history, the Imperial Palace's caption card, the Emperor (DAG2, 256 wide). Queued; a key or a click skips the one that plays. */
+void movie_play_story(void);
+
 /* Movies on or off (on by default); off drops what is queued and refuses new ones. */
 void movie_set_enabled(int on);
 int movie_enabled(void);

@@ -114,9 +114,9 @@ void gfall_play_startup(void)
     chargen_begin();
     move_init();
     weapon_reset(); combat_reset();
-    /* The opening: the publisher's logo (intro_play_logo), then the cinematic (intro_play_movie: ANIM0000, ANIM0011, DAG2 at x 32). Each skips at a key or a click. */
+    /* At start only the publisher's logo plays (intro_play_logo, main, func_00010010.c 97). The cinematic is the new game's, after the character is made (chargen.c, movie_play_story); a loaded game and a restart after a death play none. A key or a click skips each one. */
     if (!(game_config()->flags & CONFIG_FLAG_SKIP_OPENING)) {
-        movie_play(MOVIE_LOGO); movie_play(MOVIE_OPENING); movie_play(MOVIE_OPENING_2); movie_play_file(MOVIE_OPENING_3);
+        movie_play(MOVIE_LOGO);
     }
     rest_set_dream(dream_movie);
 }

@@ -375,7 +375,7 @@ int config_format(const Config *config, char *text, int capacity)
     PUT(line);
     PUT(config->flags & 1 ? "full_screen=on\r\n" : "full_screen=off\r\n");
     PUT(config->flags & 2 ? "head_bob=on\r\n" : "head_bob=off\r\n");
-    PUT("# skip_opening: do not play the logo and the opening movies at start.\r\n");
+    PUT("# skip_opening: do not play the logo at start or the new game's three movies.\r\n");
     PUT(config->flags & CONFIG_FLAG_SKIP_OPENING ? "skip_opening=on\r\n" : "skip_opening=off\r\n");
     PUT("\r\n# Audio volumes are percentages. Detail is stored only (0..127).\r\n");
 #define NUMBER(name, value) do { log_format(line, sizeof(line), name "=%d\r\n", value); PUT(line); } while (0)

@@ -1310,6 +1310,18 @@ static void check_movie(void)
     check_expect(movie_active(), "movie: a skip did not pass to the next queued movie");
     movie_set_enabled(0);
     check_expect(!movie_active(), "movie: turning movies off left one queued");
+    /* The new game's cinematic is three movies, queued together and separate from the logo (movie_play_story). */
+    movie_set_enabled(1);
+    movie_play_story();
+    check_expect(movie_active() && movie_frame(1.0f / 60.0f, 0) && movie_frames_shown() >= 1, "movie: the new game's cinematic did not start");
+    /* A skip ends only the movie that plays; the next starts on the following call and is not skipped by the same key (so three movies take five calls). */
+    {
+        int skips;
+
+        for (skips = 0; movie_active() && skips < 10; skips++) { movie_frame(1.0f / 60.0f, 1); }
+        check_expect(!movie_active() && skips == 5, "movie: the cinematic was not three movies, each ended by its own skip");
+    }
+    movie_set_enabled(0);
     movie_sound_run("ANIM0001.VID", 1.0f / 30.0f);
     movie_sound_run("ANIM0001.VID", 1.0f / 10.0f);
     movie_sound_run("ANIM0011.VID", 1.0f / 60.0f);
