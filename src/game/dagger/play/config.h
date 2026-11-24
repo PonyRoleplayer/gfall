@@ -8,7 +8,9 @@
 #define CONFIG_FILE "gfall\\settings.cfg"
 /* Config.flags: bit 0 full screen, bit 1 head bob (the original's two view switches, which a save keeps), and bit 2, ours: the logo at start and the new game's three movies are not played (`skip_opening=on`; a key still skips each one when played). */
 #define CONFIG_FLAG_SKIP_OPENING 4
-#define CONFIG_FLAGS_MOST 7
+/* Bit 3, ours: the hands are NOT tinted by the light around the player (`hand_light=off`; on by default, so the flag is the exception and a config without it lights the hands). */
+#define CONFIG_FLAG_NO_HAND_LIGHT 8
+#define CONFIG_FLAGS_MOST 15
 enum { BOW_STYLE_AUTO, BOW_STYLE_CLASSIC, BOW_STYLE_DRAW, BOW_STYLES };
 typedef struct Config {
     int flags, mouse_mode, bow_style;

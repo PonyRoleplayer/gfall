@@ -267,6 +267,12 @@ static int set_named(Config *config, const char *name, char *value)
         config->flags = (config->flags & ~i) | (v ? i : 0);
         return 1;
     }
+    if (df_eq(name, "hand_light")) {
+        /* On is the absence of the flag. */
+        if (!boolean(value, &v)) { return 0; }
+        config->flags = (config->flags & ~CONFIG_FLAG_NO_HAND_LIGHT) | (v ? 0 : CONFIG_FLAG_NO_HAND_LIGHT);
+        return 1;
+    }
     if (df_eq(name, "mouse")) {
         if (same_word(value, "cursor")) { config->mouse_mode = 0; return 1; }
         if (same_word(value, "view")) { config->mouse_mode = 1; return 1; }
@@ -377,6 +383,8 @@ int config_format(const Config *config, char *text, int capacity)
     PUT(config->flags & 2 ? "head_bob=on\r\n" : "head_bob=off\r\n");
     PUT("# skip_opening: do not play the logo at start or the new game's three movies.\r\n");
     PUT(config->flags & CONFIG_FLAG_SKIP_OPENING ? "skip_opening=on\r\n" : "skip_opening=off\r\n");
+    PUT("# hand_light: the hands and the held weapon are tinted by the light around you (ours, not the original's).\r\n");
+    PUT(config->flags & CONFIG_FLAG_NO_HAND_LIGHT ? "hand_light=off\r\n" : "hand_light=on\r\n");
     PUT("\r\n# Audio volumes are percentages. Detail is stored only (0..127).\r\n");
 #define NUMBER(name, value) do { log_format(line, sizeof(line), name "=%d\r\n", value); PUT(line); } while (0)
     NUMBER("sound_volume", config->sound_volume);
