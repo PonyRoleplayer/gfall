@@ -9,6 +9,18 @@ static int g_cull = 1;
 static int g_flora = 1;
 static int g_flora_density = SCENE_FLORA_DENSITY;
 static int g_flora_sight;
+/* Flats tilt with a pitched view (scene.h, FLAT_LEAN_MAX): off, they stand upright. */
+static int g_flat_lean;
+
+void scene_set_flat_lean(int on)
+{
+    g_flat_lean = on ? 1 : 0;
+}
+
+int scene_flat_lean(void)
+{
+    return g_flat_lean;
+}
 
 void scene_set_flora(int on)
 {
@@ -679,6 +691,13 @@ void flat_facing(float pitch, float fx, float fz, float *ux, float *uy, float *u
     float s;
     float c;
 
+    /* Upright: the card is a wall facing the camera's yaw, its bottom on the floor it stands on. */
+    if (!g_flat_lean) {
+        *ux = 0.0f;
+        *uy = 1.0f;
+        *uz = 0.0f;
+        return;
+    }
     /*
      * Positive pitch looks up. The picture's up axis is the camera's own: looking down the top goes away from
      * the camera (forward) and looking up it comes toward it, so the picture stays square to the view up to the
@@ -711,8 +730,8 @@ static int flat_box(const Flat *fl, float *cx, float *cy, float *cz,
     *cy = fl->y;
     *cz = fl->z;
     *ex = fl->w * 0.5f;
-    /* The lean swings the top out past a narrow picture. The box has to hold that. */
-    lean = fl->h * 0.5f * FLAT_LEAN_SIN;
+    /* The lean, when on, swings the top out past a narrow picture. The box has to hold that. */
+    lean = g_flat_lean ? fl->h * 0.5f * FLAT_LEAN_SIN : 0.0f;
     if (lean > *ex) {
         *ex = lean;
     }

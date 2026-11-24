@@ -30,6 +30,7 @@
 #include "engine/gfx/sky.h"
 #include "engine/gfx/modelview.h"
 #include "engine/gfx/viewvert.h"
+#include "engine/gfx/flatview.h"
 
 /*
  * View signs live in camera_view. This file only clips and submits.
@@ -1124,26 +1125,18 @@ static const Image *level_image(const Level *level, int slot)
 static float g_anim_time;
 
 /*
- * Every flat of a frame faces the camera the same way, so what that
- * takes is worked out once (flats_face), not for each flat: the up axis
- * of a flat in view space. Its right axis is the camera's own, (1, 0, 0)
- * there, so a flat's four corners are its centre, turned to the view
- * once, plus and minus half its width along x and half its height along
- * this. Each flat used to work out a sine and a cosine for the lean (a
- * hundred cycles each on the Pentium) and turn four world corners.
+ * Every flat of a frame faces the camera the same way, so its up axis in
+ * view space is worked out once (flats_face, flat_view_up), not for each
+ * flat; a flat's corners are then its centre, turned to the view once,
+ * plus and minus half its width and height (flat_view_corners). Each flat
+ * used to work out a sine and a cosine for the lean (a hundred cycles
+ * each on the Pentium) and turn four world corners.
  */
 static float g_flat_up[3];
 
 static void flats_face(const Camera *cam, const Basis *basis)
 {
-    float ux, uy, uz;
-    float z1;
-
-    flat_facing(cam->pitch, basis->fx, basis->fz, &ux, &uy, &uz);
-    z1 = ux * basis->fx + uz * basis->fz;
-    g_flat_up[0] = ux * basis->rx + uz * basis->rz;
-    g_flat_up[1] = uy * basis->cp - z1 * basis->sp;
-    g_flat_up[2] = uy * basis->sp + z1 * basis->cp;
+    flat_view_up(cam, basis, g_flat_up);
 }
 
 /* The frame an animated flat shows now, 0 for a still one. */
@@ -1172,7 +1165,7 @@ static void draw_flat(const Camera *cam, const Basis *basis, const Level *level,
     float hx;
     float hy;
     float cx, cy, cz;
-    float ux, uy, uz;
+    float at[4][3];
     float uw;
     float uh;
     float inv_w;
@@ -1190,11 +1183,9 @@ static void draw_flat(const Camera *cam, const Basis *basis, const Level *level,
     }
     hx = flat->w * 0.5f;
     hy = flat->h * 0.5f;
-    /* Its centre in view space; right is the view's x, up leans toward the camera, capped (flats_face). */
+    /* Its centre in view space; right is the view's x, up world up (or leaned, flatlean; flats_face). */
     camera_view(cam, basis, flat->x, flat->y, flat->z, &cx, &cy, &cz);
-    ux = g_flat_up[0] * hy;
-    uy = g_flat_up[1] * hy;
-    uz = g_flat_up[2] * hy;
+    flat_view_corners(g_flat_up, cx, cy, cz, hx, hy, at);
     /*
      * Half a card texel in from every edge. Bilinear filtering at the
      * very edge mixes in the next texel over, which for a sprite is the
@@ -1229,24 +1220,21 @@ static void draw_flat(const Camera *cam, const Basis *basis, const Level *level,
         uw = t;
     }
     /* 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left. v = 0 is the top row. */
-    corner[0].x = cx - hx + ux;
-    corner[0].y = cy + uy;
-    corner[0].z = cz + uz;
+    {
+        int k;
+
+        for (k = 0; k < 4; k++) {
+            corner[k].x = at[k][0];
+            corner[k].y = at[k][1];
+            corner[k].z = at[k][2];
+        }
+    }
     corner[0].u = u0;
     corner[0].v = v0;
-    corner[1].x = cx + hx + ux;
-    corner[1].y = cy + uy;
-    corner[1].z = cz + uz;
     corner[1].u = uw;
     corner[1].v = v0;
-    corner[2].x = cx + hx - ux;
-    corner[2].y = cy - uy;
-    corner[2].z = cz - uz;
     corner[2].u = uw;
     corner[2].v = uh;
-    corner[3].x = cx - hx - ux;
-    corner[3].y = cy - uy;
-    corner[3].z = cz - uz;
     corner[3].u = u0;
     corner[3].v = uh;
     /* An unavailable sprite must not draw with the previous picture. */

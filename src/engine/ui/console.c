@@ -1486,6 +1486,9 @@ static void commands(void)
     cmd_var("flora", scene_flora, scene_set_flora, 0, 1,
             "flora (a streamed world's trees and rocks) drawn; flora alone flips it");
     cmd_toggles("flora");
+    cmd_var("flatlean", scene_flat_lean, scene_set_flat_lean, 0, 1,
+            "flats tilt with the view looking up or down (their bottoms leave the floor); off, upright; flatlean alone flips it");
+    cmd_toggles("flatlean");
     cmd_var("floradensity", scene_flora_density, scene_set_flora_density, 0, 100,
             "percent of the flora that stood drawn; 40 is the default");
     cmd_var("florasight", scene_flora_sight, scene_set_flora_sight, 0, (int)DF_FAR_MAX,

@@ -49,6 +49,7 @@ A variable prints its value when typed alone, and takes a new one as an argument
 | `population` | 0/1 | Walkers come and go on their own (a settlement's people, `docs/entities.md`). 1 (default); 0: none come, and those about go once out of sight. `population` alone flips it. |
 | `spritepoint` | 0/1 | Sprites (flats, people, flora) point sampled: crisp texels, as Daggerfall drew them. 1 (default); 0 bilinear, as walls are. See `docs/entities.md`. |
 | `fpu24` | 0/1 | The render passes at the x87's 24-bit precision: faster divides, the same pictures. 1 (default); 0 to compare in the profile panel. See `docs/glide.md`, The FPU. |
+| `flatlean` | 0/1 | Flats tilt with the view looking up or down, up to 50 degrees, about their centre: their bottoms leave the floor and their tops go into what stands behind. Off (default), they stand upright facing the camera's yaw (`docs/sprites.md`, Upright). `flatlean` alone flips it. |
 | `flora` | 0/1 | A streamed world's trees and rocks (the flats with a sight, `Flat.sight`). `flora` alone flips it. Default on. |
 | `floradensity` | 0..100 | The percent of the flora that stood drawn, by each one's rank (`Flat.thin`); no reload. 40 (default) is 0.12 of Daggerfall Unity's chances; 100 all that stood, 0.3 of them. |
 | `florasight` | 0..far max | Units across the ground the flora is drawn within. 0 (default): each place's own, 3072. |

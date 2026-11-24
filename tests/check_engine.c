@@ -36,6 +36,7 @@
 #include "engine/gfx/camera.h"
 #include "engine/gfx/modelview.h"
 #include "engine/gfx/viewvert.h"
+#include "engine/gfx/flatview.h"
 #include "engine/gfx/mip.h"
 #include "engine/gfx/pace.h"
 #include "engine/scene/light.h"
@@ -6920,12 +6921,88 @@ static void check_automap(void)
     printf("automap: seen by sight and by passing, kept by key, floors from above, faces from a camera\n");
 }
 
+/*
+ * A flat stands where it is at any pitch (docs/sprites.md, Upright): the
+ * card draw_flat sends (flat_view_up, flat_view_corners) has its corners
+ * at the world points of an upright picture facing the camera's yaw, the
+ * bottom two on the floor under its edges. So its feet go on the glass
+ * where the floor there does, and its depth is where it stands: none of
+ * it is pushed into the wall it stands against. The lean (flatlean) lifts
+ * the feet off the floor, which this sees.
+ */
+static void check_flat_anchor(void)
+{
+    static const float pitches[4] = {0.0f, -0.5235988f, -1.2217305f, 0.6981317f};
+    /* A 60 x 100 flat, its feet on the floor at y 0, so its centre 50 up; the camera in front, a little aside and turned. */
+    const float hx = 30.0f;
+    const float hy = 50.0f;
+    const float yaw = 0.2f;
+    Camera cam;
+    Basis basis;
+    float up[3];
+    float at[4][3];
+    float cx, cy, cz;
+    float worst;
+    int p;
+    int k;
+    int i;
+
+    worst = 0.0f;
+    for (p = 0; p < 4; p++) {
+        float want[4][3];
+
+        camera_set(&cam, 40.0f, 64.0f, -300.0f, yaw, pitches[p]);
+        camera_basis(&cam, &basis);
+        flat_view_up(&cam, &basis, up);
+        camera_view(&cam, &basis, 0.0f, hy, 0.0f, &cx, &cy, &cz);
+        flat_view_corners(up, cx, cy, cz, hx, hy, at);
+        /* The upright picture in the world: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left; the bottom at y 0. */
+        for (k = 0; k < 4; k++) {
+            float side;
+            float wx, wy, wz;
+
+            side = k == 1 || k == 2 ? hx : -hx;
+            wx = side * basis.rx;
+            wy = k < 2 ? hy * 2.0f : 0.0f;
+            wz = side * basis.rz;
+            camera_view(&cam, &basis, wx, wy, wz, &want[k][0], &want[k][1], &want[k][2]);
+            for (i = 0; i < 3; i++) {
+                if (df_absf(at[k][i] - want[k][i]) > worst) {
+                    worst = df_absf(at[k][i] - want[k][i]);
+                }
+            }
+        }
+    }
+    check_expect(worst < 0.01f, "flat: an upright card's corners are not the picture standing on its floor");
+    /* The lean, on, at 70 degrees down: the feet leave the floor (why it is off by default). */
+    scene_set_flat_lean(1);
+    camera_set(&cam, 40.0f, 64.0f, -300.0f, yaw, pitches[2]);
+    camera_basis(&cam, &basis);
+    flat_view_up(&cam, &basis, up);
+    camera_view(&cam, &basis, 0.0f, hy, 0.0f, &cx, &cy, &cz);
+    flat_view_corners(up, cx, cy, cz, hx, hy, at);
+    {
+        float fx, fy, fz;
+
+        camera_view(&cam, &basis, -hx * basis.rx, 0.0f, -hx * basis.rz, &fx, &fy, &fz);
+        check_expect(df_absf(at[3][1] - fy) + df_absf(at[3][2] - fz) > 10.0f,
+                     "flat: the lean did not lift the feet, so this test cannot see it");
+    }
+    scene_set_flat_lean(0);
+    printf("flat: upright on its floor at 0, -30, -70 and 40 degrees, within %.4f units\n", (double)worst);
+}
+
 static void check_flat_facing(void)
 {
     float ux;
     float uy;
     float uz;
 
+    /* Upright by default: world up at any pitch. */
+    flat_facing(-1.4f, 0.0f, 1.0f, &ux, &uy, &uz);
+    check_expect(ux == 0.0f && uy == 1.0f && uz == 0.0f, "flat: an upright card leaned with the view");
+    /* The lean, flatlean 1, as it was. */
+    scene_set_flat_lean(1);
     flat_facing(0.0f, 0.0f, 1.0f, &ux, &uy, &uz);
     check_expect(uy > 0.99f && ux * ux + uz * uz < 0.0001f, "flat: a level view leans the picture");
     /* Past the cap: sin(50 deg) is about 0.766, so looking down the top moves away from the camera, as far as the cap. */
@@ -6948,6 +7025,7 @@ static void check_flat_facing(void)
             check_expect(df_absf(ux * fx + uz * fz + uy * df_sin(pitch)) < 0.001f, "flat: the picture's up axis is not square to the view");
         }
     }
+    scene_set_flat_lean(0);
 }
 
 void check_engine(void)
@@ -6959,6 +7037,7 @@ void check_engine(void)
     check_view_size();
     check_pace();
     check_flat_facing();
+    check_flat_anchor();
     check_scene();
     check_cull();
     check_occlusion();

@@ -25,15 +25,25 @@ typedef struct Instance {
  * world units. slot is SLOT_NONE until a loader assigns a texture.
  * file and image are loader keys. The rasterizer uses slot.
  *
- * It faces the camera's yaw and stays upright when the camera is level.
- * Looking up or down leans it toward the camera, at most FLAT_LEAN_MAX,
- * so a steep look still shows the picture (docs/sprites.md).
+ * It faces the camera's yaw and stands upright whatever the pitch, as
+ * Daggerfall's flats do: its bottom stays where the thing stands and its
+ * depth is where it is (docs/sprites.md, Upright).
+ *
+ * The lean (scene_set_flat_lean, the console's flatlean), off by default,
+ * tilts it with the view when looking up or down, at most FLAT_LEAN_MAX,
+ * so a steep look still shows the picture. It tilts about the centre, so
+ * the bottom leaves the floor and the top goes into what stands behind.
  */
 #define FLAT_LEAN_MAX 0.87266463f
-/* sin(FLAT_LEAN_MAX), for the cull box. */
+/* sin(FLAT_LEAN_MAX), for the cull box while the lean is on. */
 #define FLAT_LEAN_SIN 0.76604444f
+void scene_set_flat_lean(int on);
+int scene_flat_lean(void);
 
-/* The flat's up axis for this camera pitch: level is (0, 1, 0). fx, fz are the camera's horizontal forward. */
+/*
+ * The flat's up axis for this camera pitch: (0, 1, 0), upright, unless
+ * the lean is on. fx, fz are the camera's horizontal forward.
+ */
 void flat_facing(float pitch, float fx, float fz, float *ux, float *uy, float *uz);
 
 typedef struct Flat {

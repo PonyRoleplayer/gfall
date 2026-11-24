@@ -2,9 +2,19 @@
 
 Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `world.c` places and paints flats, `make_sheet`, `draw_flat` in `draw.c`, or the frame code in `texture.c`.
 
-## Lean
+## Upright
 
-A flat faces the camera's yaw. With the camera level its up axis is world up, so a side-on view is the picture as before. Looking up or down leans that axis toward the camera (`flat_facing`), and the lean stops at 50 degrees (`FLAT_LEAN_MAX`). Past that a vertical card is seen on edge and thins to a line; the cap keeps the picture readable from above and does not lay it flat. The cull box is widened by the same cap so the leaned top is not dropped (`docs/culling.md`). Every flat of a frame leans the same way, so `draw_frame` works the facing out once (`flats_face`: the flat's up axis in view space; its right axis is the view's own x) and a flat is its centre turned to the view once, plus and minus half its width along x and half its height along that axis. Each flat used to take a sine and a cosine for the lean and turn four world corners.
+A flat faces the camera's yaw and stands upright whatever the pitch, as Daggerfall's flats and Daggerfall Unity's billboards do. Its card is a vertical wall through where it stands, square to the camera's horizontal forward. So its bottom edge is on the floor it stands on, and its depth on the card is where it is: a flat by a wall is drawn in front of the wall, and its feet stay on the floor's line on the glass, at any pitch.
+
+Every flat of a frame faces the same way, so `draw_frame` works the facing out once (`flats_face`, `flat_view_up` in `gfx/flatview.h`: world up turned to the view; the right axis is the view's own x). A flat is its centre turned to the view once, plus and minus half its width along x and half its height along that axis (`flat_view_corners`). Each flat used to take a sine and a cosine for the facing and turn four world corners. The header is where `draw_flat`'s numbers come from, so hostcheck works out the same ones (`check_flat_anchor`).
+
+Seen from steeply above, an upright card thins toward a line, as it does in Daggerfall.
+
+### The lean (`flatlean`, off)
+
+Up to 2026-11-24 a flat leaned with the view instead: looking up or down tilted its up axis with the camera's (`flat_facing`), up to 50 degrees (`FLAT_LEAN_MAX`), so a steep look still showed the picture square. It tilted about the centre. Looking down, the top went away from the camera, into the wall behind, and the bottom rose off the floor toward the camera: sprites cut into walls and floated (reported in play). Pivoting at the feet instead would have kept them on the floor, but sent the top further into the wall. So the lean is off, and the console's `flatlean 1` (`scene_set_flat_lean`) brings it back as it was, for those who prefer the picture square. While it is on, the cull box is widened by `h/2 * sin(FLAT_LEAN_MAX)` so the leaned top is not dropped (`docs/culling.md`); off, the box is the upright card's.
+
+The near plane cuts a card as it cuts any polygon (`emit_poly`, `clip_view`).
 
 ## Where a flat stands
 
