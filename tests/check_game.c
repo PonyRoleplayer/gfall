@@ -752,6 +752,42 @@ static void check_view_movement(const Scene *scene)
     move_camera(&cam);
     check_expect(check_near(cam.y, move_body()->feet[1] + move_body()->eye_now, 0.001f),
                  "View camera settles after landing and stopping");
+    /* The eye sways across over two steps and is back on the body when the player stops. */
+    {
+        float widest = 0, side, ex, ez;
+
+        move_place(0, WALK_EYE, 0, 0);
+        held[FORWARD] = 1;
+        for (frame = 0; frame < 150; frame++) {
+            move_frame(scene, &in);
+            move_camera(&cam);
+            ex = cam.x - move_body()->feet[0]; ez = cam.z - move_body()->feet[2];
+            side = df_sqrt(ex * ex + ez * ez);
+            if (side > widest) { widest = side; }
+        }
+        check_expect(widest > 0.4f && widest < 3.0f, "View sways the eye across while walking, a little");
+        held[FORWARD] = 0;
+        for (frame = 0; frame < 60; frame++) { move_frame(scene, &in); }
+        move_camera(&cam);
+        ex = cam.x - move_body()->feet[0]; ez = cam.z - move_body()->feet[2];
+        check_expect(df_sqrt(ex * ex + ez * ez) < 0.01f, "the sway ends with the walk");
+    }
+    /* A jump pressed just before landing is made on landing. */
+    {
+        int again = 0;
+
+        move_place(0, WALK_EYE, 0, 0);
+        for (frame = 0; frame < 10; frame++) { move_frame(scene, &in); }
+        body_jump(move_body(), 125.0f);
+        for (frame = 0; frame < 180 && !(move_body()->vy < 0 && move_body()->feet[1] < 6.0f); frame++) { move_frame(scene, &in); }
+        pressed[JUMP] = 1; move_frame(scene, &in); pressed[JUMP] = 0;
+        for (frame = 0; frame < 60 && !again; frame++) {
+            move_frame(scene, &in);
+            move_capture(&motion);
+            if (motion.airborne && move_body()->vy > 0) { again = 1; }
+        }
+        check_expect(again, "a jump pressed just before landing was not made on landing");
+    }
     options_set_flags(0);
 }
 
@@ -804,6 +840,21 @@ static void check_sprint(const Scene *scene)
     check_expect(move_frame(scene, &in) && check_near(move_body()->feet[2] - motion.feet[2],
                  region_speed(STEER_FORWARD, (int)walk * 2) * in.dt, 0.03f) && who->fatigue < 40 * FATIGUE_UNIT,
                  "sprint applies to Cursor steering and draws from the same stamina");
+    /* A sprint widens the view and letting go narrows it again, on top of the player's own field of view. */
+    {
+        float base;
+
+        in.view_mode = 1; move_init(); base = camera_fov(); move_place(0, WALK_EYE, 0, 0);
+        who->fatigue = 40 * FATIGUE_UNIT;
+        held[SPRINT] = 1; held[FORWARD] = held[SLIDE_RIGHT] = 0; in.dt = 1.0f / 60.0f;
+        for (i = 0; i < 6; i++) { move_frame(scene, &in); }
+        held[FORWARD] = 1;
+        for (i = 0; i < 90; i++) { move_frame(scene, &in); }
+        check_expect(camera_fov() > base + 3.0f, "a sprint did not widen the view");
+        held[SPRINT] = held[FORWARD] = 0;
+        for (i = 0; i < 120; i++) { move_frame(scene, &in); }
+        check_expect(check_near(camera_fov(), base, 0.2f), "the view did not come back after a sprint");
+    }
     who->fatigue = initial_fatigue;
     who->attribute[ATTR_STR] = strength;
     who->attribute[ATTR_END] = endurance;

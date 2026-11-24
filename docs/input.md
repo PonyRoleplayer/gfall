@@ -126,3 +126,12 @@ key is excluded, and Escape consumed by the console is excluded too. The caller
 keeps the bank alive until detaching it and owns binding validation and updates.
 `input_keys_fold` and `input_keys_release` are plain C in `keyname.c`; host tests
 exercise a completed tap beyond bit 31, repeated key-down and suppression.
+
+## Walking feel (View, 2026-11-24)
+
+The View scheme's walk is meant to be fun to move in (`play/input/move.c`; the numbers are named at its top). On top of the acceleration, braking, wall sliding and landing dip it already had:
+- **Gait.** One step is 96 units. The eye falls to its lowest at each footfall (a V, not a sine) and rises between steps; it sways across once every two steps and nods in pitch with the fall (`VIEW_BOB_HEIGHT`, `VIEW_SWAY`, `VIEW_NOD`). A sprint bobs up to 1.6 times harder. The bob eases in and out (`VIEW_BOB_RATE`) and begins from the neutral height (`VIEW_PHASE_START`), so starting or stopping never snaps the eye. It is off with the head-bob switch (options flag 2). The camera is `move_camera`: body eye, plus the bob, the sway across the view's right, the stair easing and the nod; the body's own position and the saved motion are untouched.
+- **Stairs.** A step up or down (more than `VIEW_STEP_MIN`, at most a step) is eased out of the view at `VIEW_STEP_EASE` a second instead of lifting the eye in one frame.
+- **Jump.** A jump pressed up to `VIEW_JUMP_BUFFER` seconds before landing is made on landing.
+- **Sprint.** The view widens by `SPRINT_FOV_KICK` degrees while sprinting (`SPRINT_FOV_RATE` a second), on top of the player's own field of view and taken back at `move_init`.
+Cursor mode keeps the original's ten-sample gait. Hostcheck holds the sway, the jump buffer and the field of view (`check_game.c`). Not built: a roll when strafing (the camera has no roll), footstep sounds on the footfall, and the held weapon's sway (the painter in `apps/gfall/screen` could take `g_view_phase`).

@@ -16,6 +16,7 @@
 #include "engine/core/df.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/walker.h"
+#include "engine/gfx/camera.h"
 #include "engine/scene/interact.h"
 #include "game/dagger/play/ui/msg.h"
 
@@ -33,10 +34,27 @@
 #define SPRINT_FATIGUE_PER_SECOND (4 * FATIGUE_UNIT)
 #define SPRINT_FATIGUE_RESERVE FATIGUE_UNIT
 
-/* World units per step at the neutral walk speed, and camera travel in units. */
+/*
+ * The View's walking feel (docs/input.md, Walking feel). One step is VIEW_STEP_DISTANCE units. The eye falls to its lowest at each footfall and rises between (VIEW_BOB_HEIGHT at a walk, more
+ * at a sprint up to VIEW_BOB_MAX_SPEED times), sways side to side once every two steps (VIEW_SWAY) and nods with the fall (VIEW_NOD radians a unit of height). The bob eases in and out at
+ * VIEW_BOB_RATE a second so stopping does not snap. A step up or down a stair is eased out of the view (VIEW_STEP_EASE a second, for a rise over VIEW_STEP_MIN), a jump pressed just before landing
+ * is kept VIEW_JUMP_BUFFER seconds and made on landing, and a sprint widens the view by SPRINT_FOV_KICK degrees at SPRINT_FOV_RATE a second.
+ */
 #define VIEW_STEP_DISTANCE 96.0f
 #define VIEW_BOB_HEIGHT 2.35f
 #define VIEW_BOB_RATE 16.0f
+#define VIEW_BOB_MAX_SPEED 1.6f
+/* Twice the mean of |sin|: centres the footfall wave (2 |sin| - this) on zero. */
+#define VIEW_BOB_CENTRE 1.2732395f
+/* Where in a step the wave crosses zero, asin(VIEW_BOB_CENTRE / 2) / pi: a walk begins from there, so the eye is neither dropped nor lifted when it starts. */
+#define VIEW_PHASE_START 0.2197f
+#define VIEW_SWAY 1.5f
+#define VIEW_NOD 0.0035f
+#define VIEW_STEP_EASE 12.0f
+#define VIEW_STEP_MIN 1.5f
+#define VIEW_JUMP_BUFFER 0.12f
+#define SPRINT_FOV_KICK 7.0f
+#define SPRINT_FOV_RATE 6.0f
 #define VIEW_LAND_TIME 0.20f
 #define VIEW_LAND_MIN_SPEED 55.0f
 #define VIEW_LAND_SCALE 0.022f
@@ -67,12 +85,21 @@ static float g_view_phase;
 static float g_view_height;
 static float g_land_age;
 static float g_land_depth;
+/* The View's extras: the eye's sway across and nod in pitch, a stair's step eased out, a jump kept for landing, and the sprint's widening of the view. */
+static float g_bob_side;
+static float g_bob_nod;
+static float g_step_offset;
+static float g_prev_feet_y;
+static float g_jump_buffer;
+static float g_fov_kick;
 
 static void reset_bob(void)
 {
     g_bob_ms = g_bob_offset = 0;
-    g_view_phase = g_view_height = 0;
+    g_view_height = 0;
+    g_view_phase = VIEW_PHASE_START;
     g_land_age = g_land_depth = 0;
+    g_bob_side = g_bob_nod = g_step_offset = 0;
 }
 
 int ground_speed(int spd, int crouched, int running, int run_skill, int in_water, int swim_skill)
@@ -106,6 +133,9 @@ int region_speed(int region, int base)
 
 void move_init(void)
 {
+    /* A sprint's widening of the view is taken back (a new game, a load). */
+    if (g_fov_kick != 0.0f) { camera_set_fov(camera_fov() - g_fov_kick); }
+    g_fov_kick = 0.0f;
     body_init(&g_body, WALK_RADIUS, WALK_HEIGHT, WALK_STEP, WALK_EYE);
     g_ready = 1;
     g_yaw = 0;
@@ -469,7 +499,7 @@ static int steering_speed(int region, int base, const MoveIn *input)
 
 static void view_bob(float distance_squared, float impact, float dt)
 {
-    float target, change, progress, dip;
+    float target, change, progress, dip, wave, amount;
 
     if (!(options_flags() & 2)) {
         reset_bob();
@@ -480,15 +510,17 @@ static void view_bob(float distance_squared, float impact, float dt)
         float distance = df_sqrt(distance_squared);
         float speed = distance / (dt * WALK_ADD);
 
-        if (speed > 1) { speed = 1; }
+        if (speed > VIEW_BOB_MAX_SPEED) { speed = VIEW_BOB_MAX_SPEED; }
         target = VIEW_BOB_HEIGHT * speed * (g_crouch ? CROUCH_SCALE : 1.0f);
         g_view_phase += distance / VIEW_STEP_DISTANCE;
-        g_view_phase -= (float)df_ifloor(g_view_phase);
+        /* Two steps make the sway's whole turn. */
+        g_view_phase -= 2.0f * (float)df_ifloor(g_view_phase * 0.5f);
     }
     change = VIEW_BOB_RATE * dt;
     if (target > g_view_height + change) { target = g_view_height + change; }
     if (target < g_view_height - change) { target = g_view_height - change; }
     g_view_height = target;
+    if (g_view_height <= 0) { g_view_phase = VIEW_PHASE_START; }
 
     if (impact > VIEW_LAND_MIN_SPEED) {
         g_land_depth = (impact - VIEW_LAND_MIN_SPEED) * VIEW_LAND_SCALE;
@@ -509,7 +541,12 @@ static void view_bob(float distance_squared, float impact, float dt)
             g_land_depth = 0;
         }
     }
-    g_bob_offset = (g_view_height > 0 ? g_view_height * df_sin(g_view_phase * DF_TAU) : 0) - dip;
+    /* The eye: lowest at the footfall (a V), highest between steps; across once every two steps. */
+    wave = g_view_height > 0 ? df_absf(df_sin(g_view_phase * (DF_TAU * 0.5f))) * 2.0f - VIEW_BOB_CENTRE : 0;
+    amount = g_view_height * wave;
+    g_bob_offset = amount - dip;
+    g_bob_side = g_view_height > 0 ? VIEW_SWAY * (g_view_height / VIEW_BOB_HEIGHT) * df_sin(g_view_phase * (DF_TAU * 0.5f)) : 0;
+    g_bob_nod = VIEW_NOD * (amount - dip);
 }
 
 int move_frame(const Scene *scene, const MoveIn *in)
@@ -643,7 +680,14 @@ int move_frame(const Scene *scene, const MoveIn *in)
         climb_z = step_z;
     }
     jumped = 0;
-    if (!mounted && !free_move && !g_air && g_body.grounded && in->pressed && in->pressed[JUMP]) {
+    /* In View a jump pressed just before landing is kept for a moment and made on landing. */
+    if (g_view) {
+        g_jump_buffer = in->pressed && in->pressed[JUMP] ? VIEW_JUMP_BUFFER : g_jump_buffer - in->dt;
+    } else {
+        g_jump_buffer = 0;
+    }
+    if (!mounted && !free_move && !g_air && g_body.grounded && ((in->pressed && in->pressed[JUMP]) || g_jump_buffer > 0)) {
+        g_jump_buffer = 0;
         int mag;
         int impulse;
 
@@ -673,6 +717,17 @@ int move_frame(const Scene *scene, const MoveIn *in)
             body_step(&g_body, scene, step_x, step_z, in->dt);
         }
     }
+    /* A stair's step is eased out of the View instead of lifting the eye in one frame. */
+    if (g_view) {
+        float rise = g_body.feet[1] - g_prev_feet_y;
+
+        if (was_ground && g_body.grounded && !jumped && !free_move && df_absf(rise) > VIEW_STEP_MIN && df_absf(rise) <= WALK_STEP + VIEW_STEP_MIN) { g_step_offset -= rise; }
+        g_step_offset -= g_step_offset * (VIEW_STEP_EASE * in->dt < 1.0f ? VIEW_STEP_EASE * in->dt : 1.0f);
+        if (df_absf(g_step_offset) < 0.01f) { g_step_offset = 0; }
+    } else {
+        g_step_offset = 0;
+    }
+    g_prev_feet_y = g_body.feet[1];
     moved = g_body.feet[0] - g_prev_x;
     moved = moved * moved;
     {
@@ -734,6 +789,14 @@ int move_frame(const Scene *scene, const MoveIn *in)
         } else { g_bob_ms = 0; }
         g_bob_offset = (float)bob_sample(df_ifloor(g_bob_ms));
     } else { g_bob_ms = g_bob_offset = 0; }
+    /* A sprint widens the view and letting go narrows it, on top of whatever field of view the player has set. */
+    {
+        float want = g_view && sprinting ? SPRINT_FOV_KICK : 0.0f;
+        float ease = SPRINT_FOV_RATE * in->dt < 1.0f ? SPRINT_FOV_RATE * in->dt : 1.0f;
+        float next = g_fov_kick + (want - g_fov_kick) * ease;
+
+        if (df_absf(next - g_fov_kick) > 0.001f) { camera_set_fov(camera_fov() + (next - g_fov_kick)); g_fov_kick = next; }
+    }
     state_pose(g_body.feet[0], g_body.feet[1] + g_body.eye_now,
                   g_body.feet[2], g_yaw, g_pitch);
     return sprinting;
@@ -753,7 +816,8 @@ void move_camera(Camera *cam)
     body_eye(&g_body, &x, &y, &z);
     yaw = (float)g_yaw * (DF_TAU / (float)ANGLE_FULL);
     pitch = (float)g_pitch * (DF_TAU / (float)ANGLE_FULL);
-    camera_set(cam, x, y + g_bob_offset, z, yaw, pitch);
+    /* Sway across the view (its right is (cos yaw, -sin yaw)), the bob and a stair's step up and down, a nod in pitch. */
+    camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset, z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
 }
 
 void move_capture(MotionState *out)
