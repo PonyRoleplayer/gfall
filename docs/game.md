@@ -546,6 +546,9 @@ see the final destination clock, as original elapsed-time maintenance does.
 This is the event contract, not an implemented quest interpreter or a claim
 that every original maintenance handler already runs.
 
+### The hands' light (2026-11-24)
+The weapon and casting hands are tinted by the light around the player (ours: FALL.EXE draws a hand at its palette's full brightness). The engine's `gfx_eye_light()` is the colour a sprite standing at the camera got last frame, eased over 0.2 s, white when unlit (`docs/lighting.md`, The eye's light). `overlays.c` (`hands_lit`, `gfall_hand_tint`) paints the two hand pictures' palettes once a frame as the art palette scaled, per channel, from `HAND_LIGHT_FLOOR` (40 of 256: a hand in the dark is dim, never black) up to full by that channel of the eye colour, with entry 0, the cutout's key, untouched: the tint cannot be a per-draw colour because the Voodoo's chroma key would be scaled too (`docs/pictures.md`). The colour is held to steps of 8 so a palette is resent only when it visibly moves. Cost: under 0.1 ms a frame, no extra fill. `hand_light=off` in `settings.cfg` (`CONFIG_FLAG_NO_HAND_LIGHT`) gives the original's look; on by default. Tested in `check_hand_tint`. A carried torch (docs/game-later.md) would feed the same colour.
+
 ### Saves, streamed (2026-11-20)
 The wire layout of schema 22 is unchanged; what changed is how it moves. `save.c` keeps a 64 KiB window (`Wire`): writing is two passes over the same state, the first only counting (the header holds the size and the checksum, which come before the bytes), the second filling the window and appending it to a temporary file; reading checks the header and the checksum over the file a window at a time, then parses through the window. No buffer holds the file, so nothing caps its size.
 

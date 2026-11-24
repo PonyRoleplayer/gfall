@@ -1,6 +1,7 @@
 #include "check_world.h"
 #include "game/dagger/play/state.h"
 #include "../apps/gfall/seam.h"
+#include "../apps/gfall/screen/screen.h"
 /*
  * GFALL slice 1. The sums and the click script do not need the hold.
  * The last part boots the seam and walks one body in Privateer's Hold
@@ -791,6 +792,23 @@ static void check_view_movement(const Scene *scene)
     options_set_flags(0);
 }
 
+/* The hands lit by the light (overlays.c): white keeps the art's palette, dark brings it to the floor, a warm light raises red over blue, and the key entry never changes. */
+static void check_hand_tint(void)
+{
+    df_u8 art[768], out[768];
+    int i;
+
+    for (i = 0; i < 768; i++) { art[i] = 200; }
+    art[0] = 7; art[1] = 8; art[2] = 9;
+    gfall_hand_tint(art, 0xffffffu, out);
+    check_expect(memcmp(art, out, sizeof(art)) == 0, "hand light: white did not keep the art's palette");
+    gfall_hand_tint(art, 0x000000u, out);
+    check_expect(out[0] == 7 && out[1] == 8 && out[2] == 9, "hand light: the key entry changed");
+    check_expect(out[300] == 200 * 40 / 256 && out[301] == out[300] && out[302] == out[300], "hand light: darkness did not bring a colour to the floor");
+    gfall_hand_tint(art, 0xff8040u, out);
+    check_expect(out[300] > out[301] && out[301] > out[302] && out[300] == 200, "hand light: a warm light did not leave red brightest and blue dimmest");
+}
+
 static void check_sprint(const Scene *scene)
 {
     unsigned char held[ACTS] = {0};
@@ -1057,6 +1075,7 @@ static void check_movement_directions(void)
     check_expect(check_near(cam.y, move_body()->feet[1] + move_body()->eye_now, 0.001f),
                  "disabling head bobbing returns the camera to the body eye");
     check_view_movement(&scene);
+    check_hand_tint();
     check_sprint(&scene);
     check_ride_motion(&scene);
     for (i = 0; i < 2; i++) {

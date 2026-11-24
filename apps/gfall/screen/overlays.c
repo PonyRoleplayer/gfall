@@ -13,6 +13,8 @@
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
 #include "engine/ui/pic.h"
+#include "engine/gfx/gfx.h"
+#include "game/dagger/play/config.h"
 
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/play/input/move.h"
@@ -91,14 +93,75 @@ const df_u8 *seam_cast_screen(const df_u8 **palette)
     return g_cast_pixels;
 }
 
+/*
+ * The hands lit by the light around the player (docs/game.md, The hands' light; ours, not the original's, which draws a hand at its palette's full brightness; `hand_light=off` puts it back). The
+ * engine's gfx_eye_light is the colour a sprite standing at the camera gets, white when unlit; each hand picture's palette is the art palette times HAND_LIGHT_FLOOR plus the rest of the way by that
+ * colour, entry 0 (the cutout's key) untouched. The colour is held to HAND_LIGHT_STEP-bit steps so the palette is resent only when it moves enough to see.
+ */
+#define HAND_LIGHT_FLOOR 40
+#define HAND_LIGHT_FULL 256
+#define HAND_LIGHT_STEP 8
+#define HAND_PALETTE_BYTES 768
+static df_u8 g_hand_palette[HAND_PALETTE_BYTES];
+static df_u32 g_hand_eye;
+static int g_hand_ready;
+
+static int hand_channel(df_u32 eye, int shift)
+{
+    int c = (int)((eye >> shift) & 255u);
+
+    c = (c + HAND_LIGHT_STEP / 2) / HAND_LIGHT_STEP * HAND_LIGHT_STEP;
+    return c > 255 ? 255 : c;
+}
+
+/* The art palette lit by an eye colour (0xRRGGBB, white unlit): each channel scaled from HAND_LIGHT_FLOOR of 256 up to all of it by that channel of the eye; entry 0, the cutout's key, as it is. */
+void gfall_hand_tint(const df_u8 *art, df_u32 eye, df_u8 *out)
+{
+    int i, k, factor[3];
+
+    for (k = 0; k < 3; k++) {
+        factor[k] = HAND_LIGHT_FLOOR + (HAND_LIGHT_FULL - HAND_LIGHT_FLOOR) * hand_channel(eye, 16 - 8 * k) / 255;
+    }
+    for (i = 0; i < HAND_PALETTE_BYTES; i++) {
+        out[i] = i < 3 ? art[i] : (df_u8)((art[i] * factor[i % 3]) / HAND_LIGHT_FULL);
+    }
+}
+
+/* The palette a hand picture takes now: the art's, lit. */
+static const df_u8 *hand_palette(void)
+{
+    const df_u8 *art = gfall_screen_art_palette();
+    df_u32 eye, light;
+
+    if (!art || (game_config()->flags & CONFIG_FLAG_NO_HAND_LIGHT)) { return art; }
+    light = gfx_eye_light();
+    eye = (df_u32)hand_channel(light, 16) << 16 | (df_u32)hand_channel(light, 8) << 8 | (df_u32)hand_channel(light, 0);
+    if (g_hand_ready && eye == g_hand_eye) { return g_hand_palette; }
+    gfall_hand_tint(art, eye, g_hand_palette);
+    g_hand_eye = eye; g_hand_ready = 1;
+    return g_hand_palette;
+}
+
+/* Both hand pictures take the palette once a frame (a table that did not change costs nothing). */
+static const df_u8 *hands_lit(void)
+{
+    const df_u8 *palette = hand_palette();
+
+    if (palette && g_weapon_pic) { pic_set_palette(g_weapon_pic, palette); }
+    if (palette && g_cast_pic) { pic_set_palette(g_cast_pic, palette); }
+    return palette;
+}
+
 void gfall_cast_draw(int element, int frame)
 {
     const CifFrame *f;
+    const df_u8 *palette;
     int x, y, px, py, bar;
     df_u8 pixel;
     if (element < 0 || element >= 5 || frame < 0 || frame >= 6) { return; }
     if (!g_cast_pixels) { g_cast_pixels = (df_u8 *)mem_keep(CANVAS_BYTES); }
     if (!g_cast_pixels) { return; }
+    palette = hands_lit();
     bar = !(options_flags() & 1); f = &g_cast_art[element][frame];
     if (!g_cast_pic || element != g_cast_element || frame != g_cast_frame || bar != g_cast_bar) {
         mem_zero(g_cast_pixels,CANVAS_BYTES);
@@ -111,7 +174,7 @@ void gfall_cast_draw(int element, int frame)
             }
         }
         if (g_weapon_pic) { pic_free(g_weapon_pic); g_weapon_pic = 0; g_weapon_frame = -1; }
-        if (!g_cast_pic) { g_cast_pic = pic_load(g_cast_pixels,CANVAS_W,CANVAS_H,gfall_screen_art_palette(),1); }
+        if (!g_cast_pic) { g_cast_pic = pic_load(g_cast_pixels,CANVAS_W,CANVAS_H,palette,1); }
         else { pic_update(g_cast_pic,g_cast_pixels); }
         g_cast_element = element; g_cast_frame = frame; g_cast_bar = bar;
     }
@@ -121,9 +184,11 @@ void gfall_cast_draw(int element, int frame)
 void gfall_weapon_draw(const WeaponView *view, float flash)
 {
     const CifFrame *frame;
+    const df_u8 *palette;
     df_u8 red[768], pixel;
     char name[20];
     int first, count, at, x, y, px, py, bar;
+    palette = hands_lit();
     if (view->visible) {
         if (g_cast_pic) { pic_free(g_cast_pic); g_cast_pic = 0; }
         if (g_weapon_file != view->cif + (view->enchanted ? 100 : 0)) {
@@ -159,7 +224,7 @@ void gfall_weapon_draw(const WeaponView *view, float flash)
                     g_weapon_pixels[py*320+px] = view->color ? (df_u8)item_ink(view->color,pixel) : pixel;
                 }
             }
-            if (!g_weapon_pic) { g_weapon_pic = pic_load(g_weapon_pixels,CANVAS_W,CANVAS_H,gfall_screen_art_palette(),1); }
+            if (!g_weapon_pic) { g_weapon_pic = pic_load(g_weapon_pixels,CANVAS_W,CANVAS_H,palette,1); }
             else { pic_update(g_weapon_pic,g_weapon_pixels); }
             g_weapon_frame = at; g_weapon_color = view->color; g_weapon_hand = view->hand; g_weapon_bar = bar;
         }

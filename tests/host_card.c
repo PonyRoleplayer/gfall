@@ -30,3 +30,9 @@ int texcache_resident_add(int slot, const struct Image *img, int cutout, float d
     g_resident_adds += img != 0;
     return img != 0;
 }
+
+/* No card, no world frame: nothing lights the eye (gfx.c's gfx_eye_light, white when unlit), so a hand keeps the art's own palette on the host. */
+unsigned int gfx_eye_light(void)
+{
+    return 0xffffffu;
+}
