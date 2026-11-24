@@ -1630,8 +1630,10 @@ map pixel, 2048 discovery bytes, a count and up to 8192 seen-model rows at 20
 bytes each. The fixed world suffix is 2156 bytes before its variable map rows;
 the codec's bounded buffer is 512 KiB. Schemas 2–6 upgrade to empty world/map
 state and the original Hold default. Saves remain `gfall/saves`; no DOS
-compatibility is required. Existing object/keep budgets remain 256/512 and are
-not a claim of unlimited full-world persistence.
+compatibility is required. (Superseded 2026-11-20: the codec's buffer, the 8192
+map rows and the 512 keep rows are gone; saves stream and the rows live in the
+engine's keep and automap. See Saves, streamed. The object table's 256 slots
+remain.)
 
 ### Verification and remaining scope
 

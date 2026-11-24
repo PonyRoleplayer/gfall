@@ -1,6 +1,17 @@
 # gfall
 
-One Daggerfall room, drawn with Glide 2, for Windows 98 and a Voodoo 1. Built from Linux. The disc does not carry `glide2x.dll`. The guest uses the 3dfx driver already installed on the machine.
+A recreation of Daggerfall for Windows 98 on period hardware (a Pentium MMX 233, 64 MB, a Voodoo 1, an AWE64), drawn with Glide 2 and built from Linux. It is a from-scratch game written for the 90s, not a port of the original source: `GFALL.EXE` plays from character creation through Privateer's Hold into the streamed world, with towns and houses, combat, magic, quests, people and law, the princes, movies and saves. FALL.EXE's matching decompilation (kept apart) is the rulebook. The disc does not carry `glide2x.dll`; the guest uses the 3dfx driver already installed on the machine, and the game data (`ARENA2`) is not on the disc either: put it beside the executables.
+
+| Program | What it is |
+| --- | --- |
+| `GFALL.EXE` | the game |
+| `LEVELFALL.EXE` | the diagnostic viewer: every dungeon and town, and the whole streamed world |
+| `RENDERFALL.EXE` | the ARCH3D model list and viewer |
+| `DATFALL.EXE` | a read-only construction set for the data files (a normal window, no Glide) |
+| `SPINTRI.EXE` | the Glide text demo |
+| `PONY97.EXE` | a small embedded-model Glide turntable (`docs/pony97.md`) |
+
+Where to read: `AGENTS.md` (the rules for anyone changing the code), `docs/architecture.md` (the layers), `docs/game.md` (the design), `docs/game-roadmap.md` (what is missing) and `docs/game-later.md` (known gaps, and what was closed).
 
 ## Build
 
@@ -11,15 +22,16 @@ sh tools/check-deps
 make
 ```
 
-`make` runs that check again, then builds both discs.
+`make` runs that check again, runs every test and builds the discs.
 
 | Command | Result |
 | --- | --- |
-| `make hostcheck` | Native test only. No Windows, no Glide. Writes `build/tex0.ppm`. |
-| `make renderfall-check` | `build/RENDERFALL.EXE`, the ARCH3D model viewer. |
-| `make levelfall-check` | `build/LEVELFALL.EXE`, the dungeon viewer. |
-| `make` | `build/spintri.iso` and `build/gfall.iso`. The gfall disc is `GFALL.EXE`, `RENDERFALL.EXE`, and `LEVELFALL.EXE`. |
-| `make clean` | Deletes `build/`. |
+| `make` / `make all` | the layer check, the dependency check, every host test, the Win98 executables and their checks, and the discs `build/spintri.iso`, `build/gfall.iso` and `build/pony97.iso`. Run it clean before a commit. |
+| `make hostcheck` | the native tests only: no Windows, no Glide. Writes `build/*.ppm` and `build/*.wav`. |
+| `make gfall-host` | the game's own suites alone. |
+| `make gfall-check` | `build/GFALL.EXE`, cross-built and checked (PE32, only KERNEL32 and USER32 imported, no SSE). `make renderfall-check`, `levelfall-check`, `datfall-check` and `pony97-check` do the same for the others. |
+| `make layers` | the layer rule alone: no file includes a layer above its own. |
+| `make clean` | deletes `build/`. |
 
 `make hostcheck` needs `gcc`, `make`, and `daggerfall/DAGGER/ARENA2`. A full `make` also needs the i686 MinGW cross compiler, `i686-w64-mingw32-objdump`, `xorriso`, and `file`. If something is missing, `sh tools/check-deps` names it and the Debian package. `sh tools/check-deps host` checks the native test only.
 
@@ -31,7 +43,9 @@ sudo apt install build-essential file gcc-mingw-w64-i686 binutils-mingw-w64-i686
 
 ## Run
 
-Mount `build/gfall.iso` and run `D:\GFALL.EXE`. WASD moves, the mouse looks, Q is up, E is down, Escape quits. `build/spintri.iso` is the Glide text demo: `D:\SPINTRI.EXE`. The disc does not carry `ARENA2`. Put that directory beside the exe. The programs read it from there.
+Mount `build/gfall.iso` and run `D:\GFALL.EXE` (or `D:\LEVELFALL.EXE`, `D:\RENDERFALL.EXE`, `D:\DATFALL.EXE`; `build/spintri.iso` has `D:\SPINTRI.EXE`). The disc does not carry `ARENA2`: put that directory beside the exe, and the programs read it from there. Escape opens the game's menu (it quits the viewers).
+
+**GFALL's controls** (all rebindable; `docs/input.md` has the whole table). Two schemes: *Cursor*, with a free pointer for the HUD (Tab toggles it), and *View*, the modern mouselook, where W A S D move with acceleration and wall sliding, the mouse looks, and a bow is drawn by holding the button and loosed by releasing it. Shift sprints, Space jumps, Ctrl crouches, E uses, I opens the inventory, C the character sheet, M the map, V the travel map, R rests, T mounts or dismounts, B opens the spellbook, Q readies the last spell again, H swaps hands, Alt looks freely, and the key left of 1 opens the engine console (`docs/console.md`; `stuck` moves you to the nearest free place). Saves go to `gfall\saves` beside the executable; preferences to `gfall\settings.cfg`.
 
 `D:\RENDERFALL.EXE` sits on the same disc. It lists every record in `ARCH3D.BSA` from the `ARENA2` tree beside the exe. Enter (or a double-click) loads that one model. Faces use the texture archive and record stored on the face. A face whose texture did not load is flat magenta.
 

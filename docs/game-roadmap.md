@@ -55,29 +55,32 @@ they disagree, game-later.md wins.
   original logbook controls and copied notes page are missing.
 - Vampirism and lycanthropy have scheduled cure quests, cure opcodes and
   end-to-end tests of both adventures; the infection dreams and the crypt
-  arrival are in. The move to the kind-9 marker nearest the start marker and
-  racial hit effects remain open.
+  arrival are in. The move to the kind-9 marker nearest the start marker remains
+  open. (Racial hit effects are a creature's attacks, never the player's: built,
+  also against a creature of the other team.)
 
 ### Combat, magic, and world systems
 
 - Opposing creatures can fight, marker pacification survives reload and ends
   on damage, and random encounters cover outdoor walking or rest and dungeon
-  rest. Remaining work includes knockback collision damage, the watch's
-  recurring wanted-player checks, and overdue-loan penalties and collectors.
+  rest. Knockback damage, the watch's recurring checks, the court's truce and
+  overdue-loan penalties with collectors are built (docs/game-later.md, Combat and
+  world gaps, closed).
 - Equipment wear, strike enchantments, soul release, guild Identify and the
-  animated inventory magic mark are in use. The Identify spell and some unique
-  artifact powers remain open. Creatures can use enchanted weapons. Standard
-  creature gear generation still produces plain equipment, and the Skull of
-  Corruption currently copies non-class creatures.
+  animated inventory magic mark are in use. The Identify spell (the original's
+  texts and charges) and every artifact power the decomp reads are built; the
+  Skull of Corruption copies any creature. Creatures can use enchanted weapons.
+  Standard creature gear is plain, as in the original.
 - Daedra summoning is whole: the day's prince, the weather with the storm
   mark, the prince's quest in his FLC scene, the hostile servant on a repeat,
-  the covens and their menu (ChildGard aside). Region politics, events and
-  price or news updates remain incomplete. Installed noble work already
-  includes ordinary R0C quests from marked nobles.
-- Banks have accounts and loans. Buying houses and ships, entering and using
-  owned property, and the town's sale listings remain incomplete. Building
-  access still approximates some original flags, lockpick persistence and
-  trespass behavior. Street people still use the places layer's pool.
+  the covens and their menu (ChildGard aside). Region politics, events, prices
+  and news are built (play/people/politics.c; the notice boards; the rulers).
+  Installed noble work already includes ordinary R0C quests from marked nobles.
+- Banks have accounts and loans. Houses and ships can be bought and used (chests,
+  the cabin, resting aboard, landing on the ship's marker); the large ship's
+  turning preview is not built. Building access still approximates some original
+  flags, lockpick persistence and trespass behavior. Street people still use the
+  places layer's pool.
 - The opening, death, infection and scripted movies and the princes' FLC
   scenes play (`skip_opening` in settings.cfg turns the opening off; untested on
   the 233). Joystick and the moving local light remain open. Detail currently controls texture and

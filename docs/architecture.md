@@ -90,9 +90,10 @@ global configuration and console cheats. Each folder owns a gameplay responsibil
 - `magic/` owns effects, casting, equipment enchantments, potions and spell services.
 - `people/` owns dialogue, standing, entry rules, law, guilds and commerce.
 - `quests/` owns quest selection, binding, interpretation, events, text and persistence. [Quest machine layout](game-quests.md#implementation-layout) lists each module.
-- `save/` owns the save codec and slot selection.
+- `save/` owns the save codec (streamed through a 64 KiB window, no row limits: `docs/game.md`, Saves, streamed) and slot selection.
+- `state.c` (the play root) also owns the place state: the world seed, the seeds a place's piles, creatures and shops derive from, the place rows of dungeons and the one sweep every three days (`docs/game.md`, Place state).
 - `travel/` owns passage actions, travel, journeys, map controllers and world state kept in saves.
-- `ui/` owns shared presentation primitives, notifications, HUD, options and text macros.
+- `ui/` owns shared presentation primitives, notifications, HUD, options, text macros and the movie player (`movie.c`: a ring of frames decoded ahead so the sound leads, `docs/video.md`).
 
 Headers live beside their implementation. Only expose what a caller uses.
 Folders organize the play layer and follow the same include rules as its root.
