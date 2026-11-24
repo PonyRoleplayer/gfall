@@ -124,6 +124,6 @@ Testing each decal on its own is what keeps the drawn count low: a visible light
 
 ## Not done
 
-- No player light (a carried torch), no light from windows outdoors at night. A carried torch would be a light the game owns, moved with the eye each frame: it would raise the walls by decals like any light, and it would feed the eye's light and the sprites round it through the same sums.
+- No player light (a carried torch), no light from windows outdoors at night. A carried torch is investigated in `docs/torch.md`: not by decals, which would have to be cut and drawn again every frame, but in the fog table, the models' ambient raised near the eye and the table taking it back to today's past the torch's reach, for tens of microseconds a frame.
 - Models are not lit by distance from the camera; only the place's lights and the ambient.
 - The first two fields of a light record are not understood. Neither says which lights flicker.
