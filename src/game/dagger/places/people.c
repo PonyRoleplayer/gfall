@@ -228,8 +228,13 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 #define FOLK_CLASSES_MOST 4
 #define FOLK_RIDERS 2
 #define FOLK_IDLE_RECORD 15
-/* A horse's pace against a walker's. */
-#define RIDER_SPEED_FACTOR 1.8f
+/*
+ * A horse's pace against a walker's, as the player's own: a ride is the walk plus HORSE_SPEED_ADD (play/input/move.h: WALK_ADD + (SPD - 50) + 225; Daggerfall Unity's PlayerSpeedChanger,
+ * 150 and 150 + 225), at a neutral Speed of 50 that is (RIDER_WALK + RIDER_HORSE_ADD) / RIDER_WALK, 2.125 times a walker. (The places layer cannot include the game's move.h.)
+ */
+#define RIDER_WALK 200.0f
+#define RIDER_HORSE_ADD 225.0f
+#define RIDER_SPEED_FACTOR ((RIDER_WALK + RIDER_HORSE_ADD) / RIDER_WALK)
 static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_folk_look[FOLK_LOOKS] = {
     { 485, 486, 2, { 0, 4, 0, 0 } },      /* Mage, Healer: robed, with a staff */
     { 483, 484, 4, { 6, 7, 9, 10 } },     /* Bard, Burglar, Acrobat, Thief: hooded, in light clothes */
@@ -237,7 +242,8 @@ static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_
 };
 /* The two riders put on the street: a woman and a man (491 and 492), warriors when they turn. */
 static const int g_rider_archive[FOLK_RIDERS] = { 491, 492 };
-#define RIDER_CLASS 15
+/* The warrior (CLASS16.CFG): FALL.EXE's rider, creature 147, is class 16 (func_00078566.c 57..60). */
+#define RIDER_CLASS 16
 
 /* The climate's people: a man's four outfits, then a woman's. */
 static const int (*people_of(int climate))[4]
@@ -836,7 +842,8 @@ void people_update(const Camera *cam, float secs)
             continue;
         }
         /* A close, still camera: they stop and face it. */
-        if (still && d2 < IDLE_NEAR * IDLE_NEAR) {
+        /* A rider never stops (it has no idle picture: the horse would gallop in place). */
+        if (still && d2 < IDLE_NEAR * IDLE_NEAR && !archive_is_rider(g_set[p->set].archive)) {
             if (p->state != IDLE) {
                 p->state = IDLE;
             }

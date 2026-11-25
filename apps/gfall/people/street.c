@@ -246,6 +246,7 @@ static int street_turn(int index)
     if (people_is_rider(e)) { dungeon_set_weight(foe, RIDER_WEIGHT); }
     dungeon_loaded(foe);
     dungeon_wake(foe);
+    dungeon_turned(foe);
     law_note(CRIME_ASSAULT);
     guards_summon(1);
     return 1;

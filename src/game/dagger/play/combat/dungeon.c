@@ -59,6 +59,8 @@ static int g_count, g_allies, g_blood[2];
 enum { FOE_AWAKE = 1, FOE_PASSIVE = 2, FOE_ALLIED = 4, FOE_MARKER_ROLLED = 8 };
 static const Scene *g_scene;
 static int (*g_street_hit)(const Camera *cam);
+/* The creature a street person became at this swing (dungeon_turned), -1 for none. */
+static int g_turned = -1;
 static void (*g_street_died)(int kind, Entity *entity);
 /* The blood splashes (ours: the decomp makes a type-42 record of each): at most SPLASHES alive, each FOE_SPLASH_SIZE across at SPLASH_RATE frames a second, for SPLASH_LIFE seconds. */
 #define SPLASHES 8
@@ -583,6 +585,8 @@ void dungeon_spell_commit(int index, const CharacterState *who, int caster)
     for (i = 0; i < ATTRS; i++) { f->fighter.attribute[i] = who->attribute[i]; }
 }
 
+void dungeon_turned(int index) { g_turned = index; }
+
 void dungeon_set_weight(int index, int weight)
 {
     if (index >= 0 && index < g_count) { g_foe[index].weight = weight; }
@@ -713,7 +717,11 @@ void dungeon_strike(const Scene *scene, const Camera *cam, const StrikeInfo *s)
         dungeon_alert(i);
         resolve_player(scene,cam,i,s,index,material); hits++;
     }
+    g_turned = -1;
     if (g_street_hit) { hits += g_street_hit(cam); }
+    /* A folk that turned at this swing takes the blow like any creature (the swing that turned it is not free). */
+    if (g_turned >= 0 && g_turned < g_count && !g_foe[g_turned].entity->dead) { resolve_player(scene,cam,g_turned,s,index,material); }
+    g_turned = -1;
     if (!hits) {
         play_sound(swing_sound(index));
         actions_strike(scene,cam,5);
