@@ -418,10 +418,18 @@ int scene_cull(void);
  * Flora, the flats with a sight (Flat.sight), at no cost to reload
  * (docs/streaming.md, Flora). Off: none drawn. Density: the percent of
  * what the place stood that draws, 0..100, by each flat's rank
- * (Flat.thin); default 40. Sight: units across the ground they draw
+ * (Flat.thin); default 60. Sight: units across the ground they draw
  * within, in place of each flat's own; 0 (default) keeps theirs.
+ *
+ * The density is whole within SCENE_FLORA_NEAR of the camera and falls
+ * with the ground's area to SCENE_FLORA_FAR_KEEP of it at the sight's
+ * edge: a far plant is a few pixels and most of the count (the ground
+ * grows with the square of the distance), so the sprites go where the
+ * density shows.
  */
-#define SCENE_FLORA_DENSITY 40
+#define SCENE_FLORA_DENSITY 60
+#define SCENE_FLORA_NEAR 1024.0f
+#define SCENE_FLORA_FAR_KEEP 0.33f
 void scene_set_flora(int on);
 int scene_flora(void);
 void scene_set_flora_density(int percent);

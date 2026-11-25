@@ -2584,15 +2584,19 @@ int scene_visible_models(const Scene *scene, const Camera *cam, int *out, int ca
  * scene_visible_models first, as draw_frame does.
  */
 /*
- * Flora (a flat with a sight): drawn when flora is on, its rank is under
- * the density's share, and it is within its sight (or the console's)
- * across the ground.
+ * Flora (a flat with a sight): drawn when flora is on, it is within its
+ * sight (or the console's) across the ground, and its rank is under the
+ * density's share there: the whole share within SCENE_FLORA_NEAR, then
+ * less with the ground's area out to SCENE_FLORA_FAR_KEEP of it at the
+ * sight's edge. Squared distances: no root a plant.
  */
 static int sprite_in_sight(const Flat *fl, const Camera *cam)
 {
     float dx;
     float dz;
     float r;
+    float d2;
+    float share;
 
     if (!fl->sight) {
         return 1;
@@ -2603,7 +2607,17 @@ static int sprite_in_sight(const Flat *fl, const Camera *cam)
     dx = fl->x - cam->x;
     dz = fl->z - cam->z;
     r = g_flora_sight ? (float)g_flora_sight : (float)fl->sight * 16.0f;
-    return dx * dx + dz * dz <= r * r;
+    d2 = dx * dx + dz * dz;
+    if (d2 > r * r) {
+        return 0;
+    }
+    if (d2 <= SCENE_FLORA_NEAR * SCENE_FLORA_NEAR || r <= SCENE_FLORA_NEAR) {
+        return 1;
+    }
+    share = (float)g_flora_density * (256.0f / 100.0f)
+        * (1.0f - (1.0f - SCENE_FLORA_FAR_KEEP) * (d2 - SCENE_FLORA_NEAR * SCENE_FLORA_NEAR)
+                      / (r * r - SCENE_FLORA_NEAR * SCENE_FLORA_NEAR));
+    return (float)fl->thin < share;
 }
 
 int scene_visible_sprites(const Scene *scene, const Camera *cam, int *out, int cap)

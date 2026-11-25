@@ -1490,7 +1490,7 @@ static void commands(void)
             "flats tilt with the view looking up or down (their bottoms leave the floor); off, upright; flatlean alone flips it");
     cmd_toggles("flatlean");
     cmd_var("floradensity", scene_flora_density, scene_set_flora_density, 0, 100,
-            "percent of the flora that stood drawn; 40 is the default");
+            "percent of the flora that stood drawn, all near the camera and a third at the sight's edge; 60 is the default");
     cmd_var("florasight", scene_flora_sight, scene_set_flora_sight, 0, (int)DF_FAR_MAX,
             "units the flora is drawn within; 0 is each place's own (3072)");
     cmd_var("far", get_far, set_far, 16, (int)DF_FAR_MAX, "far clip in world units");

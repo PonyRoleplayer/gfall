@@ -6990,6 +6990,72 @@ static void check_automap(void)
 }
 
 /*
+ * Flora thinned with distance (scene.h, SCENE_FLORA_NEAR): a row of 256
+ * plants, one of each rank, at three distances ahead of the camera. Near
+ * the camera every rank under the density draws; at the sight's edge
+ * about SCENE_FLORA_FAR_KEEP of them, and fewer the farther between.
+ */
+#define FLORA_RANKS_TEST 256
+#define FLORA_SIGHT_TEST 3072.0f
+static void check_flora_thinning(void)
+{
+    static const float dist[3] = {600.0f, 2000.0f, 3000.0f};
+    static Flat flats[3 * FLORA_RANKS_TEST];
+    static int vis[3 * FLORA_RANKS_TEST];
+    int seen[3];
+    int half;
+    Scene scene;
+    Camera cam;
+    int d;
+    int k;
+    int v;
+    int i;
+
+    mem_zero(flats, sizeof(flats));
+    for (d = 0; d < 3; d++) {
+        for (k = 0; k < FLORA_RANKS_TEST; k++) {
+            Flat *fl = &flats[d * FLORA_RANKS_TEST + k];
+
+            fl->x = (float)(k - FLORA_RANKS_TEST / 2) * 0.5f;
+            fl->y = 8.0f;
+            fl->z = dist[d];
+            fl->w = 16.0f;
+            fl->h = 16.0f;
+            fl->sight = (df_u16)(FLORA_SIGHT_TEST / 16.0f);
+            fl->thin = (df_u8)k;
+        }
+    }
+    mem_zero(&scene, sizeof(scene));
+    scene.sprites = flats;
+    scene.nsprites = 3 * FLORA_RANKS_TEST;
+    camera_set(&cam, 0.0f, 8.0f, 0.0f, 0.0f, 0.0f);
+    scene_set_limits(8192.0f, 0);
+    scene_set_occlude(0);
+    scene_set_flora(1);
+    scene_set_flora_sight(0);
+    scene_set_flora_density(100);
+    v = scene_visible_sprites(&scene, &cam, vis, 3 * FLORA_RANKS_TEST);
+    seen[0] = seen[1] = seen[2] = 0;
+    for (i = 0; i < v; i++) {
+        seen[vis[i] / FLORA_RANKS_TEST]++;
+    }
+    /* Ranks under 256 times the share kept: 0.76 of them at 2000, 0.36 at 3000 (the ground's area from 1024 to 3072). */
+    check_expect(seen[0] == FLORA_RANKS_TEST && seen[1] > 185 && seen[1] < 205 && seen[2] > 85 && seen[2] < 100,
+                 "flora is not whole near the camera and thinned toward its sight's edge");
+    scene_set_flora_density(50);
+    v = scene_visible_sprites(&scene, &cam, vis, 3 * FLORA_RANKS_TEST);
+    half = 0;
+    for (i = 0; i < v; i++) {
+        half += vis[i] < FLORA_RANKS_TEST;
+    }
+    check_expect(half == FLORA_RANKS_TEST / 2, "half the density near the camera did not draw half the ranks");
+    scene_set_flora_density(SCENE_FLORA_DENSITY);
+    scene_set_limits(DF_FAR, 1);
+    scene_set_occlude(1);
+    printf("flora: by rank %d near, %d at 2000, %d at 3000 of %d\n", seen[0], seen[1], seen[2], FLORA_RANKS_TEST);
+}
+
+/*
  * A flat stands where it is at any pitch (docs/sprites.md, Upright): the
  * card draw_flat sends (flat_view_up, flat_view_corners) has its corners
  * at the world points of an upright picture facing the camera's yaw, the
@@ -7106,6 +7172,7 @@ void check_engine(void)
     check_pace();
     check_flat_facing();
     check_flat_anchor();
+    check_flora_thinning();
     check_scene();
     check_cull();
     check_occlusion();

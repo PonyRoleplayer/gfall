@@ -52,7 +52,8 @@
 #define FLAT_RATE 5
 /* What one chunk can hold: the largest RMB block (167 models, 74 flats, 8 lamps) and its wilderness. */
 #define CAP_MODELS 192
-#define CAP_SPRITES 144
+/* A chunk's flats and its flora (FLORA_MAX), together: 121 slots of them, 40 bytes each, about 1.3 MB. */
+#define CAP_SPRITES 272
 #define CAP_LIGHTS 16
 #define CAP_EMITTERS 80
 #define CAP_USABLES 128
@@ -62,16 +63,21 @@
 /* Towns whose ground eases into one chunk at most: its pixel's and its neighbours'. */
 #define CHUNK_FLATS 9
 /*
- * Flora (docs/streaming.md, Flora): Daggerfall Unity's rules, at
- * FLORA_DENSITY of its chances (its density is thousands a map pixel,
- * drawn as one batch on a modern card), FLORA_MAX a chunk, drawn within
- * FLORA_SIGHT of the camera; kept FLORA_CLEAR off a town, off ground
- * steeper than 50 degrees, and off the beach. That many stand; the
- * console's floradensity draws its percent of them, by rank (40, the
- * default, draws 0.12 of DFU's chances).
+ * Flora (docs/streaming.md, Flora): Daggerfall Unity's rules and chances,
+ * one plant a tile at most, FLORA_MAX a chunk, drawn within FLORA_SIGHT of
+ * the camera; kept FLORA_CLEAR off a town, off ground steeper than 50
+ * degrees, and off the beach. When more than FLORA_MAX would stand, the
+ * lowest ranks stand, so a full chunk is thinned evenly, not cut off at a
+ * row. The console's floradensity draws its percent of them by rank, all
+ * near the camera and fewer toward the sight's edge (scene.c,
+ * sprite_in_sight).
  */
-#define FLORA_MAX 64
-#define FLORA_DENSITY 0.3f
+#define FLORA_MAX 192
+#define FLORA_DENSITY 1.0f
+/* Tiles a chunk has: the most plants that could stand on it, one a tile. */
+#define FLORA_TILES (TERRAIN_TILES * TERRAIN_TILES)
+/* Ranks run 0..255 (Flat.thin). */
+#define FLORA_RANKS 256
 #define FLORA_SIGHT 3072
 #define FLORA_CLEAR 1024.0
 #define FLORA_STEEP 1.19f
@@ -1065,6 +1071,11 @@ static df_u32 flora_hash(int x, int z)
  */
 static void plan_flora(Chunk *c, int cx, int cz)
 {
+    /* Every tile's plant that could stand, before the cap: static, 3.5 KB; one chunk is planned at a time. */
+    static float cand[FLORA_TILES][3];
+    static df_u8 cand_rec[FLORA_TILES];
+    static df_u8 cand_thin[FLORA_TILES];
+    static int per_rank[FLORA_RANKS];
     float base[4] = { 0.0f, 0.2f, 0.9f, 0.05f };
     float scale;
     float beach;
@@ -1072,6 +1083,9 @@ static void plan_flora(Chunk *c, int cx, int cz)
     int px;
     int py;
     int t;
+    int ncand;
+    int cut;
+    int pass;
 
     px = cx / WORLDMAP_BLOCKS;
     py = WORLDMAP_H - 1 - cz / WORLDMAP_BLOCKS;
@@ -1085,7 +1099,8 @@ static void plan_flora(Chunk *c, int cx, int cz)
     scale *= FLORA_DENSITY;
     beach = terrain_y(TERRAIN_BEACH);
     c->nflora = 0;
-    for (t = 0; t < TERRAIN_TILES * TERRAIN_TILES && c->nflora < FLORA_MAX; t++) {
+    ncand = 0;
+    for (t = 0; t < FLORA_TILES; t++) {
         int kind;
         int tx;
         int tz;
@@ -1136,15 +1151,47 @@ static void plan_flora(Chunk *c, int cx, int cz)
             continue;
         }
         /* Sunk a little, more on a slope, so a trunk does not float over the low side. */
-        c->flora[c->nflora][0] = lx;
-        c->flora[c->nflora][1] = y - 8.0f - slope * 64.0f;
-        c->flora[c->nflora][2] = lz;
+        cand[ncand][0] = lx;
+        cand[ncand][1] = y - 8.0f - slope * 64.0f;
+        cand[ncand][2] = lz;
         /* Records 1 to 31 (0 is not a plant), as Daggerfall Unity picks them. */
-        c->flora_rec[c->nflora] = (df_u8)(1u + ((h >> 8) ^ (h >> 20)) % 31u);
+        cand_rec[ncand] = (df_u8)(1u + ((h >> 8) ^ (h >> 20)) % 31u);
         /* Its rank for the console's density, from a hash of its own: even over 0..255. */
-        c->flora_thin[c->nflora] = (df_u8)(flora_hash(tz, tx) >> 24);
-        hold(c, wres_slot(c->nature, (int)c->flora_rec[c->nflora], WRES_SPRITE));
-        c->nflora++;
+        cand_thin[ncand] = (df_u8)(flora_hash(tz, tx) >> 24);
+        ncand++;
+    }
+    /*
+     * More than FLORA_MAX: the lowest ranks stand, the cut at the rank where
+     * they fill it (the ones on that rank in tile order), so a chunk is
+     * thinned evenly over its ground.
+     */
+    cut = FLORA_RANKS;
+    if (ncand > FLORA_MAX) {
+        int below;
+
+        mem_zero(per_rank, sizeof(per_rank));
+        for (t = 0; t < ncand; t++) {
+            per_rank[cand_thin[t]]++;
+        }
+        below = 0;
+        for (cut = 0; cut < FLORA_RANKS && below + per_rank[cut] <= FLORA_MAX; cut++) {
+            below += per_rank[cut];
+        }
+    }
+    /* Two passes: every rank under the cut, then the cut's own rank until the chunk is full. */
+    for (pass = 0; pass < 2; pass++) {
+        for (t = 0; t < ncand && c->nflora < FLORA_MAX; t++) {
+            if (pass == 0 ? (int)cand_thin[t] >= cut : (int)cand_thin[t] != cut) {
+                continue;
+            }
+            c->flora[c->nflora][0] = cand[t][0];
+            c->flora[c->nflora][1] = cand[t][1];
+            c->flora[c->nflora][2] = cand[t][2];
+            c->flora_rec[c->nflora] = cand_rec[t];
+            c->flora_thin[c->nflora] = cand_thin[t];
+            hold(c, wres_slot(c->nature, (int)cand_rec[t], WRES_SPRITE));
+            c->nflora++;
+        }
     }
 }
 

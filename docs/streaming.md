@@ -264,15 +264,28 @@ The same grid's even points: 2 × 2 quads 2048 apart, under the land's baked pic
 
 ### Flora
 
-Daggerfall Unity's `DefaultTerrainNature`: a chance on each plain tile of dirt (0.2), grass (0.9) or stone (0.05), times the pixel's height over 128 (between 0.4 and 1), a quarter in the desert; nothing on water, a transition, the beach, ground steeper than 50°, or within 1024 of a town. Records 1 to 31 of the climate's nature archive (500 to 511, the woodland and mountain sets snowy in winter). DFU draws thousands a map pixel as one batch on a modern card; here `FLORA_DENSITY` (0.3) of those chances stand, at most 64 a chunk, about 18 on average, chosen by a hash of each tile's place so a chunk is the same every time it loads. Each stands on the land a little sunk (more on a slope), and is drawn only within `FLORA_SIGHT` (3072) of the camera across the ground: `Flat.sight`, in 16s, which `scene_visible_sprites` checks before anything else.
+Daggerfall Unity's `DefaultTerrainNature`: a chance on each plain tile of dirt (0.2), grass (0.9) or stone (0.05), times the pixel's height over 128 (between 0.4 and 1), a quarter in the desert; nothing on water, a transition, the beach, ground steeper than 50°, or within 1024 of a town. Records 1 to 31 of the climate's nature archive (500 to 511, the woodland and mountain sets snowy in winter). Each is chosen by a hash of its tile's place, so a chunk is the same every time it loads. It stands on the land a little sunk (more on a slope), and is drawn only within `FLORA_SIGHT` (3072) of the camera across the ground: `Flat.sight`, in 16s, which `scene_visible_sprites` checks before anything else.
 
-The console's switches act on what stands, with no reload: `flora` (on, off; alone it flips), `floradensity` (the percent drawn, by each one's rank, `Flat.thin`, an even spread over 0..255 from a hash of its own; 40 by default, so 0.12 of DFU's chances draw), `florasight` (units, in place of each flat's own sight). They are the engine's (`scene_set_flora*`): a flat with a sight is flora to them.
+**How many stand.** All of DFU's chances (`FLORA_DENSITY` 1.0, since 2026-11-25), one plant a tile at most, so up to 256 a chunk; at most `FLORA_MAX` (192) stand.
+- When more would, the lowest ranks stand (`Flat.thin`, an even spread over 0..255 from a hash of the plant's own). All ranks under a cut, then the cut's own rank to fill, so a full chunk is thinned evenly over its ground. Before, the tiles were taken in order until the cap, which left a full chunk's last rows bare.
+- DFU draws thousands a map pixel as one batch on a modern card. A plant a tile is DFU's own rate, and the cap and the drawing are what keep it to the 233.
+- Before 2026-11-25 it was 0.3 of the chances, at most 64 a chunk: thirty chunks east of Daggerfall stood 549. Now 1862.
+- The chunk's sprite slots (`CAP_SPRITES`) are its flats and its flora together, 272 (was 144). With 121 slots of 40-byte flats that is about 1.3 MB, where it was 0.7.
 
-In the November 23–24 playtest, the tester reported mostly 60 FPS in 86Box with a Pentium MMX 233 and Voodoo 1, and found the woods sparse. To measure headroom for denser trees and undergrowth, compare `floradensity 40` and `floradensity 100` on the same wooded route with resolution, fog and `florasight` held fixed. Record frame-time spikes while sprinting across chunk boundaries and turning through nearby trees. At 100 the game draws all of the flora it placed within sight. Testing densities closer to DFU also requires raising the placement rate in `wild.c` and checking the per-chunk sprite budget.
+**How many draw.** The console's switches act on what stands, with no reload: `flora` (on, off; alone it flips), `floradensity` (the percent drawn by rank; 60 by default since 2026-11-25, was 40), `florasight` (units, in place of each flat's own sight). They are the engine's (`scene_set_flora*`): a flat with a sight is flora to them.
+- The density is whole within `SCENE_FLORA_NEAR` (1024) of the camera. It falls with the ground's area to `SCENE_FLORA_FAR_KEEP` (a third) of itself at the sight's edge (`sprite_in_sight`, squared distances, no root a plant).
+- A far plant is a few pixels, and the ground grows with the square of the distance, so most of the count is far. Thinned there, about 0.7 of the plants in sight draw, and the sprites go where the density shows.
+- From hostcheck's camera east of Daggerfall, looking four ways: 40 plants at the default (11 before), 66 at 100 (24 before; 93 with the same placement and no thinning).
+- Near the camera that is about five times the old default's density: three times the plants placed and 60% of them drawn, against 40%.
+
+**What it costs, not yet measured on the 233.**
+- Each drawn plant is a sprite: its box tested, its centre turned to the view, four corners, a polygon to the card, estimated at 10 to 20 µs on the 233. Tens more in a frame is under a millisecond.
+- The risk is fill: big trees close to the camera, stacked in a dense wood, on the Voodoo 1's fill rate.
+- In the November 23–24 playtest the tester saw mostly 60 FPS in 86Box with a Pentium MMX 233 and Voodoo 1, and found the woods sparse. The check is the same wooded route at `floradensity 60` and `100`, with `prof` on, sprinting across chunk edges and turning through trees close by. `floradensity` lower, or `florasight` nearer, takes it back.
 
 ### What the land costs
 
-On the host walking out of Daggerfall: a chunk's heights and tiles 0.03 ms (about 1.3 ms on the 233), its far bakes 0.04 ms. Thirty chunks east of Daggerfall: 3802 near triangles (127 a chunk, but only the camera's ring draws them), 24 far a chunk, 549 flora standing, 40% of them drawn by default. Over 96,000 cells of the map, 88% rise under 0.1 (6°), and only a few cliffs pass the walker's 45°.
+On the host walking out of Daggerfall: a chunk's heights and tiles 0.03 ms (about 1.3 ms on the 233), its far bakes 0.04 ms. Thirty chunks east of Daggerfall: 3802 near triangles (127 a chunk, but only the camera's ring draws them), 24 far a chunk, 1862 flora standing (549 before the flora went to DFU's chances), 60% of them by rank by default, thinned with distance. Over 96,000 cells of the map, 88% rise under 0.1 (6°), and only a few cliffs pass the walker's 45°.
 
 ## Dungeons
 
