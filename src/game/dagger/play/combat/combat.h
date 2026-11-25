@@ -81,6 +81,8 @@
 #define KNOCK_STOP_SPEED 5
 /* A horse and its rider: monster_weights[39], the weight of the horse FALL.EXE means (the rider's race is overwritten to a rat's, which weighs 2: a bug not kept). */
 #define RIDER_WEIGHT 1500
+/* How near an arrow or a spell's missile passes a pedestrian to strike them (a body's width and a little over). */
+#define ARROW_STREET_RADIUS 24.0f
 #define KNOCK_WALL_RATIO 0.5f
 /* DAGGER.SND: a blow that hurts is one of SOUND_HIT_COUNT from SOUND_HIT_FIRST; a parry one of SOUND_PARRY_FIRST..SOUND_PARRY_LAST; a creature's blow SOUND_CLAW_HIT_FIRST or the next, or
  * SOUND_CLAW_MISS; a creature dying SOUND_DEATH. Watcom's rand() is 0..RAND_MAX_WATCOM. */

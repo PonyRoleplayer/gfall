@@ -159,5 +159,14 @@ void dungeon_release_actor(int index);
  * and 200 of the view is killed. The game does it (hit(cam) returns how many it struck); a creature's death is told to the game (died(kind, entity)) so it can lay the body.
  */
 void dungeon_set_street(int (*hit)(const Camera *cam), void (*died)(int kind, Entity *entity));
+/*
+ * What an arrow, a spell's missile and a burst do to the street's people (ours: in FALL.EXE only a melee swing reaches a pedestrian; here anything that hurts counts, the user's rule).
+ * ray: the nearest living pedestrian within radius of the segment from from along dir for length, its place in *along, else -1; strike: that person struck, a creature of the street
+ * (a folk turned on the player: its creature index) or -1 when it died (a citizen); area: every pedestrian within radius of the point struck, folk turned. The game installs them.
+ */
+void dungeon_set_street_ranged(int (*ray)(const float *from, const float *dir, float length, float radius, float *along), int (*strike)(int person), void (*area)(float x, float y, float z, float radius));
+int dungeon_street_ray(const float *from, const float *dir, float length, float radius, float *along);
+int dungeon_street_strike(int person);
+void dungeon_street_area(float x, float y, float z, float radius);
 
 #endif

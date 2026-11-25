@@ -587,6 +587,20 @@ void dungeon_spell_commit(int index, const CharacterState *who, int caster)
 
 void dungeon_turned(int index) { g_turned = index; }
 
+static int (*g_street_ray)(const float *from, const float *dir, float length, float radius, float *along);
+static int (*g_street_strike)(int person);
+static void (*g_street_area)(float x, float y, float z, float radius);
+void dungeon_set_street_ranged(int (*ray)(const float *from, const float *dir, float length, float radius, float *along), int (*strike)(int person), void (*area)(float x, float y, float z, float radius))
+{
+    g_street_ray = ray; g_street_strike = strike; g_street_area = area;
+}
+int dungeon_street_ray(const float *from, const float *dir, float length, float radius, float *along)
+{
+    return g_street_ray ? g_street_ray(from,dir,length,radius,along) : -1;
+}
+int dungeon_street_strike(int person) { return g_street_strike ? g_street_strike(person) : -1; }
+void dungeon_street_area(float x, float y, float z, float radius) { if (g_street_area) { g_street_area(x,y,z,radius); } }
+
 void dungeon_set_weight(int index, int weight)
 {
     if (index >= 0 && index < g_count) { g_foe[index].weight = weight; }
@@ -753,7 +767,7 @@ static void arrows_step(const Scene *scene, const Camera *cam, float dt)
     Camera aim;
     float wall, length, nearest, along, dx, dy, dz, r, closest, half, centre[3];
     Entity *e;
-    int i, j, target, blocked, k;
+    int i, j, target, blocked, k, pedestrian;
     for (i = 0; i < ARROWS; i++) {
         a = &g_arrow[i]; if (!a->live) { continue; }
         length = 2400*dt; if (length > 2048-a->distance) { length = 2048-a->distance; }
@@ -780,8 +794,21 @@ static void arrows_step(const Scene *scene, const Camera *cam, float dt)
                 if (visible(scene,a->at,centre)) { nearest = along; target = j; }
             }
         }
+        /* The player's arrow also meets the street's people (a folk turns on the player, a citizen falls). */
+        pedestrian = -1;
+        if (a->source < 0) {
+            float d;
+
+            pedestrian = dungeon_street_ray(a->at,a->direction,nearest,ARROW_STREET_RADIUS,&d);
+            if (pedestrian >= 0) { nearest = d; target = -3; }
+        }
         for (k = 0; k < 3; k++) { a->at[k] += a->direction[k]*nearest; }
         a->distance += nearest;
+        if (target == -3) {
+            sound_at(7,a->at[0],a->at[1],a->at[2]);
+            target = dungeon_street_strike(pedestrian);
+            if (target < 0) { a->live = 0; continue; }
+        }
         if (target >= 0) {
             sound_at(7,a->at[0],a->at[1],a->at[2]);
             if (a->source < 0) {

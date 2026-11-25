@@ -258,10 +258,80 @@ static int street_actor(int kind, const Entity *e)
     return people_index(e) >= 0 && (kind == ENEMY_CITY_WATCH || (kind >= ENEMY_FIRST_CLASS && kind < ENEMY_FIRST_CLASS + ENEMY_CLASS_COUNT && people_folk_class(e) >= 0));
 }
 
+/* pedestrian_killed: the victim is still among the people, so they have seen it; murder, and the guards. */
+static void street_kill(Entity *e)
+{
+    int bits = street_witnesses();
+
+    if (bits) { law_note(CRIME_MURDER); }
+    street_blood(e);
+    sound_at(17,e->x,e->y,e->z);
+    people_fell(e);
+    if (bits) { guards_summon(1); }
+    guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
+}
+
+/* A pedestrian a citizen or a folk of the street that nothing has made a creature of yet. */
+static int street_pedestrian(const Entity *e)
+{
+    return e && people_is_citizen(e) && !people_is_guard(e) && dungeon_index(e) < 0;
+}
+
+/* The nearest such person within radius of a segment (an arrow's, a missile's) and where along it. */
+static int street_ray(const float *from, const float *dir, float length, float radius, float *along)
+{
+    int i, best = -1;
+    float best_along = length;
+
+    if (world_where()->where.kind == WHERE_DUNGEON) { return -1; }
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+        float dx, dy, dz, a, closest;
+
+        if (!street_pedestrian(e)) { continue; }
+        dx = e->x - from[0]; dy = e->y + 40.0f - from[1]; dz = e->z - from[2];
+        a = dx * dir[0] + dy * dir[1] + dz * dir[2];
+        closest = dx * dx + dy * dy + dz * dz - a * a;
+        if (a < 0.0f || a > best_along + radius || closest > radius * radius) { continue; }
+        a -= df_sqrt(radius * radius - closest);
+        if (a < 0.0f) { a = 0.0f; }
+        if (a <= best_along) { best_along = a; best = i; }
+    }
+    if (best >= 0) { *along = best_along; }
+    return best;
+}
+
+/* Struck by something thrown or shot: a folk turns on the player (its creature index back, to take the blow); a citizen falls (-1). */
+static int street_strike(int person)
+{
+    Entity *e = people_at(person);
+
+    if (!street_pedestrian(e)) { return -1; }
+    if (people_is_folk(e)) { return street_turn(person) ? dungeon_index(e) : -1; }
+    street_kill(e);
+    return -1;
+}
+
+/* A burst: each pedestrian within the radius is struck, folk turned (the spell then reaches them as creatures). */
+static void street_area(float x, float y, float z, float radius)
+{
+    int i;
+
+    if (world_where()->where.kind == WHERE_DUNGEON) { return; }
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+        float dx, dy, dz;
+
+        if (!street_pedestrian(e)) { continue; }
+        dx = e->x - x; dy = e->y + 40.0f - y; dz = e->z - z;
+        if (dx * dx + dy * dy + dz * dz < radius * radius) { street_strike(i); }
+    }
+}
+
 /* The pedestrian pass of a swing (func_000733AD.c 96..110). */
 static int street_hit(const Camera *cam)
 {
-    int i, struck, bits;
+    int i, struck;
 
     if (world_where()->where.kind == WHERE_DUNGEON) { return 0; }
     struck = 0;
@@ -279,14 +349,7 @@ static int street_hit(const Camera *cam)
         if (people_is_folk(e)) {
             if (street_turn(i)) { street_blood(e); sound_at(17,e->x,e->y,e->z); struck++; continue; }
         }
-        /* pedestrian_killed: the victim is still among the people, so they have seen it; murder, and the guards. */
-        bits = street_witnesses();
-        if (bits) { law_note(CRIME_MURDER); }
-        street_blood(e);
-        sound_at(17,e->x,e->y,e->z);
-        people_fell(e);
-        if (bits) { guards_summon(1); }
-        guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
+        street_kill(e);
         struck++;
     }
     return struck;
@@ -358,5 +421,6 @@ void gfall_street_install(void)
     };
 
     dungeon_set_street(street_hit, street_died);
+    dungeon_set_street_ranged(street_ray, street_strike, street_area);
     guards_set_world(&world);
 }

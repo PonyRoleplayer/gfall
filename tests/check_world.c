@@ -494,6 +494,15 @@ static void folk_checks(void)
     check_expect(folk != 0, "folk: none of the street's people is a class folk");
     if (!folk) { return; }
     cls = people_folk_class(folk);
+    /* An arrow's ray finds a pedestrian in its way (anything that hurts counts, not only a swing). */
+    {
+        float from[3], dir[3], along = -1.0f;
+        int person;
+
+        from[0] = folk->x; from[1] = folk->y + 40.0f; from[2] = folk->z - 300.0f; dir[0] = 0.0f; dir[1] = 0.0f; dir[2] = 1.0f;
+        person = dungeon_street_ray(from, dir, 400.0f, 24.0f, &along);
+        check_expect(person >= 0 && people_at(person) == folk && along > 200.0f && along < 320.0f, "folk: an arrow's ray did not find the pedestrian in its way");
+    }
     camera_set(&swing, folk->x, folk->y + entity_height(folk) * 0.5f, folk->z - 40, 0, 0);
     strike.item = 0; strike.hand = 0; strike.bow = 0; strike.hit = 1; strike.damage = 5;
     law_state()->crime = 0;
@@ -504,6 +513,20 @@ static void folk_checks(void)
                  "folk: a struck class folk did not turn into the creature of its class, hostile");
     check_expect(law_state()->crime == CRIME_ASSAULT && dungeon_guards() > 0, "folk: the blow was not an assault that brought the watch");
     check_expect(dungeon_health(dungeon_index(folk)) > 1, "folk: a turned class folk has no health of its own");
+    /* A burst turns the folk it catches, and the spell then reaches them as creatures. */
+    {
+        Entity *other = 0;
+
+        for (pi = 0; pi < PEOPLE_MAX && !other; pi++) {
+            Entity *cand = people_at(pi);
+
+            if (people_is_folk(cand) && dungeon_index(cand) < 0) { other = cand; }
+        }
+        if (other) {
+            dungeon_street_area(other->x, other->y, other->z, 100.0f);
+            check_expect(dungeon_index(other) >= 0 && people_hostile(other), "folk: a burst did not turn the folk it caught");
+        }
+    }
     /* Killed: murder, the body laid. */
     dungeon_enchant_damage(dungeon_index(folk), 100000, -1);
     dungeon_step(sc, &swing, 0.05f);

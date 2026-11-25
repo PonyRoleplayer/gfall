@@ -83,6 +83,8 @@ static void apply_area(const SpellDef *s, int caster, int level, float x, float 
     int i;
     float dx, dy, dz, radius;
     radius = (s->icon >= ICON_STRIKE ? AREA_STRIKE_RADIUS : level*AREA_PER_LEVEL+AREA_BASE)*AREA_MUL;
+    /* The street's people caught in the burst become creatures first (folk turn on the caster), so the spell reaches them below. */
+    if (caster == -1) { dungeon_street_area(x,y,z,radius); }
     for (i = -1; i < dungeon_count(); i++) {
         e = dungeon_entity(i);
         if (i == -1) { body = move_body(); dx = body->feet[0]-x; dy = body->feet[1]+BODY_MIDDLE-y; dz = body->feet[2]-z; }
@@ -327,6 +329,15 @@ static void step_missile(int index, const Camera *camera, float dt)
         if (squared > radius*radius || along < 0) { continue; }
         along -= df_sqrt(radius*radius-squared); if (along < 0) { along = 0; }
         if (along <= nearest && line_clear(m->x,m->y,m->z,m->x+dx,m->y+dy,m->z+dz)) { nearest = along; victim = i; }
+    }
+    /* The player's missile meets the street's people too (the same rule as an arrow). */
+    if (caster == -1) {
+        float d, from[3], dir[3];
+        int person;
+
+        from[0] = m->x; from[1] = m->y; from[2] = m->z; dir[0] = m->dx; dir[1] = m->dy; dir[2] = m->dz;
+        person = dungeon_street_ray(from,dir,nearest,MISSILE_HIT_RADIUS,&d);
+        if (person >= 0) { nearest = d; victim = dungeon_street_strike(person); if (victim < 0) { victim = -2; wall.wall = 0; wall.model = -1; } }
     }
     m->x += m->dx*nearest; m->y += m->dy*nearest; m->z += m->dz*nearest;
     if (victim >= -1 || wall.wall < distance) { impact(index,victim,wall.model); }
