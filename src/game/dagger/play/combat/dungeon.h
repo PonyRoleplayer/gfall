@@ -113,6 +113,8 @@ void dungeon_wake_sleepers(void);
 /* The creatures added from now are summoned by an artifact (until it is called with 0): they give up a target scoring under SUMMON_GIVE_UP_SCORE and vanish when alone. */
 #define SUMMON_GIVE_UP_SCORE 8
 void dungeon_next_summoned(int on);
+/* A creature's own knockback weight (0 goes back to its kind's). */
+void dungeon_set_weight(int index, int weight);
 /* The Wabbajack: creatures added from now are its work (not changed again); whether one is, and a creature's most health. */
 void dungeon_next_transformed(int on);
 int dungeon_transformed(int index);

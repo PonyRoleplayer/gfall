@@ -479,7 +479,7 @@ static void folk_checks(void)
     StrikeInfo strike;
     Camera swing;
     Entity *folk;
-    int pi, cls, n;
+    int pi, cls;
 
     cmd_run("goto Daggerfall"); change();
     state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));

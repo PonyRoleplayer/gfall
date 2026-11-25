@@ -79,6 +79,8 @@
 /* A creature thrown against a wall takes half its speed in damage and stops (damage_knockback_move, func_0002F824.c 45); a throw slowed to KNOCK_STOP_SPEED or less ends. A step that gets under
  * KNOCK_WALL_RATIO of its length met a wall (the engine's body gives no collision flag). */
 #define KNOCK_STOP_SPEED 5
+/* A horse and its rider: monster_weights[39], the weight of the horse FALL.EXE means (the rider's race is overwritten to a rat's, which weighs 2: a bug not kept). */
+#define RIDER_WEIGHT 1500
 #define KNOCK_WALL_RATIO 0.5f
 /* DAGGER.SND: a blow that hurts is one of SOUND_HIT_COUNT from SOUND_HIT_FIRST; a parry one of SOUND_PARRY_FIRST..SOUND_PARRY_LAST; a creature's blow SOUND_CLAW_HIT_FIRST or the next, or
  * SOUND_CLAW_MISS; a creature dying SOUND_DEATH. Watcom's rand() is 0..RAND_MAX_WATCOM. */

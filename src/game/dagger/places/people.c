@@ -1176,6 +1176,13 @@ int people_is_folk(const Entity *e)
     return living(i) && !g_per[i].effect && !g_per[i].corpse && g_per[i].cls > 0;
 }
 
+int people_is_rider(const Entity *e)
+{
+    int i = slot_of(e);
+
+    return i >= 0 && archive_is_rider(g_set[g_per[i].set].archive);
+}
+
 int people_archive(const Entity *e)
 {
     int i;

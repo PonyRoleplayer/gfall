@@ -127,6 +127,8 @@ int people_is_folk(const Entity *e);
 int people_folk_class(const Entity *e);
 /* The picture archive a person wears, -1 for no person of the pool. */
 int people_archive(const Entity *e);
+/* 1 for a horse and rider (archives 491..495). */
+int people_is_rider(const Entity *e);
 int people_hold_folk(int index);
 
 #endif

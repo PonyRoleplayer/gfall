@@ -1,5 +1,6 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/items/ground.h"
 #include "game/dagger/play/quests/quest.h"
@@ -242,6 +243,7 @@ static int street_turn(int index)
         return 0;
     }
     people_set_hostile(e, 1);
+    if (people_is_rider(e)) { dungeon_set_weight(foe, RIDER_WEIGHT); }
     dungeon_loaded(foe);
     dungeon_wake(foe);
     law_note(CRIME_ASSAULT);

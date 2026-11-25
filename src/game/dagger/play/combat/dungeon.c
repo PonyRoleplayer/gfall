@@ -42,6 +42,8 @@ typedef struct FoeState {
     int sleeper;
     /* A creature the player summoned with an artifact (character flag 2): it takes no target under SUMMON_GIVE_UP_SCORE and vanishes when it is the only creature left (ai_pick_target, ai_update_creatures). */
     int summoned;
+    /* A weight of its own for knockback, 0 for its kind's (a street rider on its horse: the original gives the rider no weight of its own and reads a rat's). */
+    int weight;
     /* A creature the Wabbajack made (character flag 0x1000): another blow of it does not change it again. */
     int transformed;
     int team, target, marker_rolled;
@@ -457,7 +459,7 @@ static void foe_knock(FoeState *f, int force, int amount, float yaw)
 {
     int weight, absorbed;
 
-    weight = foe_weight(f->kind);
+    weight = f->weight ? f->weight : foe_weight(f->kind);
     if (!weight || f->knock) { return; }
     absorbed = (amount*((force-weight)*256/(force+weight)))/256;
     f->knock = (float)((force/weight)*(amount-absorbed));
@@ -579,6 +581,11 @@ void dungeon_spell_commit(int index, const CharacterState *who, int caster)
     f->fighter.fatigue = who->fatigue; f->fighter.magicka = who->magicka;
     f->fighter.max_magicka = who->max_magicka; f->fighter.conditions = conditions;
     for (i = 0; i < ATTRS; i++) { f->fighter.attribute[i] = who->attribute[i]; }
+}
+
+void dungeon_set_weight(int index, int weight)
+{
+    if (index >= 0 && index < g_count) { g_foe[index].weight = weight; }
 }
 
 void dungeon_set_pacified(int index, int passive)
