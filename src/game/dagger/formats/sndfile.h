@@ -85,6 +85,14 @@
 #define SND_PARRY_FIRST 428
 #define SND_PARRIES 9
 
+/*
+ * A sound id with this bit set is a DFU directory position (SND_*, below), not a DAGGER.SND record id as FALL.EXE passes: for GFALL's own sounds that FALL.EXE has no id for (the draw
+ * of a bow). The app's sound call resolves both.
+ */
+#define SND_BY_POSITION 0x10000
+/* The bow's draw: DFU's EquipBow, the nearest clip to a string's creak. FALL.EXE has no sound for a drawn bow (docs/game-later.md, Arrows): this is GFALL's own, played as the draw begins. */
+#define SND_BOW_DRAW (SND_BY_POSITION | 416)
+
 /* Records in the file, 0 when it does not open. */
 int sndfile_count(void);
 /* The clip at a position, 0 when there is none (or it is empty). */

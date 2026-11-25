@@ -776,7 +776,7 @@ static void arrows_step(const Scene *scene, const Camera *cam, float dt)
     int i, j, target, blocked, k, pedestrian;
     for (i = 0; i < ARROWS; i++) {
         a = &g_arrow[i]; if (!a->live) { continue; }
-        length = 2400*dt; if (length > 2048-a->distance) { length = 2048-a->distance; }
+        length = ARROW_SPEED*dt; if (length > ARROW_RANGE-a->distance) { length = ARROW_RANGE-a->distance; }
         wall = length; blocked = wall_distance(scene,a->at,a->direction,length,&wall);
         nearest = blocked ? wall : length; target = -2;
         for (j = a->source >= 0 && !g_allies ? g_count : 0; j <= g_count; j++) {
@@ -849,7 +849,7 @@ static void arrows_step(const Scene *scene, const Camera *cam, float dt)
                 recover_to(hit_player ? game_state()->inventory_id : dungeon_container(target));
             }
             a->live = 0;
-        } else if (blocked || a->distance >= 2048) {
+        } else if (blocked || a->distance >= ARROW_RANGE) {
             if (blocked) {
                 UseHit hit;
                 interact_cast(scene,a->at[0]-a->direction[0]*(nearest+1),

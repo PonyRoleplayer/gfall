@@ -49,12 +49,17 @@ const char *seam_error(void)
     return g_why;
 }
 
+/* FALL.EXE passes DAGGER.SND record IDs; GFALL's own sounds pass a directory position (SND_BY_POSITION). */
+static const SoundClip *clip_of(int id)
+{
+    return id & SND_BY_POSITION ? sndfile_clip(id & ~SND_BY_POSITION) : sndfile_clip(sndfile_by_id((df_u32)id));
+}
+
 void gfall_play_sound(int id)
 {
     const SoundClip *clip;
 
-    /* FALL.EXE passes DAGGER.SND record IDs, not DFU's directory positions. */
-    clip = sndfile_clip(sndfile_by_id((df_u32)id));
+    clip = clip_of(id);
     if (clip) {
         sound_play(clip, 1.0f, 0.0f, 0);
     }
@@ -63,7 +68,7 @@ void gfall_play_sound(int id)
 static void play_sound_at(int id, float x, float y, float z)
 {
     const SoundClip *clip;
-    clip = sndfile_clip(sndfile_by_id((df_u32)id));
+    clip = clip_of(id);
     if (clip) { sound_play_at(clip,x,y,z,128,1024,1,0); }
 }
 

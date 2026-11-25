@@ -88,6 +88,9 @@
  * of the screen, behind the near plane for its first frame, and gone in a few: no one ever saw it). Offset like this it is seen leaving the bow and closing on the aim point, as a thrown or shot
  * thing in perspective does.
  */
+/* An arrow's speed in units a second: Daggerfall Unity's ArrowMissile, 35 m/s at 40 units a metre (FALL.EXE moves 40 units a drawn frame, about 920 at 23 fps; ours was 2400, too quick to follow). Range: dropped 2048 from the shooter (weapons.c 260). No drop. */
+#define ARROW_SPEED 1400.0f
+#define ARROW_RANGE 2048.0f
 #define ARROW_START_FORWARD 28.0f
 #define ARROW_START_RIGHT 11.0f
 #define ARROW_START_DOWN 9.0f

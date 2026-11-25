@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/weapon.h"
+#include "game/dagger/formats/sndfile.h"
 #include "game/dagger/play/config.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/tables/itemdefs.h"
@@ -128,6 +129,8 @@ static void bow_frame(const PlayIn *in, int blocked, StrikeInfo *strike)
     if (g_step < 0) {
         if (g_draw_bow && (blocked || !in->pressed[SWING_BUTTON])) { return; }
         g_step = 0; g_time = 0;
+        /* GFALL's own: a creak as the bow is drawn (FALL.EXE draws it in silence and sounds only the loose). */
+        play_sound(SND_BOW_DRAW);
     }
     waiting = g_step == BOW_FRAME_WAIT;
     if (!waiting) {
