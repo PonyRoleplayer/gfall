@@ -1,6 +1,8 @@
 #include "engine/gfx/sky.h"
 #include "engine/core/log.h"
 #include "engine/gfx/glide.h"
+#include "engine/gfx/mip.h"
+#include "engine/gfx/skybody.h"
 
 /*
  * The picture as the game hands it over, then one tile at a time. Both
@@ -41,6 +43,30 @@ static df_u8 g_tile_new[SKY_TILES];
 /* The rows the fog colour is the mean of: the last few above the horizon. */
 #define HORIZON_ROWS 6
 
+/*
+ * The bodies on the sky (sky_set_body): where each is and its corners,
+ * and its picture padded into its room with its palette, kept for the
+ * process (static: the viewers' temp heap dies with each place) so every
+ * place's sky_prepare sends it again. g_bodies_up when the rooms are on
+ * the card, their handles in g_body_tex.
+ */
+typedef struct BodyState {
+    SkyBody at;
+    float corners[4][3];
+    int placed;
+    int have;
+    int w;
+    int h;
+} BodyState;
+
+static BodyState g_body[SKY_BODIES];
+static df_u8 g_body_px[SKY_BODIES][SKY_BODY_SIDE * SKY_BODY_SIDE];
+static df_u8 g_body_rgb[SKY_BODIES][768];
+static df_u32 g_body_tex[SKY_BODIES];
+static int g_bodies_up;
+/* One body's texels as the card takes them, 1555, for glide_replace. */
+static df_u8 g_body_texels[SKY_BODY_SIDE * SKY_BODY_SIDE * 2];
+
 void sky_set_on(int on)
 {
     g_on = on ? 1 : 0;
@@ -56,6 +82,7 @@ void sky_reset(void)
     int i;
 
     g_ready = 0;
+    g_bodies_up = 0;
     g_sky = 0;
     g_key = -1;
     g_next = -1;
@@ -248,6 +275,115 @@ static int load_key(int key)
     return 1;
 }
 
+/* A palette of 768 bytes as the three channels mip_build and glide_upload take. */
+static void split_palette(const df_u8 *rgb, df_u8 *pr, df_u8 *pg, df_u8 *pb)
+{
+    int i;
+
+    for (i = 0; i < 256; i++) {
+        pr[i] = rgb[i * 3];
+        pg[i] = rgb[i * 3 + 1];
+        pb[i] = rgb[i * 3 + 2];
+    }
+}
+
+/*
+ * Every body's room on the card, its picture in it (clear when it has
+ * none), right after the sky's tiles: 4 x 8 KB before the place's
+ * pictures. No room: the sky draws without its bodies.
+ */
+static void bodies_prepare(void)
+{
+    static df_u8 pr[256], pg[256], pb[256];
+    int i;
+
+    for (i = 0; i < SKY_BODIES; i++) {
+        split_palette(g_body_rgb[i], pr, pg, pb);
+        if (!glide_upload(g_body_px[i], SKY_BODY_SIDE, 1, 0, 0, pr, pg, pb, &g_body_tex[i])) {
+            log_text(LOG_WARN, "sky: no room on the card for the bodies on the sky");
+            return;
+        }
+    }
+    g_bodies_up = 1;
+}
+
+int sky_body_picture(int slot, const df_u8 *pixels, int w, int h, const df_u8 *rgb)
+{
+    static df_u8 pr[256], pg[256], pb[256];
+    int i;
+
+    if (slot < 0 || slot >= SKY_BODIES || !rgb || !sky_body_pad(pixels, w, h, g_body_px[slot])) {
+        return 0;
+    }
+    for (i = 0; i < 768; i++) {
+        g_body_rgb[slot][i] = rgb[i];
+    }
+    g_body[slot].have = 1;
+    g_body[slot].w = w;
+    g_body[slot].h = h;
+    /* On the card now: the same room, new texels (one 8 KB send, when the game changes the picture). */
+    if (g_bodies_up) {
+        split_palette(rgb, pr, pg, pb);
+        if (mip_build(g_body_px[slot], SKY_BODY_SIDE, 1, 0, 0, pr, pg, pb, g_body_texels)) {
+            glide_replace(g_body_tex[slot], g_body_texels);
+        }
+    }
+    return 1;
+}
+
+void sky_set_body(int slot, const SkyBody *b)
+{
+    if (slot < 0 || slot >= SKY_BODIES) {
+        return;
+    }
+    if (!b) {
+        g_body[slot].placed = 0;
+        return;
+    }
+    g_body[slot].at = *b;
+    sky_body_corners(b, g_body[slot].corners);
+    g_body[slot].placed = 1;
+}
+
+void sky_clear_bodies(void)
+{
+    int i;
+    int k;
+
+    for (i = 0; i < SKY_BODIES; i++) {
+        g_body[i].placed = 0;
+        g_body[i].have = 0;
+        for (k = 0; k < SKY_BODY_SIDE * SKY_BODY_SIDE; k++) {
+            g_body_px[i][k] = 0;
+        }
+    }
+}
+
+int sky_body(int slot, df_u32 *tex, float corners[4][3], int *w, int *h, df_u32 *tint, int *alpha)
+{
+    const BodyState *bs;
+    int k;
+
+    if (slot < 0 || slot >= SKY_BODIES || !g_bodies_up) {
+        return 0;
+    }
+    bs = &g_body[slot];
+    if (!bs->placed || !bs->have || bs->at.alpha < 1) {
+        return 0;
+    }
+    *tex = g_body_tex[slot];
+    for (k = 0; k < 4; k++) {
+        corners[k][0] = bs->corners[k][0];
+        corners[k][1] = bs->corners[k][1];
+        corners[k][2] = bs->corners[k][2];
+    }
+    *w = bs->w;
+    *h = bs->h;
+    *tint = bs->at.tint & 0xffffffu;
+    *alpha = bs->at.alpha > 255 ? 255 : bs->at.alpha;
+    return 1;
+}
+
 int sky_prepare(const Sky *sky, float minute, int weather)
 {
     int i;
@@ -280,6 +416,7 @@ int sky_prepare(const Sky *sky, float minute, int weather)
     }
     g_key = key;
     g_ready = 1;
+    bodies_prepare();
     return 1;
 }
 

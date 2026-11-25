@@ -53,4 +53,54 @@ void sky_zenith(int *r, int *g, int *b);
 void sky_set_on(int on);
 int sky_on(void);
 
+/*
+ * Bodies on the sky (docs/daylight.md, Bodies on the sky): up to
+ * SKY_BODIES pictures a game puts on the dome, the moons. Each has a
+ * room of its own on the card, SKY_BODY_SIDE square in ARGB 1555
+ * (SKY_BODY_SIDE^2 x 2 bytes, 8 KB), taken with the sky's tiles at
+ * sky_prepare, before the place's pictures. A picture goes into its room
+ * when the game gives it, and again with every place: the engine keeps
+ * a copy. They are drawn in the sky pass after the dome, as cutouts, with
+ * no depth and no fog, faded as the sky fades, and gone whenever the sky
+ * is (thick fog, under water, the switch, a place with no sky). They
+ * turn with the camera, never move with where it stands.
+ */
+#define SKY_BODIES 4
+#define SKY_BODY_SIDE 64
+/* The widest a body is drawn, either way, radians: past a right angle its corners would run off to infinity. */
+#define SKY_BODY_ARC_MAX 1.5f
+
+typedef struct SkyBody {
+    /* Its direction on the dome, radians: yaw as the camera's (0 toward world +Z, positive toward +X); pitch up from the horizon. */
+    float yaw;
+    float pitch;
+    /* How wide and how tall it is drawn, radians across, each at most SKY_BODY_ARC_MAX. */
+    float width;
+    float height;
+    /* 0xRRGGBB times the picture: 0xffffff draws it as it is. */
+    df_u32 tint;
+    /* Opacity 0..255 (0 hides it), times the sky's own fade. */
+    int alpha;
+} SkyBody;
+
+/*
+ * Body slot's picture: w by h indices (each 1..SKY_BODY_SIDE), 0 clear,
+ * under rgb (768 bytes, 0..255). Copied and sent to the card now if the
+ * sky is up, else at the next sky_prepare; one picture's upload, never
+ * one a frame. Give it when the picture changes (a moon's phase), not
+ * every frame. 0 when the slot or the size is out of range.
+ */
+int sky_body_picture(int slot, const df_u8 *pixels, int w, int h, const df_u8 *rgb);
+/* Where body slot is and how it looks; 0 hides it. Its corners are worked out here: call it each frame or when the hour changes. */
+void sky_set_body(int slot, const SkyBody *b);
+/* Every body hidden and its picture forgotten. */
+void sky_clear_bodies(void);
+/*
+ * For the sky pass: 1 when body slot is drawn (placed, with a picture,
+ * on the card, alpha over 0); its card handle, its corners a unit out
+ * from the eye (skybody.h, top-left first, clockwise), its picture's
+ * size in texels at the top-left of its room, its tint and opacity.
+ */
+int sky_body(int slot, df_u32 *tex, float corners[4][3], int *w, int *h, df_u32 *tint, int *alpha);
+
 #endif

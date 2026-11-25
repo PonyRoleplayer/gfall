@@ -1882,7 +1882,66 @@ static void sky_corner(const Camera *cam, const Basis *basis, float r, int seg, 
     out->v = v;
 }
 
-static void draw_sky(const Camera *cam, const Basis *basis)
+/*
+ * The bodies a game put on the sky (sky_set_body, docs/daylight.md,
+ * Bodies on the sky): a quad each, r out from the eye like the panels,
+ * drawn after the dome under the sky's state (no depth, no fog, clamped),
+ * as cutouts: a texel is kept past half its alpha, or with any alpha while
+ * it fades. Each fades with the sky, its opacity times alpha (the sky's),
+ * and is tinted by its own colour. The sky's opacity and white are put back.
+ */
+static void draw_sky_bodies(const Camera *cam, const Basis *basis, float r, int alpha)
+{
+    int any;
+    int i;
+
+    any = 0;
+    for (i = 0; i < SKY_BODIES; i++) {
+        float c[4][3];
+        Vtx v[4];
+        df_u32 tex;
+        df_u32 tint;
+        int w;
+        int h;
+        int a;
+        int k;
+
+        if (!sky_body(i, &tex, c, &w, &h, &tint, &a)) {
+            continue;
+        }
+        a = a * alpha / 255;
+        if (a < 1) {
+            continue;
+        }
+        if (!any) {
+            glide_sprite_alpha(1);
+            any = 1;
+        }
+        glide_opacity(a < 255 ? a : -1, 1);
+        glide_tint(tint);
+        glide_bind(tex);
+        for (k = 0; k < 4; k++) {
+            camera_view(cam, basis, cam->x + c[k][0] * r, cam->y + c[k][1] * r, cam->z + c[k][2] * r,
+                        &v[k].x, &v[k].y, &v[k].z);
+        }
+        v[0].u = 0.0f;
+        v[0].v = 0.0f;
+        v[1].u = (float)w;
+        v[1].v = 0.0f;
+        v[2].u = (float)w;
+        v[2].v = (float)h;
+        v[3].u = 0.0f;
+        v[3].v = (float)h;
+        emit_poly(v, 4, 1.0f / (float)SKY_BODY_SIDE, 1.0f / (float)SKY_BODY_SIDE, 255.0f, 255.0f, 255.0f);
+    }
+    if (any) {
+        glide_sprite_alpha(0);
+        glide_opacity(alpha < 255 ? alpha : -1, 0);
+        glide_tint(0xffffffu);
+    }
+}
+
+static void draw_sky(const Camera *cam, const Basis *basis, int alpha)
 {
     float r;
     int seg;
@@ -1941,6 +2000,7 @@ static void draw_sky(const Camera *cam, const Basis *basis)
         v[2].v = (float)SKY_CAP - 0.5f;
         emit_poly(v, 3, 1.0f / (float)SKY_CAP, 1.0f / (float)SKY_CAP, 255.0f, 255.0f, 255.0f);
     }
+    draw_sky_bodies(cam, basis, r, alpha);
     glide_sky(0, 0);
 }
 
@@ -3616,7 +3676,7 @@ void draw_frame(const Camera *cam, const Level *level)
         if (sky_alpha < 255) {
             glide_opacity(sky_alpha, 0);
         }
-        draw_sky(cam, &basis);
+        draw_sky(cam, &basis, sky_alpha);
         if (sky_alpha < 255) {
             glide_opacity(-1, 0);
         }

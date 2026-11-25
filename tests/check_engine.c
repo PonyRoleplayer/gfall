@@ -37,6 +37,7 @@
 #include "engine/gfx/modelview.h"
 #include "engine/gfx/viewvert.h"
 #include "engine/gfx/flatview.h"
+#include "engine/gfx/skybody.h"
 #include "engine/gfx/mip.h"
 #include "engine/gfx/pace.h"
 #include "engine/scene/light.h"
@@ -1107,6 +1108,109 @@ static void check_extras(void)
     scene.extra_models = 0;
     n = scene_visible_extras(&scene, &cam, out, bounds, SCENE_EXTRA_MAX);
     check_expect(n == 0, "a scene without extra models listed some");
+}
+
+/*
+ * A body on the sky (skybody.h): its quad a unit out along its direction,
+ * facing the eye, subtending its angles, upright at any height, the
+ * right way round through the camera, the same wherever the camera
+ * stands; too wide clamped; and its picture's room, clear round the
+ * picture and cut out there by mip_build.
+ */
+static void check_sky_bodies(void)
+{
+    static df_u8 room[SKY_BODY_SIDE * SKY_BODY_SIDE];
+    static df_u8 texels[SKY_BODY_SIDE * SKY_BODY_SIDE * 2];
+    static df_u8 pr[256], pg[256], pb[256];
+    static const df_u8 pic[6] = {5, 6, 7, 8, 0, 9};
+    SkyBody b;
+    Camera cam;
+    Camera far_cam;
+    Basis basis;
+    Basis far_basis;
+    float c[4][3];
+    float v[4][3];
+    float centre[3];
+    float half;
+    int k;
+    int i;
+
+    mem_zero(&b, sizeof(b));
+    b.width = 0.2f;
+    b.height = 0.1f;
+    sky_body_corners(&b, c);
+    half = df_sin(0.1f) / df_cos(0.1f);
+    check_expect(check_near(c[0][0], -half, 0.0001f) && check_near(c[1][0], half, 0.0001f)
+                 && check_near(c[0][2], 1.0f, 0.0001f) && c[0][1] > 0.0f && c[3][1] < 0.0f,
+                 "a body ahead at the horizon is not a quad a unit out, top-left first");
+    check_expect(check_near(c[0][1] - c[3][1], 2.0f * df_sin(0.05f) / df_cos(0.05f), 0.0001f),
+                 "a body's quad does not subtend its height");
+
+    /* High in the sky, turned: the quad faces the eye, its right level, its up still upward. */
+    b.yaw = 2.3f;
+    b.pitch = 1.2f;
+    sky_body_corners(&b, c);
+    for (k = 0; k < 3; k++) {
+        centre[k] = (c[0][k] + c[1][k] + c[2][k] + c[3][k]) * 0.25f;
+    }
+    check_expect(check_near(centre[1], df_sin(1.2f), 0.0001f)
+                 && check_near(centre[0], df_sin(2.3f) * df_cos(1.2f), 0.0001f),
+                 "a body's quad is not centred on its direction");
+    check_expect(check_near(c[1][1], c[0][1], 0.0001f) && c[0][1] > c[3][1],
+                 "a body high in the sky is not upright: its top edge is not level, or not above its bottom");
+    check_expect(check_near((c[1][0] - c[0][0]) * centre[0] + (c[1][1] - c[0][1]) * centre[1]
+                            + (c[1][2] - c[0][2]) * centre[2], 0.0f, 0.0001f),
+                 "a body's quad does not face the eye");
+
+    /* Through a camera looking straight at it: centred on the glass, its left on the left and its top up. */
+    camera_set(&cam, 0.0f, 0.0f, 0.0f, 2.3f, 1.2f);
+    camera_basis(&cam, &basis);
+    for (k = 0; k < 4; k++) {
+        camera_view(&cam, &basis, c[k][0], c[k][1], c[k][2], &v[k][0], &v[k][1], &v[k][2]);
+    }
+    check_expect(check_near(v[0][0] + v[2][0], 0.0f, 0.001f) && check_near(v[0][1] + v[2][1], 0.0f, 0.001f)
+                 && v[0][2] > 0.0f,
+                 "a body the camera looks straight at is not in the middle of the view");
+    check_expect(v[0][0] < v[1][0] && v[0][1] > v[3][1] && check_near(v[1][0] - v[0][0], 0.2f / 0.1f * half, 0.001f),
+                 "a body is mirrored, upside down or the wrong width through the camera");
+
+    /* Where the camera stands does not move it: the sky pass adds the camera's position. */
+    camera_set(&far_cam, 5000.0f, -300.0f, 12000.0f, 2.3f, 1.2f);
+    camera_basis(&far_cam, &far_basis);
+    for (k = 0; k < 4; k++) {
+        float x, y, z;
+
+        camera_view(&far_cam, &far_basis, far_cam.x + c[k][0], far_cam.y + c[k][1], far_cam.z + c[k][2], &x, &y, &z);
+        check_expect(check_near(x, v[k][0], 0.01f) && check_near(y, v[k][1], 0.01f) && check_near(z, v[k][2], 0.01f),
+                     "a body on the sky moved with the camera's position");
+    }
+
+    /* Too wide: drawn at SKY_BODY_ARC_MAX, not off to infinity. */
+    b.yaw = 0.0f;
+    b.pitch = 0.0f;
+    b.width = 3.1f;
+    b.height = 3.1f;
+    sky_body_corners(&b, c);
+    half = df_sin(SKY_BODY_ARC_MAX * 0.5f) / df_cos(SKY_BODY_ARC_MAX * 0.5f);
+    check_expect(check_near(c[1][0], half, 0.0001f), "a body wider than SKY_BODY_ARC_MAX was not clamped");
+
+    /* The picture's room: 3 x 2 at its top-left, clear round it; refused when it does not fit. */
+    check_expect(sky_body_pad(pic, 3, 2, room) && room[0] == 5 && room[2] == 7 && room[3] == 0
+                 && room[SKY_BODY_SIDE] == 8 && room[SKY_BODY_SIDE + 2] == 9 && room[2 * SKY_BODY_SIDE] == 0,
+                 "a body's picture was not put at its room's top-left with clear round it");
+    check_expect(!sky_body_pad(pic, SKY_BODY_SIDE + 1, 1, room) && !sky_body_pad(pic, 0, 2, room),
+                 "a body's picture that does not fit its room was taken");
+    sky_body_pad(pic, 3, 2, room);
+    for (i = 0; i < 256; i++) {
+        pr[i] = (df_u8)i;
+        pg[i] = (df_u8)i;
+        pb[i] = (df_u8)i;
+    }
+    /* ARGB 1555 little-endian: bit 15, the high byte's top bit, is the texel kept. */
+    check_expect(mip_build(room, SKY_BODY_SIDE, 1, 0, 0, pr, pg, pb, texels) == SKY_BODY_SIDE * SKY_BODY_SIDE * 2u
+                 && (texels[1] & 0x80u) && !(texels[3 * 2 + 1] & 0x80u)
+                 && !(texels[(SKY_BODY_SIDE + 1) * 2 + 1] & 0x80u),
+                 "a body's room is not cut out round its picture and at its clear texels");
 }
 
 /*
@@ -7259,6 +7363,7 @@ void check_engine(void)
     check_scene();
     check_cull();
     check_extras();
+    check_sky_bodies();
     check_occlusion();
     check_loader();
     check_vfs();

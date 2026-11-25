@@ -80,6 +80,31 @@ The pictures stop at 53 degrees; Daggerfall Unity never shows above them. The fa
 
 The clear and the fog take the mean colour of the picture's bottom six rows (`glide_sky_color`), so a far house fades into the bottom of the sky, white at noon and black at night. The viewer's own background comes back for a place without a sky.
 
+### Bodies on the sky
+
+A game can put up to four pictures on the dome, `SKY_BODIES`: the moons Masser and Secunda, from `MOON00I0.CFA` and `MOON01I0.CFA`, with their phases. The engine draws them. Which picture shows, where it stands and how bright it is are the game's (`sky.h`):
+
+- `sky_body_picture(slot, pixels, w, h, rgb)` gives a body its picture: w by h indices, each side at most `SKY_BODY_SIDE` (64), index 0 clear, under its own 768-byte palette. The moons' frames fit: Masser's are 36 × 28 and Secunda's 58 × 46. The engine pads the picture into the top-left of a 64 × 64 square, clear round it, and keeps a copy. If the sky is on the card, the copy is sent now: `mip_build` makes it ARGB 1555, a cutout whose clear texels take their neighbours' colour, and `glide_replace` sends it into the body's room. Either way it goes again with every place.
+  - A phase is a new picture, one 8 KB send. The game gives it when the phase changes, once a game day, never every frame. Keeping all 32 frames of both moons on the card would have cost 512 KB of TMU0, a quarter of the card, for a picture that changes once a day.
+- `sky_set_body(slot, &body)` places it, and `sky_set_body(slot, 0)` hides it. A `SkyBody` is:
+  - a direction, `yaw` (the camera's: 0 toward world +Z, positive toward +X; north is +Z in Daggerfall's frame) and `pitch` (up from the horizon);
+  - its angular `width` and `height`, radians across, each at most `SKY_BODY_ARC_MAX` (1.5). Two numbers, so the game can keep Daggerfall's 320 × 200 pixels round;
+  - a `tint` (0xRRGGBB times the picture, white as it is);
+  - an `alpha`, 0..255, times the sky's own fade.
+
+  The four corners are worked out here, once (`sky_body_corners` in `skybody.h`), so the frame does only the projection. Call it every frame or when the minute changes; it costs four sines and cosines and a few multiplications. `sky_clear_bodies` hides every body and forgets its picture.
+- **The room on the card.** At `sky_prepare`, right after the sky's tiles and dome and before the falloff, the font and the place's pictures, each body gets a room of its own: 64 × 64 in ARGB 1555, 8 KB, 32 KB for the four, whether or not a picture is set yet (it is clear until then). So the place's texture budget, or a stream's residency, sees the room left, as for the sky. With no room the sky draws without its bodies, and the log says so. A place with no sky (indoors) sends none.
+- **How they are drawn** (`draw_sky_bodies`, in the sky pass after the dome). Each is one quad, at the panels' radius out from the eye along its direction, facing the eye: its right axis level, its up axis upward, so the picture stands upright on the horizon at any height. The state is the sky's: no depth read or written, no fog, clamped. They are cutouts (`glide_sprite_alpha`), tinted with the constant colour, and blended at their alpha times the sky's while either fades. The world draws over them, as over the sky.
+  - They turn with the camera's yaw and pitch and never move with its position: the corners are offsets from the eye.
+  - They are drawn only when the sky is (`sky && sky_alpha > 8`), so thick fog, the eye under water, `sky 0` or a place with no sky hides them, and they fade as the sky fades into a closing fog.
+  - Whether a moon shows through cloud or rain, by day, or below the horizon is the game's call: it sets the alpha or hides the body.
+- **Cost.**
+  - On the 233: per body, a frame, four `camera_view` and one quad through the clipper.
+  - On the Voodoo: a bind, a constant and a quad of fill, a few hundred pixels for a moon a few degrees across. A blended (fading) body also reads the frame buffer under it.
+  - On a phase change: one 8 KB send.
+  - Memory: four 4 KB padded pictures, their palettes and one 8 KB send buffer, static (about 27 KB).
+- **Tests.** `check_sky_bodies` (`check_engine.c`) covers: the quad a unit out and centred on its direction; subtending its angles; upright and facing the eye high in the sky; not mirrored through a camera looking at it; unmoved by where the camera stands; the width clamped; the picture at its room's top-left with clear round it, cut out by `mip_build`. What the card draws is a target check (checklist row 104).
+
 ## The light
 
 `daylight.c` has one row of colours for each moment of the day: ambient RGB, key RGB, and how lit the lamps are. Between rows they blend in a straight line, and the last row runs into the first across midnight.
@@ -151,12 +176,12 @@ On a key change: 225 KB read from the sky file, the dome made again, and 288 KB 
 
 At load: the lamps' decals. Daggerfall 155 lamps, 5880 decals, 774 KB, cut in 6 ms on the host; Wayrest 110 lamps, 4705 decals, 615 KB; Sentinel 7 lamps, 235 decals.
 
-Memory: `sky.c` keeps the circle (220 KB), one tile (64 KB) and the dome (32 KB) static, and `skyfile.c` one half picture (112 KB); none is on a heap, because the viewers' temp heap dies with each place. `sky.c` also keeps its own copy of the place's `Sky`, not a pointer into the place. 288 KB of TMU0.
+Memory: `sky.c` keeps the circle (220 KB), one tile (64 KB), the dome (32 KB) and the bodies' pictures (about 27 KB) static, and `skyfile.c` one half picture (112 KB). None is on a heap, because the viewers' temp heap dies with each place. `sky.c` also keeps its own copy of the place's `Sky`, not a pointer into the place. 320 KB of TMU0: 288 KB for the sky, 32 KB for the bodies' rooms.
 
 ## Not done
 
 - The rain pictures: Daggerfall Unity draws the ground wet (302 + 2) while it rains; a town loads dry.
 - Holidays, and Daggerfall's season turning part way through a month's last days.
-- The moons are not drawn, only their light. `MOON00I0.CFA` and `MOON01I0.CFA` are probably Masser and Secunda.
+- The moons: the engine can draw them (Bodies on the sky). The game's side (the CFA frames, the phases from the date, where each stands at each hour) is GAME's, not built yet.
 - No shadows from the sun, no flicker of the lamps.
 - The night picture comes in at 18:00 and goes at 06:00 in one step, as in Daggerfall Unity.
