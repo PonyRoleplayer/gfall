@@ -312,6 +312,18 @@ typedef struct Scene {
     /* Where the place is flooded, and to what level (docs/water.md). 0 for none. */
     const struct Water *water;
     int nwater;
+    /*
+     * A game's own models, placed by it every frame (an arrow in
+     * flight): drawn after the place's models and lit as they are, culled
+     * by the view and the cells, but never solid, never in the use ray,
+     * never on the automap, and never hiding anything. A null mesh is
+     * not drawn. Neither the stream nor a place's load touches them: the
+     * game's array, moved by the game with the stream's origin. At most
+     * SCENE_EXTRA_MAX are drawn a frame. 0 for none (docs/culling.md,
+     * A game's own models).
+     */
+    const Instance *extra_models;
+    int nextra_models;
 } Scene;
 
 /*
@@ -468,6 +480,17 @@ int scene_visible_sprites(const Scene *scene, const Camera *cam, int *out, int c
  * For the light pass, after the model pass. 1 when culling is off.
  */
 int scene_box_visible(float cx, float cy, float cz, float ex, float ey, float ez);
+
+/*
+ * The game's own models in view (Scene.extra_models): their indices into
+ * out and their world boxes into bounds, side by side, at most cap. A
+ * model is kept when it has a mesh and its box passes the frustum of
+ * the last scene_visible_models call and is not behind the cells it
+ * wrote, so call that first, as for the sprites; every one with a mesh
+ * when culling is off or there is no camera.
+ */
+#define SCENE_EXTRA_MAX 64
+int scene_visible_extras(const Scene *scene, const Camera *cam, int *out, Bound *bounds, int cap);
 
 /* 1 runs the occlusion step after the frustum. Default on. */
 void scene_set_occlude(int on);

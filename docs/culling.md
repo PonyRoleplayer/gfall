@@ -205,6 +205,19 @@ In the seam pass:
 - Testing for samples with a 1/16-pixel margin on every piece, shared edges included, was sound but kept almost every seam open: the floor line of a room was a column of open cells again.
 - A float reference that rasterized unsnapped vertices reported cracks the card does not have. Check a change against a reference that models `draw.c` and the snap.
 
+## A game's own models
+
+A game can draw a few models of its own that it places itself every frame, an arrow in flight say, in any place: one loaded whole, a streamed world, a streamed dungeon. They are `Scene.extra_models` (`nextra_models` of them), an array of `Instance`s that belongs to the game.
+
+- **Drawn after the place's models**, through the same `draw_model` as theirs, so they are lit the same way. Outdoors each face takes its daylight shade by the key light. Indoors they take the place's ambient, as entities do. A mover's light comes from its lights, worked out at load, but a light walk for each model each frame would be too dear in a stream of thousands of lights. They have no decals, and they are drawn before the decal pass, so a pool on the wall behind one stops at its edge.
+- **Culled** by `scene_visible_extras`: the box `instance_world_box` makes from the mesh and the pose, against this frame's frustum and fog, and behind this frame's cells. So the call comes after `scene_visible_models`, as the sprites' does. A scene with no models of its own gets the camera's planes and no cells. At most `SCENE_EXTRA_MAX` (64) are drawn a frame. A model with a null mesh is skipped, so a game can keep a fixed array and blank the ones not in flight.
+- **Nothing else sees them.** They hide nothing (they write no cells), they are not solid, the use ray and the line of sight pass through them, and they never go on the automap. They are not in `Scene.models`, which the stream owns, so no index of the place's moves.
+- **The game moves them.** Neither the stream nor a place's load touches the array. When the stream moves its origin (`docs/streaming.md`), the game moves its models with everything else it owns. A game that sets them from its own state each frame gets that for free.
+- **Their pictures.** In a place loaded whole the mesh's triangles name slots in the level's pictures, as the hold's arrow does. In a stream the game reads the mesh into the place's heap (`arch3d_load`), not the session's mesh cache, which `wres_meshes_reset` can empty under it. It paints the mesh once with `wres_paint_by` (its slots and its `slot_keys`), then holds each key with `wres_acquire` for as long as the place lasts. The keys are what `draw_model` notes for `texres`, so the near pictures are sent sharp. Without them a picture stays at its 8 x 8 copy.
+- **Cost.** For each model: a box, a frustum test and a cell test, then the model's own transform and faces. An arrow is a handful of triangles, so 16 arrows in flight cost about what one small house does.
+
+Tested in `check_extras` (`check_engine.c`): in view, behind the camera, past the fog, behind a facade's cells, no mesh, the boxes beside the indices, the cap, a scene with no models, the cull off.
+
 ## The clipper
 
 The clipper in `draw.c` cuts a polygon that crosses the near plane, the far clip, or the picture: a whole ARCH3D face, a sprite quad, or a lone triangle (see `docs/glide.md`). The picture margin is 16 pixels, scaled by `camera_focal()`, and it is computed once per frame. A polygon already inside those six planes is projected directly. A close wall used to be clipped only to a 1600-pixel guard, so a corner was submitted at screen x = -3242. The SST-1 walker then started thousands of pixels off the glass. Distance is the far clip and the fog, not a second test in software.

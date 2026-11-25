@@ -3242,6 +3242,122 @@ static void cap_warn(int *state, int n, const char *what)
 static df_u32 g_shade[DAYLIGHT_STEPS + 1];
 
 /*
+ * What every model of a frame is drawn under: the place, the view, the
+ * daylight and its key light, the ambient, and the tint last sent (kept
+ * here so a run of models with one colour sends it once).
+ */
+typedef struct ModelPass {
+    const Level *level;
+    const Camera *cam;
+    const Basis *basis;
+    const Daylight *dl;
+    int lit;
+    int noted;
+    df_u32 ambient;
+    df_u32 tinted;
+} ModelPass;
+
+/* The game's own models in view this frame, and their boxes (scene_visible_extras). */
+static int g_extra_order[SCENE_EXTRA_MAX];
+static Bound g_extra_bounds[SCENE_EXTRA_MAX];
+
+/*
+ * One model: a place's (index its number in the scene, for a mover's
+ * light) or the game's own (index -1: the ambient indoors, as an
+ * entity's, since a light walk a model a frame is too dear in a stream).
+ * b is its world box, for how sharp its pictures are sent.
+ */
+static void draw_model(ModelPass *p, const Instance *in, const Bound *b, int index)
+{
+    const Camera *cam;
+    ModelView mv;
+    float kx = 0.0f;
+    float ky = 0.0f;
+    float kz = 0.0f;
+
+    if (!in->mesh) {
+        return;
+    }
+    cam = p->cam;
+    /* Model to view, the camera in the model's frame, and a fresh corner cache: once, for every face below. */
+    model_view(&mv, in, cam, p->basis);
+    /*
+     * Pictures on the card by distance (a streamed world, a place past
+     * the card): how near each was drawn decides how sharp it is sent.
+     */
+    if (p->noted && b && in->mesh->have_keys) {
+        float dx, dy, dz, d;
+        int k;
+
+        dx = b->cx - cam->x;
+        dy = b->cy - cam->y;
+        dz = b->cz - cam->z;
+        d = df_sqrt(dx * dx + dy * dy + dz * dz) - (b->ex > b->ez ? b->ex : b->ez);
+        for (k = 0; k < in->mesh->nslot_keys; k++) {
+            texcache_note((int)in->mesh->slot_keys[k], d > 0.0f ? d : 0.0f);
+        }
+    }
+    /* A moving model indoors has no decals: one colour from the lights round it. The game's own take the ambient. */
+    if (!p->lit && (index < 0 || p->level->scene.nmovers > 0)) {
+        df_u32 c;
+
+        c = index < 0 ? p->ambient : light_model_rgb(index, p->ambient);
+        if (c != p->tinted) {
+            glide_tint(c);
+            p->tinted = c;
+        }
+    }
+    if (p->lit) {
+        /* The key light in the mesh's frame: one dot product a face. */
+        kx = in->m[0] * p->dl->kx + in->m[3] * p->dl->ky + in->m[6] * p->dl->kz;
+        ky = in->m[1] * p->dl->kx + in->m[4] * p->dl->ky + in->m[7] * p->dl->kz;
+        kz = in->m[2] * p->dl->kx + in->m[5] * p->dl->ky + in->m[8] * p->dl->kz;
+    }
+    if (in->mesh->nfaces > 0 && in->mesh->faces) {
+        int f;
+
+        for (f = 0; f < in->mesh->nfaces; f++) {
+            Face *face;
+            const Tri *tri;
+
+            face = &in->mesh->faces[f];
+            if (face->ntris < 1 || face->first < 0) {
+                continue;
+            }
+            tri = &in->mesh->tris[face->first];
+            if (g_faces && face->ntris >= 2 &&
+                !modelview_faces(&mv, face->nx, face->ny, face->nz,
+                                 tri->x[0], tri->y[0], tri->z[0])) {
+                g_faces_drop++;
+                continue;
+            }
+            g_faces_kept++;
+            if (p->lit) {
+                float d;
+                int step;
+
+                d = face->nx * kx + face->ny * ky + face->nz * kz;
+                /* A lone triangle is drawn from both sides: lit from either. */
+                if (face->ntris == 1 && d < 0.0f) {
+                    d = -d;
+                }
+                step = d > 0.0f ? df_iround(d * (float)DAYLIGHT_STEPS) : 0;
+                if (step > DAYLIGHT_STEPS) {
+                    step = DAYLIGHT_STEPS;
+                }
+                glide_tint(g_shade[step]);
+            }
+            draw_face(p->level, in, &mv, face);
+        }
+    } else {
+        if (p->lit) {
+            glide_tint(g_shade[DAYLIGHT_STEPS / 2]);
+        }
+        draw_tris(p->level, in, &mv, 0, in->mesh->ntris);
+    }
+}
+
+/*
  * A frame with no place (gfx_frame(cam, 0)): a game's screen before any
  * place, its menu. The background, the game's overlays, the notes, a
  * fade in, the console over it. No clock, no world, no HUD; the sound
@@ -3308,12 +3424,9 @@ void draw_frame(const Camera *cam, const Level *level)
     float flash;
     float fog_far;
     float fog_near;
-    float kx = 0.0f;
-    float ky = 0.0f;
-    float kz = 0.0f;
+    ModelPass mp;
     df_u32 sprite_day;
     df_u32 ambient;
-    df_u32 tinted;
     int noted;
     int under;
     df_u32 under_rgb;
@@ -3512,7 +3625,6 @@ void draw_frame(const Camera *cam, const Level *level)
     /* The place's ambient, white when it is unlit. See docs/lighting.md. */
     ambient = lit ? g_shade[DAYLIGHT_STEPS / 2] : light_ambient_rgb();
     glide_tint(ambient);
-    tinted = ambient;
     g_lights_drawn = 0;
     g_decals_drawn = 0;
     g_corners_asked = 0;
@@ -3532,92 +3644,27 @@ void draw_frame(const Camera *cam, const Level *level)
     prof_begin(PROF_MODELS);
     g_vis_models = norder;
     cap_warn(&g_cap_models, norder, "models");
+    mp.level = level;
+    mp.cam = cam;
+    mp.basis = &basis;
+    mp.dl = &dl;
+    mp.lit = lit;
+    mp.noted = noted;
+    mp.ambient = ambient;
+    mp.tinted = ambient;
     for (oi = 0; oi < norder; oi++) {
-        const Instance *in;
-        ModelView mv;
+        draw_model(&mp, &level->scene.models[order[oi]],
+                   level->scene.bounds ? &level->scene.bounds[order[oi]] : 0, order[oi]);
+    }
+    /* The game's own models (an arrow in flight), culled by this frame's view and cells (docs/culling.md). */
+    if (level->scene.extra_models) {
+        int n;
 
-        in = &level->scene.models[order[oi]];
-        if (!in->mesh) {
-            continue;
+        n = scene_visible_extras(&level->scene, cam, g_extra_order, g_extra_bounds, SCENE_EXTRA_MAX);
+        for (oi = 0; oi < n; oi++) {
+            draw_model(&mp, &level->scene.extra_models[g_extra_order[oi]], &g_extra_bounds[oi], -1);
         }
-        /* Model to view, the camera in the model's frame, and a fresh corner cache: once, for every face below. */
-        model_view(&mv, in, cam, &basis);
-        /*
-         * Pictures on the card by distance (a streamed world, a place past
-         * the card): how near each was drawn decides how sharp it is sent.
-         */
-        if (noted && in->mesh->have_keys) {
-            const Bound *b;
-            float dx, dy, dz, d;
-            int k;
-
-            b = &level->scene.bounds[order[oi]];
-            dx = b->cx - cam->x;
-            dy = b->cy - cam->y;
-            dz = b->cz - cam->z;
-            d = df_sqrt(dx * dx + dy * dy + dz * dz) - (b->ex > b->ez ? b->ex : b->ez);
-            for (k = 0; k < in->mesh->nslot_keys; k++) {
-                texcache_note((int)in->mesh->slot_keys[k], d > 0.0f ? d : 0.0f);
-            }
-        }
-        /* A moving model indoors has no decals: one colour from the lights round it. */
-        if (!lit && level->scene.nmovers > 0) {
-            df_u32 c;
-
-            c = light_model_rgb(order[oi], ambient);
-            if (c != tinted) {
-                glide_tint(c);
-                tinted = c;
-            }
-        }
-        if (lit) {
-            /* The key light in the mesh's frame: one dot product a face. */
-            kx = in->m[0] * dl.kx + in->m[3] * dl.ky + in->m[6] * dl.kz;
-            ky = in->m[1] * dl.kx + in->m[4] * dl.ky + in->m[7] * dl.kz;
-            kz = in->m[2] * dl.kx + in->m[5] * dl.ky + in->m[8] * dl.kz;
-        }
-        if (in->mesh->nfaces > 0 && in->mesh->faces) {
-            int f;
-
-            for (f = 0; f < in->mesh->nfaces; f++) {
-                Face *face;
-                const Tri *tri;
-
-                face = &in->mesh->faces[f];
-                if (face->ntris < 1 || face->first < 0) {
-                    continue;
-                }
-                tri = &in->mesh->tris[face->first];
-                if (g_faces && face->ntris >= 2 &&
-                    !modelview_faces(&mv, face->nx, face->ny, face->nz,
-                                     tri->x[0], tri->y[0], tri->z[0])) {
-                    g_faces_drop++;
-                    continue;
-                }
-                g_faces_kept++;
-                if (lit) {
-                    float d;
-                    int step;
-
-                    d = face->nx * kx + face->ny * ky + face->nz * kz;
-                    /* A lone triangle is drawn from both sides: lit from either. */
-                    if (face->ntris == 1 && d < 0.0f) {
-                        d = -d;
-                    }
-                    step = d > 0.0f ? df_iround(d * (float)DAYLIGHT_STEPS) : 0;
-                    if (step > DAYLIGHT_STEPS) {
-                        step = DAYLIGHT_STEPS;
-                    }
-                    glide_tint(g_shade[step]);
-                }
-                draw_face(level, in, &mv, face);
-            }
-        } else {
-            if (lit) {
-                glide_tint(g_shade[DAYLIGHT_STEPS / 2]);
-            }
-            draw_tris(level, in, &mv, 0, in->mesh->ntris);
-        }
+        g_vis_models += n;
     }
     prof_end(PROF_MODELS);
     prof_begin(PROF_DECALS);

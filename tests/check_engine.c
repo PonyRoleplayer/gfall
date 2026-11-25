@@ -1027,6 +1027,89 @@ static void check_cull(void)
 }
 
 /*
+ * A game's own models (Scene.extra_models, an arrow in flight): kept in
+ * view with a mesh, dropped behind the camera, past the fog, behind a
+ * facade's cells or without a mesh; their boxes beside their indices;
+ * the camera's planes when the scene has no models of its own; all of
+ * them with the cull off; never more than cap.
+ */
+static void check_extras(void)
+{
+    static const float lx[4] = {-80.0f, 0.0f, 0.0f, -80.0f};
+    static const float rx[4] = {0.0f, 80.0f, 80.0f, 0.0f};
+    static const float py[4] = {-40.0f, -40.0f, 40.0f, 40.0f};
+    static const float pz[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    Mesh *dot;
+    Mesh *left;
+    Mesh *right;
+    Instance models[2];
+    Instance extras[6];
+    Bound bounds[SCENE_EXTRA_MAX];
+    Scene scene;
+    Camera cam;
+    int order[4];
+    int out[SCENE_EXTRA_MAX];
+    int n;
+
+    dot = tri_mesh(-1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 0.0f, 1.0f, 1.0f);
+    left = fan_mesh(lx, py, pz, 4, 0.0f, 0.0f, -1.0f);
+    right = fan_mesh(rx, py, pz, 4, 0.0f, 0.0f, -1.0f);
+    check_expect(dot && left && right, "extra model meshes were not allocated");
+    if (!dot || !left || !right) {
+        return;
+    }
+    mem_zero(&scene, sizeof(scene));
+    mem_zero(extras, sizeof(extras));
+    scene_set_limits(DF_FAR, 1);
+    camera_set(&cam, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    /* The place: a facade across the view at z 100, x -80..80, y -40..40. */
+    place_at(&models[0], left, 0.0f, 0.0f, 100.0f);
+    place_at(&models[1], right, 0.0f, 0.0f, 100.0f);
+    scene.models = models;
+    scene.nmodels = 2;
+    /* In front of the facade; behind the camera; behind the facade; no mesh; past the fog; above the facade. */
+    place_at(&extras[0], dot, 20.0f, 0.0f, 60.0f);
+    place_at(&extras[1], dot, 0.0f, 0.0f, -80.0f);
+    place_at(&extras[2], dot, -40.0f, 0.0f, 300.0f);
+    place_at(&extras[3], dot, 0.0f, 0.0f, 50.0f);
+    extras[3].mesh = 0;
+    place_at(&extras[4], dot, 0.0f, 0.0f, DF_FOG_FAR + 80.0f);
+    place_at(&extras[5], dot, 0.0f, 120.0f, 300.0f);
+    scene.extra_models = extras;
+    scene.nextra_models = 6;
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 2, "the facade before the extra models was not drawn");
+    n = scene_visible_extras(&scene, &cam, out, bounds, SCENE_EXTRA_MAX);
+    check_expect(n == 2 && out[0] == 0 && out[1] == 5,
+                 "extra models: the view, the facade's cells, the fog or a missing mesh were not honoured");
+    check_expect(n == 2 && check_near(bounds[0].cx, 20.0f, 0.01f) && check_near(bounds[0].cz, 60.0f, 0.01f)
+                 && check_near(bounds[1].cy, 120.0f, 0.01f),
+                 "extra models' boxes are not beside their indices");
+    n = scene_visible_extras(&scene, &cam, out, bounds, 1);
+    check_expect(n == 1 && out[0] == 0, "extra models passed the cap");
+
+    /* No models of the place: the camera's own planes, no cells. */
+    scene.nmodels = 0;
+    scene_visible_models(&scene, &cam, order, 4);
+    n = scene_visible_extras(&scene, &cam, out, bounds, SCENE_EXTRA_MAX);
+    check_expect(n == 3 && out[0] == 0 && out[1] == 2 && out[2] == 5,
+                 "extra models in a scene without models did not use the camera's view");
+
+    /* The cull off, or no camera: every one with a mesh. */
+    scene.nmodels = 2;
+    scene_set_cull(0);
+    scene_visible_models(&scene, &cam, order, 4);
+    n = scene_visible_extras(&scene, &cam, out, bounds, SCENE_EXTRA_MAX);
+    check_expect(n == 5, "extra models with the cull off were dropped");
+    scene_set_cull(1);
+    n = scene_visible_extras(&scene, 0, out, bounds, SCENE_EXTRA_MAX);
+    check_expect(n == 5, "extra models without a camera were dropped");
+    scene.extra_models = 0;
+    n = scene_visible_extras(&scene, &cam, out, bounds, SCENE_EXTRA_MAX);
+    check_expect(n == 0, "a scene without extra models listed some");
+}
+
+/*
  * Occlusion. Each case is a shape the old wall rectangles got wrong:
  * the model that has a pixel on the glass has to stay.
  */
@@ -7175,6 +7258,7 @@ void check_engine(void)
     check_flora_thinning();
     check_scene();
     check_cull();
+    check_extras();
     check_occlusion();
     check_loader();
     check_vfs();

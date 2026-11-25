@@ -2706,6 +2706,42 @@ int scene_box_visible(float cx, float cy, float cz, float ex, float ey, float ez
     return !occ_hides(&g_last_view, cx, cy, cz, ex, ey, ez);
 }
 
+int scene_visible_extras(const Scene *scene, const Camera *cam, int *out, Bound *bounds, int cap)
+{
+    Plane planes[6];
+    int own;
+    int i;
+    int n;
+
+    if (!scene || !scene->extra_models || !out || !bounds || cap < 1) {
+        return 0;
+    }
+    /* No planes kept this frame (a scene with no models of its own): the camera's, without the cells. */
+    own = cam && g_cull && !g_last_ok;
+    if (own) {
+        frustum_planes(cam, visible_far(), planes);
+    }
+    n = 0;
+    for (i = 0; i < scene->nextra_models && n < cap; i++) {
+        const Instance *in;
+        Bound *b;
+
+        in = &scene->extra_models[i];
+        b = &bounds[n];
+        if (!in->mesh || !instance_world_box(in, b)) {
+            continue;
+        }
+        if (cam && g_cull) {
+            if (own ? !box_visible(planes, b->cx, b->cy, b->cz, b->ex, b->ey, b->ez)
+                    : !scene_box_visible(b->cx, b->cy, b->cz, b->ex, b->ey, b->ez)) {
+                continue;
+            }
+        }
+        out[n++] = i;
+    }
+    return n;
+}
+
 /*
  * The debug picture: each written row of cells as runs of neighbours.
  * Built when asked, from the cells the last frame left.
