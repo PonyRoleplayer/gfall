@@ -120,6 +120,13 @@ df_u32 light_ambient_rgb(void);
  */
 df_u32 light_sprite_over(int s, df_u32 base);
 /*
+ * Light i's colour at its strength, 0xRRGGBB (Light.rgb, or a torch's
+ * when it gives none): the tint of its decal pass indoors, times its
+ * flicker. The plain falloff pictures are white, so this is the whole of
+ * a pool's colour. White for no such light.
+ */
+df_u32 light_tint(int i);
+/*
  * The colour a sprite standing at x, y, z would be drawn with now: as
  * light_sprite_rgb indoors, and outdoors as light_sprite_over with base
  * the daylight's sprite colour. Worked out on the call, not at load: one
@@ -207,10 +214,12 @@ int light_on(void);
 void light_set_ambient(int level);
 int light_ambient(void);
 /*
- * How many times its data radius a light reaches, 1..8. Default 3, as
- * Daggerfall Unity's range. The decals are cut for one value; a change
- * needs light_build again (gfx_set_light_range does that).
+ * How many times its data radius a light reaches, 1..8. Default 3
+ * (LIGHT_RANGE_DEFAULT), as Daggerfall Unity's range. The decals are cut
+ * for one value; a change needs light_build again (gfx_set_light_range
+ * does that).
  */
+#define LIGHT_RANGE_DEFAULT 3
 void light_set_range(int scale);
 int light_range(void);
 /*

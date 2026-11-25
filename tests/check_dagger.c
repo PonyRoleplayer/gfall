@@ -1467,7 +1467,12 @@ static void check_doors_town(const World *town, const Dungeon *ext)
         int lit;
         int through;
 
-        /* A house's lamps light their own storey, not the ones above and below through the floors. */
+        /*
+         * A house's lamps light their own storey, not the ones above and
+         * below through the floors. Each reaches its own radius now (its
+         * flat's light, docs/lighting.md), short of the next floor: no
+         * more with the walls let through than without, and still some.
+         */
         world_as_level(inside, &il);
         light_set_shadow(0);
         through = light_build(&il.scene);
@@ -1475,7 +1480,7 @@ static void check_doors_town(const World *town, const Dungeon *ext)
         lit = light_build(&il.scene);
         printf("farm inside: %d lights, %d decals, %d through floors and walls\n",
                il.scene.nlights, lit, through);
-        check_expect(lit < through, "a house's lamps still light through its floors");
+        check_expect(lit > 0 && lit <= through, "a house's lamps still light through its floors, or light nothing");
     }
     check_expect(leave >= 0, "a building's inside has no way out");
     if (leave >= 0) {
@@ -1510,6 +1515,113 @@ static int uses_file(const World *world, int file)
         }
     }
     return 0;
+}
+
+/*
+ * A building's inside lit by each lamp's own light (docs/lighting.md, A
+ * building's inside): the Knights of the Dragon's hall in Daggerfall
+ * (region 17, place 1231, block 46, record 15).
+ * - Its turquoise lamp (TEXTURE.210 record 8) has no light in its file
+ *   (dark in FALL.EXE), takes the default, and casts blue-green, its pool
+ *   tinted so.
+ * - Its brazier and its torch (records 0 and 17) cast warm.
+ * - Its chandelier (record 9) reaches the radius its file gives, 128.
+ */
+#define KNIGHTS_REGION 17
+#define KNIGHTS_PLACE 1231
+#define KNIGHTS_BLOCK 46
+#define KNIGHTS_RECORD 15
+#define KNIGHTS_LAMP_FILE 210
+#define KNIGHTS_TURQUOISE 8
+#define KNIGHTS_CHANDELIER 9
+#define KNIGHTS_BRAZIER 0
+#define KNIGHTS_TORCH 17
+#define KNIGHTS_CHANDELIER_RADIUS 128.0f
+/* A lamp's light stands a quarter of its height above its middle; any within this is its own. */
+#define KNIGHTS_LAMP_NEAR 48.0f
+/* How much a channel must lead another to call a colour blue-green or warm. */
+#define HUE_MARGIN 20u
+
+static int nearest_light(const Level *lv, const Flat *fl)
+{
+    int k;
+    int best;
+    float best_d2;
+
+    best = -1;
+    best_d2 = KNIGHTS_LAMP_NEAR * KNIGHTS_LAMP_NEAR;
+    for (k = 0; k < lv->scene.nlights; k++) {
+        const Light *li = &lv->scene.lights[k];
+        float dx = li->x - fl->x, dy = li->y - fl->y, dz = li->z - fl->z;
+        float d2 = dx * dx + dy * dy + dz * dz;
+
+        if (d2 < best_d2) {
+            best_d2 = d2;
+            best = k;
+        }
+    }
+    return best;
+}
+
+static void check_lamp_colours(void)
+{
+    Dungeon town;
+    World *w;
+    Level lv;
+    int teal, warm, chandelier;
+    int warm_ok;
+    int i;
+
+    w = exterior_load_at(KNIGHTS_REGION, KNIGHTS_PLACE, &town)
+        ? world_load_inside(&town, KNIGHTS_BLOCK, KNIGHTS_RECORD) : 0;
+    check_expect(w != 0, "the Knights of the Dragon's hall did not load");
+    if (!w) {
+        return;
+    }
+    world_as_level(w, &lv);
+    teal = -1;
+    chandelier = -1;
+    warm = 0;
+    warm_ok = 1;
+    for (i = 0; i < lv.scene.nsprites; i++) {
+        const Flat *fl = &lv.scene.sprites[i];
+        int k;
+
+        if (fl->file != KNIGHTS_LAMP_FILE) {
+            continue;
+        }
+        k = nearest_light(&lv, fl);
+        if (fl->image == KNIGHTS_TURQUOISE) {
+            teal = k;
+        } else if (fl->image == KNIGHTS_CHANDELIER) {
+            chandelier = k;
+        } else if (fl->image == KNIGHTS_BRAZIER || fl->image == KNIGHTS_TORCH) {
+            df_u32 c = k >= 0 ? lv.scene.lights[k].rgb : 0;
+
+            warm++;
+            warm_ok = warm_ok && k >= 0 && ((c >> 16) & 255u) > (c & 255u) + HUE_MARGIN;
+        }
+    }
+    check_expect(teal >= 0, "the turquoise lamp, with no light in its file, gave none");
+    check_expect(warm == 2 && warm_ok, "the brazier's and the torch's lights are not warm");
+    check_expect(chandelier >= 0
+                 && check_near(lv.scene.lights[chandelier].radius * (float)LIGHT_RANGE_DEFAULT, KNIGHTS_CHANDELIER_RADIUS, 1.0f),
+                 "the chandelier does not reach the radius its file gives");
+    if (teal >= 0) {
+        df_u32 c = lv.scene.lights[teal].rgb;
+        const Decal *d;
+        int n;
+
+        check_expect((c & 255u) > ((c >> 16) & 255u) + HUE_MARGIN && ((c >> 8) & 255u) > ((c >> 16) & 255u) + HUE_MARGIN,
+                     "the turquoise lamp's light is not blue-green");
+        light_build(&lv.scene);
+        n = light_decals(teal, &d);
+        check_expect(n > 0 && light_tint(teal) == c, "the turquoise lamp's pool was not cut, or not tinted its colour");
+        printf("knights' hall: %d lights; the turquoise lamp's %06x, %d decals; the chandelier reaches %.0f\n",
+               lv.scene.nlights, (unsigned)c, n, (double)(lv.scene.lights[chandelier >= 0 ? chandelier : teal].radius
+                                                        * (float)LIGHT_RANGE_DEFAULT));
+        light_build(0);
+    }
 }
 
 /*
@@ -3523,6 +3635,7 @@ int check_dagger(const char *root_in)
     check_fly();
     check_levels();
     check_sound_files();
+    check_lamp_colours();
 
     world = world_load();
     if (!world) {
@@ -3701,9 +3814,10 @@ int check_dagger(const char *root_in)
                 int through;
 
                 /*
-                 * Through its walls the hold's lights cut 2105 decals (2282 before a
-                 * decal stopped where its picture goes black); seeing only what they
-                 * reach, fewer.
+                 * Through its walls the hold's lights cut 2124 decals (2282 before a
+                 * decal stopped where its picture goes black, 2105 while the plain
+                 * pictures carried the torch's colour: white, green's sixth bit holds
+                 * colour one ring further out); seeing only what they reach, fewer.
                  */
                 light_set_shadow(0);
                 through = light_build(&hl.scene);
@@ -3743,7 +3857,7 @@ int check_dagger(const char *root_in)
                     pool = decal_area(&core);
                     printf("hold decal area: %.0f units2\n", pool + core);
                 }
-                check_expect(through == 2105 && lit > 1000 && lit < through * 4 / 5,
+                check_expect(through == 2124 && lit > 1000 && lit < through * 4 / 5,
                              "the hold's lights still reach through its walls");
             }
             check_expect(flick > 20 && flick < hl.scene.nlights, "the hold's flames do not flicker, or all do");

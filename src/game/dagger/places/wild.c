@@ -991,6 +991,7 @@ static void place_flats(Chunk *c, StreamOut *out)
             li->z = fl->z;
             li->radius = LAMP_RADIUS;
             li->flicker = (df_u8)(img->frames > 1);
+            li->rgb = 0;
         }
         if (out->emitters_n < CAP_EMITTERS
             && sounds_flat((int)fl->file, (int)fl->image, fl->x, fl->y, fl->z,

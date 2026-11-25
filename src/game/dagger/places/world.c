@@ -13,6 +13,7 @@
 #include "game/dagger/tables/swaps.h"
 #include "game/dagger/tables/forecast.h"
 #include "game/dagger/formats/texture.h"
+#include "engine/scene/light.h"
 #include "engine/assets/loader.h"
 #include "engine/assets/vfs.h"
 #include "engine/core/log.h"
@@ -1381,6 +1382,128 @@ static void add_emitters(World *world)
     }
 }
 
+/*
+ * A building's inside: each light flat's light is its own (Flat.lamp,
+ * the flat's faction field), as FALL.EXE lights it (decomp
+ * func_000830C7, case 43, a building's inside): the low byte its
+ * intensity, 0 for none, at most LAMP_INTENSITY_FULL (xn_light_add
+ * clamps it there); the high byte its radius in world units.
+ */
+#define LAMP_INTENSITY_FULL 32
+/*
+ * A light flat whose file gives no light (intensity 0) gets this one, so
+ * every lamp inside a building gives light, as in Daggerfall Unity
+ * (DaggerfallInterior.cs, AddLight at every TEXTURE.210 flat): the
+ * means of Daggerfall city's 1,722 interior light flats, 13.9 and 119.
+ * The Knights of the Dragon's turquoise lamp is one; in FALL.EXE it is dark.
+ */
+#define LAMP_INTENSITY_DEFAULT 14
+#define LAMP_RADIUS_DEFAULT 120
+/*
+ * TEXTURE.210's unlit pictures (Daggerfall Unity's names): a wooden and a
+ * metal chandelier with their candles out, and an extinguished lamp. One
+ * gives light only when its file says so.
+ */
+#define LAMP_UNLIT_WOOD 7
+#define LAMP_UNLIT_METAL 10
+#define LAMP_UNLIT_LAMP 12
+/* A lamp's colour is the mean of its picture's brightest share of texels, one in this many: its flame, its glass. */
+#define LAMP_HUE_SHARE 5
+
+/*
+ * The colour of the light a lamp's picture shows: the mean of its
+ * brightest fifth of drawn texels under the place's palette, scaled so
+ * its brightest channel is full. A flame comes out warm, the Knights'
+ * turquoise lamp blue-green. White when the picture has nothing drawn.
+ */
+static df_u32 lamp_hue(const World *world, const Image *img)
+{
+    /* 4 KB: static, not on the stack (no stack probes on the target); a place loads on one thread. */
+    static df_u32 count[256];
+    static df_u32 sum[256][3];
+    df_u32 n;
+    df_u32 want;
+    df_u32 got;
+    df_u32 r, g, b, top;
+    int i;
+
+    if (!img || !img->index || img->width < 1 || img->height < 1) {
+        return 0xffffffu;
+    }
+    mem_zero(count, sizeof(count));
+    mem_zero(sum, sizeof(sum));
+    n = 0;
+    /* Texels by brightness (0..255, the eye's weights 3, 6, 1 of 10), with their colours summed. */
+    for (i = 0; i < img->width * img->height; i++) {
+        int c;
+        int lum;
+
+        c = img->index[i];
+        if (!c) {
+            continue;
+        }
+        lum = ((int)world->pal.r[c] * 3 + (int)world->pal.g[c] * 6 + (int)world->pal.b[c]) / 10;
+        count[lum]++;
+        sum[lum][0] += world->pal.r[c];
+        sum[lum][1] += world->pal.g[c];
+        sum[lum][2] += world->pal.b[c];
+        n++;
+    }
+    if (!n) {
+        return 0xffffffu;
+    }
+    want = (n + LAMP_HUE_SHARE - 1) / LAMP_HUE_SHARE;
+    got = 0;
+    r = g = b = 0;
+    for (i = 255; i >= 0 && got < want; i--) {
+        got += count[i];
+        r += sum[i][0];
+        g += sum[i][1];
+        b += sum[i][2];
+    }
+    top = r > g ? r : g;
+    top = top > b ? top : b;
+    if (!top) {
+        return 0xffffffu;
+    }
+    return ((r * 255u / top) << 16) | ((g * 255u / top) << 8) | (b * 255u / top);
+}
+
+/* A building's inside: lamp's light from its own word, its colour from its picture. 0 when it gives none. */
+static int inside_lamp(const World *world, const Flat *fl, Light *li)
+{
+    int intensity;
+    int radius;
+    df_u32 hue;
+
+    intensity = fl->lamp & 255;
+    radius = fl->lamp >> 8;
+    if (!intensity) {
+        if (fl->image == LAMP_UNLIT_WOOD || fl->image == LAMP_UNLIT_METAL || fl->image == LAMP_UNLIT_LAMP) {
+            return 0;
+        }
+        intensity = LAMP_INTENSITY_DEFAULT;
+        radius = LAMP_RADIUS_DEFAULT;
+    }
+    if (intensity > LAMP_INTENSITY_FULL) {
+        intensity = LAMP_INTENSITY_FULL;
+    }
+    if (!radius) {
+        radius = LAMP_RADIUS_DEFAULT;
+    }
+    /* The file's radius is where the light ends: the engine reaches radius times its range. */
+    li->radius = (float)radius / (float)LIGHT_RANGE_DEFAULT;
+    hue = lamp_hue(world, world->images[fl->slot]);
+    li->rgb = ((((hue >> 16) & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL) << 16)
+        | ((((hue >> 8) & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL) << 8)
+        | ((hue & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL);
+    /* A colour of 0 is a torch's at full strength (Light.rgb): the dimmest light is one step of blue. */
+    if (!li->rgb) {
+        li->rgb = 1;
+    }
+    return 1;
+}
+
 static void add_lamps(World *world)
 {
     int i;
@@ -1393,13 +1516,18 @@ static void add_lamps(World *world)
         if (!fl->glow) {
             continue;
         }
-        li = &world->light[world->nlight++];
+        li = &world->light[world->nlight];
         li->x = fl->x;
         li->y = fl->y + fl->h * 0.25f;
         li->z = fl->z;
         li->radius = LAMP_RADIUS;
+        li->rgb = 0;
+        if (world->place == PLACE_INSIDE && !inside_lamp(world, fl, li)) {
+            continue;
+        }
         /* A brazier or a fire flickers; a lantern on its post burns steady. */
         li->flicker = (df_u8)(world->images[fl->slot]->frames > 1);
+        world->nlight++;
     }
 }
 

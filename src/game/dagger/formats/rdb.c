@@ -440,6 +440,7 @@ Block *rdb_load(const df_u8 *rdb, df_u32 size, Bsa *arch, ArchEnt *cache, int *n
                 li->z = (float)df_ri32(rdb + at + 16);
                 li->radius = (float)df_ru16(rdb + res + 8);
                 li->flicker = 0;
+                li->rgb = 0;
                 block->nlight++;
             } else if (type == 0x03 && res + 11 <= size) {
                 bitfield = df_ru16(rdb + res);
@@ -478,6 +479,8 @@ Block *rdb_load(const df_u8 *rdb, df_u32 size, Bsa *arch, ArchEnt *cache, int *n
                     fl->flip = 0;
                     fl->held = 0;
                     fl->frame = 0;
+                    /* A dungeon's light is its own record (type 2), not its flat's. */
+                    fl->lamp = 0;
                     block->nflat++;
                 }
             }

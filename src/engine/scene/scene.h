@@ -80,17 +80,27 @@ typedef struct Flat {
     /* 1: drawn on frame of its sheet, not by its rate (an entity's held frame); 0 for its cycle. */
     df_u8 held;
     df_u8 frame;
+    /*
+     * A flat that gives light: its light as its file gives it, for the
+     * game's loader to turn into a Light; 0 when the file gives none. In
+     * the struct's padding. The engine does not read it.
+     */
+    df_u16 lamp;
 } Flat;
 
 /*
  * A point light, in world units. radius is where the place's data says
  * the light ends; the engine scales it (docs/lighting.md). flicker 1 is
- * a live flame, whose light wavers; 0 burns steady.
+ * a live flame, whose light wavers; 0 burns steady. rgb is its colour at
+ * its strength, 0xRRGGBB: what it adds to a wall at the middle of its
+ * pool, white doubling the wall; 0 for a torch's colour at full
+ * strength, as every light was before lights had colours.
  */
 typedef struct Light {
     float x, y, z;
     float radius;
     df_u8 flicker;
+    df_u32 rgb;
 } Light;
 
 /*

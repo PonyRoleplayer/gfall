@@ -4492,6 +4492,31 @@ static void check_lights(void)
                      && light_ease_rgb(state, 0x204060u, 0.0f, LIGHT_EYE_EASE) == 0x204060u,
                      "a snap did not take the eye's light at once, or no time moved it");
     }
+    /*
+     * A light's colour (Light.rgb): the plain pictures are white, so a
+     * light's pool is its tint alone; one of its own is its tint and
+     * colours a sprite beside it; none is a torch's.
+     */
+    {
+        static df_u16 white[LIGHT_TEX * LIGHT_TEX];
+        const df_u32 teal = 0x40a0c0u;
+        df_u32 c;
+
+        light_texture(0, white);
+        c = white[(LIGHT_TEX / 2) * LIGHT_TEX + LIGHT_TEX / 2];
+        check_expect((c >> 11) == 31u && ((c >> 5) & 63u) == 63u && (c & 31u) == 31u,
+                     "the plain falloff picture is not white at its middle");
+        check_expect(light_tint(0) == ((df_u32)df_iround(0.80f * 255.0f) << 8 | 0xff0000u
+                                      | (df_u32)df_iround(0.55f * 255.0f)),
+                     "a light with no colour of its own is not a torch's");
+        light.rgb = teal;
+        light_build(&scene);
+        c = light_point_rgb(sprites[0].x, sprites[0].y, sprites[0].z);
+        check_expect(light_tint(0) == teal && (c & 255u) > ((c >> 16) & 255u) && ((c >> 8) & 255u) > ((c >> 16) & 255u),
+                     "a light's own colour is not its tint, or does not colour a sprite beside it");
+        light.rgb = 0;
+        light_build(&scene);
+    }
     light_set_on(0);
     check_expect(light_sprite_rgb(0) == 0xffffffu && light_ambient_rgb() == 0xffffffu
                  && light_point_rgb(sprites[0].x, sprites[0].y, sprites[0].z) == 0xffffffu,

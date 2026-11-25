@@ -1522,7 +1522,12 @@ static void draw_lights(const Camera *cam, const Basis *basis)
             glide_tint(((l * LAMP_R / 255u) << 16) | ((l * LAMP_G / 255u) << 8)
                        | (l * LAMP_B / 255u));
         } else {
-            glide_tint((flame << 16) | (flame << 8) | flame);
+            df_u32 c;
+
+            /* Its own colour (a torch's, a blue lamp's) times its flicker: the plain pictures are white. */
+            c = light_tint(i);
+            glide_tint(((((c >> 16) & 255u) * flame / 255u) << 16) | ((((c >> 8) & 255u) * flame / 255u) << 8)
+                       | ((c & 255u) * flame / 255u));
         }
         g_lights_drawn++;
         n = light_decals(i, &d);

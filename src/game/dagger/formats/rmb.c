@@ -99,6 +99,13 @@ static int model_id(const df_u8 *p)
     return (int)id1 * 100 + id2;
 }
 
+/*
+ * A flat record's faction field (an i16 at 14 of its 17 bytes): a person's
+ * faction; on a light flat, its light, intensity in the low byte and
+ * radius in the high (decomp func_000830C7, a building's inside).
+ */
+#define FLAT_FACTION 14
+
 /* Object type 3 of an interior's models: clutter, a prop. */
 #define PROP_TYPE 3
 
@@ -168,13 +175,18 @@ static void add_flat(Block *block, const df_u8 *p, float sub_yaw, float ox, floa
     fl->flip = 0;
     fl->held = 0;
     fl->frame = 0;
+    /*
+     * A light flat's faction field is its light: FALL.EXE lights a building's
+     * inside by it (world.c, add_lamps; docs/lighting.md, A building's inside).
+     */
+    fl->lamp = archive == 210 ? df_ru16(p + FLAT_FACTION) : 0;
     block->nflat++;
 }
 
 /* A people record's flat: FLAT_PERSON and its faction (i16 at 14). */
 static df_u16 person_tag(const df_u8 *p)
 {
-    return (df_u16)(FLAT_PERSON | ((df_u16)df_ri16(p + 14) & 0x7fffu));
+    return (df_u16)(FLAT_PERSON | ((df_u16)df_ri16(p + FLAT_FACTION) & 0x7fffu));
 }
 
 /* Exterior lists only. The interior list is inside the same size span. */
@@ -657,7 +669,7 @@ int rmb_object_counts(const df_u8 *rmb, df_u32 size, RmbObjectCounts out[RMB_BUI
     if ((df_u32)rmb[1] * MODEL_BYTES + (df_u32)rmb[2] * FLAT_BYTES > size - at) { return 0; }
     at += (df_u32)rmb[1] * MODEL_BYTES;
     *loose = 0;
-    for (r = 0; r < rmb[2]; r++, at += FLAT_BYTES) { *loose += df_ru16(rmb + at + 14) != 0; }
+    for (r = 0; r < rmb[2]; r++, at += FLAT_BYTES) { *loose += df_ru16(rmb + at + FLAT_FACTION) != 0; }
     return 1;
 }
 

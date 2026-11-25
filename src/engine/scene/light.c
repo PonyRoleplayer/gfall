@@ -26,7 +26,7 @@
 
 static int g_on = 1;
 static int g_ambient = 112;
-static int g_range = 3;
+static int g_range = LIGHT_RANGE_DEFAULT;
 static int g_view;
 /* Outdoors, how lit the lamps are: 0..255, from the hour. */
 static int g_lamps = 255;
@@ -413,13 +413,23 @@ static float band_light(int variant, float rho2)
 #define LIGHT_LAMP 1
 #define LIGHT_CORE 2
 
+/*
+ * A falloff texel. The plain pictures (dungeons, a building's inside) are
+ * white: a light's colour is its decal pass's tint (light_tint), so one
+ * set of pictures serves a torch and a blue lamp alike. The lamps' two
+ * layers keep the torch's colour inside their square (outdoors, where
+ * the tint is the lamps' level times a flame's colour).
+ */
 static df_u16 light_texel(float l, int kind)
 {
-    static const float colour[3] = { LIGHT_R, LIGHT_G, LIGHT_B };
+    static const float torch[3] = { LIGHT_R, LIGHT_G, LIGHT_B };
+    static const float white[3] = { 1.0f, 1.0f, 1.0f };
     static const float top[3] = { 31.0f, 63.0f, 31.0f };
+    const float *colour;
     int q[3];
     int k;
 
+    colour = kind == LIGHT_PLAIN ? white : torch;
     for (k = 0; k < 3; k++) {
         float x;
         float a;
@@ -1277,6 +1287,31 @@ static void light_all(const Scene *scene, int fill)
     }
 }
 
+/* A light's colour at its strength, each channel 0..1: its own, or a torch's (Light.rgb 0). */
+static void light_colour(const Light *li, float *r, float *g, float *b)
+{
+    if (!li->rgb) {
+        *r = LIGHT_R;
+        *g = LIGHT_G;
+        *b = LIGHT_B;
+        return;
+    }
+    *r = (float)((li->rgb >> 16) & 255u) * (1.0f / 255.0f);
+    *g = (float)((li->rgb >> 8) & 255u) * (1.0f / 255.0f);
+    *b = (float)(li->rgb & 255u) * (1.0f / 255.0f);
+}
+
+df_u32 light_tint(int i)
+{
+    float r, g, b;
+
+    if (!g_scene || i < 0 || i >= g_nlights) {
+        return 0xffffffu;
+    }
+    light_colour(&g_scene->lights[i], &r, &g, &b);
+    return ((df_u32)df_iround(r * 255.0f) << 16) | ((df_u32)df_iround(g * 255.0f) << 8) | (df_u32)df_iround(b * 255.0f);
+}
+
 /* The lights' sum at a point, per channel, 0..255 meaning 0..1. */
 static void light_point(const Scene *scene, float x, float y, float z, df_u8 *out)
 {
@@ -1302,9 +1337,14 @@ static void light_point(const Scene *scene, float x, float y, float z, df_u8 *ou
             continue;
         }
         l = falloff(root(d2) / reach, 1.0f);
-        r += l * LIGHT_R;
-        g += l * LIGHT_G;
-        b += l * LIGHT_B;
+        {
+            float cr, cg, cb;
+
+            light_colour(li, &cr, &cg, &cb);
+            r += l * cr;
+            g += l * cg;
+            b += l * cb;
+        }
     }
     out[0] = byte01(r);
     out[1] = byte01(g);
@@ -1951,9 +1991,14 @@ static void stream_sprites(int s)
                     continue;
                 }
                 l = falloff(root(d2) / lr, 1.0f);
-                r += l * LIGHT_R;
-                g += l * LIGHT_G;
-                b += l * LIGHT_B;
+                {
+                    float cr, cg, cb;
+
+                    light_colour(li, &cr, &cg, &cb);
+                    r += l * cr;
+                    g += l * cg;
+                    b += l * cb;
+                }
             }
         }
         g_sprite_light[i * 3] = byte01(r);
