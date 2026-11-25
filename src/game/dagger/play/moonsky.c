@@ -1,0 +1,115 @@
+#include "game/dagger/play/moonsky.h"
+#include "game/dagger/play/state.h"
+#include "game/dagger/tables/moons.h"
+#include "game/dagger/formats/cif.h"
+#include "game/dagger/formats/img.h"
+#include "engine/gfx/sky.h"
+#include "engine/scene/weather.h"
+#include "engine/core/df.h"
+#include "engine/core/mem.h"
+
+/*
+ * A moon's size on the screen: classic draws the CFA's own pixels on a
+ * 320 x 200 screen. Our view is wider, so a pixel of the picture is an
+ * angle: a quarter turn across the 320 columns of the original's view.
+ */
+#define MOON_ARC_PER_PIXEL 0.0049f
+/* Masser's art is blue-white; the lore says red. A tint times the picture reddens it, Secunda stays as drawn. */
+#define MASSER_TINT 0xffa088u
+#define SECUNDA_TINT 0xffffffu
+#define MOON_FULL_ALPHA 255
+
+/*
+ * Where each moon's picture goes: one body slot each. The frame last given is
+ * kept to send again only when it changes.
+ */
+typedef struct MoonSlot {
+    CfaPicture art;
+    int frame;
+} MoonSlot;
+
+static MoonSlot g_moon[MOON_COUNT];
+static df_u8 g_rgb[768];
+/* 0 not tried, 1 loaded, -1 the files did not read. The heap the pictures were read into, to know when it is gone. */
+static int g_state;
+static df_u32 g_epoch;
+
+static int moons_load(void)
+{
+    int m;
+
+    for (m = 0; m < MOON_COUNT; m++) {
+        g_moon[m].frame = -1;
+        if (!cfa_load(moon_file(m), &g_moon[m].art) || g_moon[m].art.frames < MOON_FRAMES) { return 0; }
+    }
+    return img_art_palette(g_rgb);
+}
+
+/* 1 when the moons' pictures are in memory, reading them the first time or after their heap died. */
+static int moons_ready(void)
+{
+    if (g_state == 1 && g_epoch == mem_epoch()) { return 1; }
+    if (g_state < 0) { return 0; }
+    g_state = moons_load() ? 1 : -1;
+    g_epoch = mem_epoch();
+    return g_state == 1;
+}
+
+/* How far a moon fades in: 0 under the horizon's rim, full once its whole disc is up. */
+static int rise_alpha(float pitch, float half)
+{
+    float f = (pitch + half)/(2.0f*half);
+
+    if (f <= 0) { return 0; }
+    if (f >= 1) { return MOON_FULL_ALPHA; }
+    return df_iround(f*(float)MOON_FULL_ALPHA);
+}
+
+/* The weather lets the moons show, blended across a change: what it was, then what it is. */
+static float sky_visible(const Weather *w)
+{
+    float was = moon_sky_open(1,w->from) ? 1.0f : 0.0f;
+    float now = moon_sky_open(1,w->kind) ? 1.0f : 0.0f;
+
+    return was+(now-was)*w->blend;
+}
+
+void moonsky_frame(unsigned long minutes)
+{
+    Weather w;
+    SkyBody body;
+    float dir[3], flat, open;
+    unsigned long day;
+    int m, frame, hour;
+
+    hour = (int)(minutes % MINUTES_PER_DAY);
+    if (hour >= DAWN_MINUTE && hour < DUSK_MINUTE) {
+        /* By day none shows (FALL.EXE draws the day sky and returns). */
+        for (m = 0; m < MOON_COUNT; m++) { sky_set_body(m,0); }
+        return;
+    }
+    if (!moons_ready()) { return; }
+    weather_state(&w);
+    open = sky_visible(&w);
+    day = minutes/MINUTES_PER_DAY;
+    for (m = 0; m < MOON_COUNT; m++) {
+        const CfaPicture *art = &g_moon[m].art;
+        float half;
+
+        frame = moon_frame(moon_phase(m,day));
+        if (frame != g_moon[m].frame) {
+            sky_body_picture(m,art->pixels+frame*art->width*art->height,art->width,art->height,g_rgb);
+            g_moon[m].frame = frame;
+        }
+        moon_direction(m,minutes,dir);
+        flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
+        body.yaw = df_atan2(dir[0],dir[2]);
+        body.pitch = df_atan2(dir[1],flat);
+        body.width = (float)art->width*MOON_ARC_PER_PIXEL;
+        body.height = (float)art->height*MOON_ARC_PER_PIXEL;
+        body.tint = m == MOON_MASSER ? MASSER_TINT : SECUNDA_TINT;
+        half = body.height*0.5f;
+        body.alpha = df_iround((float)rise_alpha(body.pitch,half)*open);
+        sky_set_body(m,body.alpha > 0 ? &body : 0);
+    }
+}

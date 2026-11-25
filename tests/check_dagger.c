@@ -61,6 +61,8 @@
 #include "engine/sound/mixer.h"
 #include "engine/sound/music.h"
 #include "engine/sound/sound.h"
+#include "game/dagger/tables/moons.h"
+#include "engine/scene/daylight.h"
 
 static int write_ppm(const Image *img, const Palette *pal, const char *path)
 {
@@ -2858,6 +2860,44 @@ static void check_sound_town(const World *town)
     music_stop();
 }
 
+static void check_moons(void)
+{
+    float d[3], e[3];
+    unsigned long m;
+    int up, any_low;
+
+    /* FALL.EXE and the UESP calendar: Masser full on day 1820, Secunda on day 1824; Masser four days ahead. */
+    check_expect(moon_phase(MOON_MASSER,1820u) == 0 && moon_phase(MOON_SECUNDA,1824u) == 0, "moons: full on days 1820 (Masser) and 1824 (Secunda)");
+    check_expect(moon_phase(MOON_MASSER,0u) == 4 && moon_phase(MOON_SECUNDA,0u) == 0 && moon_phase(MOON_SECUNDA,32u) == 0, "moons: phases at day 0 or the 32-day cycle");
+    check_expect(moon_frame(0) == 8 && moon_frame(16) == 24 && moon_frame(24) == 0 && moon_frame(31) == 7, "moons: frame of a phase (full is the art's 8, new its 24)");
+    check_expect(moon_file(MOON_SECUNDA)[5] == '0' && moon_file(MOON_MASSER)[5] == '1', "moons: Secunda is MOON00, Masser MOON01");
+    up = 0; any_low = 0;
+    for (m = 0; m < 3500u; m += 7u) {
+        moon_direction(MOON_MASSER,m,d);
+        check_expect(d[0]*d[0]+d[1]*d[1]+d[2]*d[2] > 0.999f && d[0]*d[0]+d[1]*d[1]+d[2]*d[2] < 1.001f, "moons: direction is not a unit vector");
+        if (d[1] > 0) { up++; } else { any_low = 1; }
+    }
+    check_expect(up > 0 && any_low, "moons: Masser never rises or never sets");
+    /* Each moon's path lies to its own side of the sun's plane, Masser opposite Secunda. */
+    {
+        Daylight noon;
+        float dn, en;
+
+        daylight_at(720.0f,&noon);
+        moon_direction(MOON_MASSER,100u,d); moon_direction(MOON_SECUNDA,100u,e);
+        /* Along the plane's normal (east crossed with the noon sun): about 7 degrees, 1000 of 8192. */
+        dn = -noon.kz*d[1]+noon.ky*d[2]; en = -noon.kz*e[1]+noon.ky*e[2];
+        check_expect(dn < -0.1f && dn > -0.13f && en > 0.1f && en < 0.13f, "moons: Masser and Secunda are not 7 degrees either side of the sun's plane");
+    }
+    /* At the start of a turn the moon is on the horizon, east of the viewer as the sun at 06:00 (x < 0) and then climbs. */
+    moon_direction(MOON_SECUNDA,0u,d); moon_direction(MOON_SECUNDA,100u,e);
+    check_expect(d[0] > 0.9f && d[1] < 0.2f && e[1] > d[1], "moons: a moon does not rise in the east (+x), as the sun");
+    /* A quarter turn on it is overhead, a half turn on at the west horizon. */
+    moon_direction(MOON_SECUNDA,625u,d); moon_direction(MOON_SECUNDA,1250u,e);
+    check_expect(d[1] > 0.8f && e[0] < -0.9f, "moons: the arc does not run east, high, west");
+    check_expect(moon_sky_open(1,WEATHER_SUNNY) && moon_sky_open(1,WEATHER_CLOUDY) && !moon_sky_open(1,WEATHER_FOG) && !moon_sky_open(1,WEATHER_RAIN) && !moon_sky_open(0,WEATHER_SUNNY), "moons: shown by night under a sunny or cloudy sky only");
+}
+
 static void check_skies(void)
 {
     static df_u8 morning[SKY_W * SKY_H];
@@ -4332,6 +4372,7 @@ int check_dagger(const char *root_in)
     }
 
     check_skies();
+    check_moons();
     check_land();
     check_gate_pavement();
     check_stream();

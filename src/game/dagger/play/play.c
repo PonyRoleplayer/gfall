@@ -1,5 +1,6 @@
 #include "game/dagger/formats/sndfile.h"
 #include "game/dagger/play/state.h"
+#include "game/dagger/play/moonsky.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/play/items/possessions.h"
@@ -652,6 +653,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     sprinting = move_frame(scene, &mv);
     minute = game_state()->minutes;
     state_frame(in->dt);
+    moonsky_frame(game_state()->minutes);
     survival_minutes((int)(game_state()->minutes-minute),in->held[RUN] && !sprinting && !move_mounted(),move_climbing());
     survival_step(scene,in->dt);
     if (move_splashed()) {

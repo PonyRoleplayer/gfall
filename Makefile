@@ -149,6 +149,7 @@ TABLES_SRC := \
 	src/game/dagger/tables/names.c \
 	src/game/dagger/tables/quests.c \
 	src/game/dagger/tables/swaps.c \
+	src/game/dagger/tables/moons.c \
 	src/game/dagger/tables/enemies.c \
 	src/game/dagger/tables/combatdefs.c \
 	src/game/dagger/tables/forecast.c \
@@ -269,6 +270,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/ui/msg.c \
 	src/game/dagger/play/character/kit.c \
 	src/game/dagger/play/config.c \
+	src/game/dagger/play/moonsky.c \
 	src/game/dagger/play/input/controls.c \
 	src/game/dagger/play/save/files.c \
 	src/game/dagger/play/ui/options.c \

@@ -84,7 +84,7 @@ The clear and the fog take the mean colour of the picture's bottom six rows (`gl
 
 A game can put up to four pictures on the dome, `SKY_BODIES`: the moons Masser and Secunda, from `MOON00I0.CFA` and `MOON01I0.CFA`, with their phases. The engine draws them. Which picture shows, where it stands and how bright it is are the game's (`sky.h`):
 
-- `sky_body_picture(slot, pixels, w, h, rgb)` gives a body its picture: w by h indices, each side at most `SKY_BODY_SIDE` (64), index 0 clear, under its own 768-byte palette. The moons' frames fit: Masser's are 36 × 28 and Secunda's 58 × 46. The engine pads the picture into the top-left of a 64 × 64 square, clear round it, and keeps a copy. If the sky is on the card, the copy is sent now: `mip_build` makes it ARGB 1555, a cutout whose clear texels take their neighbours' colour, and `glide_replace` sends it into the body's room. Either way it goes again with every place.
+- `sky_body_picture(slot, pixels, w, h, rgb)` gives a body its picture: w by h indices, each side at most `SKY_BODY_SIDE` (64), index 0 clear, under its own 768-byte palette. The moons' frames fit: Secunda's (`MOON00I0.CFA`) are 36 × 28 and Masser's (`MOON01I0.CFA`) 58 × 46. The engine pads the picture into the top-left of a 64 × 64 square, clear round it, and keeps a copy. If the sky is on the card, the copy is sent now: `mip_build` makes it ARGB 1555, a cutout whose clear texels take their neighbours' colour, and `glide_replace` sends it into the body's room. Either way it goes again with every place.
   - A phase is a new picture, one 8 KB send. The game gives it when the phase changes, once a game day, never every frame. Keeping all 32 frames of both moons on the card would have cost 512 KB of TMU0, a quarter of the card, for a picture that changes once a day.
 - `sky_set_body(slot, &body)` places it, and `sky_set_body(slot, 0)` hides it. A `SkyBody` is:
   - a direction, `yaw` (the camera's: 0 toward world +Z, positive toward +X; north is +Z in Daggerfall's frame) and `pitch` (up from the horizon);
@@ -104,6 +104,18 @@ A game can put up to four pictures on the dome, `SKY_BODIES`: the moons Masser a
   - On a phase change: one 8 KB send.
   - Memory: four 4 KB padded pictures, their palettes and one 8 KB send buffer, static (about 27 KB).
 - **Tests.** `check_sky_bodies` (`check_engine.c`) covers: the quad a unit out and centred on its direction; subtending its angles; upright and facing the eye high in the sky; not mirrored through a camera looking at it; unmoved by where the camera stands; the width clamped; the picture at its room's top-left with clear round it, cut out by `mip_build`. What the card draws is a target check (checklist row 104).
+
+## The moons
+
+Masser and Secunda are drawn in an outdoor place's night sky. FALL.EXE works out their phases and positions (`sky.c`: `sky_update_moons`, `sky_orbit_direction`) and never draws them; the numbers below are its own, the drawing is ours (the engine's side is Bodies on the sky). `tables/moons.c` holds the rules as pure functions and `play/moonsky.c` feeds the engine once a frame.
+
+- **Pictures.** `MOON00I0.CFA` is Secunda (36 × 28, 32 frames, grey-white) and `MOON01I0.CFA` Masser (58 × 46, 32 frames, blue-white, cracked): Masser is the larger by the lore. Every frame is the whole disc, its unlit part opaque dark grey (it hides the stars) and colour 0 around it clear. Frame 8 is the full disc, 24 the new moon, 0 and 16 the half moons.
+- **Phase.** From the game day (minutes / 1440, day 0 = 1 Morning Star 3E 400): Secunda is `day & 31`, Masser `(day + 4) & 31`. 0 is full, 16 new, 1..15 waning, 17..31 waxing. Full on days 1820 (Masser) and 1824 (Secunda), the UESP calendar's 21 and 25 Morning Star 3E 405; Daggerfall Unity's formula gives the same, and lycanthropy (`curse.c`) and Extra Spell Points (`enchant.c`) rest on the same phases. The frame to draw is `(phase + 8) & 31`, since the art's full disc is frame 8 (`moon_frame`).
+- **Position.** Each moon turns on its own clock, not the night's: Secunda in 2500 minutes, Masser in 3500, in the sun's vertical plane and 7 degrees to one side of it (Secunda one side, Masser the other: 1000 of 8192, FALL.EXE's z). So a moon is up for half of each turn, whether it is night or day, and the nights it shows vary. The plane is the sun's: the light's noon vector (`daylight_at`) and the east-west axis, so the moon crosses the sky the way the sun does, east, high, west. This departs from FALL.EXE, whose moons cross the other way round, to match the lore.
+- **When.** Only by night (the 18:00..06:00 sky, `DUSK_MINUTE`..`DAWN_MINUTE`) and under a sunny or cloudy sky; overcast, fog, rain, thunder and snow hide them, as FALL.EXE's `weather > 1` branch does. The weather blend fades them across a change. A moon fades in over its own height as it clears the horizon (`rise_alpha`), and the engine already hides them with the sky (fog, under water, indoors).
+- **Looks.** Masser is tinted red (the lore: Masser reddish, Secunda greyish; the art is blue-white), by the body's tint, so no second set of pictures. A picture pixel is `MOON_ARC_PER_PIXEL` radians across (the original's 320 columns over a quarter turn), so Masser is about 16 degrees across and Secunda 10. They are drawn after the sky's night picture and before the world; if they cross, the later slot (Masser, slot 1) is over Secunda.
+- **Cost.** Nothing per frame but two direction sums and the placement of two bodies. A phase is one picture sent to the engine's body room (about 8 KB), once a game day each; the two CFA files (118 KB read, 117 KB of frames) are read the first time a night frame runs, again only if the heap they were read into is gone (`mem_epoch`).
+- **Tests.** `check_moons` (`check_dagger.c`: the phases on the UESP days, the frame of each phase, the orbit's sides and arc, the weather rule) and `check_moon_sky` (`check_game.c`: by day none, by night both with the right pictures, Masser red and larger, one picture a day, none in rain). What the card draws is the VM check (checklist row 104).
 
 ## The light
 
@@ -182,6 +194,7 @@ Memory: `sky.c` keeps the circle (220 KB), one tile (64 KB), the dome (32 KB) an
 
 - The rain pictures: Daggerfall Unity draws the ground wet (302 + 2) while it rains; a town loads dry.
 - Holidays, and Daggerfall's season turning part way through a month's last days.
-- The moons: the engine can draw them (Bodies on the sky). The game's side (the CFA frames, the phases from the date, where each stands at each hour) is GAME's, not built yet.
+- The moons' size: the art's own pixels, Masser 1.6 times Secunda. The lore says "well over twice"; scale Masser's width and height in `moonsky.c` if that is wanted.
+- The moons do not light the ground by their phase: the key light's night colour is the same on every night (a full moon is no brighter than a new one).
 - No shadows from the sun, no flicker of the lamps.
 - The night picture comes in at 18:00 and goes at 06:00 in one step, as in Daggerfall Unity.

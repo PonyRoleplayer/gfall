@@ -46,6 +46,10 @@
 #include "game/dagger/formats/vid.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/tables.h"
+#include "game/dagger/tables/moons.h"
+#include "game/dagger/play/moonsky.h"
+#include "engine/gfx/sky.h"
+#include "engine/scene/weather.h"
 
 static int g_card_quads;
 static float g_card_bottom, g_card_top, g_card_left, g_card_right;
@@ -794,6 +798,45 @@ static void check_view_movement(const Scene *scene)
 }
 
 /* The hands lit by the light (overlays.c): white keeps the art's palette, dark brings it to the floor, a warm light raises red over blue, and the key entry never changes. */
+extern SkyBody g_host_body[SKY_BODIES];
+extern int g_host_body_shown[SKY_BODIES], g_host_body_pictures[SKY_BODIES], g_host_body_w[SKY_BODIES], g_host_body_h[SKY_BODIES];
+
+/* The moons in the sky: shown by night in clear weather, hidden by day and in rain, a new picture only when the phase moves, Masser red. */
+/* How many days a test looks for a night with both moons up. */
+#define MOON_SEARCH_DAYS 12u
+static void check_moon_sky(void)
+{
+    unsigned long day = 1820u, minute, night = 0, noon = day*MINUTES_PER_DAY+720u;
+    float d[3], e[3];
+    int m, before[SKY_BODIES];
+
+    weather_force(WEATHER_SUNNY); weather_advance(100000.0f);
+    /* A night when both are up: their turns (2500 and 3500 minutes) meet the dark within a few days. */
+    for (minute = day*MINUTES_PER_DAY; minute < (day+MOON_SEARCH_DAYS)*MINUTES_PER_DAY && !night; minute += 5u) {
+        if (minute%MINUTES_PER_DAY < DUSK_MINUTE+60u && minute%MINUTES_PER_DAY >= DAWN_MINUTE-60u) { continue; }
+        moon_direction(MOON_MASSER,minute,d); moon_direction(MOON_SECUNDA,minute,e);
+        if (d[1] > 0.5f && e[1] > 0.2f) { night = minute; }
+    }
+    check_expect(night != 0, "moon sky: no night minute with both moons up on the test day");
+    moonsky_frame(noon);
+    check_expect(!g_host_body_shown[MOON_SECUNDA] && !g_host_body_shown[MOON_MASSER], "moon sky: a moon shows by day");
+    moonsky_frame(night);
+    check_expect(g_host_body_shown[MOON_MASSER] && g_host_body[MOON_MASSER].alpha > 0, "moon sky: Masser high at night is not shown");
+    check_expect(g_host_body_w[MOON_SECUNDA] == 36 && g_host_body_h[MOON_SECUNDA] == 28 && g_host_body_w[MOON_MASSER] == 58 && g_host_body_h[MOON_MASSER] == 46, "moon sky: the pictures are not Secunda's 36x28 and Masser's 58x46");
+    check_expect(g_host_body[MOON_MASSER].width > g_host_body[MOON_SECUNDA].width, "moon sky: Masser is not the larger");
+    check_expect(((g_host_body[MOON_MASSER].tint >> 16) & 255u) > (g_host_body[MOON_MASSER].tint & 255u) && g_host_body[MOON_SECUNDA].tint == 0xffffffu, "moon sky: Masser is not red or Secunda is tinted");
+    check_expect(g_host_body[MOON_MASSER].pitch > 0.5f, "moon sky: a moon high in the sky is not high");
+    for (m = 0; m < SKY_BODIES; m++) { before[m] = g_host_body_pictures[m]; }
+    moonsky_frame(night+1u);
+    check_expect(g_host_body_pictures[MOON_MASSER] == before[MOON_MASSER] && g_host_body_pictures[MOON_SECUNDA] == before[MOON_SECUNDA], "moon sky: a picture was sent again within the same phase");
+    moonsky_frame(night+MINUTES_PER_DAY);
+    check_expect(g_host_body_pictures[MOON_MASSER] == before[MOON_MASSER]+1 && g_host_body_pictures[MOON_SECUNDA] == before[MOON_SECUNDA]+1, "moon sky: the next day's phase did not send one picture each");
+    weather_force(WEATHER_RAIN); weather_advance(100000.0f);
+    moonsky_frame(night);
+    check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: a moon shows in the rain");
+    weather_force(WEATHER_SUNNY); weather_advance(100000.0f);
+}
+
 static void check_hand_tint(void)
 {
     df_u8 art[768], out[768];
@@ -1077,6 +1120,7 @@ static void check_movement_directions(void)
                  "disabling head bobbing returns the camera to the body eye");
     check_view_movement(&scene);
     check_hand_tint();
+    check_moon_sky();
     check_sprint(&scene);
     check_ride_motion(&scene);
     for (i = 0; i < 2; i++) {
