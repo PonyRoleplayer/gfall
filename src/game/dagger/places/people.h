@@ -65,10 +65,10 @@ void people_fill(const Camera *cam);
 /*
  * The picture slots a settlement's people of climate wear (every outfit
  * and the guard's, walking and idle: 54), registered, into out; how
- * many. A town's block chunk holds them, so they are read under the
+ * many (54 for the citizens and the guard, then the class folk's 8 archives of 6: 102; a rider's idle is its front view, counted twice). A town's block chunk holds them, so they are read under the
  * stream's budget when the town first comes in range (wild.c).
  */
-#define PEOPLE_SLOTS 54
+#define PEOPLE_SLOTS 102
 int people_slots(int climate, df_u16 *out, int cap);
 /* 1 for a location type (WORLDMAP_*) whose streets have walkers: a city, a hamlet, a village. */
 int people_settle(int type);
@@ -118,5 +118,15 @@ int people_nearest_guard(float x, float z);
 int people_spawn_guard(const Camera *cam);
 /* Dress a living pedestrian as the watch in place, give it attack poses and hold its slot for combat. */
 int people_hold_guard(int index);
+/*
+ * The class folk (docs/entities.md, Class folk): about 1 pedestrian in 5 is a class person or a rider (FOLK_PERCENT) who walks in peace. 1 for one such living person; the class
+ * they turn into when struck (an index 0..17 into the classes, what ENEMY_FIRST_CLASS adds to), -1 for anyone else. people_hold_folk arms the person for combat in place, as
+ * people_hold_guard does for a watchman, and keeps its own pictures; the game then makes it a creature of that class.
+ */
+int people_is_folk(const Entity *e);
+int people_folk_class(const Entity *e);
+/* The picture archive a person wears, -1 for no person of the pool. */
+int people_archive(const Entity *e);
+int people_hold_folk(int index);
 
 #endif

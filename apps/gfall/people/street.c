@@ -22,6 +22,7 @@
 #include "people.h"
 #include "../world/world.h"
 static int seam_guards_present(void) { return dungeon_guards(); }
+static int street_actor(int kind, const Entity *e);
 
 static int guards_count(void)
 {
@@ -210,9 +211,8 @@ void gfall_street_tick(float seconds)
     for (i = 0; i < dungeon_count(); i++) {
         Entity *e;
 
-        if (dungeon_kind(i) != ENEMY_CITY_WATCH) { continue; }
         e = dungeon_entity(i);
-        if (people_index(e) < 0 || e->live) { continue; }
+        if (!street_actor(dungeon_kind(i), e) || e->live) { continue; }
         dungeon_release_actor(i);
         people_fell(e);
     }
@@ -222,6 +222,37 @@ void gfall_street_tick(float seconds)
         if (g_street_blood_left[i] <= 0.0f && g_street_blood[i]) { g_street_blood[i]->live = 0; g_street_blood[i] = 0; }
     }
     street_recognize(seconds);
+}
+
+/*
+ * A class folk struck (docs/entities.md, Class folk): not killed as a citizen is (the original's pedestrians have no health, and class people walk no street of the original at all). They turn
+ * into the creature of their class at the player's level where they stand, hostile, armed with the class's gear: the watch's own way of becoming a fighter. The blow is an ASSAULT, the alarm is
+ * the guards (guards_summon(1)); a kill later is murder (street_died). The other folk and the citizens stay as they are: the guards are the answer to a crime.
+ */
+static int street_turn(int index)
+{
+    Entity *e = people_at(index);
+    int cls, foe;
+
+    cls = people_folk_class(e);
+    if (cls < 0 || guards_count() > GUARDS_CREATURES_MOST || !people_hold_folk(index)) { return 0; }
+    foe = dungeon_add(e, ENEMY_FIRST_CLASS + cls, 0, gfall_creature_rate(people_archive(e)));
+    if (foe < 0) {
+        people_unhold(e);
+        return 0;
+    }
+    people_set_hostile(e, 1);
+    dungeon_loaded(foe);
+    dungeon_wake(foe);
+    law_note(CRIME_ASSAULT);
+    guards_summon(1);
+    return 1;
+}
+
+/* A creature of the street's own (the watch, or a folk who turned) rather than a dungeon's. */
+static int street_actor(int kind, const Entity *e)
+{
+    return people_index(e) >= 0 && (kind == ENEMY_CITY_WATCH || (kind >= ENEMY_FIRST_CLASS && kind < ENEMY_FIRST_CLASS + ENEMY_CLASS_COUNT && people_folk_class(e) >= 0));
 }
 
 /* The pedestrian pass of a swing (func_000733AD.c 96..110). */
@@ -241,6 +272,10 @@ static int street_hit(const Camera *cam)
         distance = df_sqrt(dx * dx + dz * dz + dy * dy);
         if (distance > 90.0f) { continue; }
         if (distance > 10.0f && df_cos(df_atan2(dx, dz) - cam->yaw) <= df_cos(200.0f * DF_TAU / 2048.0f)) { continue; }
+        /* A class folk turns on the player instead of dying. */
+        if (people_is_folk(e)) {
+            if (street_turn(i)) { street_blood(e); sound_at(17,e->x,e->y,e->z); struck++; continue; }
+        }
         /* pedestrian_killed: the victim is still among the people, so they have seen it; murder, and the guards. */
         bits = street_witnesses();
         if (bits) { law_note(CRIME_MURDER); }
@@ -257,7 +292,12 @@ static int street_hit(const Camera *cam)
 /* A creature of the watch killed: the body is laid, the guard's corpse. */
 static void street_died(int kind, Entity *e)
 {
-    if (kind == ENEMY_CITY_WATCH && people_index(e) >= 0) {
+    if (street_actor(kind, e)) {
+        /* A folk killed is murder, brought to the guards when seen (a witness: the original's rule; the assault at the first blow was always seen). Killing the watch is no legal crime here. */
+        if (kind != ENEMY_CITY_WATCH) {
+            if (street_witnesses()) { law_note(CRIME_MURDER); guards_summon(1); }
+            guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
+        }
         if (!people_lay_corpse(e)) { e->live = 0; }
         /* The body's things lie on the ground there, a pile the use key opens (the street has no corpse usables). */
         {

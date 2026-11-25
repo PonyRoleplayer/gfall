@@ -472,6 +472,47 @@ static void drop_outside(void)
     possessions_close();
 }
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
+/* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, the blow an assault and the watch called; killed, murder. */
+static void folk_checks(void)
+{
+    Scene *sc;
+    StrikeInfo strike;
+    Camera swing;
+    Entity *folk;
+    int pi, cls, n;
+
+    cmd_run("goto Daggerfall"); change();
+    state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
+    sc = &seam_level()->scene;
+    people_fill(&g_camera);
+    folk = 0;
+    for (pi = 0; pi < PEOPLE_MAX && !folk; pi++) {
+        Entity *cand = people_at(pi);
+
+        if (people_is_folk(cand) && dungeon_index(cand) < 0) { folk = cand; }
+    }
+    check_expect(folk != 0, "folk: none of the street's people is a class folk");
+    if (!folk) { return; }
+    cls = people_folk_class(folk);
+    camera_set(&swing, folk->x, folk->y + entity_height(folk) * 0.5f, folk->z - 40, 0, 0);
+    strike.item = 0; strike.hand = 0; strike.bow = 0; strike.hit = 1; strike.damage = 5;
+    law_state()->crime = 0;
+    seed_stream_begin(0);
+    dungeon_strike(sc, &swing, &strike);
+    seed_stream_end();
+    check_expect(dungeon_index(folk) >= 0 && people_hostile(folk) && dungeon_kind(dungeon_index(folk)) == ENEMY_FIRST_CLASS + cls,
+                 "folk: a struck class folk did not turn into the creature of its class, hostile");
+    check_expect(law_state()->crime == CRIME_ASSAULT && dungeon_guards() > 0, "folk: the blow was not an assault that brought the watch");
+    check_expect(dungeon_health(dungeon_index(folk)) > 1, "folk: a turned class folk has no health of its own");
+    /* Killed: murder, the body laid. */
+    dungeon_enchant_damage(dungeon_index(folk), 100000, -1);
+    dungeon_step(sc, &swing, 0.05f);
+    check_expect(law_state()->crime == CRIME_MURDER, "folk: killing a class folk seen was not murder");
+    /* What the watch and the crime left must not reach the next checks. */
+    guards_reset();
+    law_state()->crime = 0;
+}
+
 static void street_checks(void)
 {
     static float citizen_position[PEOPLE_MAX][3];
@@ -497,7 +538,7 @@ static void street_checks(void)
         cand = people_at(pi);
         citizen[pi] = people_is_citizen(cand);
         if (!citizen[pi]) { continue; }
-        if (!victim) {
+        if (!victim && !people_is_folk(cand)) {
             victim = cand;
         } else if (placed < 8) {
             /* Make the turn eligible regardless of the streamed population's initial layout. */
@@ -1856,6 +1897,7 @@ void check_world(const char *root)
         check_expect(ground_aim(g_camera.x,g_camera.y,g_camera.z,dx/length,dy/length,dz/length,128) == g_dropped,
                      "a revisited outdoor pile is visible and pickable at its saved world position");
     }
+    folk_checks();
 restore:
     seam_close_hold(); state_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

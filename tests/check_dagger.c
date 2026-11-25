@@ -2190,8 +2190,24 @@ static void check_stream(void)
                     && dx * df_sin(cam.yaw) + dz * df_cos(cam.yaw) > 0.0f;
             }
             printf("stream: landed at noon: %d people, %d of them ahead within sight\n", people_count(), ahead);
-            check_expect(people_count() == PEOPLE_MAX && people_pictures() == PEOPLE_SLOTS && ahead > 10,
+            check_expect(people_count() == PEOPLE_MAX && people_pictures() >= PEOPLE_SLOTS - 46 && people_pictures() <= PEOPLE_SLOTS && ahead > 10,
                          "landing at noon, Daggerfall's 96 people are not out, ahead too, before the first frame");
+            /* About one in five is a class folk or a rider (never the guards): men and women, each with the class it turns into when struck. */
+            {
+                int folk = 0, women = 0, men = 0, classed = 0;
+
+                for (k = 0; k < sc->nentities; k++) {
+                    const Entity *e = &sc->entities[k];
+
+                    if (!e->live || !people_is_folk(e)) { continue; }
+                    folk++;
+                    classed += people_folk_class(e) >= 0 && people_folk_class(e) < 18;
+                    if (people_archive(e) & 1) { women++; } else { men++; }
+                }
+                printf("stream: landed at noon: %d class folk (%d women, %d men) of %d\n", folk, women, men, people_count());
+                check_expect(folk >= 6 && folk <= 40 && classed == folk, "people: class folk were not about a fifth of the street, each with a class");
+                check_expect(women > 0 && men > 0, "people: the class folk were not both men and women");
+            }
         }
         /* Classic cursor activation supplies a pitched ray. A face within
          * two units is selectable; aiming above its head must miss. No

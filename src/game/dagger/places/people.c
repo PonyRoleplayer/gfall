@@ -68,6 +68,10 @@ typedef struct Person {
     int effect;
     /* A citizen's PEOPLE_CITIZEN_HP. A guard's -1 until a blow rolls it. */
     int health;
+    /* A class folk's class + 1 (what it turns into when struck), 0 for anyone else. */
+    int cls;
+    /* 1: a folk turned on the player and held for combat (people_hold_folk). */
+    int turned;
 } Person;
 
 typedef struct Set {
@@ -75,6 +79,9 @@ typedef struct Set {
     int slot[SET_PICTURES];
     int next;
     int ready;
+    /* Records 5..9, the melee views, once someone of the set is called to a fight (arm_set). */
+    int attack[5];
+    int armed;
 } Set;
 
 /* How far off the line of sight a person can be and still be who the view rests on. */
@@ -86,9 +93,6 @@ static Entity g_ent[PEOPLE_MAX];
 static Person g_per[PEOPLE_MAX];
 static Set g_set[SETS];
 static int g_nset;
-/* Archive 399's attack records 5..9, held once a guard is called to a fight. */
-static int g_attack[5];
-static int g_attack_on;
 static int g_corpse_slot = -1;
 /* TEXTURE.380: the human blood splash. */
 #define BLOOD_ARCHIVE 380
@@ -136,19 +140,22 @@ void people_begin(struct Scene *scene)
     g_on = 1;
 }
 
+/* Every set's attack records, held once someone of it was called to a fight, given back. */
 static void release_attack(void)
 {
-    int k;
+    int i, k;
 
-    if (!g_attack_on) {
-        return;
-    }
-    for (k = 0; k < 5; k++) {
-        if (g_attack[k] >= 0) {
-            wres_release(g_attack[k]);
+    for (i = 0; i < g_nset; i++) {
+        if (!g_set[i].armed) {
+            continue;
         }
+        for (k = 0; k < 5; k++) {
+            if (g_set[i].attack[k] >= 0) {
+                wres_release(g_set[i].attack[k]);
+            }
+        }
+        g_set[i].armed = 0;
     }
-    g_attack_on = 0;
 }
 
 void people_end(void)
@@ -206,6 +213,32 @@ static const int g_redguard[2][4] = { { 381, 382, 383, 384 }, { 395, 396, 397, 3
 static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 } };
 #define GUARD_ARCHIVE 399
 
+/*
+ * The street's class folk (docs/entities.md, Class folk): a share of the pedestrians are class people (a burglar, a monk, a mage) who walk the streets in peace and turn on the player only when
+ * struck (apps/gfall/people/street.c). Neither FALL.EXE nor Daggerfall Unity walks them in the street; their pictures are the class creatures'. A look is two class archives, the odd the
+ * woman (432 + the class's texture kind; DFU EnemyBasics), and the classes that wear it; the riders (a creature id the shipped data never spawns, 491..495) are a horse and rider: their five
+ * views of walking carry no idle, so the front view stands for it. Every folk archive's walk is records 0..4, idle record 15 (a rider's none).
+ */
+#define FOLK_PERCENT 20
+#define FOLK_RIDER_PERCENT 15
+#define FOLK_ARCHIVE_FIRST 475
+#define FOLK_ARCHIVE_LAST 495
+#define RIDER_ARCHIVE_FIRST 491
+#define FOLK_LOOKS 3
+#define FOLK_CLASSES_MOST 4
+#define FOLK_RIDERS 2
+#define FOLK_IDLE_RECORD 15
+/* A horse's pace against a walker's. */
+#define RIDER_SPEED_FACTOR 1.8f
+static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_folk_look[FOLK_LOOKS] = {
+    { 485, 486, 2, { 0, 4, 0, 0 } },      /* Mage, Healer: robed, with a staff */
+    { 483, 484, 4, { 6, 7, 9, 10 } },     /* Bard, Burglar, Acrobat, Thief: hooded, in light clothes */
+    { 489, 490, 2, { 2, 5, 0, 0 } }       /* Battlemage, Nightblade: a hood and a cape over light armour */
+};
+/* The two riders put on the street: a woman and a man (491 and 492), warriors when they turn. */
+static const int g_rider_archive[FOLK_RIDERS] = { 491, 492 };
+#define RIDER_CLASS 15
+
 /* The climate's people: a man's four outfits, then a woman's. */
 static const int (*people_of(int climate))[4]
 {
@@ -218,9 +251,36 @@ static const int (*people_of(int climate))[4]
     return g_breton;
 }
 
-/* 1 for an archive of a woman's outfit, in any climate's list. */
+static int archive_is_folk(int archive) { return archive >= FOLK_ARCHIVE_FIRST && archive <= FOLK_ARCHIVE_LAST; }
+static int archive_is_rider(int archive) { return archive >= RIDER_ARCHIVE_FIRST && archive <= FOLK_ARCHIVE_LAST; }
+
+/* The class a folk archive turns into when struck: a look's classes at random, a rider's the warrior; -1 for a citizen's or a guard's archive. */
+static int folk_class_of(int archive)
+{
+    int l;
+
+    if (archive_is_rider(archive)) { return RIDER_CLASS; }
+    for (l = 0; l < FOLK_LOOKS; l++) {
+        if (archive == g_folk_look[l].woman || archive == g_folk_look[l].man) {
+            return g_folk_look[l].class_of[pick(g_folk_look[l].classes)];
+        }
+    }
+    return -1;
+}
+
+/* The class folk's archives in a fixed order: each look's woman and man, then the riders (FOLK_ARCHIVES in all). */
+#define FOLK_ARCHIVES (FOLK_LOOKS * 2 + FOLK_RIDERS)
+static int folk_archive_at(int a)
+{
+    return a < FOLK_LOOKS * 2 ? (a & 1 ? g_folk_look[a / 2].man : g_folk_look[a / 2].woman) : g_rider_archive[a - FOLK_LOOKS * 2];
+}
+
+/* 1 for an archive of a woman's outfit, in any climate's list; of a class folk's, the odd one. */
 static int archive_is_woman(int archive)
 {
+    if (archive_is_folk(archive)) {
+        return archive & 1;
+    }
     static const int climates[3] = { CLIMATE_DESERT, CLIMATE_MOUNTAIN, CLIMATE_WOODLANDS };
     int c;
     int outfit;
@@ -243,6 +303,11 @@ static int choose_archive(int climate)
     if (pick(32) == 0) {
         return GUARD_ARCHIVE;
     }
+    if (pick(100) < FOLK_PERCENT) {
+        if (pick(100) < FOLK_RIDER_PERCENT) { return g_rider_archive[pick(FOLK_RIDERS)]; }
+        woman = pick(FOLK_LOOKS);
+        return pick(2) ? g_folk_look[woman].woman : g_folk_look[woman].man;
+    }
     woman = pick(2);
     outfit = pick(4);
     return people_of(climate)[woman][outfit];
@@ -251,7 +316,9 @@ static int choose_archive(int climate)
 /* Record k (0..5) of a set: walking 0 to 4, then idle (the guard's 15, everyone else's 5). */
 static int set_record(int archive, int k)
 {
-    return k < 5 ? k : (archive == GUARD_ARCHIVE ? 15 : 5);
+    if (k < 5) { return k; }
+    if (archive_is_rider(archive)) { return 0; }
+    return archive == GUARD_ARCHIVE || archive_is_folk(archive) ? FOLK_IDLE_RECORD : 5;
 }
 
 int people_slots(int climate, df_u16 *out, int cap)
@@ -267,6 +334,20 @@ int people_slots(int climate, df_u16 *out, int cap)
         int archive;
 
         archive = a < 8 ? folk[a / 4][a % 4] : GUARD_ARCHIVE;
+        for (k = 0; k < SET_PICTURES; k++) {
+            int slot;
+
+            slot = wres_slot(archive, set_record(archive, k), WRES_SPRITE);
+            if (slot >= 0 && n < cap) {
+                out[n++] = (df_u16)slot;
+            }
+        }
+    }
+    /* The class folk's looks and the riders. */
+    for (a = 0; a < FOLK_ARCHIVES; a++) {
+        int archive;
+
+        archive = folk_archive_at(a);
         for (k = 0; k < SET_PICTURES; k++) {
             int slot;
 
@@ -302,6 +383,7 @@ static int set_of(int archive)
     s->archive = archive;
     s->next = 0;
     s->ready = 0;
+    s->armed = 0;
     for (i = 0; i < SET_PICTURES; i++) {
         s->slot[i] = wres_slot(archive, set_record(archive, i), WRES_SPRITE);
         wres_hold(s->slot[i]);
@@ -485,7 +567,7 @@ static void walk(int i, float secs)
     dx = tx - e->x;
     dz = tz - e->z;
     d = df_sqrt(dx * dx + dz * dz);
-    step = WALK_SPEED * secs;
+    step = WALK_SPEED * secs * (archive_is_rider(g_set[p->set].archive) ? RIDER_SPEED_FACTOR : 1.0f);
     if (d <= step || d < 0.5f) {
         e->x = tx;
         e->z = tz;
@@ -552,6 +634,7 @@ static int embody(int slot, int set, float lx, float lz, double cx, double cz)
     e->yaw = g_dir_yaw[p->dir];
     p->state = SEEK;
     p->health = g_set[set].archive == GUARD_ARCHIVE ? -1 : PEOPLE_CITIZEN_HP;
+    p->cls = archive_is_folk(g_set[set].archive) ? folk_class_of(g_set[set].archive) + 1 : 0;
     return 1;
 }
 
@@ -649,6 +732,9 @@ void people_fill(const Camera *cam)
     /* Every outfit of the climate's people and the guard's, read now (the chunks read most already). */
     for (a = 0; a < 9; a++) {
         set_of(a < 8 ? people_of(climate)[a / 4][a % 4] : GUARD_ARCHIVE);
+    }
+    for (a = 0; a < FOLK_ARCHIVES; a++) {
+        set_of(folk_archive_at(a));
     }
     while (load_one()) {
     }
@@ -887,7 +973,7 @@ int people_lay_corpse(Entity *e)
     float fy;
 
     i = slot_of(e);
-    if (i < 0 || !e->live || g_per[i].effect || g_set[g_per[i].set].archive != GUARD_ARCHIVE) {
+    if (i < 0 || !e->live || g_per[i].effect || (g_set[g_per[i].set].archive != GUARD_ARCHIVE && g_per[i].cls <= 0)) {
         return 0;
     }
     if (g_corpse_slot < 0) {
@@ -1003,33 +1089,34 @@ int people_nearest_guard(float x, float z)
     return best;
 }
 
-/* Records 5..9, the five attack views, so the existing foe swing can play. */
-static void arm_guard(Entity *e)
+/* Records 5..9 of a person's archive, the five melee views, so the existing foe swing can play: read once per set, put on the person. */
+static void arm_set(Entity *e, int set)
 {
+    Set *s = &g_set[set];
     int k;
 
-    if (!g_attack_on) {
+    if (!s->armed) {
         for (k = 0; k < 5; k++) {
             int spins;
 
-            g_attack[k] = wres_slot(GUARD_ARCHIVE, 5 + k, WRES_SPRITE);
-            if (g_attack[k] < 0) {
+            s->attack[k] = wres_slot(s->archive, 5 + k, WRES_SPRITE);
+            if (s->attack[k] < 0) {
                 continue;
             }
-            wres_hold(g_attack[k]);
+            wres_hold(s->attack[k]);
             spins = 0;
-            while (wres_load(g_attack[k]) && spins < 16) {
+            while (wres_load(s->attack[k]) && spins < 16) {
                 spins++;
             }
         }
-        g_attack_on = 1;
+        s->armed = 1;
     }
     for (k = 0; k < 5; k++) {
-        e->pose[ENTITY_ATTACK].slot[k] = g_attack[k] >= 0 ? (df_u16)g_attack[k] : 0xffff;
+        e->pose[ENTITY_ATTACK].slot[k] = s->attack[k] >= 0 ? (df_u16)s->attack[k] : 0xffff;
         e->pose[ENTITY_ATTACK].w[k] = 0;
         e->pose[ENTITY_ATTACK].h[k] = 0;
-        if (g_attack[k] >= 0) {
-            size_of(g_attack[k], &e->pose[ENTITY_ATTACK].w[k], &e->pose[ENTITY_ATTACK].h[k]);
+        if (s->attack[k] >= 0) {
+            size_of(s->attack[k], &e->pose[ENTITY_ATTACK].w[k], &e->pose[ENTITY_ATTACK].h[k]);
         }
     }
     e->pose[ENTITY_ATTACK].rate = 4;
@@ -1076,8 +1163,48 @@ int people_hold_guard(int index)
         p->set = set;
         p->health = -1;
     }
-    arm_guard(e);
+    arm_set(e, p->set);
     p->held = 1;
+    return 1;
+}
+
+int people_is_folk(const Entity *e)
+{
+    int i;
+
+    i = slot_of(e);
+    return living(i) && !g_per[i].effect && !g_per[i].corpse && g_per[i].cls > 0;
+}
+
+int people_archive(const Entity *e)
+{
+    int i;
+
+    i = slot_of(e);
+    return i >= 0 ? g_set[g_per[i].set].archive : -1;
+}
+
+int people_folk_class(const Entity *e)
+{
+    int i;
+
+    i = slot_of(e);
+    return i >= 0 && g_per[i].cls > 0 ? g_per[i].cls - 1 : -1;
+}
+
+int people_hold_folk(int index)
+{
+    Person *p;
+
+    if (!living(index) || g_per[index].effect || g_per[index].cls <= 0) {
+        return 0;
+    }
+    p = &g_per[index];
+    if (!g_set[p->set].ready) { load_set(p->set); }
+    arm_set(&g_ent[index], p->set);
+    p->held = 1;
+    p->turned = 1;
+    p->health = -1;
     return 1;
 }
 
