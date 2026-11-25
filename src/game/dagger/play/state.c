@@ -733,7 +733,8 @@ void state_calendar(void)
     c.start_year = YEAR_FIRST;
     c.start_month = c.start_day = 0;
     clock_set_calendar(&c);
-    clock_set_scale(0); /* GFALL owns time; rendering cannot advance it again. */
+    /* GFALL owns time: the frame does not advance the clock again, it reports the minutes this moves it (weather follows). */
+    clock_set_driven(1);
     clock_set_day(YEAR_FIRST * DAYS_PER_YEAR + (int)(g_state.minutes / MINUTES_PER_DAY));
     clock_set_minute((float)(g_state.minutes % MINUTES_PER_DAY));
 }
@@ -804,7 +805,8 @@ void state_frame(float seconds)
     df_u32 ms;
     if (!g_state.ready || g_state.mode != GAME_WORLD || g_state.depth ||
         !(seconds > 0.0f && seconds <= 1.0f)) { return; }
-    total = g_state.frame_fraction + seconds * 1000.0f;
+    /* The console's timescale: CLOCK_SCALE (12) is classic's pace, 0 stops game time, more runs it faster. */
+    total = g_state.frame_fraction + seconds * (float)clock_scale() / (float)CLOCK_SCALE * 1000.0f;
     ms = (df_u32)df_ifloor(total);
     g_state.frame_fraction = total - (float)ms;
     state_advance_ms(ms);

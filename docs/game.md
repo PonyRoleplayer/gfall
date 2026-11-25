@@ -526,7 +526,7 @@ reference. The session counts BIOS ticks at 1193182/65536 per second, with 90
 ticks to a game minute; integer remainders survive frame boundaries. Modal
 screens pause time and discard the unfinished minute when opened, matching the
 original's paused BIOS-clock baseline. Explicit elapsed-time requests are
-separate from realtime frames. A request above 200000 minutes becomes one,
+separate from realtime frames. The console's `timescale` is the game's pace too: `state_frame` multiplies its real seconds by `clock_scale() / CLOCK_SCALE` (12 is classic's pace, 0 stops game time, `CLOCK_SCALE_MAX` is the most), so quests, hunger, the moons and the weather all follow it. The engine's clock is driven (`clock_set_driven(1)` in `state_calendar`): the frame does not advance it, it reports the minutes the game moved it, which is what moves the weather. A request above 200000 minutes becomes one,
 as in the original. The initial 523530 minutes comes from `func_0004ED36`,
 not `game_reset`'s different debug/reset value.
 

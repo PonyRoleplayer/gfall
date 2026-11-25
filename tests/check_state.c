@@ -178,9 +178,26 @@ static void check_time(void)
     state_pass_minutes(61);
     check_expect(g_minute_order && g_minutes_seen == 61,
                  "elapsed-minute notifications retain chronological order");
-    check_expect(clock_scale() == 0 && (int)clock_minute() == (int)(game_state()->minutes % 1440),
+    check_expect(clock_driven() && (int)clock_minute() == (int)(game_state()->minutes % 1440),
                  "the engine displays session time without advancing it again");
     state_observe(0);
+    {
+        /* The console's timescale is the game's: a minute of real time at 12 is classic's pace, 10 times that at 120, none at 0. */
+        int scale = clock_scale(), i;
+        df_u32 before, slow, fast, none;
+
+        clock_set_scale(CLOCK_SCALE); before = game_state()->minutes;
+        for (i = 0; i < 60; i++) { state_frame(1.0f); }
+        slow = game_state()->minutes-before;
+        clock_set_scale(CLOCK_SCALE*10); before = game_state()->minutes;
+        for (i = 0; i < 60; i++) { state_frame(1.0f); }
+        fast = game_state()->minutes-before;
+        clock_set_scale(0); before = game_state()->minutes;
+        for (i = 0; i < 60; i++) { state_frame(1.0f); }
+        none = game_state()->minutes-before;
+        check_expect(slow >= 11u && slow <= 13u && fast >= slow*10u-2u && fast <= slow*10u+2u && none == 0u, "the console's timescale does not set the game's pace");
+        clock_set_scale(scale);
+    }
     state_restore(&g_initial);
     state_advance_ms(10000);
     g_saved = *game_state();
