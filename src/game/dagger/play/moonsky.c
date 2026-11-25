@@ -55,10 +55,19 @@ static int moons_ready(void)
     return g_state == 1;
 }
 
-/* How far a moon fades in: 0 under the horizon's rim, full once its whole disc is up. */
+/*
+ * The night pictures paint a treeline and hills along their bottom rows, and the engine draws a moon over the
+ * picture with no depth, so a low moon would hang in front of them. The highest painted land of NITE00..03 is
+ * 0.4414 rad above the horizon (NITE03; the engine measured the rows); a moon's bottom edge stays above this
+ * and fades in over the next MOON_RISE_FADE radians.
+ */
+#define MOON_RIDGE 0.45f
+#define MOON_RISE_FADE 0.1f
+
+/* How far a moon shows: nothing while its bottom edge is under the painted land, full once it clears it. */
 static int rise_alpha(float pitch, float half)
 {
-    float f = (pitch + half)/(2.0f*half);
+    float f = (pitch-half-MOON_RIDGE)/MOON_RISE_FADE;
 
     if (f <= 0) { return 0; }
     if (f >= 1) { return MOON_FULL_ALPHA; }

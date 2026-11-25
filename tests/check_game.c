@@ -803,7 +803,7 @@ extern int g_host_body_shown[SKY_BODIES], g_host_body_pictures[SKY_BODIES], g_ho
 
 /* The moons in the sky: shown by night in clear weather, hidden by day and in rain, a new picture only when the phase moves, Masser red. */
 /* How many days a test looks for a night with both moons up. */
-#define MOON_SEARCH_DAYS 12u
+#define MOON_SEARCH_DAYS 80u
 static void check_moon_sky(void)
 {
     unsigned long day = 1820u, minute, night = 0, noon = day*MINUTES_PER_DAY+720u;
@@ -815,7 +815,7 @@ static void check_moon_sky(void)
     for (minute = day*MINUTES_PER_DAY; minute < (day+MOON_SEARCH_DAYS)*MINUTES_PER_DAY && !night; minute += 5u) {
         if (minute%MINUTES_PER_DAY < DUSK_MINUTE+60u && minute%MINUTES_PER_DAY >= DAWN_MINUTE-60u) { continue; }
         moon_direction(MOON_MASSER,minute,d); moon_direction(MOON_SECUNDA,minute,e);
-        if (d[1] > 0.5f && e[1] > 0.2f) { night = minute; }
+        if (d[1] > 0.7f && e[1] > 0.7f) { night = minute; }
     }
     check_expect(night != 0, "moon sky: no night minute with both moons up on the test day");
     moonsky_frame(noon);
@@ -826,6 +826,12 @@ static void check_moon_sky(void)
     check_expect(g_host_body[MOON_MASSER].width > g_host_body[MOON_SECUNDA].width, "moon sky: Masser is not the larger");
     check_expect(((g_host_body[MOON_MASSER].tint >> 16) & 255u) > (g_host_body[MOON_MASSER].tint & 255u) && g_host_body[MOON_SECUNDA].tint == 0xffffffu, "moon sky: Masser is not red or Secunda is tinted");
     check_expect(g_host_body[MOON_MASSER].pitch > 0.5f, "moon sky: a moon high in the sky is not high");
+    /* Low, over the painted treeline, a moon is not drawn: a minute of the same night with Masser near the horizon. */
+    for (minute = night; minute < night+MINUTES_PER_DAY; minute++) {
+        moon_direction(MOON_MASSER,minute,d);
+        if (d[1] > 0.1f && d[1] < 0.3f && (minute%MINUTES_PER_DAY >= DUSK_MINUTE || minute%MINUTES_PER_DAY < DAWN_MINUTE)) { moonsky_frame(minute); check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: Masser is drawn low over the painted land"); break; }
+    }
+    moonsky_frame(night);
     for (m = 0; m < SKY_BODIES; m++) { before[m] = g_host_body_pictures[m]; }
     moonsky_frame(night+1u);
     check_expect(g_host_body_pictures[MOON_MASSER] == before[MOON_MASSER] && g_host_body_pictures[MOON_SECUNDA] == before[MOON_SECUNDA], "moon sky: a picture was sent again within the same phase");
