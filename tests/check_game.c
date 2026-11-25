@@ -749,7 +749,8 @@ static void check_view_movement(const Scene *scene)
     move_camera(&cam);
     check_expect(!move_airborne() && cam.y < move_body()->feet[1] + move_body()->eye_now - 0.15f,
                  "View adds a short camera dip on landing");
-    for (frame = 0; frame < 16; frame++) { move_frame(scene, &in); }
+    /* The gait has weight: it eases out over a moment rather than cutting off. */
+    for (frame = 0; frame < 120; frame++) { move_frame(scene, &in); }
     move_camera(&cam);
     check_expect(check_near(cam.y, move_body()->feet[1] + move_body()->eye_now, 0.001f),
                  "View camera settles after landing and stopping");

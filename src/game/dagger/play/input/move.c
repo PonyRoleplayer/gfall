@@ -41,15 +41,17 @@
  * is kept VIEW_JUMP_BUFFER seconds and made on landing, and a sprint widens the view by SPRINT_FOV_KICK degrees at SPRINT_FOV_RATE a second.
  */
 #define VIEW_STEP_DISTANCE 96.0f
-#define VIEW_BOB_HEIGHT 2.35f
-#define VIEW_BOB_RATE 16.0f
+#define VIEW_BOB_HEIGHT 1.3f
+#define VIEW_BOB_RATE 5.0f
 #define VIEW_BOB_MAX_SPEED 1.6f
 /* Twice the mean of |sin|: centres the footfall wave (2 |sin| - this) on zero. */
 #define VIEW_BOB_CENTRE 1.2732395f
 /* Where in a step the wave crosses zero, asin(VIEW_BOB_CENTRE / 2) / pi: a walk begins from there, so the eye is neither dropped nor lifted when it starts. */
 #define VIEW_PHASE_START 0.2197f
-#define VIEW_SWAY 1.5f
-#define VIEW_NOD 0.0035f
+#define VIEW_SWAY 0.7f
+#define VIEW_NOD 0.0018f
+/* The eye follows the gait with some weight: its offset is eased toward the gait at VIEW_BOB_SMOOTH a second (about a twentieth of a second behind), so a footfall is a thud, not a snap, and a stop settles instead of cutting off. */
+#define VIEW_BOB_SMOOTH 18.0f
 #define VIEW_STEP_EASE 12.0f
 #define VIEW_STEP_MIN 1.5f
 #define VIEW_JUMP_BUFFER 0.12f
@@ -544,9 +546,14 @@ static void view_bob(float distance_squared, float impact, float dt)
     /* The eye: lowest at the footfall (a V), highest between steps; across once every two steps. */
     wave = g_view_height > 0 ? df_absf(df_sin(g_view_phase * (DF_TAU * 0.5f))) * 2.0f - VIEW_BOB_CENTRE : 0;
     amount = g_view_height * wave;
-    g_bob_offset = amount - dip;
-    g_bob_side = g_view_height > 0 ? VIEW_SWAY * (g_view_height / VIEW_BOB_HEIGHT) * df_sin(g_view_phase * (DF_TAU * 0.5f)) : 0;
-    g_bob_nod = VIEW_NOD * (amount - dip);
+    {
+        float ease = VIEW_BOB_SMOOTH * dt < 1.0f ? VIEW_BOB_SMOOTH * dt : 1.0f;
+        float side = g_view_height > 0 ? VIEW_SWAY * (g_view_height / VIEW_BOB_HEIGHT) * df_sin(g_view_phase * (DF_TAU * 0.5f)) : 0;
+
+        g_bob_offset += (amount - dip - g_bob_offset) * ease;
+        g_bob_side += (side - g_bob_side) * ease;
+        g_bob_nod = VIEW_NOD * g_bob_offset;
+    }
 }
 
 int move_frame(const Scene *scene, const MoveIn *in)
