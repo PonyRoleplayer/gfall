@@ -823,7 +823,8 @@ static void check_moon_sky(void)
     moonsky_frame(night);
     check_expect(g_host_body_shown[MOON_MASSER] && g_host_body[MOON_MASSER].alpha > 0, "moon sky: Masser high at night is not shown");
     check_expect(g_host_body_w[MOON_SECUNDA] == 36 && g_host_body_h[MOON_SECUNDA] == 28 && g_host_body_w[MOON_MASSER] == 58 && g_host_body_h[MOON_MASSER] == 46, "moon sky: the pictures are not Secunda's 36x28 and Masser's 58x46");
-    check_expect(g_host_body[MOON_MASSER].width > g_host_body[MOON_SECUNDA].width, "moon sky: Masser is not the larger");
+    check_expect(g_host_body[MOON_MASSER].width > g_host_body[MOON_SECUNDA].width*1.99f && g_host_body[MOON_MASSER].width < g_host_body[MOON_SECUNDA].width*2.01f, "moon sky: Masser is not twice Secunda's width");
+    check_expect(g_host_body[MOON_MASSER].height > g_host_body[MOON_MASSER].width*0.75f && g_host_body[MOON_MASSER].height < g_host_body[MOON_MASSER].width*0.83f, "moon sky: Masser lost the shape of its picture");
     check_expect(((g_host_body[MOON_MASSER].tint >> 16) & 255u) > (g_host_body[MOON_MASSER].tint & 255u) && g_host_body[MOON_SECUNDA].tint == 0xffffffu, "moon sky: Masser is not red or Secunda is tinted");
     check_expect(g_host_body[MOON_MASSER].pitch > 0.5f, "moon sky: a moon high in the sky is not high");
     /* Low, over the painted treeline, a moon is not drawn: a minute of the same night with Masser near the horizon. */

@@ -14,9 +14,11 @@
  * angle: a quarter turn across the 320 columns of the original's view.
  */
 #define MOON_ARC_PER_PIXEL 0.0049f
-/* Masser's art is blue-white; the lore says red. A tint times the picture reddens it, Secunda stays as drawn. */
-#define MASSER_TINT 0xffa088u
+/* Masser's art is blue-white; the lore says red. A tint times the picture reddens it (a blue-white 0.8 0.85 1.0 comes out 0.8 0.39 0.31), Secunda stays as drawn. */
+#define MASSER_TINT 0xff6650u
 #define SECUNDA_TINT 0xffffffu
+/* The lore: Masser is \"well over twice\" Secunda's size; the art is 1.6 times. Masser is drawn this many times Secunda's width, its own shape. */
+#define MASSER_SIZE_RATIO 2.0f
 #define MOON_FULL_ALPHA 255
 
 /*
@@ -103,7 +105,7 @@ void moonsky_frame(unsigned long minutes)
     day = minutes/MINUTES_PER_DAY;
     for (m = 0; m < MOON_COUNT; m++) {
         const CfaPicture *art = &g_moon[m].art;
-        float half;
+        float half, scale;
 
         frame = moon_frame(moon_phase(m,day));
         if (frame != g_moon[m].frame) {
@@ -114,8 +116,10 @@ void moonsky_frame(unsigned long minutes)
         flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
         body.yaw = df_atan2(dir[0],dir[2]);
         body.pitch = df_atan2(dir[1],flat);
-        body.width = (float)art->width*MOON_ARC_PER_PIXEL;
-        body.height = (float)art->height*MOON_ARC_PER_PIXEL;
+        /* A pixel's angle, times how many pixels the moon is drawn across: Masser's width is a ratio of Secunda's art, its height keeps its picture's shape. */
+        scale = m == MOON_MASSER ? MASSER_SIZE_RATIO*(float)g_moon[MOON_SECUNDA].art.width/(float)art->width : 1.0f;
+        body.width = (float)art->width*scale*MOON_ARC_PER_PIXEL;
+        body.height = (float)art->height*scale*MOON_ARC_PER_PIXEL;
         body.tint = m == MOON_MASSER ? MASSER_TINT : SECUNDA_TINT;
         half = body.height*0.5f;
         body.alpha = df_iround((float)rise_alpha(body.pitch,half)*open);
