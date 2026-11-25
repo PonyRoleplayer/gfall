@@ -452,6 +452,8 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     }
     /* Real seconds, so the feed fades behind a page and under the pause too. */
     msg_tick(in->dt);
+    /* Before any screen takes the frame: the sky behind the rest and wait screens, and the pause, still shows the moons where the game's minutes put them. */
+    moonsky_frame(game_state()->minutes);
     curse_frame(in->dt);
     god_protect();
     g_pointer_x = in->cx;
@@ -653,7 +655,6 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     sprinting = move_frame(scene, &mv);
     minute = game_state()->minutes;
     state_frame(in->dt);
-    moonsky_frame(game_state()->minutes);
     survival_minutes((int)(game_state()->minutes-minute),in->held[RUN] && !sprinting && !move_mounted(),move_climbing());
     survival_step(scene,in->dt);
     if (move_splashed()) {
