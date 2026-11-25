@@ -32,7 +32,7 @@ The fields are `view` and `haze`, not `far` and `near`: `windows.h` defines both
 
 ## How it changes
 
-`draw_frame` advances the weather by the game minutes the clock moved (`clock_advance` returns them), so `timescale` speeds it up and `timescale 0` stops it, and indoors it goes on unseen.
+`draw_frame` advances the weather by the game minutes the clock moved (`clock_advance` returns them), so `timescale` speeds it up and `timescale 0` stops it, and indoors it goes on unseen. Under a game that drives the clock (`clock_set_driven`, `docs/daylight.md`) those are the minutes the game moved it, so a rest or a journey moves the weather too.
 
 Every 4 to 10 game hours, at random, the odds are rolled. A new kind never cuts in: every value blends from where it is to the new kind's over 30 game minutes, eased in and out. The fog blends as visibility (one over the distance), so it clears gradually rather than all at the end. The sky picture changes at half way. A change that begins during another starts from the values of that moment, so nothing jumps.
 

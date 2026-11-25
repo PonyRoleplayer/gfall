@@ -4854,6 +4854,32 @@ static void check_daylight(void)
     check_expect(check_near(clock_minute(), 1410.0f, 0.01f), "a stopped clock moved");
     clock_set_scale(CLOCK_SCALE);
     clock_set_minute(720.0f);
+    /* A game's own time (clock_set_driven): the frame moves nothing and reports what the game moved. */
+    {
+        int day;
+
+        clock_set_driven(1);
+        check_expect(clock_driven() && check_near(clock_advance(0.5f), 0.0f, 0.001f) && check_near(clock_minute(), 720.0f, 0.01f),
+                     "a driven clock moved by itself");
+        clock_set_minute(750.0f);
+        clock_set_driven(1);
+        check_expect(check_near(clock_advance(0.0f), 30.0f, 0.01f),
+                     "a driven clock did not report the game's half hour, or saying driven again lost it");
+        check_expect(check_near(clock_advance(0.5f), 0.0f, 0.001f), "a driven clock reported the same minutes twice");
+        day = clock_day();
+        clock_set_day(day + 1);
+        clock_set_minute(30.0f);
+        check_expect(check_near(clock_advance(0.5f), CLOCK_DAY + 30.0f - 750.0f, 0.01f), "a driven clock did not report a night's rest");
+        clock_set_day(day);
+        check_expect(check_near(clock_advance(0.5f), 0.0f, 0.001f), "a driven clock set back reported minutes");
+        clock_set_scale(600);
+        check_expect(clock_scale() == 600 && check_near(clock_advance(0.5f), 0.0f, 0.001f) && check_near(clock_minute(), 30.0f, 0.01f),
+                     "a driven clock's scale moved it");
+        clock_set_driven(0);
+        clock_set_scale(CLOCK_SCALE);
+        check_expect(!clock_driven() && check_near(clock_advance(0.5f), 0.1f, 0.001f), "a clock given back to the frame did not run");
+        clock_set_minute(720.0f);
+    }
 
     daylight_at(720.0f, &dl);
     check_expect(dl.sun && dl.ky > 0.8f && dl.kz < -0.4f && dl.lamps == 0.0f,

@@ -6,6 +6,8 @@ Outdoor places have a clock and a calendar, a sky, light by the hour (the sun by
 
 `clock.c` keeps minutes since midnight, 0 to 1440, and starts at noon. `draw_frame` advances it by each frame's real time, from the performance counter, times `timescale` game seconds a real second: 12 by default, Daggerfall's. A frame that spans the console panel is not counted, and neither is one over a second (a load, a stall), so the clock stops while the console is open and the sky never jumps. `timescale 0` stops it. `time 21:30` sets it.
 
+A game that keeps its own time (GFALL counts minutes in its state) calls `clock_set_driven(1)` and moves the clock itself with `clock_set_day` and `clock_set_minute`. The frame then moves nothing: `clock_advance` returns the game minutes the clock was moved since the frame before, whatever the frame's seconds, so the weather follows the game's time (a rest or a journey lands as one jump; a clock set back, an earlier save, as nothing). The scale stays the engine's number: `timescale` sets it, and the game reads it with `clock_scale` to pace its own minutes, so the console speeds up the game's time and not only the sky's. Saying driven again while driven changes nothing, so a game may say it with every pass of its minutes.
+
 Indoors nothing reads the clock.
 
 ## The calendar and the seasons

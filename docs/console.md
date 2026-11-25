@@ -74,7 +74,7 @@ A variable prints its value when typed alone, and takes a new one as an argument
 | `lights` | on/off | Dungeon lights: ambient tint and light decals. Off draws every place full bright. Default on. See `docs/lighting.md`. |
 | `ambient` | 0..255 | Brightness away from lights in a lit place. Default 112. |
 | `lightrange` | 1..8 | How many times its radius a light reaches. Cuts the decals again. Default 3. |
-| `timescale` | 0..2000 | Game seconds a real second. Default 12; 0 stops the clock. |
+| `timescale` | 0..2000 | Game seconds a real second. Default 12; 0 stops the clock. A game that drives the clock (`clock_set_driven`) reads it to pace its own time. |
 | `sky` | on/off | The sky behind an outdoor place. Off draws on the viewer's background. Default on. |
 | `weathersim` | on/off | Outdoors the weather sets the far clip and the fog: a long hazy view on a clear day, a short one in rain, snow or fog, shorter at night. `far` becomes the ceiling. Default off. See `docs/weather.md`. |
 | `daylight` | on/off | Sun and moon light outdoors, and the street lamps. Off draws outdoors full bright. Default on. |

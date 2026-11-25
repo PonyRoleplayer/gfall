@@ -10,7 +10,7 @@
  * while the world draws: draw_frame advances it by the real time of
  * each frame times the scale, and a frame that spans the console
  * panel is not counted, so the clock stops while the console is open.
- * Plain C with no Glide, so hostcheck runs it.
+ * Unless a game drives it (clock_set_driven). Plain C with no Glide, so hostcheck runs it.
  */
 
 #define CLOCK_DAY 1440.0f
@@ -32,6 +32,21 @@ int clock_scale(void);
  * Running past midnight turns the day.
  */
 float clock_advance(float seconds);
+/*
+ * A game that keeps its own time (GFALL counts minutes in its state)
+ * calls clock_set_driven(1) and moves the clock itself, with
+ * clock_set_day and clock_set_minute. Then clock_advance moves nothing:
+ * it returns the game minutes the clock was moved since the call before,
+ * whatever seconds it is given, so the weather follows the game's time
+ * (a rest, a journey) and stops when it stops. A clock set back (an
+ * earlier save loaded) returns 0. The scale stays the engine's number:
+ * the console's timescale sets it, and the game reads it (clock_scale) to
+ * pace its own time. 0 gives the clock back to the frame. Saying 1 again
+ * while driven changes nothing, so it may go with every pass of the
+ * game's minutes.
+ */
+void clock_set_driven(int driven);
+int clock_driven(void);
 
 /*
  * The calendar. The engine counts days; a game installs its months,

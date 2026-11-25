@@ -4,6 +4,8 @@
 /* Starts at noon, so an outdoor place opens in daylight. */
 static float g_minute = 720.0f;
 static int g_scale = CLOCK_SCALE;
+/* 1: a game moves the clock (clock_set_driven); the frame only reports it. */
+static int g_driven;
 /* The 1st of Midyear, 3E 405: Daggerfall Unity's start, on the default's 360-day year. */
 static int g_day = 405 * 360 + 5 * 30;
 
@@ -241,10 +243,51 @@ int clock_scale(void)
     return g_scale;
 }
 
+/* The day and minute a driven clock stood at when clock_advance last looked. */
+static int g_driven_day;
+static float g_driven_minute;
+
+void clock_set_driven(int driven)
+{
+    /*
+     * Only turning it on starts the count: a game may say so again with
+     * every pass of its minutes, and the minutes moved since the last frame
+     * must still be reported.
+     */
+    if (driven && !g_driven) {
+        g_driven_day = g_day;
+        g_driven_minute = g_minute;
+    }
+    g_driven = driven != 0;
+}
+
+int clock_driven(void)
+{
+    return g_driven;
+}
+
+/*
+ * The minutes a driven clock was moved since the last look. The days are
+ * counted apart from the minute: the date as minutes (some 2e8 in 3E 405)
+ * is past a float's 24 bits.
+ */
+static float driven_minutes(void)
+{
+    float minutes;
+
+    minutes = (float)(g_day - g_driven_day) * CLOCK_DAY + (g_minute - g_driven_minute);
+    g_driven_day = g_day;
+    g_driven_minute = g_minute;
+    return minutes > 0.0f ? minutes : 0.0f;
+}
+
 float clock_advance(float seconds)
 {
     float minutes;
 
+    if (g_driven) {
+        return driven_minutes();
+    }
     /* A frame of more than a second is a stall or a load: do not jump the sky. */
     if (seconds <= 0.0f || seconds > 1.0f || g_scale == 0) {
         return 0.0f;
