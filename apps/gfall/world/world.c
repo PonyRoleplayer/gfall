@@ -143,11 +143,9 @@ static Usable *g_hold_usables;
 static int g_hold_flat_base, g_hold_use_base, g_hold_capacity;
 static int g_hold_loot_table, g_hold_pile_slot;
 static df_u32 g_hold_pile_serial;
+/* The arrow's mesh (ARCH3D 99800) and the scene's own models for the arrows in flight: placed every frame from dungeon_arrow(i), in any place (Scene.extra_models, docs/culling.md). */
 static Mesh *g_arrow_mesh;
-static Instance *g_arrow_models;
-static Bound *g_arrow_bounds;
-static Span *g_arrow_spans;
-static int g_arrow_base, g_arrow_span;
+static Instance g_arrow_inst[ARROWS];
 
 static void hold_arrow_model(Image **images, df_u8 *cutout, int *slots)
 {
@@ -156,7 +154,7 @@ static void hold_arrow_model(Image **images, df_u8 *cutout, int *slots)
     const df_u8 *bytes;
     Tri *tri;
     Image *image;
-    int i, j, slot, count;
+    int i, j, slot;
     g_arrow_mesh = 0;
     archive = bsa_open("ARCH3D.BSA");
     if (!archive) { return; }
@@ -178,57 +176,25 @@ static void hold_arrow_model(Image **images, df_u8 *cutout, int *slots)
         }
         tri->slot = slot >= 0 ? (df_u16)slot : 0xffff;
     }
-    g_arrow_base = g_level.scene.nmodels; count = g_arrow_base+ARROWS;
-    g_arrow_models = (Instance *)mem_alloc(count*sizeof(Instance));
-    g_arrow_bounds = (Bound *)mem_alloc(count*sizeof(Bound));
-    g_arrow_spans = (Span *)mem_alloc((g_level.scene.nspans+1)*sizeof(Span));
-    if (!g_arrow_models || !g_arrow_bounds || !g_arrow_spans) { g_arrow_mesh = 0; return; }
-    mem_zero(g_arrow_models,count*sizeof(Instance)); mem_zero(g_arrow_bounds,count*sizeof(Bound));
-    mem_copy(g_arrow_models,g_level.scene.models,g_arrow_base*sizeof(Instance));
-    for (i = 0; i < g_arrow_base; i++) {
-        if (g_level.scene.bounds) { g_arrow_bounds[i] = g_level.scene.bounds[i]; }
-        else { instance_world_box(&g_arrow_models[i],&g_arrow_bounds[i]); }
-    }
-    for (i = g_arrow_base; i < count; i++) { g_arrow_bounds[i].ex = -1; }
-    /* Movers must write the same instances that rendering and collision read. */
-    for (i = 0; i < g_level.scene.nmovers; i++) {
-        if (g_level.scene.movers[i].model >= 0 && g_level.scene.movers[i].model < g_arrow_base) {
-            g_level.scene.movers[i].inst = &g_arrow_models[g_level.scene.movers[i].model];
-        }
-    }
-    g_arrow_span = -1;
-    if (g_level.scene.nspans && g_level.scene.spans) {
-        mem_copy(g_arrow_spans,g_level.scene.spans,g_level.scene.nspans*sizeof(Span));
-        g_arrow_span = g_level.scene.nspans++;
-        mem_zero(&g_arrow_spans[g_arrow_span],sizeof(Span));
-        g_arrow_spans[g_arrow_span].first = g_arrow_base; g_arrow_spans[g_arrow_span].count = ARROWS;
-        g_arrow_spans[g_arrow_span].ex = g_arrow_spans[g_arrow_span].ey = g_arrow_spans[g_arrow_span].ez = 4096;
-        g_level.scene.spans = g_arrow_spans;
-    }
-    g_level.scene.models = g_arrow_models; g_level.scene.bounds = g_arrow_bounds;
-    g_level.scene.nmodels = count; g_level.scene.solid_models = g_arrow_base;
+    g_level.scene.extra_models = g_arrow_inst; g_level.scene.nextra_models = ARROWS;
 }
 
-static void hold_arrows(const Camera *cam)
+/* Every frame, in any place: each arrow in flight is placed and turned along its flight; the rest have no mesh and are skipped. */
+static void hold_arrows(void)
 {
     const ArrowInfo *arrow;
     Instance *model;
     float horizontal;
     int i;
+
     if (!g_arrow_mesh) { return; }
-    if (g_arrow_span >= 0 && cam) {
-        g_arrow_spans[g_arrow_span].cx = cam->x;
-        g_arrow_spans[g_arrow_span].cy = cam->y;
-        g_arrow_spans[g_arrow_span].cz = cam->z;
-    }
     for (i = 0; i < ARROWS; i++) {
-        arrow = dungeon_arrow(i); model = &g_arrow_models[g_arrow_base+i];
+        arrow = dungeon_arrow(i); model = &g_arrow_inst[i];
         model->mesh = arrow->live ? g_arrow_mesh : 0;
-        if (!arrow->live) { g_arrow_bounds[g_arrow_base+i].ex = -1; continue; }
+        if (!arrow->live) { continue; }
         model->x = arrow->at[0]; model->y = arrow->at[1]; model->z = arrow->at[2];
         horizontal = df_sqrt(arrow->direction[0]*arrow->direction[0]+arrow->direction[2]*arrow->direction[2]);
         instance_set_rotation(model,-df_atan2(arrow->direction[1],horizontal),df_atan2(arrow->direction[0],arrow->direction[2]),0);
-        instance_world_box(model,&g_arrow_bounds[g_arrow_base+i]);
     }
 }
 
@@ -1101,7 +1067,7 @@ void seam_close_hold(void)
     interact_teleport(&x,&y,&z,&yaw);
     interact_set_body(0);
     dungeon_close();
-    g_arrow_mesh = 0; g_arrow_models = 0; g_arrow_bounds = 0; g_arrow_spans = 0;
+    g_arrow_mesh = 0;
     weapon_cancel();
     gfall_screen_leave_world();
     sound_stop_all();
@@ -1126,12 +1092,12 @@ int seam_capture_world(void)
 void seam_creatures(const Camera *cam)
 {
     ground_frame(cam);
+    hold_arrows();
     if (!g_world) {
         return;
     }
     hold_dropped_piles();
     magic_lighting((character_state()->conditions & 16) != 0);
-    hold_arrows(cam);
     world_creatures_step(g_world, cam, 2048.0f, 2.0f);
     {
         const Entity *loaded;
@@ -1176,6 +1142,30 @@ static void magic_lighting(int enabled)
     } else if (active) { light_set_ambient(base); active = 0; }
 }
 
+/* The paint rule for the arrow's faces: each shows the archive it names. */
+static int arrow_same_archive(void *user, int archive, int record) { (void)user; (void)record; return archive; }
+
+/* The arrow's mesh in a streamed place: loaded into the place's heap, its faces given the stream's pictures (held for the place's life, so the draw may note them), and the scene's own models put on. */
+static void stream_arrow_model(void)
+{
+    Bsa *archive;
+    const BsaRec *record;
+    const df_u8 *bytes;
+    int k;
+
+    g_arrow_mesh = 0;
+    archive = bsa_open("ARCH3D.BSA");
+    if (!archive) { return; }
+    record = bsa_find_id(archive,99800);
+    bytes = record ? bsa_read_scratch(archive,record,BSA_SCRATCH_MODEL) : 0;
+    if (bytes) { g_arrow_mesh = arch3d_load(bytes,record->size,99800); }
+    bsa_close(archive);
+    if (!g_arrow_mesh) { return; }
+    wres_paint_by(g_arrow_mesh,arrow_same_archive,0);
+    for (k = 0; k < g_arrow_mesh->nslot_keys; k++) { wres_acquire(g_arrow_mesh->slot_keys[k]); }
+    g_level.scene.extra_models = g_arrow_inst; g_level.scene.nextra_models = ARROWS;
+}
+
 static int seam_world_art(void)
 {
     static const EncounterOutdoors outdoors = { outdoor_encounter_site, streamed_foe_art, streamed_foe_release };
@@ -1199,6 +1189,7 @@ static int seam_world_art(void)
     gfall_street_open();
     dungeon_open_street(&g_level.scene); dungeon_blood(-1,-1);
     encounter_open_outdoors(&g_level.scene,&outdoors);
+    stream_arrow_model();
     return 1;
 }
 int seam_next_world(void) { return travel_next_is_world(); }

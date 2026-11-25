@@ -722,7 +722,8 @@ void check_combat_loaded(void)
                      actor->y == row->y && actor->z == row->z && actor->pose[ENTITY_DEAD].w[0] > 0,
                      "a fresh process rebuilds the saved rest encounter with its corpse art and physical position");
     }
-    check_expect(scene->nmodels == scene_solid_models(scene)+ARROWS,"arrow meshes have reserved nonsolid draw slots");
+    /* The arrows are the scene's own models (Scene.extra_models), not appended to the place's: there is a slot for each, and the place's models are all solid. */
+    check_expect(scene->nextra_models == ARROWS && scene->extra_models && scene->nmodels == scene_solid_models(scene),"arrow meshes are the scene's own models, one slot for each");
     check_expect(seam_capture_world(),"the reloaded corpse can be saved again");
 }
 
