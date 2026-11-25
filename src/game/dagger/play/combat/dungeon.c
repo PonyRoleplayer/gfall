@@ -692,6 +692,12 @@ static void launch_arrow(const Camera *cam, int source, df_u32 weapon, int index
         camera_basis(cam,&b);
         arrow->direction[0] = b.fx*b.cp; arrow->direction[1] = b.sp; arrow->direction[2] = b.fz*b.cp;
         arrow->at[0] = cam->x; arrow->at[1] = cam->y; arrow->at[2] = cam->z;
+        if (source < 0) {
+            /* The player's arrow leaves from the bow (ARROW_START_*), not from the eye. */
+            arrow->at[0] += arrow->direction[0]*ARROW_START_FORWARD + b.rx*ARROW_START_RIGHT;
+            arrow->at[1] += arrow->direction[1]*ARROW_START_FORWARD - ARROW_START_DOWN;
+            arrow->at[2] += arrow->direction[2]*ARROW_START_FORWARD + b.rz*ARROW_START_RIGHT;
+        }
         return;
     }
 }

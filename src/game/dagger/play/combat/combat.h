@@ -83,6 +83,14 @@
 #define RIDER_WEIGHT 1500
 /* How near an arrow or a spell's missile passes a pedestrian to strike them (a body's width and a little over). */
 #define ARROW_STREET_RADIUS 24.0f
+/*
+ * Where the player's arrow leaves: the bow's, ahead of the eye, to its right and below it, not the eye's own point (an arrow born at the eye and flying down the view is a speck in the middle
+ * of the screen, behind the near plane for its first frame, and gone in a few: no one ever saw it). Offset like this it is seen leaving the bow and closing on the aim point, as a thrown or shot
+ * thing in perspective does.
+ */
+#define ARROW_START_FORWARD 28.0f
+#define ARROW_START_RIGHT 11.0f
+#define ARROW_START_DOWN 9.0f
 #define KNOCK_WALL_RATIO 0.5f
 /* DAGGER.SND: a blow that hurts is one of SOUND_HIT_COUNT from SOUND_HIT_FIRST; a parry one of SOUND_PARRY_FIRST..SOUND_PARRY_LAST; a creature's blow SOUND_CLAW_HIT_FIRST or the next, or
  * SOUND_CLAW_MISS; a creature dying SOUND_DEATH. Watcom's rand() is 0..RAND_MAX_WATCOM. */

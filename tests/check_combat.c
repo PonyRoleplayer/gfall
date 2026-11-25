@@ -313,6 +313,8 @@ static void archery(void)
     check_expect(hits == 1 && arrow_count() == 1,"bow release fires once at frame 5 and consumes one arrow");
     mem_zero(&strike,sizeof(strike)); strike.hand = 0; strike.bow = 1; strike.item = bow;
     arena(1); before = dungeon_health(0); dungeon_strike(&g_scene,&g_cam,&strike);
+    /* The player's arrow leaves from the bow, below and ahead of the eye, so it is seen leaving, not born at the eye. */
+    check_expect(dungeon_arrow(0)->live && dungeon_arrow(0)->at[1] < g_cam.y - ARROW_START_DOWN * 0.5f, "an arrow was born at the eye instead of leaving the bow");
     dungeon_step(&g_scene,&g_cam,0.05f);
     check_expect(dungeon_health(0) == before && !dungeon_arrow(0)->live,"an arrow stops at a nearer wall before its target");
     arena(0); g_entity[0].z = 300; before = dungeon_health(0);
