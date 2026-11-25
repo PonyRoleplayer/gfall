@@ -550,6 +550,20 @@ static void street_checks(void)
     state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
     sc = &seam_level()->scene;
     people_fill(&g_camera);
+    /* The gate's own cells outside the walls are no one's any more: stand among the people (beside the first citizen) to be seen. */
+    {
+        int c;
+
+        for (c = 0; c < PEOPLE_MAX; c++) {
+            Entity *cand = people_at(c);
+
+            if (people_is_citizen(cand) && !people_is_folk(cand)) {
+                move_place(cand->x, cand->y + WALK_EYE, cand->z - 150.0f, 0);
+                move_camera(&g_camera);
+                break;
+            }
+        }
+    }
     check_expect(guards_witnesses() != 0, "street: nobody in a busy street saw the player");
     move_camera(&view);
     victim = 0;

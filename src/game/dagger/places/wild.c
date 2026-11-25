@@ -115,6 +115,8 @@ typedef struct Chunk {
     int rest;
     /* The block's 16 x 16 ground tiles, for its far picture. */
     df_u8 tiles[256];
+    /* 1 for each of those tiles that is no tile of the city's: the wilderness outside its walls (see block_bytes). */
+    df_u8 outside[256];
     /*
      * Where townspeople may walk on the block (docs/entities.md): its
      * 64 x 64 cells of 64 units, row 0 north, each a weight 0..15 (0 not
@@ -707,7 +709,8 @@ static df_u8 *block_bytes(Chunk *c, df_u32 *size)
      */
     count = texture_record_count(c->family + 2);
     for (i = 0; i < 256; i++) {
-        if ((int)(bytes[RMB_GROUND + i] & 0x3f) >= count) {
+        c->outside[i] = (df_u8)((int)(bytes[RMB_GROUND + i] & 0x3f) >= count);
+        if (c->outside[i]) {
             bytes[RMB_GROUND + i] = (df_u8)REC_GRASS;
         }
         c->tiles[i] = bytes[RMB_GROUND + i];
@@ -769,7 +772,8 @@ static void make_nav(Chunk *c, const df_u8 *bytes, df_u32 size)
 
         row = i / 64;
         col = i % 64;
-        c->nav[i] = bytes[RMB_AUTOMAP + i] != 0
+        /* Not where something stands, and not outside the walls: the city's own ground only (a wall block's far side has the wilderness's tile, which is no tile of the city's). */
+        c->nav[i] = bytes[RMB_AUTOMAP + i] != 0 || c->outside[(row / 4) * 16 + col / 4]
             ? 0 : (df_u8)tile_weight((int)c->tiles[(row / 4) * 16 + col / 4] & 0x3f);
     }
 }
@@ -1721,6 +1725,31 @@ int wild_nav(double wx, double wz)
     col = col < 0 ? 0 : (col > 63 ? 63 : col);
     row = row < 0 ? 0 : (row > 63 ? 63 : row);
     return c->nav[row * 64 + col];
+}
+
+int wild_outside(double wx, double wz)
+{
+    double x0, z0, x1, z1;
+    double bx, bz;
+    const Chunk *c;
+    int blocks, climate, type, col, row;
+
+    if (!wild_town(wx, wz, &x0, &z0, &x1, &z1, &blocks, &climate, &type)
+        || wx < x0 || wx >= x1 || wz < z0 || wz >= z1) {
+        return 0;
+    }
+    bx = x0 + (double)((int)((wx - x0) / STREAM_CHUNK) * STREAM_CHUNK);
+    bz = z0 + (double)((int)((wz - z0) / STREAM_CHUNK) * STREAM_CHUNK);
+    c = (const Chunk *)stream_chunk_data((int)(bx / STREAM_CHUNK), (int)(bz / STREAM_CHUNK));
+    if (!c || !c->nav) {
+        return 0;
+    }
+    /* A ground tile is 4 cells of 64 units on a side. */
+    col = (int)((wx - bx) / 256.0);
+    row = 15 - (int)((wz - bz) / 256.0);
+    col = col < 0 ? 0 : (col > 15 ? 15 : col);
+    row = row < 0 ? 0 : (row > 15 ? 15 : row);
+    return c->outside[row * 16 + col];
 }
 
 int wild_season_turned(void)

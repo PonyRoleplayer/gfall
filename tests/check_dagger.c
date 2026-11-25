@@ -2205,6 +2205,29 @@ static void check_stream(void)
                     if (people_archive(e) & 1) { women++; } else { men++; }
                 }
                 printf("stream: landed at noon: %d class folk (%d women, %d men) of %d\n", folk, women, men, people_count());
+                /* Nobody stands outside the walls: no cell there is walkable, so no one appears or walks on it. */
+                {
+                    int out = 0, seen = 0;
+                    double wx, wz;
+
+                    for (k = 0; k < sc->nentities; k++) {
+                        const Entity *e = &sc->entities[k];
+
+                        if (!e->live) { continue; }
+                        stream_world(e->x, e->z, &wx, &wz);
+                        out += wild_outside(wx, wz);
+                    }
+                    for (wx = -8192.0; wx <= 8192.0; wx += 128.0) {
+                        for (wz = -8192.0; wz <= 8192.0; wz += 128.0) {
+                            double cx, cz;
+
+                            stream_world(cam.x + (float)wx, cam.z + (float)wz, &cx, &cz);
+                            if (wild_outside(cx, cz)) { seen++; check_expect(wild_nav(cx, cz) == 0, "people: a walkable cell outside the walls"); }
+                        }
+                    }
+                    printf("stream: outside the walls: %d people out, %d outside points near the camera\n", out, seen);
+                    check_expect(out == 0, "people: someone stands outside the city's walls");
+                }
                 check_expect(folk >= 6 && folk <= 40 && classed == folk, "people: class folk were not about a fifth of the street, each with a class");
                 check_expect(women > 0 && men > 0, "people: the class folk were not both men and women");
             }

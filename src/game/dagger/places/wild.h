@@ -73,4 +73,10 @@ int wild_nav(double wx, double wz);
 /* The map pixel under the camera. */
 void wild_here(const Camera *cam, int *px, int *py);
 
+/*
+ * 1 where a point of a town's blocks lies outside its walls: the ground tile there is none of the city's (a tile past the archive's records, the wilderness's, which only a walled city's
+ * outer blocks carry). People neither appear nor walk there (wild_nav is 0 on it). 0 elsewhere, and where the block is not loaded.
+ */
+int wild_outside(double wx, double wz);
+
 #endif
