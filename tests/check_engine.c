@@ -3412,6 +3412,106 @@ static void check_body_lifts(void)
     check_expect(check_near(b.feet[1], 608.0f, 0.5f) && b.grounded, "a body fell through a platform rising into its feet");
 }
 
+/*
+ * Doors (docs/collision.md, Doors): a floor, and a door's leaf across the
+ * way in the plane z 0, 80 wide and 120 tall, hinged at x -40 and swinging
+ * a quarter turn in DOOR_SECS. Half way, it crosses the line x 0 at z 40.
+ */
+#define DOOR_SWING 1.57079633f
+#define DOOR_SECS 1.0f
+/* A walk's step a frame along z, and frames enough to go from z -100 past z +100 at it. */
+#define DOOR_PACE 4.0f
+#define DOOR_WALK 60
+
+static void door_scene(Scene *sc, Instance *in, Mover *door)
+{
+    Mesh *m[2];
+
+    m[0] = flat_quad(-400.0f, 400.0f, -400.0f, 400.0f, 0.0f);
+    m[1] = upright_quad(0.0f, 80.0f, 0.0f, 120.0f, 0.0f);
+    body_scene(sc, in, m, 2);
+    in[1].x = -40.0f;
+    mem_zero(door, sizeof(Mover));
+    door->inst = &in[1];
+    door->model = 1;
+    door->ry = DOOR_SWING;
+    door->secs = DOOR_SECS;
+    door->next = -1;
+    door->door = 1;
+    mover_init(door, 1);
+    sc->movers = door;
+    sc->nmovers = 1;
+}
+
+/* A body put at x 0, z from, walking along z by dir for DOOR_WALK frames: where it ends along z. */
+static float door_walk(Body *b, const Scene *sc, float from, float dir)
+{
+    int f;
+
+    body_place(b, 0.0f, 0.0f, from);
+    for (f = 0; f < DOOR_WALK; f++) {
+        body_step(b, sc, 0.0f, DOOR_PACE * dir, LIFT_DT);
+    }
+    return b->feet[2];
+}
+
+static void check_body_doors(void)
+{
+    static Scene sc;
+    static Instance in[2];
+    static Mover door;
+    Body b;
+    float z;
+    int f;
+
+    door_scene(&sc, in, &door);
+    body_init(&b, WALK_RADIUS, WALK_HEIGHT, WALK_STEP, WALK_EYE);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(z < 0.0f && z > -2.0f * WALK_RADIUS, "a shut door did not stop a body at its face");
+    /* Half way through its swing, the leaf across the path: no catch. */
+    mover_start(&sc, 0);
+    mover_step(&sc, DOOR_SECS * 0.5f);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(door.state == MOVER_FORWARD && z > 100.0f, "a body caught on a swinging door");
+    /* Open: through the doorway. */
+    mover_step(&sc, DOOR_SECS);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(door.state == MOVER_END && z > 100.0f, "a body could not walk through an open door");
+    /*
+     * Shut round a body standing where it shuts: not held, not pushed; it
+     * walks out, and the door is solid to it again.
+     */
+    body_place(&b, 0.0f, 0.0f, 0.0f);
+    body_step(&b, &sc, 0.0f, 0.0f, LIFT_DT);
+    mover_start(&sc, 0);
+    mover_step(&sc, DOOR_SECS);
+    for (f = 0; f < DOOR_WALK / 4; f++) {
+        body_step(&b, &sc, 0.0f, 0.0f, LIFT_DT);
+    }
+    check_expect(door.state == MOVER_START && df_absf(b.feet[0]) < 0.5f && df_absf(b.feet[2]) < 0.5f,
+                 "a door shut round a body moved it");
+    for (f = 0; f < DOOR_WALK; f++) {
+        body_step(&b, &sc, 0.0f, -DOOR_PACE, LIFT_DT);
+    }
+    check_expect(b.feet[2] < -100.0f, "a body a door shut round could not walk out of it");
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(z < 0.0f, "a door shut round a body was not solid again once it was out");
+    /* Kept open (a save, a block come back): open to collision too; kept shut, solid. */
+    mover_set_end(&door, 1);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(z > 100.0f, "a door restored open was solid");
+    mover_set_end(&door, 0);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(z < 0.0f, "a door restored shut let a body through");
+    /* A mover that is no door (a lever, a lift, a portcullis) stays solid while it swings. */
+    door.door = 0;
+    sc.version++;
+    mover_start(&sc, 0);
+    mover_step(&sc, DOOR_SECS * 0.5f);
+    z = door_walk(&b, &sc, -100.0f, 1.0f);
+    check_expect(z < 100.0f, "a mover that is no door let a body through while it swung");
+}
+
 static int same(const char *a, const char *b)
 {
     int i;
@@ -7413,6 +7513,7 @@ void check_engine(void)
     check_kept_entities();
     check_spawn();
     check_body_lifts();
+    check_body_doors();
     check_console();
     check_mip();
     check_detail();

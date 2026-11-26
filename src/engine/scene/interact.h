@@ -129,6 +129,13 @@ int mover_at_end(const Mover *m);
  * Progress is clamped to 0..1; direction is -1 back, 0 at rest, +1 forward. */
 void mover_restore_motion(Mover *m, float progress, int direction);
 float mover_progress(const Mover *m);
+/*
+ * A count that moves whenever a mover's state changes (it starts, stops,
+ * is set at an end or restored, or the movers are initialised), so
+ * collision knows when a door opened or shut without walking the movers
+ * at every gather (docs/collision.md, Doors).
+ */
+df_u32 mover_serial(void);
 
 /*
  * One frame, from draw_frame: when used is 1 (the use key went down),

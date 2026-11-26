@@ -204,13 +204,14 @@ int body_can_stand(const Body *b, const Scene *scene, float height)
      */
     half = (height - b->step) * 0.5f;
     collide_set_shape(b->radius, half);
-    collide_gather(b->feet[0] - b->radius - GATHER_SLACK, b->feet[1] + b->step - GATHER_SLACK,
-                   b->feet[2] - b->radius - GATHER_SLACK,
-                   b->feet[0] + b->radius + GATHER_SLACK, b->feet[1] + height + GATHER_SLACK,
-                   b->feet[2] + b->radius + GATHER_SLACK);
     c[0] = b->feet[0];
     c[1] = b->feet[1] + b->step + half;
     c[2] = b->feet[2];
+    /* A door shut round the body does not keep it crouched (collide_gather_body). */
+    collide_gather_body(b->feet[0] - b->radius - GATHER_SLACK, b->feet[1] + b->step - GATHER_SLACK,
+                        b->feet[2] - b->radius - GATHER_SLACK,
+                        b->feet[0] + b->radius + GATHER_SLACK, b->feet[1] + height + GATHER_SLACK,
+                        b->feet[2] + b->radius + GATHER_SLACK, c);
     return !collide_overlap(c);
 }
 
@@ -244,11 +245,18 @@ static void upper(const Body *b, const float *f, float *c)
     c[2] = f[2];
 }
 
-/* Gather round the whole body at feet f, reaching r across, down below and up above. */
+/*
+ * Gather round the whole body at feet f, reaching r across, down below and
+ * up above, in the shape set: a door shut round it is left out
+ * (collide_gather_body), so a door closing on a body never holds it.
+ */
 static void gather_round(const Body *b, const float *f, float r, float below, float above)
 {
-    collide_gather(f[0] - b->radius - r, f[1] - below, f[2] - b->radius - r,
-                   f[0] + b->radius + r, f[1] + b->height + above, f[2] + b->radius + r);
+    float c[3];
+
+    upper(b, f, c);
+    collide_gather_body(f[0] - b->radius - r, f[1] - below, f[2] - b->radius - r,
+                        f[0] + b->radius + r, f[1] + b->height + above, f[2] + b->radius + r, c);
 }
 
 /*

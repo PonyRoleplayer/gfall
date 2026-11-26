@@ -43,7 +43,7 @@ The model's origin is the pivot. For a door model that is its hinge.
 
 - **Its box.** `Scene.bounds` is read by the cull and by the collision grid. `world.c` writes the mover's whole sweep there (`mover_sweep`, nine poses along the way) and grows its block's span to hold it; `stream.c` does the same when a chunk's fill is done, before it makes the chunk's spans. A box of the start pose alone sent the cull and the gather to where a raised platform had been: looked at from below it vanished, and the body walked through it.
 - **Its light.** Light decals are cut at load where the model stood. A moving model gets none (`light.c` marks it); instead the whole model is drawn in one colour, the ambient raised by the lights round its box, as a sprite is lit (`light_model_rgb`). See `docs/lighting.md`.
-- **Its collision.** The walker meets a door's triangles where the door is now. A door that swings into the body does not push it; the body may be caught, and `stuck` frees it (`docs/collision.md`).
+- **Its collision.** A body meets a mover's triangles where the mover is now. A door is the exception: its leaf is solid only shut, so a swinging or open door never catches a body, and a door shut round a body lets it out (`docs/collision.md`, Doors). Another mover that swings into a body does not push it; the body may be caught, and `stuck` frees it.
 
 ## Daggerfall's doors
 

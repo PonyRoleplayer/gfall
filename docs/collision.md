@@ -147,6 +147,18 @@ A body in the air looks `mover_rise()` higher for a floor than the half unit it 
 
 A body is not carried across: a mover that slides sideways moves out from under it.
 
+### Doors
+
+A door's leaf (a mover with `Mover.door`) is solid only while it is shut, at `MOVER_START`, its placed pose. Opening, open or closing, every gather leaves it out, so neither the player nor a creature catches on a swinging or open leaf. Levers, lifts, a portcullis and every other mover stay solid as they are. The use ray and the drawing are not collision: a leaf left out is still seen and still used to close it.
+
+- **The table.** `collide.c` keeps a byte per solid model, none, shut or open, made again only when a mover's state changed (`mover_serial`, moved by `interact.c` at every start, stop, restore and `mover_init`) or the scene did (`Scene.version`, a stream's chunk). A gather reads one byte a model; making it is a pass over the movers, a few times each time a door is used. A place with no door reads nothing.
+- **Shut round a body.** A door that shuts on a body standing in it does not hold it or push it. A body's gathers (`collide_gather_body`, every gather in `body.c` but the fall's recovery) put a shut leaf's triangles in and take them out again if the body's shape at its centre cuts them. So the door is open to that body until it has stepped clear, on either side, and solid to it from then on. It is per body: the leaf stays solid to every other.
+- **Kept rows.** A door restored open from a save or a block coming back (`mover_set_end`, `mover_restore_motion`) is open to collision too.
+- **Locked.** A locked door never leaves `MOVER_START`, so it stays solid.
+- **Other gathers** (`spawn_find`'s ring, the third-person camera's pull-in, a game's sight lines) leave out open leaves as bodies do, and count a shut one always.
+
+Test: `check_body_doors` in `check_engine.c`: stopped by the shut door, through it half way through its swing and open, not moved by it shutting round the body and out of it after, solid again once out, restored open and shut, and a mover that is no door solid while it swings.
+
 ## Stuck
 
 `stuck` moves the body to the nearest free place: rings of 16 points 8, 16, 32 … 256 units out, each at the feet's height and 24, 48 and 96 above, nearest first. A place is free when the upper body there cuts into nothing and a floor holds the feet within a step; the feet then go onto that floor. With none, it goes back to the last place it stood on firm floor (a floor under its middle, not just the footprint's edge: a body put back on a ledge's very edge slid off again). The same search runs on its own when collision is turned on and when the camera is set.

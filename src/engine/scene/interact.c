@@ -538,11 +538,20 @@ static void pose_at(const Mover *m, float t, Instance *out)
     out->z = m->z0 + m->tz * t;
 }
 
+/* Moves with every change of a mover's state: mover_serial. */
+static df_u32 g_mover_serial;
+
+df_u32 mover_serial(void)
+{
+    return g_mover_serial;
+}
+
 void mover_init(Mover *movers, int n)
 {
     int i;
     int k;
 
+    g_mover_serial++;
     for (i = 0; i < n; i++) {
         Mover *m;
 
@@ -564,6 +573,7 @@ void mover_init(Mover *movers, int n)
 
 void mover_set_end(Mover *m, int at_end)
 {
+    g_mover_serial++;
     m->state = at_end ? MOVER_END : MOVER_START;
     m->t = at_end ? 1.0f : 0.0f;
     if (m->inst) {
@@ -577,6 +587,7 @@ void mover_restore_motion(Mover *m, float progress, int direction)
     if (!(progress >= 0)) { progress = 0; }
     if (progress > 1) { progress = 1; }
     m->t = progress;
+    g_mover_serial++;
     m->state = direction > 0 ? MOVER_FORWARD : direction < 0 ? MOVER_BACK : progress > 0 ? MOVER_END : MOVER_START;
     if (m->inst) { pose_at(m,m->t,m->inst); }
 }
@@ -712,10 +723,12 @@ int mover_start(const Scene *scene, int i)
             moved = 1;
         } else if (m->state == MOVER_START) {
             m->state = MOVER_FORWARD;
+            g_mover_serial++;
             sound_from(m, m->go_sound);
             moved = 1;
         } else if (m->state == MOVER_END && !m->once) {
             m->state = MOVER_BACK;
+            g_mover_serial++;
             sound_from(m, m->back_sound);
             moved = 1;
         }
@@ -757,12 +770,14 @@ void mover_step(const Scene *scene, float secs)
             if (m->t >= 1.0f) {
                 m->t = 1.0f;
                 m->state = MOVER_END;
+                g_mover_serial++;
             }
         } else {
             m->t -= step;
             if (m->t <= 0.0f) {
                 m->t = 0.0f;
                 m->state = MOVER_START;
+                g_mover_serial++;
             }
         }
         if (m->inst) {

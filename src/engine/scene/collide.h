@@ -65,6 +65,16 @@ void collide_set_shape(float rx, float ry);
  */
 int collide_gather(float minx, float miny, float minz,
                    float maxx, float maxy, float maxz);
+/*
+ * The same for a body whose shape (collide_set_shape, set before) is
+ * centred at centre: a closed door that shape is already in is left out
+ * too, so a door shut round a body never holds it; once the body is out
+ * of it, the door is solid to it again. Every gather leaves out a door
+ * open or swinging (Mover.door not at MOVER_START): a door is solid only
+ * shut (docs/collision.md, Doors).
+ */
+int collide_gather_body(float minx, float miny, float minz,
+                        float maxx, float maxy, float maxz, const float *centre);
 /* While on, a gather that overflows the set says nothing (for the wide boxes of sight rays). */
 void collide_quiet(int on);
 

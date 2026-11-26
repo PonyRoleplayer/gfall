@@ -1,4 +1,5 @@
 #include "engine/scene/collide.h"
+#include "engine/scene/interact.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
 
@@ -135,6 +136,35 @@ static df_u32 *g_mark;
 static df_u32 g_stamp;
 static float g_miny;
 static float g_maxy;
+
+/*
+ * Doors (docs/collision.md, Doors): what each solid model is to a gather,
+ * one byte a model, made again only when a mover's state changed
+ * (mover_serial) or the scene did. A door's leaf is solid only shut.
+ */
+enum {
+    LEAF_NONE,
+    /* A door at MOVER_START: solid, but to a body already in it (collide_gather_body). */
+    LEAF_SHUT,
+    /* A door opening, open or closing: left out of every gather. */
+    LEAF_OPEN
+};
+static df_u8 *g_leaf;
+static int g_leaf_cap;
+/* The heap g_leaf came from: a new one (another place) means a new buffer. */
+static df_u32 g_leaf_epoch;
+/* What the table was made from. */
+static const Scene *g_leaf_scene;
+static int g_leaf_version;
+static int g_leaf_models;
+static df_u32 g_leaf_serial;
+static int g_leaf_made;
+/* 1 when the scene has a door leaf at all: else the table is not read. */
+static int g_leaf_any;
+/* The body's centre the gather in hand leaves shut doors out for, or 0 (collide_gather_body). */
+static const float *g_inside;
+
+static int overlap_from(const float *pos, int first);
 
 static float root(float x)
 {
@@ -507,6 +537,91 @@ void collide_quiet(int on)
     g_quiet = on;
 }
 
+/*
+ * The door table for g_scene as it stands: made again when a mover's state
+ * changed or the scene did, else kept. A scene with no door leaf leaves
+ * g_leaf_any 0 and nothing is read. Making it is a pass over the movers
+ * and a byte a model, a few times each time a door is used.
+ */
+static void leaves_fresh(void)
+{
+    const Scene *s;
+    int n;
+    int i;
+
+    s = g_scene;
+    n = scene_solid_models(s);
+    if (g_leaf_made && g_leaf_scene == s && g_leaf_version == s->version && g_leaf_models == n
+        && g_leaf_serial == mover_serial() && g_leaf_epoch == mem_epoch()) {
+        return;
+    }
+    if (g_leaf_epoch != mem_epoch()) {
+        /* The heap the buffer came from may be gone with its place. */
+        g_leaf = 0;
+        g_leaf_cap = 0;
+        g_leaf_epoch = mem_epoch();
+    }
+    g_leaf_made = 1;
+    g_leaf_scene = s;
+    g_leaf_version = s->version;
+    g_leaf_models = n;
+    g_leaf_serial = mover_serial();
+    g_leaf_any = 0;
+    for (i = 0; i < s->nmovers; i++) {
+        const Mover *m;
+
+        m = &s->movers[i];
+        if (!m->door || m->teleport || !m->inst || m->model < 0 || m->model >= n) {
+            continue;
+        }
+        if (!g_leaf_any) {
+            if (n > g_leaf_cap) {
+                g_leaf = (df_u8 *)mem_alloc((df_u32)n);
+                g_leaf_cap = g_leaf ? n : 0;
+            }
+            if (!g_leaf_cap) {
+                log_text(LOG_ERROR, "collide: out of memory for the doors, every door stays solid");
+                return;
+            }
+            mem_zero(g_leaf, (df_u32)n);
+            g_leaf_any = 1;
+        }
+        g_leaf[m->model] = (df_u8)(m->state == MOVER_START ? LEAF_SHUT : LEAF_OPEN);
+    }
+}
+
+/*
+ * Model i into the set, unless it is a door's leaf that is open or
+ * swinging, or shut round the body the gather is for (g_inside): its
+ * triangles go in, and come out again if that body's shape cuts them.
+ */
+static void gather_solid(int i, const float *wc, const float *we)
+{
+    int first;
+    int leaf;
+
+    leaf = g_leaf_any ? g_leaf[i] : LEAF_NONE;
+    if (leaf == LEAF_OPEN) {
+        return;
+    }
+    first = g_nset;
+    gather_model(&g_scene->models[i], wc, we);
+    if (leaf == LEAF_SHUT && g_inside && overlap_from(g_inside, first)) {
+        g_nset = first;
+    }
+}
+
+int collide_gather_body(float minx, float miny, float minz,
+                        float maxx, float maxy, float maxz, const float *centre)
+{
+    int n;
+
+    g_inside = centre;
+    n = collide_gather(minx, miny, minz, maxx, maxy, maxz);
+    g_inside = 0;
+    return n;
+}
+
 int collide_gather(float minx, float miny, float minz,
                    float maxx, float maxy, float maxz)
 {
@@ -521,6 +636,7 @@ int collide_gather(float minx, float miny, float minz,
     if (!g_built) {
         return 0;
     }
+    leaves_fresh();
     wc[0] = (minx + maxx) * 0.5f;
     wc[1] = (miny + maxy) * 0.5f;
     wc[2] = (minz + maxz) * 0.5f;
@@ -549,7 +665,7 @@ int collide_gather(float minx, float miny, float minz,
                     || df_absf(b->cz - wc[2]) > b->ez + we[2]) {
                     continue;
                 }
-                gather_model(&g_scene->models[i], wc, we);
+                gather_solid(i, wc, we);
             }
         }
         if (g_dropped > 0 && !g_quiet) {
@@ -578,7 +694,7 @@ int collide_gather(float minx, float miny, float minz,
                     || df_absf(b.cz - wc[2]) > b.ez + we[2]) {
                     continue;
                 }
-                gather_model(&g_scene->models[i], wc, we);
+                gather_solid(i, wc, we);
             }
         }
     }
@@ -1005,6 +1121,12 @@ static void closest(const CTri *tr, const float *p, float *out)
 
 int collide_overlap(const float *pos)
 {
+    return overlap_from(pos, 0);
+}
+
+/* collide_overlap over the set from triangle first on: one model's, just gathered (gather_solid). */
+static int overlap_from(const float *pos, int first)
+{
     float p[3];
     int i;
 
@@ -1012,7 +1134,7 @@ int collide_overlap(const float *pos)
     p[0] = pos[0] * g_irx;
     p[1] = pos[1] * g_iry;
     p[2] = pos[2] * g_irx;
-    for (i = 0; i < g_nset; i++) {
+    for (i = first; i < g_nset; i++) {
         float q[3];
         float d[3];
 
