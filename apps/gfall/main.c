@@ -126,6 +126,10 @@ static void fill_in(PlayIn *in, const Input *keys, float dt)
     }
 }
 
+/* The notification feed's ink and its shadow: the game's text yellow (the parchment's, 231 231 0) over its dark brown shadow (ART_PAL's 156). The engine's own text, the console and the FPS counter, stays white. */
+#define FEED_INK 0xE7E700u
+#define FEED_SHADOW 0x5D4E0Eu
+
 static void extra(void)
 {
     const char *line;
@@ -144,7 +148,7 @@ static void extra(void)
         int alpha, row;
         /* ui_string's top counts up from the bottom of the view: the feed is centred along the top, the newest first and each older entry a row lower. */
         for (row = 0; (entry = msg_entry(row, &alpha)) != 0; row++) {
-            ui_string_alpha((df_view_w() - ui_string_width(entry)) / 2, df_view_h() - 12 - row * ui_line_height(), entry, alpha);
+            ui_string_shadow((df_view_w() - ui_string_width(entry)) / 2, df_view_h() - 12 - row * ui_line_height(), entry, alpha, FEED_INK, FEED_SHADOW);
         }
     }
 }
