@@ -75,3 +75,5 @@ Bugs found while building the game and fixed rather than kept, whether they were
 - (2026-11-25) The player's blow is more open: PLAYER_MELEE_ARC 320 of 2048 either side (56 degrees) where a creature's stays the original's 200 (35).
 
 - (2026-11-25, VM playtest) A quest's letter used from the inventory showed nothing: the letter's words went through `possessions_message`, which refuses while another page (the pack) is up, and the use said it had worked. They are put in the page's notice now, drawn over any page (`inventory.c`), at the notice's size (the old 800-character buffer also cut Brisienna's 806-character letter). Tested with the real `_BRISIEN` letter (`check_world.c`).
+
+- (2026-11-25) A long quest message or letter was cut off: the notice held 2048 characters, the quest's text buffers 2048 and the logbook's and the letter's reader 1024, and the longest quest record (S0000011.QRC 1010) is 5628 (ten are over 1023, two over 2047). `NOTICE_MAX` and `QUEST_DIALOG_CAP` are 6144; the notice pages 16 lines at a time as before (PgUp/PgDn). Tested against the longest record (`check_world.c`).

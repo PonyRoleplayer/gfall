@@ -241,7 +241,7 @@ void logbook_remove(int quest_slot, int index)
 int logbook_text(char *out, int cap)
 {
     int i, k, n, quest;
-    char raw[1024], said[1024];
+    static char raw[QUEST_DIALOG_CAP], said[QUEST_DIALOG_CAP];
 
     prune(0);
     n = 0; out[0] = 0;
@@ -393,7 +393,7 @@ int quest_topic_answer(int i, char *out, int cap)
 int quest_item_text(df_u32 item, char *out, int cap)
 {
     int s, i;
-    char raw[1024];
+    static char raw[QUEST_DIALOG_CAP];
 
     if (!item || !quest_text_hooks.read) { return 0; }
     for (s = 0; s < QUESTS; s++) {

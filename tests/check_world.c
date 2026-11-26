@@ -28,6 +28,8 @@
 #include "game/dagger/play/magic/spellmaker.h"
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/quests/quest.h"
+#include "game/dagger/play/quests/internal.h"
+#include "game/dagger/formats/textrsc.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/ui/hud.h"
@@ -1788,6 +1790,13 @@ void check_world(const char *root)
                         possessions_close();
                     }
                     quest_reset();
+                    /* The longest quest record (S0000011.QRC 1010, 5628 characters in all its variants) fits the text buffers. */
+                    {
+                        static char longest[NOTICE_MAX+64];
+                        int len = textrsc_read_in("S0000011.QRC", 1010, longest, sizeof(longest));
+
+                        check_expect(len > 5000 && len < QUEST_DIALOG_CAP && len < NOTICE_MAX, "quest: the longest quest message does not fit the dialog and notice buffers");
+                    }
                     /* Brisienna's letter (_BRISIEN item 0, message 1020): it reads, as one text of the record's variants. */
                     {
                         int b = quest_start("_BRISIEN", 0);

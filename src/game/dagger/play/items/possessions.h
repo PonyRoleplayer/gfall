@@ -16,6 +16,8 @@ enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PR
 /* How many of a list's rows show at once; the rest scroll. */
 #define LIST_SHOWN 20
 #define LIST_NAME 24
+/* The most a notice, a letter or a quest message holds: the longest quest record is 5628 characters (QUEST_DIALOG_CAP, quests/internal.h), paged NOTICE_LINES lines at a time. */
+#define NOTICE_MAX 6144
 #define NOTICE_LINES 16
 #define ASK_LINES 13
 typedef struct Possessions {
@@ -43,8 +45,8 @@ typedef struct Possessions {
     int im_tab, im_scroll;
     /* The spell shop's list: the spell definitions offered. */
     int shop[96], shop_count;
-    char offer[2048];
-    char notice[2048], input[32];
+    char offer[NOTICE_MAX];
+    char notice[NOTICE_MAX], input[32];
     unsigned revision;
 } Possessions;
 void possessions_reset(void);

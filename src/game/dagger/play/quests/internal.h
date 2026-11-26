@@ -3,7 +3,8 @@
 
 #include "quest.h"
 
-#define QUEST_DIALOG_CAP 2048
+/* The most a quest message or a letter holds once its names are put in: the longest record of the quests' .QRC files is 5628 characters (S0000011.QRC 1010), the next ones under 2100. A shorter buffer cut a letter off. */
+#define QUEST_DIALOG_CAP 6144
 
 /* Shared by quest modules. persist.c encodes each field explicitly. */
 typedef struct QuestRuntime {
