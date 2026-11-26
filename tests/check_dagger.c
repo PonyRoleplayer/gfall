@@ -1525,7 +1525,8 @@ static int uses_file(const World *world, int file)
  * (region 17, place 1231, block 46, record 15).
  * - Its turquoise lamp (TEXTURE.210 record 8) has no light in its file
  *   (dark in FALL.EXE), takes the default, and casts blue-green, its pool
- *   tinted so.
+ *   tinted so, at full strength: the default is the city's typical lamp,
+ *   which is drawn at full (LAMP_INTENSITY_SHOWN in world.c).
  * - Its brazier and its torch (records 0 and 17) cast warm.
  * - Its chandelier (record 9) reaches the radius its file gives, 128.
  */
@@ -1543,6 +1544,8 @@ static int uses_file(const World *world, int file)
 #define KNIGHTS_LAMP_NEAR 48.0f
 /* How much a channel must lead another to call a colour blue-green or warm. */
 #define HUE_MARGIN 20u
+/* A channel at full: a pool drawn at full strength has its colour's brightest channel there. */
+#define CHANNEL_FULL 255u
 
 static int nearest_light(const Level *lv, const Flat *fl)
 {
@@ -1616,6 +1619,8 @@ static void check_lamp_colours(void)
 
         check_expect((c & 255u) > ((c >> 16) & 255u) + HUE_MARGIN && ((c >> 8) & 255u) > ((c >> 16) & 255u) + HUE_MARGIN,
                      "the turquoise lamp's light is not blue-green");
+        check_expect((c & 255u) == CHANNEL_FULL || ((c >> 8) & 255u) == CHANNEL_FULL,
+                     "the turquoise lamp, at the typical lamp's intensity, is not drawn at full strength");
         light_build(&lv.scene);
         n = light_decals(teal, &d);
         check_expect(n > 0 && light_tint(teal) == c, "the turquoise lamp's pool was not cut, or not tinted its colour");

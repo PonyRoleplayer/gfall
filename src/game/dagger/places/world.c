@@ -1400,6 +1400,17 @@ static void add_emitters(World *world)
 #define LAMP_INTENSITY_DEFAULT 14
 #define LAMP_RADIUS_DEFAULT 120
 /*
+ * The intensity a pool is drawn at full strength from. A pool is one
+ * multiplied pass: it brightens a wall at most twice (docs/lighting.md),
+ * well short of what FALL.EXE's strongest lights (LAMP_INTENSITY_FULL) do
+ * to its software shading. Strength as intensity / LAMP_INTENSITY_FULL
+ * left the city's lamps, 8 to 20, at a quarter to two thirds of that and
+ * every inside dull. So the typical lamp, the city's mean, is drawn at
+ * full, as every lamp was before the lamps took their own light, a
+ * dimmer one less (8: 57%), and a brighter one at full too.
+ */
+#define LAMP_INTENSITY_SHOWN LAMP_INTENSITY_DEFAULT
+/*
  * TEXTURE.210's unlit pictures (Daggerfall Unity's names): a wooden and a
  * metal chandelier with their candles out, and an extinguished lamp. One
  * gives light only when its file says so.
@@ -1485,8 +1496,8 @@ static int inside_lamp(const World *world, const Flat *fl, Light *li)
         intensity = LAMP_INTENSITY_DEFAULT;
         radius = LAMP_RADIUS_DEFAULT;
     }
-    if (intensity > LAMP_INTENSITY_FULL) {
-        intensity = LAMP_INTENSITY_FULL;
+    if (intensity > LAMP_INTENSITY_SHOWN) {
+        intensity = LAMP_INTENSITY_SHOWN;
     }
     if (!radius) {
         radius = LAMP_RADIUS_DEFAULT;
@@ -1494,9 +1505,9 @@ static int inside_lamp(const World *world, const Flat *fl, Light *li)
     /* The file's radius is where the light ends: the engine reaches radius times its range. */
     li->radius = (float)radius / (float)LIGHT_RANGE_DEFAULT;
     hue = lamp_hue(world, world->images[fl->slot]);
-    li->rgb = ((((hue >> 16) & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL) << 16)
-        | ((((hue >> 8) & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL) << 8)
-        | ((hue & 255u) * (df_u32)intensity / LAMP_INTENSITY_FULL);
+    li->rgb = ((((hue >> 16) & 255u) * (df_u32)intensity / LAMP_INTENSITY_SHOWN) << 16)
+        | ((((hue >> 8) & 255u) * (df_u32)intensity / LAMP_INTENSITY_SHOWN) << 8)
+        | ((hue & 255u) * (df_u32)intensity / LAMP_INTENSITY_SHOWN);
     /* A colour of 0 is a torch's at full strength (Light.rgb): the dimmest light is one step of blue. */
     if (!li->rgb) {
         li->rgb = 1;
