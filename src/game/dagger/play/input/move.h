@@ -95,6 +95,13 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define CLIMB_BUMP_BACK 16.0f
 #define CLIMB_BUMP_UP 12.0f
 #define CLIMB_BLOCKED_RATIO 0.5f
+/*
+ * Last, when neither ray is clear (a broad eave or a roof over the wall's top, which the rays cannot see round): the climber goes over it. A ray down from CLIMB_MANTLE_RISE above the head, a body's
+ * radius out toward the wall, finds the top face of what stops the rise; if that is above the middle of the body and there is room to stand on it, the feet are put CLIMB_MANTLE_LIFT over it and the
+ * climb ends there (GFALL's own: the player reaches the top of the building; FALL.EXE hangs under it).
+ */
+#define CLIMB_MANTLE_RISE 160.0f
+#define CLIMB_MANTLE_LIFT 1.0f
 #define CLIMB_SLIP_ROLL 95
 #define JUMP_FATIGUE 11
 #define FLOAT_SPEED 80

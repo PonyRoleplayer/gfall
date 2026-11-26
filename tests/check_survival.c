@@ -1,6 +1,7 @@
 #include "check_survival.h"
 #include "check_util.h"
 #include "game/dagger/play/character/survival.h"
+#include "game/dagger/tables/magic.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -10,31 +11,35 @@
 
 static GameState g_before;
 static Scene g_scene;
-static Instance g_model[2];
-static Mesh g_mesh[2];
-static Tri g_tri[4];
+static Instance g_model[3];
+static Mesh g_mesh[3];
+static Tri g_tri[6];
 static Water g_water;
 
 static void fixture(void)
 {
-    static const float point[4][3][3] = {
+    static const float point[6][3][3] = {
         {{-1000,0,-1000},{1000,0,-1000},{1000,0,1000}},
         {{-1000,0,-1000},{1000,0,1000},{-1000,0,1000}},
         {{-100,0,30},{100,0,30},{100,200,30}},
-        {{-100,0,30},{100,200,30},{-100,200,30}}
+        {{-100,0,30},{100,200,30},{-100,200,30}},
+        /* An eave: a slab at height 150 over the wall's foot and out beyond its top (z -60 to 120), wound as the floor is. */
+        {{-100,150,-60},{100,150,-60},{100,150,120}},
+        {{-100,150,-60},{100,150,120},{-100,150,120}}
     };
     int i, k;
     mem_zero(&g_scene,sizeof(g_scene)); mem_zero(g_model,sizeof(g_model));
     mem_zero(g_mesh,sizeof(g_mesh)); mem_zero(g_tri,sizeof(g_tri));
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 6; i++) {
         for (k = 0; k < 3; k++) { g_tri[i].x[k] = point[i][k][0]; g_tri[i].y[k] = point[i][k][1]; g_tri[i].z[k] = point[i][k][2]; }
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 3; i++) {
         g_mesh[i].tris = g_tri+i*2; g_mesh[i].ntris = 2; g_model[i].mesh = &g_mesh[i];
         g_model[i].m[0] = g_model[i].m[4] = g_model[i].m[8] = 1;
     }
     g_mesh[0].ex = g_mesh[0].ez = 1000;
     g_mesh[1].ex = g_mesh[1].ey = g_mesh[1].cy = 100; g_mesh[1].cz = 30;
+    g_mesh[2].ex = 100; g_mesh[2].ez = 90; g_mesh[2].cy = 150; g_mesh[2].cz = 30;
     g_scene.models = g_model; g_scene.nmodels = 1;
     mem_zero(&g_water,sizeof(g_water));
     g_water.x0 = g_water.z0 = -1000; g_water.x1 = g_water.z1 = 1000; g_water.y = 300;
@@ -68,6 +73,19 @@ static void movement(void)
     move_capture(&motion); motion.yaw = 1024; move_restore(&motion); move.region = 4;
     move_frame(&g_scene,&move);
     check_expect(!move_climbing(),"turning away from the wall ends a climb");
+    {
+        /* An eave over the wall (GFALL's overhang rule): the climber is stopped by the slab at 150 and ends up on top of it. */
+        CharacterState *who = character_state();
+        int was = who->conditions, f;
+
+        who->conditions |= COND_CLIMBING;
+        g_scene.nmodels = 3; g_scene.version++;
+        move_place(0,WALK_EYE,0,0); held[FORWARD] = 1; move.region = 1;
+        for (f = 0; f < 3000 && move_body()->feet[1] < 140; f++) { move_frame(&g_scene,&move); }
+        held[FORWARD] = 0;
+        check_expect(move_body()->feet[1] > 148 && !move_climbing(),"a climber under an eave goes over it, onto the roof");
+        who->conditions = was; g_scene.nmodels = 1; g_scene.version++;
+    }
     g_scene.nmodels = 1; g_scene.version++; g_scene.water = &g_water; g_scene.nwater = 1;
     move_place(0,WALK_EYE,0,0); held[FLOAT_UP] = 1;
     for (i = 0; i < 60; i++) { move_frame(&g_scene,&move); }

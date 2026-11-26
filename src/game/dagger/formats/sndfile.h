@@ -90,8 +90,8 @@
  * of a bow). The app's sound call resolves both.
  */
 #define SND_BY_POSITION 0x10000
-/* The bow's draw: DFU's EquipBow, the nearest clip to a string's creak. FALL.EXE has no sound for a drawn bow (docs/game-later.md, Arrows): this is GFALL's own, played as the draw begins. */
-#define SND_BOW_DRAW (SND_BY_POSITION | 416)
+/* The bow's tension: the 2 s creak of wood under strain, position 452 (a note in DFU's SoundClips says it sounds like a boat creaking; DFU never plays it). Position 416, DFU's EquipBow, was tried first and sounds like readying the bow, not drawing it. FALL.EXE has no sound for a drawn bow (docs/game-later.md, Arrows): this is GFALL's own, played as the draw begins. */
+#define SND_BOW_DRAW (SND_BY_POSITION | 452)
 
 /* Records in the file, 0 when it does not open. */
 int sndfile_count(void);

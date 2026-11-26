@@ -446,6 +446,24 @@ static void climb_overhang(const Scene *scene)
         body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_AWAY,0,-wz*CLIMB_BUMP_AWAY);
     } else if (ceiling_clear(scene,g_body.feet[0]-wx*g_body.radius*CLIMB_BACK_REACH,mid,g_body.feet[2]-wz*g_body.radius*CLIMB_BACK_REACH,g_body.height*0.5f+CLIMB_BUMP_BACK_RAY)) {
         body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_BACK,CLIMB_BUMP_UP,-wz*CLIMB_BUMP_BACK);
+    } else {
+        /* Over it: the top face of what is above, found from higher up, and the feet put there if a body fits. */
+        UseHit hit;
+        float ox, oy, oz, saved[3], len;
+
+        ox = g_body.feet[0]+wx*g_body.radius; oz = g_body.feet[2]+wz*g_body.radius;
+        oy = g_body.feet[1]+g_body.height+CLIMB_MANTLE_RISE;
+        len = CLIMB_MANTLE_RISE+g_body.height;
+        interact_cast(scene,ox,oy,oz,0,-1,0,len,&hit);
+        if (hit.model >= 0 && hit.wall <= len && oy-hit.wall > mid) {
+            saved[0] = g_body.feet[0]; saved[1] = g_body.feet[1]; saved[2] = g_body.feet[2];
+            body_place(&g_body,ox,oy-hit.wall+CLIMB_MANTLE_LIFT,oz);
+            if (body_can_stand(&g_body,scene,g_body.height)) {
+                survival_state()->climbing = 0; g_body.grounded = 1;
+            } else {
+                body_place(&g_body,saved[0],saved[1],saved[2]);
+            }
+        }
     }
 }
 
