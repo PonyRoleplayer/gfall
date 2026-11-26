@@ -1788,6 +1788,23 @@ void check_world(const char *root)
                         possessions_close();
                     }
                     quest_reset();
+                    /* Brisienna's letter (_BRISIEN item 0, message 1020): it reads, as one text of the record's variants. */
+                    {
+                        int b = quest_start("_BRISIEN", 0);
+                        static char words[4000];
+
+                        check_expect(b >= 0 && quest_at(b)->item[0].object, "quest: _BRISIEN did not start or made no letter");
+                        if (b >= 0 && quest_at(b)->item[0].object) {
+                            df_u32 letter = quest_at(b)->item[0].object;
+
+                            words[0] = 0;
+                            check_expect(quest_item_text(letter, words, sizeof(words)) == 1 && strlen(words) > 40, "quest: Brisienna's letter did not read");
+                            check_expect(inventory_transfer(letter, game_state()->inventory_id) && possessions_open(VIEW_INVENTORY,0) && possessions_use(letter) && possessions_state()->notice[0], "quest: Use on Brisienna's letter did not open its words");
+                            check_expect(strlen(possessions_state()->notice) == strlen(words), "quest: the letter used from the pack was cut short or empty");
+                            possessions_close();
+                        }
+                        quest_reset();
+                    }
                 }
             }
             (void)line;

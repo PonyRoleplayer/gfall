@@ -288,10 +288,14 @@ int possessions_use(df_u32 id)
         return possessions_open(VIEW_SPELLS,0);
     }
     if (item->group == ITEM_GROUP_CURIO && item->index == 5 && item->message > 0 && g_letter_text) {
-        /* A quest's letter: its message is shown, with the quest's own names filled in. */
-        static char words[800];
-
-        if (g_letter_text(id, words, (int)sizeof(words))) { possessions_message(words, 0); possessions_view.revision++; return 1; }
+        /*
+         * A quest's letter: its message is shown, with the quest's own names filled in. Over the page it is read from (the pack): possessions_message refuses while another page is up,
+         * so the letter said nothing (a letter read from the inventory was never shown); the notice is drawn over any page, its words paged by the parchment.
+         */
+        if (g_letter_text(id, possessions_view.notice, (int)sizeof(possessions_view.notice))) {
+            possessions_view.notice_page = 0; possessions_view.revision++;
+            return 1;
+        }
     }
     if (item->group == ITEM_GROUP_BOOK) {
         return possessions_read_open(item->message);
