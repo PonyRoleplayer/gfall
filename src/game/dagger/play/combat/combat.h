@@ -93,7 +93,9 @@
 #define ARROW_RANGE 2048.0f
 #define ARROW_START_FORWARD 28.0f
 #define ARROW_START_RIGHT 11.0f
-#define ARROW_START_DOWN 9.0f
+#define ARROW_START_DOWN 6.0f
+/* The nearest the player's arrow is aimed to cross the view's centre: a wall closer than this does not pull it harder. */
+#define ARROW_CONVERGE_MIN 256.0f
 #define KNOCK_WALL_RATIO 0.5f
 /* DAGGER.SND: a blow that hurts is one of SOUND_HIT_COUNT from SOUND_HIT_FIRST; a parry one of SOUND_PARRY_FIRST..SOUND_PARRY_LAST; a creature's blow SOUND_CLAW_HIT_FIRST or the next, or
  * SOUND_CLAW_MISS; a creature dying SOUND_DEATH. Watcom's rand() is 0..RAND_MAX_WATCOM. */

@@ -697,6 +697,22 @@ static void launch_arrow(const Camera *cam, int source, df_u32 weapon, int index
             arrow->at[0] += arrow->direction[0]*ARROW_START_FORWARD + b.rx*ARROW_START_RIGHT;
             arrow->at[1] += arrow->direction[1]*ARROW_START_FORWARD - ARROW_START_DOWN;
             arrow->at[2] += arrow->direction[2]*ARROW_START_FORWARD + b.rz*ARROW_START_RIGHT;
+            /*
+             * The bow is low and to the right of the eye, so an arrow flown parallel to the view would hit that far
+             * under and beside the crosshair, and cross the screen near the bottom corner. It flies instead toward
+             * where the crosshair rests: the first wall on the view's ray, or the arrow's range.
+             */
+            {
+                float aim[3], reach, length;
+                int k;
+
+                reach = ARROW_RANGE;
+                if (wall_distance(g_scene,&cam->x,arrow->direction,ARROW_RANGE,&length)) { reach = length; }
+                if (reach < ARROW_CONVERGE_MIN) { reach = ARROW_CONVERGE_MIN; }
+                for (k = 0; k < 3; k++) { aim[k] = (&cam->x)[k]+arrow->direction[k]*reach-arrow->at[k]; }
+                length = df_sqrt(aim[0]*aim[0]+aim[1]*aim[1]+aim[2]*aim[2]);
+                if (length > 0) { for (k = 0; k < 3; k++) { arrow->direction[k] = aim[k]/length; } }
+            }
         }
         return;
     }
