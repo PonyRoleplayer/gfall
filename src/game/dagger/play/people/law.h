@@ -55,6 +55,13 @@
 void law_time_pass(int region);
 #define GUARDS_DELAY_MIN 5
 #define GUARDS_DELAY_MAX 10
+/*
+ * Wanted (GFALL's own: FALL.EXE calls the watch once, at the crime, and a watch that loses the player is gone for good): once the watch has been called for a crime the player is wanted for
+ * WANTED_MINUTES of game time, until arrested or a court sits. While wanted and no guard of the watch is after the player, a guard of the street that sees them (the guards' bit of
+ * guards_witnesses) turns on them, checked each WANTED_LOOK_SECONDS; and the offer to surrender is made again at their first blow (law_calm), the crime's penalty taken once.
+ */
+#define WANTED_MINUTES 1440
+#define WANTED_LOOK_SECONDS 1.0f
 #define ARREST_DEATH_BELOW -20
 enum {
     CRIME_NONE,
@@ -188,7 +195,9 @@ int guards_witnesses(void);
  * of which the watch comes. Nothing in a dungeon. How many were made now.
  */
 int guards_summon(int now);
-/* guards_timer_tick, once a frame: the timer counts down and summons when it ends. */
+/* 1 while the player is wanted: the watch was called for a crime not yet answered (WANTED_MINUTES). */
+int law_wanted(void);
+/* guards_timer_tick, once a frame: the timer counts down and summons when it ends, and a wanted player in a guard's sight is set on (WANTED_MINUTES). */
 void guards_tick(float seconds);
 /* The timer's seconds left, -1 for none. */
 float guards_timer(void);

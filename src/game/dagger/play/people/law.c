@@ -11,6 +11,7 @@
 #include "engine/core/mem.h"
 
 /* See law.h. */
+static int g_penalized;
 
 int law_valid(const LawState *law)
 {
@@ -49,6 +50,8 @@ const char *crime_name(int crime)
 void law_note(int crime)
 {
     law_state()->crime = crime;
+    /* A new crime is a new penalty. */
+    g_penalized = 0;
 }
 
 int gold_can_afford(int amount)
@@ -342,6 +345,14 @@ void court_plead(Court *court, int streetwise, int skill, int personality, Court
 static GuardWorld g_world;
 static float g_guard_timer = -1.0f;
 static int g_asked;
+/* The minute the player stops being wanted, 0 for not wanted (transient: a save does not keep it); the time since the last look; the crime's penalty already taken. */
+static df_u32 g_wanted_until;
+static float g_wanted_clock;
+
+int law_wanted(void)
+{
+    return g_wanted_until && game_state()->minutes < g_wanted_until;
+}
 
 void guards_set_world(const GuardWorld *world)
 {
@@ -371,6 +382,8 @@ void guards_reset(void)
 {
     g_guard_timer = -1.0f;
     g_asked = 0;
+    g_wanted_until = 0;
+    g_penalized = 0;
 }
 
 void law_time_pass(int region)
@@ -394,6 +407,8 @@ int guards_summon(int now)
         return 0;
     }
     made = 0;
+    /* The watch is called for a crime: the player is wanted for a time, answered by an arrest. */
+    if (law_state()->crime >= 1) { g_wanted_until = game_state()->minutes+WANTED_MINUTES; }
     if (now) {
         /* The street's guards come, and some of the people behind the player turn out to be guards; if none did, two to five are made near. */
         made = g_world.convert ? g_world.convert(0) : 0;
@@ -423,6 +438,16 @@ int guards_summon(int now)
 
 void guards_tick(float seconds)
 {
+    if (law_wanted() && !guards_present()) {
+        /* Wanted and not pursued: a guard that sees the player sets on them, as a guard that sees a crime does. */
+        g_wanted_clock += seconds;
+        if (g_wanted_clock >= WANTED_LOOK_SECONDS) {
+            g_wanted_clock = 0.0f;
+            if (!law_is_serving() && (guards_witnesses() & 2) && g_world.convert) { g_world.convert(1); }
+        }
+    } else {
+        g_wanted_clock = 0.0f;
+    }
     if (g_guard_timer < 0.0f) {
         return;
     }
@@ -438,8 +463,9 @@ int law_blow(int region)
     if (g_asked || !guards_present()) {
         return BLOW_FREE;
     }
-    if (law_state()->crime >= 1) {
+    if (law_state()->crime >= 1 && !g_penalized) {
         crime_penalty(region, law_state()->crime);
+        g_penalized = 1;
     }
     g_asked = 1;
     return BLOW_ASK;
@@ -448,7 +474,8 @@ int law_blow(int region)
 /* The offer to surrender comes once per cycle: the question is asked again only after no creature at all is loaded (player_frame_update, func_00010585.c 147..148: creature_count == 0), not when the guards go. */
 void law_calm(void)
 {
-    if (dungeon_alive() == 0) {
+    /* GFALL's: a watch lost and a new one after the player gets the offer again (the original asks once until nothing at all is loaded). */
+    if (dungeon_alive() == 0 || !guards_present()) {
         g_asked = 0;
     }
 }
@@ -461,12 +488,14 @@ int law_guards_or_court(int surrendered, int region, const CourtGuilds *guilds, 
     court->open = 0;
     standing = region_legal(region);
     mem_zero(step, sizeof(*step));
+    g_wanted_until = 0;
     if (standing < ARREST_DEATH_BELOW && !surrendered) {
         return ARREST_DEATH;
     }
     if (standing >= ARREST_DEATH_BELOW && standing <= 0 && (random_range(0, RAND_MAX_WATCOM) & 1) && !surrendered) {
         return ARREST_DEATH;
     }
+    g_wanted_until = 0;
     court_open(court, law_state()->crime, region, guilds, step);
     return ARREST_COURT;
 }

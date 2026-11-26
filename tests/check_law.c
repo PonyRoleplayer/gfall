@@ -186,6 +186,9 @@ static int g_present, g_spawned, g_dungeon, g_bits, g_count, g_released;
 static int fake_present(void) { return g_present; }
 static int fake_count(void) { return g_count; }
 static int fake_spawn(void) { g_spawned++; return 1; }
+static int g_converted;
+/* Only a guard's sight is counted: a full summons (0) converts nobody here, so the world's spawn makes the guards as before. */
+static int fake_convert(int guards_only) { if (!guards_only) { return 0; } g_converted++; return 1; }
 static int fake_witnesses(void) { return g_bits; }
 static int fake_dungeon(void) { return g_dungeon; }
 static void fake_release(int where) { g_released = where; }
@@ -251,7 +254,7 @@ void check_law_time_pass_hook(void)
 
 void check_law_guards(void)
 {
-    static const GuardWorld world = { fake_present, fake_count, fake_spawn, fake_witnesses, fake_dungeon, 0, 0 };
+    static const GuardWorld world = { fake_present, fake_count, fake_spawn, fake_witnesses, fake_dungeon, 0, fake_convert };
     const Possessions *view;
     Court court;
     CourtStep step;
@@ -286,9 +289,9 @@ void check_law_guards(void)
     }
     check_expect(guards_timer() < 0.0f && g_spawned >= 2, "guards: the timer ran out and brought no watch");
     g_bits = 2;
-    g_spawned = 0;
+    g_spawned = 0; g_converted = 0;
     guards_summon(0);
-    check_expect(g_spawned >= 2, "guards: a guard's witness did not call the watch at once");
+    check_expect(g_converted == 1, "guards: a guard's witness did not call the watch at once");
 
     /* The first blow with guards about is the offer to surrender, once; the crime's loss is taken then. */
     law_note(CRIME_ASSAULT);
@@ -300,7 +303,32 @@ void check_law_guards(void)
     law_calm();
     g_present = 1;
     check_expect(law_blow(region) == BLOW_ASK, "guards: the question did not come again after the guards were gone");
+    check_expect(region_legal(region) == -8, "guards: the crime's penalty was taken again at the second offer");
     law_calm();
+
+    /* Wanted (GFALL's): the watch called for a crime, lost; a guard that sees the player sets on them, and not once the court sat. */
+    guards_reset(); law_note(CRIME_ASSAULT); g_present = 1; g_bits = 2; g_converted = 0;
+    guards_summon(0);
+    check_expect(law_wanted(), "guards: calling the watch for a crime did not make the player wanted");
+    g_converted = 0; g_present = 1;
+    guards_tick(WANTED_LOOK_SECONDS+0.1f);
+    check_expect(g_converted == 0, "guards: a pursued player was set on again");
+    g_present = 0; g_bits = 0;
+    guards_tick(WANTED_LOOK_SECONDS+0.1f);
+    check_expect(g_converted == 0, "guards: a guard that did not see the player set on them");
+    g_bits = 2;
+    guards_tick(WANTED_LOOK_SECONDS+0.1f);
+    check_expect(g_converted == 1, "guards: a wanted player in a guard's sight was not set on");
+    set_legal(region, 5);
+    law_guards_or_court(0, region, &none, &court, &step);
+    check_expect(!law_wanted(), "guards: an arrest left the player wanted");
+    guards_reset(); law_note(CRIME_ASSAULT); g_bits = 2;
+    guards_summon(0);
+    check_expect(law_wanted(), "guards: a second call did not make the player wanted");
+    state_pass_minutes(WANTED_MINUTES+1);
+    check_expect(!law_wanted(), "guards: the player stayed wanted for ever");
+    g_bits = 0; g_present = 0;
+    guards_reset();
 
     /* Brought down or surrendered: below -20 and not surrendered is death; surrendered is the court. */
     set_legal(region, -50);
