@@ -425,6 +425,30 @@ static int wall_near(const Scene *scene)
     return hit.model >= 0 && hit.wall <= g_body.radius+CLIMB_PROBE_PAD;
 }
 
+/* 1 when nothing of the place is within len straight up from the point. */
+static int ceiling_clear(const Scene *scene, float x, float y, float z, float len)
+{
+    UseHit hit;
+
+    interact_cast(scene,x,y,z,0,1,0,len,&hit);
+    return !(hit.model >= 0 && hit.wall <= len);
+}
+
+/* The overhang bump (move.h): the rise was stopped by an eave, so step round it. */
+static void climb_overhang(const Scene *scene)
+{
+    float yaw, wx, wz, mid;
+
+    yaw = g_yaw*(DF_TAU/ANGLE_FULL);
+    wx = df_sin(yaw); wz = df_cos(yaw);
+    mid = g_body.feet[1]+g_body.height*0.5f;
+    if (ceiling_clear(scene,g_body.feet[0]+wx*g_body.radius*CLIMB_FRONT_REACH,mid,g_body.feet[2]+wz*g_body.radius*CLIMB_FRONT_REACH,g_body.height*0.5f+CLIMB_BUMP_FRONT)) {
+        body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_AWAY,0,-wz*CLIMB_BUMP_AWAY);
+    } else if (ceiling_clear(scene,g_body.feet[0]-wx*g_body.radius*CLIMB_BACK_REACH,mid,g_body.feet[2]-wz*g_body.radius*CLIMB_BACK_REACH,g_body.height*0.5f+CLIMB_BUMP_BACK_RAY)) {
+        body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_BACK,CLIMB_BUMP_UP,-wz*CLIMB_BUMP_BACK);
+    }
+}
+
 static void climb_update(const Scene *scene, float dx, float dz, float moved, float dt)
 {
     Survival *survival;
@@ -717,7 +741,12 @@ int move_frame(const Scene *scene, const MoveIn *in)
                 if (swimming && g_weight > SWIM_SINK_WEIGHT && !(in->held && in->held[FLOAT_DOWN]) && !(who->conditions & (COND_LEVITATING | COND_WATER_WALKING))) { vertical -= FLOAT_SPEED*in->dt; }
             }
             g_body.vy = 0;
-            body_fly_step(&g_body,scene,step_x,vertical,step_z);
+            {
+                float was_y = g_body.feet[1];
+
+                body_fly_step(&g_body,scene,step_x,vertical,step_z);
+                if (survival_state()->climbing && vertical > 0 && g_body.feet[1]-was_y < vertical*CLIMB_BLOCKED_RATIO) { climb_overhang(scene); }
+            }
             g_body.top = g_body.feet[1];
         } else {
             if ((who->conditions & COND_SLOWFALL) && g_body.vy < -SLOWFALL_SPEED) { g_body.vy = -SLOWFALL_SPEED; }

@@ -81,6 +81,20 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define BIOS_TICKS_PER_SECOND 18.2065f
 #define CLIMB_SPEED_DIV 3
 #define KHAJIIT_CLIMB_BONUS 30
+/*
+ * An eave over the climb (GFALL's addition, Daggerfall Unity's ClimbingMotor overhang bump; FALL.EXE hangs there pressing against the ceiling): when the rise is stopped above, a ray up from the
+ * front of the head (CLIMB_FRONT_REACH of the radius out) over half the height and CLIMB_BUMP_FRONT more, if clear, steps CLIMB_BUMP_AWAY back from the wall; else a ray up from just behind the
+ * centre (CLIMB_BACK_REACH of the radius back) over half the height and CLIMB_BUMP_BACK_RAY, if clear, steps CLIMB_BUMP_BACK back and CLIMB_BUMP_UP up. The climb goes on up the eave's outer face.
+ * A rise under CLIMB_BLOCKED_RATIO of what was asked is stopped. Units: Daggerfall Unity's 0.1, 0.3, 0.4 and 0.5 m of 0.025 m a unit.
+ */
+#define CLIMB_FRONT_REACH 0.9f
+#define CLIMB_BACK_REACH 0.1f
+#define CLIMB_BUMP_FRONT 12.0f
+#define CLIMB_BUMP_AWAY 4.0f
+#define CLIMB_BUMP_BACK_RAY 20.0f
+#define CLIMB_BUMP_BACK 16.0f
+#define CLIMB_BUMP_UP 12.0f
+#define CLIMB_BLOCKED_RATIO 0.5f
 #define CLIMB_SLIP_ROLL 95
 #define JUMP_FATIGUE 11
 #define FLOAT_SPEED 80

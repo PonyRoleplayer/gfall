@@ -90,13 +90,21 @@ void item_wear(df_u32 id, int damage)
     if (loss) { item_damage(id,loss); }
 }
 
+/* The race's and sex's pain clip: k 0..PAIN_PER_RACE-1. */
+static int pain_clip(int k)
+{
+    const CharacterState *who = character_state();
+
+    return PAIN_FIRST+(who->female ? PAIN_WOMAN_STEP : 0)+who->race*PAIN_PER_RACE+k;
+}
+
 void player_slain(void)
 {
     CharacterState *who;
     who = character_state();
     who->health = 0;
     state_event(EVENT_KILL,game_state()->entity_id,0,1);
-    play_sound(who->female ? 258 : 243);
+    play_sound(pain_clip(PAIN_PER_RACE-1));
     msg_set("You have died.");
 }
 
@@ -119,8 +127,10 @@ void damage_player(int damage, int part)
     state_event(who->health ? EVENT_HURT : EVENT_KILL,game_state()->entity_id,0,damage);
     if (armor_slot(part) >= 0) { item_wear(game_state()->equipped[armor_slot(part)],damage); }
     if (!who->health) {
-        play_sound(who->female ? 258 : 243);
+        play_sound(pain_clip(PAIN_PER_RACE-1));
         msg_set("You have died.");
+    } else if (!curse_beast() && random_range(1,PERCENT) <= PAIN_CHANCE) {
+        play_sound(pain_clip(damage >= who->max_health/PAIN_HEAVY_DIVISOR ? PAIN_PER_RACE-1 : random_range(0,PAIN_PER_RACE-2)));
     }
 }
 

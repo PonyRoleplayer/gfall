@@ -125,6 +125,16 @@ int attack_damage(const FighterInfo *attacker, const FighterInfo *target,
                      int weapon, int material, int swing, int expert, int base);
 void item_wear(df_u32 id, int damage);
 void damage_player(int damage, int part);
+/*
+ * The player's voice when hurt, GFALL's own (FALL.EXE plays none; Daggerfall Unity adds it, 40 times in 100 a hit, the heavy one for a hit of a quarter of the
+ * health or more). The clips are FALL.EXE's: DAGGER.SND ids PAIN_FIRST + PAIN_WOMAN_STEP for a woman + race * PAIN_PER_RACE + a clip 0..PAIN_PER_RACE-1, the last for a heavy blow
+ * and the death scream. A beast (werewolf, wereboar) or a vampire does not use them.
+ */
+#define PAIN_FIRST 243
+#define PAIN_WOMAN_STEP 24
+#define PAIN_PER_RACE 3
+#define PAIN_CHANCE 40
+#define PAIN_HEAVY_DIVISOR 4
 /* The end of the player (the original's damage_creature_death on them): health nothing, the death cry and line. */
 void player_slain(void);
 void combat_step(float dt);
