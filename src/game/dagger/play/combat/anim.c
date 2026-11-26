@@ -38,6 +38,8 @@ int anim_tick(Anim *a)
             if (target >= a->script->size) { a->ended = 1; return a->events; }
             /* Combat actions return to idle/walk in the script itself. */
             if (target <= df_ru16(s+6) || (a->action == 8 && s[target] == 11)) { a->ended = 1; return a->events; }
+            /* A bow's script ends on a loop of its own that holds the standing picture (type 45: 11 15, a frame, a jump back) until the monster picks another action: that is the end of the shot, or the archer stood there for ever. */
+            if (target < pc && s[target] == ANIM_OP_RECORD && s[target+1] == ANIM_RECORD_STAND) { a->ended = 1; return a->events; }
             a->pc = target; break;
         case 6: a->ended = 1; return a->events;
         case 7:

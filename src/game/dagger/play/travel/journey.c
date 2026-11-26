@@ -1,4 +1,6 @@
 #include "game/dagger/play/travel/travel.h"
+#include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/play/input/move.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/bank.h"
@@ -113,10 +115,14 @@ int journey_begin(int region, int index, int reckless, int camp, int ship)
     JourneyPlan route;
     LocationInfo location;
     CharacterState *who;
+    Camera near_camera;
     int i, found, transport, fatigue, minute, wait;
     if (world_where()->where.kind != WHERE_WORLD || !game_state()->ready || character_state()->health <= 0) {
         msg_set("You must be outside to travel."); return 0;
     }
+    /* As resting: no leaving with a creature close (the journey is a long sleep for the skills, and would be an escape from any fight). */
+    move_camera(&near_camera);
+    if (dungeon_nearby(&near_camera,ENEMIES_NEAR)) { msg_set("There are enemies nearby."); return 0; }
     found = 0; transport = 0;
     for (i = 0; i < travel_count(); i++) {
         if (travel_location(i,&location) && location.region == region && location.index == index) { found = 1; break; }

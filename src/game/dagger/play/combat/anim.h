@@ -5,6 +5,10 @@
  * Requests are the original action numbers. See docs/game.md. */
 #include "game/dagger/tables/combatdefs.h"
 
+/* The script op that sets the picture's record, and the record a creature stands on (monster pictures: stand). */
+#define ANIM_OP_RECORD 11
+#define ANIM_RECORD_STAND 15
+
 typedef struct Anim {
     const AnimScript *script;
     int pc, wait, record, frame, action, events, ended;

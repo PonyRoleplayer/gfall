@@ -38,12 +38,28 @@
 #include "game/dagger/play/character/curse.h"
 
 #include "hooks.h"
+/*
+ * A text record may hold several variants of the same words (a courier, a page, a stranger: one of them is the
+ * one told). One is chosen, not all of them run together: stable for a character, quest and message, so that
+ * the letter read again is the letter that came, and different from one character to another.
+ */
 static int quest_text(const char *quest, int message, int in_text_rsc, char *out, int cap)
 {
     char file[16];
+    df_u32 seed;
+    int variants, i;
 
+    if (in_text_rsc) { file[0] = 0; }
+    else { log_format(file, sizeof(file), "%s.QRC", quest); }
+    variants = in_text_rsc ? textrsc_variants(message) : textrsc_variants_in(file, message);
+    if (variants > 1) {
+        seed = seed_mix(0u, (df_u32)message);
+        for (i = 0; quest[i]; i++) { seed = seed_mix(seed, (df_u32)(unsigned char)quest[i]); }
+        for (i = 0; character_state()->name[i]; i++) { seed = seed_mix(seed, (df_u32)(unsigned char)character_state()->name[i]); }
+        return in_text_rsc ? textrsc_variant(message, (int)(seed % (df_u32)variants), out, cap)
+                           : textrsc_variant_in(file, message, (int)(seed % (df_u32)variants), out, cap);
+    }
     if (in_text_rsc) { return textrsc_read(message, out, cap); }
-    log_format(file, sizeof(file), "%s.QRC", quest);
     return textrsc_read_in(file, message, out, cap);
 }
 

@@ -15,6 +15,8 @@ typedef struct AnimScript { const df_u8 *bytes; int size; } AnimScript;
 const FoeDef *foe_def(int kind);
 const AnimScript *foe_script(int kind);
 const AnimScript *foe_type_script(int texture_kind);
+/* A creature type's flag for the ranged attack: it shoots from beyond its reach (monster flag 32). */
+#define FOE_TYPE_SHOOTS 32
 int foe_type_flags(int texture_kind);
 int foe_weight(int kind);
 int foe_category(int kind);

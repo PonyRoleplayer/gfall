@@ -747,7 +747,7 @@ void dungeon_strike(const Scene *scene, const Camera *cam, const StrikeInfo *s)
         distance = df_sqrt(dx*dx+dz*dz);
         if (distance > MELEE_REACH || df_absf(e->y-move_body()->feet[1]) > MELEE_REACH) { continue; }
         facing = df_cos(df_atan2(dx,dz)-cam->yaw);
-        if (distance > MELEE_ARC_SKIP && facing <= df_cos(MELEE_ARC*DF_TAU/ANGLE_FULL)) { continue; }
+        if (distance > MELEE_ARC_SKIP && facing <= df_cos(PLAYER_MELEE_ARC*DF_TAU/ANGLE_FULL)) { continue; }
         point[0] = e->x; point[1] = e->y+FOE_CHEST_HEIGHT; point[2] = e->z;
         if (!visible(scene,from,point)) { continue; }
         dungeon_alert(i);
@@ -1181,7 +1181,7 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
             anim_start(&f->anim,f->script,ANIM_ACTION_CAST); f->attack_wait = FOE_CAST_PAUSE;
             e->act = ENTITY_CAST; e->hold = 1; e->frame = 0;
         } else if (f->attack_wait <= 0 && (distance <= reach ||
-            ((foe_type_flags(f->type) & 32) && distance > FOE_RANGED_REACH_MUL*reach))) {
+            ((foe_type_flags(f->type) & FOE_TYPE_SHOOTS) && distance > FOE_RANGED_REACH_MUL*reach))) {
             if (sight && ai_angle(facing,angle) < FOE_ATTACK_ARC && distance <= FOE_RANGED_REACH_MUL*reach && !swing_roll(f,dt)) {
                 /* The roll failed: it stands this step (monster_set_action 48). */
             } else if (sight && ai_angle(facing,angle) < FOE_ATTACK_ARC) {

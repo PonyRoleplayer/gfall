@@ -58,6 +58,8 @@
 
 #define MELEE_REACH 90
 #define MELEE_ARC 200
+/* The player's blow lands this far either side of the view (2048ths of a turn: 56 degrees, the original's 35), more open than a creature's, ours: the original's felt narrow with the mouse. */
+#define PLAYER_MELEE_ARC 320
 #define MELEE_ARC_SKIP 10
 #define BACKSTAB_ARC 640
 #define BACKSTAB_MULTIPLIER 3

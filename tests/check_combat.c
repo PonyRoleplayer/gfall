@@ -292,6 +292,23 @@ static void melee(df_u32 sword)
     check_expect(dungeon_container(0) != 0,"a dead creature has one persistent loot container");
 }
 
+/* A bow's script ends on a loop that holds the standing picture; the archer stood frozen for ever after its shot. Every shooting type's shot and swing ends. */
+static void shot_ends(void)
+{
+    int type, action, t;
+
+    for (type = 0; type < 60; type++) {
+        if (!(foe_type_flags(type) & FOE_TYPE_SHOOTS)) { continue; }
+        for (action = ANIM_ACTION_ATTACK; action <= ANIM_ACTION_SHOOT; action += ANIM_ACTION_SHOOT-ANIM_ACTION_ATTACK) {
+            Anim a;
+
+            anim_start(&a,foe_type_script(type),action);
+            for (t = 0; t < 600 && !a.ended; t++) { anim_tick(&a); }
+            check_expect(a.ended,"a shooting creature's swing or shot never ends");
+        }
+    }
+}
+
 static void archery(void)
 {
     static const int kinds[2] = {ENEMY_GIANT_SCORPION, ENEMY_RAT};
@@ -939,7 +956,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); archery(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
     dungeon_close(); weapon_cancel(); state_restore(&g_before); state_restore_world();
     hold_round_trip(root);

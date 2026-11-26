@@ -1,5 +1,6 @@
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/tables/enemies.h"
+#include "game/dagger/tables/combatdefs.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/character/ailments.h"
@@ -52,6 +53,8 @@ void foe_equipment(int kind, df_u32 container, df_u32 *slots, FighterInfo *fight
     if (!(pack->flags & 2)) {
         if (tier == FOE_TIER_CLASS) { tier = random_range(0,1); }
         make(container,ITEM_GROUP_WEAPON,tier ? WEAPON_HEAVY_FIRST : WEAPON_LIGHT_FIRST,tier ? WEAPON_HEAVY_LAST : WEAPON_LIGHT_LAST,-1,FOE_WEAPON_CHANCE,EQUIP_RIGHT_HAND);
+        /* A creature that shoots (type flag FOE_TYPE_SHOOTS, the class people with bows) carries what it shoots, a stack of arrows in its pack: ours, the original gives none (the arrows it flies are not things). */
+        if (foe_type_flags(foe_texture_kind(kind)) & FOE_TYPE_SHOOTS) { item_create(container,ITEM_GROUP_WEAPON,WEAPON_ARROW,-1); }
         if (tier == FOE_TIER_LIGHT) {
             make(container,ITEM_GROUP_ARMOR,FOE_SHIELD_FIRST,FOE_SHIELD_LAST,-1,FOE_SHIELD_CHANCE,EQUIP_LEFT_HAND);
             equipped = 0;

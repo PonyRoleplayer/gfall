@@ -65,7 +65,8 @@ void rest_close(void)
          * closing line and before the skills are checked. No text goes with it. Without a player the flag is only spent. */
         movie = curse_dream();
         if (movie && g_dream) { g_dream(movie); }
-        progress_rest();
+        /* Skills are checked for a raise only after a night's sleep: waiting (loiter) does not raise them, nor does opening the screen and closing it at once. */
+        if (g.elapsed > 0 && !g.loiter) { progress_rest(); }
     }
     g.open = 0; g_scene = 0; g.revision++;
 }
