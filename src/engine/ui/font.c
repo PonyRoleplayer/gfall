@@ -14,6 +14,10 @@
  */
 
 #define FALL_CELL 8
+/* The built-in face's own ink, a pale cream, as 0xRRGGBB (255, 236, 180). */
+#define FALL_INK 0xffecb4u
+/* A shadowed line's shadow: this many pixels right of the line and below it. */
+#define TEXT_SHADOW 1
 
 static const df_u8 *g_pixels;
 static df_u8 g_width[FONT_MAX];
@@ -545,10 +549,14 @@ static const df_u8 *fallback_glyph(char ch)
     return g_fallback[0].row;
 }
 
-static void fallback_text(int x, int top, const char *s)
+static void fallback_text(int x, int top, const char *s, df_u32 ink)
 {
+    float r, g, b;
     int i;
 
+    r = (float)((ink >> 16) & 255u);
+    g = (float)((ink >> 8) & 255u);
+    b = (float)(ink & 255u);
     i = 0;
     while (s[i]) {
         const df_u8 *row;
@@ -575,7 +583,7 @@ static void fallback_text(int x, int top, const char *s)
                           (float)(top - (ry + 1)),
                           (float)run,
                           1.0f,
-                          255.0f, 236.0f, 180.0f);
+                          r, g, b);
                 col += run;
             }
         }
@@ -701,7 +709,11 @@ void ui_string(int x, int top, const char *s)
     ui_string_alpha(x, top, s, 255);
 }
 
-void ui_string_alpha(int x, int top, const char *s, int alpha)
+/*
+ * A line in ink (0xRRGGBB), and first its shadow in shadow, TEXT_SHADOW
+ * right and below, when shadowed: both under one state, one bind.
+ */
+static void draw_text(int x, int top, const char *s, int alpha, df_u32 ink, int shadowed, df_u32 shadow)
 {
     if (!s || alpha < 1) {
         return;
@@ -716,11 +728,15 @@ void ui_string_alpha(int x, int top, const char *s, int alpha)
         glide_sprite_alpha(1);
         /* The sheet is white; the ink's colour is the tint. */
         was = glide_tinted();
-        glide_tint(g_ink);
         if (alpha < 255) {
             glide_opacity(alpha, 1);
         }
         glide_bind(g_handle);
+        if (shadowed) {
+            glide_tint(shadow);
+            atlas_text(x + TEXT_SHADOW, top - TEXT_SHADOW, s);
+        }
+        glide_tint(ink);
         atlas_text(x, top, s);
         if (alpha < 255) {
             glide_opacity(-1, 0);
@@ -734,9 +750,27 @@ void ui_string_alpha(int x, int top, const char *s, int alpha)
     if (alpha < 255) {
         glide_opacity(alpha, 0);
     }
-    fallback_text(x, top, s);
+    if (shadowed) {
+        fallback_text(x + TEXT_SHADOW, top - TEXT_SHADOW, s, shadow);
+    }
+    fallback_text(x, top, s, ink);
     if (alpha < 255) {
         glide_opacity(-1, 0);
     }
     glide_overlay(0);
+}
+
+void ui_string_alpha(int x, int top, const char *s, int alpha)
+{
+    draw_text(x, top, s, alpha, g_uploaded && g_height > 0 ? g_ink : FALL_INK, 0, 0);
+}
+
+void ui_string_color(int x, int top, const char *s, int alpha, df_u32 rgb)
+{
+    draw_text(x, top, s, alpha, rgb, 0, 0);
+}
+
+void ui_string_shadow(int x, int top, const char *s, int alpha, df_u32 rgb, df_u32 shadow)
+{
+    draw_text(x, top, s, alpha, rgb, 1, shadow);
 }

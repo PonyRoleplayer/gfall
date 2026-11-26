@@ -38,5 +38,18 @@ int ui_string_width(const char *s);
 void ui_string(int x, int top, const char *s);
 /* Same line, drawn at alpha 0..255 so a note can fade. */
 void ui_string_alpha(int x, int top, const char *s, int alpha);
+/*
+ * The same in a game's own colour, rgb as 0xRRGGBB, instead of the face's
+ * ink (white for the 8x8 face, which the console and the frame counter
+ * keep): a game's note in its text colour. No cost over ui_string_alpha:
+ * the sheet is white and the ink is the tint either way.
+ */
+void ui_string_color(int x, int top, const char *s, int alpha, df_u32 rgb);
+/*
+ * The same over a shadow in shadow (0xRRGGBB), one pixel right of the
+ * line and one below. The line is drawn twice, so twice the glyphs; under
+ * one state and one bind.
+ */
+void ui_string_shadow(int x, int top, const char *s, int alpha, df_u32 rgb, df_u32 shadow);
 
 #endif
