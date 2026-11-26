@@ -10,7 +10,9 @@
 #define CONFIG_FLAG_SKIP_OPENING 4
 /* Bit 3, ours: the hands are NOT tinted by the light around the player (`hand_light=off`; on by default, so the flag is the exception and a config without it lights the hands). */
 #define CONFIG_FLAG_NO_HAND_LIGHT 8
-#define CONFIG_FLAGS_MOST 15
+/* Bit 4, ours: no crosshair at the middle of the view while a bow is ready (`crosshair=off`; on by default, so the flag is the exception). */
+#define CONFIG_FLAG_NO_CROSSHAIR 16
+#define CONFIG_FLAGS_MOST 31
 enum { BOW_STYLE_AUTO, BOW_STYLE_CLASSIC, BOW_STYLE_DRAW, BOW_STYLES };
 typedef struct Config {
     int flags, mouse_mode, bow_style;

@@ -36,6 +36,8 @@
 #include "game/dagger/play/input/steer.h"
 #include "game/dagger/play/travel/maps.h"
 #include "game/dagger/play/ui/msg.h"
+#include "game/dagger/play/ui/hud.h"
+#include "game/dagger/play/combat/weapon.h"
 
 #include "seam.h"
 #include "screen/screen.h"
@@ -130,6 +132,21 @@ static void fill_in(PlayIn *in, const Input *keys, float dt)
 #define FEED_INK 0xE7E700u
 #define FEED_SHADOW 0x5D4E0Eu
 
+/* The bow's crosshair: a cross at the middle of the view, where the arrow lands (the arrow flies to the view's centre, combat/dungeon.c launch_arrow), in the feed's yellow over its shadow. */
+#define CROSSHAIR "+"
+#define CROSSHAIR_INK FEED_INK
+#define CROSSHAIR_SHADOW FEED_SHADOW
+
+static void crosshair(void)
+{
+    int width, height;
+
+    if ((game_config()->flags & CONFIG_FLAG_NO_CROSSHAIR) || !hud_weapon_ready() || !weapon_hold_to_draw() || maps_up() || seam_screen_covers()) { return; }
+    width = ui_string_width(CROSSHAIR); height = ui_line_height();
+    /* ui_string's top counts up from the bottom of the view: the glyph's centre on the view's centre. */
+    ui_string_shadow(df_iround(df_view_cx())-width/2, df_view_h()-df_iround(df_view_cy())+height/2, CROSSHAIR, 255, CROSSHAIR_INK, CROSSHAIR_SHADOW);
+}
+
 static void extra(void)
 {
     const char *line;
@@ -142,6 +159,7 @@ static void extra(void)
     if (chargen_mode() != UI_WORLD) {
         return;
     }
+    crosshair();
     line = status_line();
     if (line && line[0]) {
         const char *entry;
