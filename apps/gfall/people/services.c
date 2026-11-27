@@ -42,6 +42,8 @@
 #include "../buildings/buildings.h"
 #include "../quests/hooks.h"
 static df_u32 g_counter;
+/* A guild counter's thing number in its building's key (service added), kept apart from a shelf's (the high bit) and the sold goods'. */
+#define COUNTER_THING_BASE 0x20000000u
 
 /* The shop this building is, for the prices (what a shelf's too). */
 static int shop_here(ShopState *shop)
@@ -716,31 +718,36 @@ static void hall_run(void)
     case SVC_SOULGEMS:
         /* guild_buy_potions: the container emptied, stocked with the hall's quality + 1 bottles, and opened for buying. */
         {
-            int type, faction, quality, i;
+            int type, faction, quality;
             unsigned place;
+            df_u32 stock;
+            ObjectInfo *box;
 
             if (!shop_here(&shop) || !travel_building(&type, &faction, &quality, &place)) { break; }
-            if (!object_at(g_counter)) {
-                g_counter = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+            /*
+             * The counter is the hall's and kept (docs/gfall-place-state.md, 4): found where it was left, so what was bought stays bought, until the sweep takes it (three to six days) and the stock is
+             * drawn again from the building's and the epoch's seed. The original emptied and restocked it at each visit (guild_buy_potions).
+             */
+            stock = loot_container_find(place, COUNTER_THING_BASE + (df_u32)service);
+            if (!stock) {
+                stock = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+                if (!stock) { break; }
+                box = object_edit(stock);
+                box->place_key = place; box->thing_key = COUNTER_THING_BASE + (df_u32)service;
+                place_container_stamp(stock);
+                seed_stream_begin(thing_seed(place, (df_u32)service));
+                if (service == SVC_SOULGEMS) { soul_trap_stock(stock, quality); }
+                else if (service == SVC_MAGIC_ITEMS) {
+                    /* guild_buy_magic_items: members of rank 4 and over also find soul traps. */
+                    magic_shop_stock(stock, quality, m && m->rank >= 4);
+                }
+                else { potion_stock(stock, quality); }
+                seed_stream_end();
             }
-            if (!g_counter) { break; }
-            for (i = 0; i < OBJECTS; i++) {
-                const ObjectInfo *o;
-
-                o = &game_state()->object[i];
-                if (o->id && o->type == RECORD_ITEM && o->parent == g_counter) { object_delete(o->id); }
-            }
-            /* The stock is the building's and the epoch's (docs/gfall-place-state.md, 4): the same on every visit and every reload, new when the epoch turns over; it was drawn from the live stream (fishable), the magic items' from the building's number alone. */
-            seed_stream_begin(thing_seed(place, (df_u32)service));
-            if (service == SVC_SOULGEMS) { soul_trap_stock(g_counter, quality); }
-            else if (service == SVC_MAGIC_ITEMS) {
-                /* guild_buy_magic_items: members of rank 4 and over also find soul traps; the festival 38 halves the prices. */
-                magic_shop_stock(g_counter, quality, m && m->rank >= 4);
-                if (holiday_today(game_state()->minutes, travel_region()) == 38) { shop.scale = 128; }
-            }
-            else { potion_stock(g_counter, quality); }
-            seed_stream_end();
-            possessions_trade(MARKET_BUY, &shop, g_counter);
+            /* The festival 38 halves the magic items' prices. */
+            if (service == SVC_MAGIC_ITEMS && holiday_today(game_state()->minutes, travel_region()) == 38) { shop.scale = 128; }
+            shop.place = place;
+            possessions_trade(MARKET_BUY, &shop, stock);
         }
         break;
     case SVC_POTION_MAKER:

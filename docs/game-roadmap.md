@@ -15,7 +15,7 @@ closed. The first-generation player was retired on 2026-11-12 at tag
 (the royal audiences, the later dungeon stages and every ending have never been
 played end to end); quest-specified equipment and exact site selection, the
 Where-is People list and the logbook's controls and
-notes page; towns' own place rows and the guild counters keeping purchases;
+notes page; towns' own place rows;
 the vampire's paper doll; joystick and the moving local light; playtesting
 View movement in dungeon corridors; and everything that only the 233 can say
 (stability, memory, frame rate). Deliberately later: the tutorial, EAX, a
