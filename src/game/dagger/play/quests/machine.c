@@ -194,7 +194,7 @@ static int courier_hour(void)
 {
     int day;
 
-    day = minute_of_day() > DAWN_MINUTE && minute_of_day() < DUSK_MINUTE;
+    day = IS_DAYTIME(minute_of_day());
     return curse_is_vampire() ? !day : day;
 }
 

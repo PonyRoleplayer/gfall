@@ -85,7 +85,7 @@ const char *gfall_building_passage(const Usable *u)
         m = guild_find_kind(2); p.fighters = m ? m->rank : -1;
         m = guild_find_kind(1); p.mages = m ? m->rank : -1;
         minute = (int)(game_state()->minutes % 1440u);
-        p.daytime = minute >= 360 && minute < 1080;
+        p.daytime = IS_DAYTIME(minute);
         p.steal = hud_mode() == MODE_STEAL;
         p.lock_spell = (character_state()->conditions & 0x40) != 0;
         if (!building_try_enter(&b, &p, game_state()->minutes, (guards_witnesses() & 3) != 0, &e)) {
