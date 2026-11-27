@@ -177,6 +177,10 @@ static void log_question(void)
 
 /* ---- The list under the tabs, rebuilt whenever what it depends on changes (the original builds it as it draws). ---- */
 
+/* A Where-is person's value in the list: WHERE_PERSON_BASE and the quest person's number in the town's list. TEXT.RSC 11 is the regional "no idea". */
+#define WHERE_PERSON_BASE 2000
+#define TEXT_NO_IDEA 11
+
 static void add_item(const char *text, int value)
 {
     if (g.count < TW_ITEMS) {
@@ -264,6 +268,14 @@ static void rebuild(void)
         }
         return;
     }
+    if (g.tab == 1 && g_world.people_count && g_world.person_name) {
+        /* Where-is, People: the running quests' people in a building of the town, in quest order (no sort, no distance). */
+        for (i = 0; i < g_world.people_count(g.who.npc) && g.count < TW_ITEMS; i++) {
+            if (g_world.person_name(g.who.npc, i, name, (int)sizeof(name)) && name[0]) { add_item(name, WHERE_PERSON_BASE + i); }
+        }
+        if (g.row >= g.count) { g.row = g.count ? g.count-1 : 0; }
+        return;
+    }
     if (g.tab == 0) {
         if (g.categories) {
             if (talk_has_category(g.building, g.building_count, TALK_CATEGORY_QUEST)) {
@@ -303,6 +315,11 @@ static void select_key(void)
     TwItem item;
 
     g_key[0] = 0;
+    if (g.mode == 1 && g.tab == 1) {
+        /* A quest person: the name is the key. */
+        if (g.row >= 0 && g.row < g.count) { copy(g_key, (int)sizeof(g_key), g.item[g.row].text); }
+        return;
+    }
     if (g.mode == 1 && (g.tab != 0 || g.categories || g.row == 0)) {
         return;
     }
@@ -465,8 +482,9 @@ static void ask(void)
     TalkWinSay ctx;
     char hint[400], text[600];
     int answer, id, noted, regional, found;
-    int topic_text;
+    int topic_text, person_row;
 
+    person_row = 0;
     if (g.mode == 1 && g.tab == 0 && g.categories) {
         /* talk_list_click(100): open the selected category. */
         pick_category();
@@ -519,8 +537,18 @@ static void ask(void)
             } else if (local_list() && g.row > 0 && g.row < g.count) {
                 building = g.topic[g.local_topic[g.row]].building;
                 copy(place, (int)sizeof(place), g_key);
+            } else if (g.tab == 1 && g.row >= 0 && g.row < g.count && g.item[g.row].value >= WHERE_PERSON_BASE && g_world.person_building) {
+                /* A quest person: the building they stand in, named as a building is. */
+                building = g_world.person_building(g.who.npc, g.item[g.row].value - WHERE_PERSON_BASE);
+                copy(place, (int)sizeof(place), g_key);
+                person_row = 1;
             }
-            topic_text = talk_hint(&a, found, building && g_world.distance ? g_world.distance(building) : 99999, g_world.outdoors, &noted);
+            if (person_row && !building) {
+                /* The original asks for a regional place for a person who is in no building, which means nothing; ours does not know (TEXT 11). */
+                topic_text = TEXT_NO_IDEA; noted = 0;
+            } else {
+                topic_text = talk_hint(&a, found, building && g_world.distance ? g_world.distance(building) : 99999, g_world.outdoors, &noted);
+            }
             if (noted && building && g_world.note_building) { g_world.note_building(building); }
             context(&ctx);
             ctx.loc = place;
@@ -557,6 +585,8 @@ static void set_tab(int tab)
     g.tab = tab;
     if (tab == 0) {
         g.row = 1;
+    } else if (tab == 1) {
+        g.row = 0;
     }
     refresh();
 }

@@ -14,7 +14,7 @@ closed. The first-generation player was retired on 2026-11-12 at tag
 **Still missing for a full game (2026-11-24):** the main story's checkpoints
 (the royal audiences, the later dungeon stages and every ending have never been
 played end to end); quest-specified equipment and exact site selection, the
-Where-is People list; towns' own place rows;
+towns' own place rows;
 joystick and the moving local light; playtesting
 View movement in dungeon corridors; and everything that only the 233 can say
 (stability, memory, frame rate). Deliberately later: the tutorial, EAX, a

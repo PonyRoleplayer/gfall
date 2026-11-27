@@ -389,6 +389,51 @@ static int topic_find(int n, int *quest, int *section, int *index)
     return 0;
 }
 
+/* The i-th person of the Where-is list (quest.h): the quest and the person in it. */
+static int where_find(unsigned npc, int n, int *quest, int *person)
+{
+    int s, i, region, index, px, py;
+
+    if (!quest_world || !quest_world->here) { return 0; }
+    quest_world->here(&region, &index, &px, &py);
+    if (index < 0) { return 0; }
+    for (s = 0; s < QUESTS; s++) {
+        const QuestState *q = &quest_runtime.slots[s];
+
+        if (!q->used) { continue; }
+        for (i = 0; i < q->qbn.n_person; i++) {
+            const QuestPerson *p = &q->person[i];
+
+            if ((q->qbn.person[i].flags & 0x8000) || !p->bound || !p->homed || p->who == (int)npc) { continue; }
+            if (p->home_region != region || p->home_index != index) { continue; }
+            if (n-- == 0) { *quest = s; *person = i; return 1; }
+        }
+    }
+    return 0;
+}
+
+int quest_where_count(unsigned npc)
+{
+    int n, quest, person;
+
+    for (n = 0; where_find(npc, n, &quest, &person); n++) { }
+    return n;
+}
+
+int quest_where_person(unsigned npc, int i, char *name, int cap, int *region, int *index, int *block, int *record)
+{
+    int quest, person;
+    const QuestPerson *p;
+
+    name[0] = 0;
+    if (!where_find(npc, i, &quest, &person)) { return 0; }
+    p = &quest_runtime.slots[quest].person[person];
+    if (g_names && g_names->person) { g_names->person(quest, person, 0, name, cap); }
+    if (!name[0]) { log_format(name, cap, "%s", p->name); }
+    *region = p->home_region; *index = p->home_index; *block = p->home_block; *record = p->home_record;
+    return 1;
+}
+
 int quest_topic_count(void)
 {
     int n, s, i;

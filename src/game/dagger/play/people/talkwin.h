@@ -58,6 +58,10 @@ typedef struct TalkWinWorld {
     int (*topic_name)(int i, char *out, int cap);
     int (*topic_answer)(int i, char *out, int cap);
     int (*rumour_for)(unsigned npc, char *out, int cap);
+    /* The quests' people of the town the window is in who stand in a building (the Where-is PEOPLE tab, talk_add_quest_topics(5)): how many, an i-th one's name, and the key of the building they stand in (0 for none). */
+    int (*people_count)(unsigned npc);
+    int (*person_name)(unsigned npc, int i, char *out, int cap);
+    unsigned (*person_building)(unsigned npc, int i);
     /* A record said with its macros filled in; the length, or -1. */
     int (*say)(int text, const TalkWinSay *ctx, char *out, int cap);
     /* The width of text in the window's font. */

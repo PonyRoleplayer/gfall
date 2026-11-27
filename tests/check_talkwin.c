@@ -82,6 +82,11 @@ static int row_click(int r)
     return talkwin_click(20, 71 + r * 7 + 2);
 }
 
+/* The Where-is People list: two quest people, one standing in a building and one not. */
+static int people_count(unsigned npc) { (void)npc; return 2; }
+static int person_name(unsigned npc, int i, char *out, int cap) { (void)npc; snprintf(out, (size_t)cap, i ? "Lady Nowhere" : "Sir Housed"); return 1; }
+static unsigned person_building(unsigned npc, int i) { (void)npc; return i ? 0u : 100u; }
+
 void check_talkwin(void)
 {
     static TalkWinWorld world;
@@ -178,5 +183,16 @@ void check_talkwin(void)
     click_in(TB_WORK);
     click_in(TB_OKAY);
     check_expect(strstr(w->answer[w->answer_count - 1], "8078") != 0, "talkwin: no work was not 8078");
+    talkwin_close();
+
+    /* The People tab of Where is lists the quests' people in quest order; Copy to logbook keeps the last answer only. */
+    world.no_work = 0; world.people_count = people_count; world.person_name = person_name; world.person_building = person_building;
+    talkwin_world(&world);
+    check_expect(talkwin_open(&who, &player, 0, &text), "talkwin: a person would not talk for the people list");
+    click_in(TB_PEOPLE);
+    check_expect(w->mode == 1 && w->tab == 1 && w->count == 2 && !strcmp(w->item[0].text, "Sir Housed") && !strcmp(w->item[1].text, "Lady Nowhere") && w->row == 0,
+                 "talkwin: the People tab does not list the quests' people from the first row");
+    click_in(TB_OKAY);
+    check_expect(w->last[0] != 0, "talkwin: an answer left nothing for Copy to logbook");
     talkwin_close();
 }

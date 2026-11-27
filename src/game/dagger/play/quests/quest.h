@@ -196,6 +196,13 @@ int quest_rumour_for(int who, char *out, int cap);
 int quest_topic_count(void);
 int quest_topic_name(int i, char *out, int cap);
 int quest_topic_answer(int i, char *out, int cap);
+/*
+ * The Where-is PEOPLE list (talk_add_quest_topics(5), talk.c 986..1090): the running quests' people, quest order then file order, who stand in a building of the town the player is in, are not hidden
+ * (the topic flag 0x8000) and are not the person being talked to (whose talk id is npc). Not sorted, no distance. (The original wrote these rows over the town's own list, which could name a quest
+ * person's building in a wrong category; ours are a list of their own.) quest_where_person: the name and the building's key parts (town_building_key); 1 when there is an i-th.
+ */
+int quest_where_count(unsigned npc);
+int quest_where_person(unsigned npc, int i, char *name, int cap, int *region, int *index, int *block, int *record);
 
 /* Building access a quest granted (op 17): the building's place, the access kind and the minute it lasts to. Nothing reads them until a quest's buildings stand in a town. */
 #define QUEST_ACCESS 16

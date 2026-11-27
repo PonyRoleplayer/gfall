@@ -407,6 +407,23 @@ static int g_talk_events_done;
 static int potential_questor(char *name, int ncap, char *place, int pcap);
 static char g_pq_name[40], g_pq_place[64];
 
+/* The Where-is PEOPLE list (quest.h, quest_where_person): the quests' people standing in a building of this town, the building as the town's key. */
+static int where_people_count(unsigned npc) { return quest_where_count(npc); }
+static int where_person_name(unsigned npc, int i, char *out, int cap)
+{
+    int region, index, block, record;
+
+    return quest_where_person(npc, i, out, cap, &region, &index, &block, &record);
+}
+static unsigned where_person_building(unsigned npc, int i)
+{
+    char name[TW_ITEM_TEXT];
+    int region, index, block, record;
+
+    if (!quest_where_person(npc, i, name, (int)sizeof(name), &region, &index, &block, &record)) { return 0; }
+    return town_building_key(region, index, block, record);
+}
+
 void gfall_start_talk(void)
 {
     TalkWho target;
@@ -456,6 +473,7 @@ void gfall_start_talk(void)
     world.note_building = talk_note_building;
     world.say = talk_say;
     world.news = seam_quest_news;
+    world.people_count = where_people_count; world.person_name = where_person_name; world.person_building = where_person_building;
     world.topic_count = quest_topic_count; world.topic_name = quest_topic_name; world.topic_answer = quest_topic_answer;
     world.rumour_for = seam_quest_rumour_for;
     world.width = gfall_talk_width;
