@@ -1249,6 +1249,9 @@ static int paint(World *world)
             if ((world->place == PLACE_INSIDE || world->place == PLACE_DUNGEON) && (fl->tag & FLAT_PERSON) && world->npers < PEOPLE_MAX) {
                 /* A person in a building, or a dungeon's resident, is a static entity that can be talked to, not a flat. An RDB flat's point is its centre, so its feet are half a height under it. */
                 entbuild_make_person(&world->pers[world->npers++], slot, extent_w, extent_h, (int)fl->tag, (int)fl->file, (int)fl->image, fl->x, world->place == PLACE_DUNGEON ? fl->y - (float)extent_h * 0.5f : fl->y, fl->z);
+                /* An animated record (a smith at his anvil, 12 frames) keeps its sheet's rate and phase on the person's standing pose, as a flat would: it stood on its first frame. */
+                world->pers[world->npers-1].pose[ENTITY_IDLE].rate = fl->rate;
+                world->pers[world->npers-1].phase = fl->phase;
                 continue;
             }
             if (world->base_flats) {
