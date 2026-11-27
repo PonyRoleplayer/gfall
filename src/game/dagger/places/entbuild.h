@@ -54,6 +54,12 @@ int entbuild_slot(int file, int image, int *slot, int *w, int *h);
 int entbuild_marker_nth(int record, int n, float *x, float *y, float *z);
 
 /* A person of a building or a dungeon as an entity: static, usable by hand, not solid, one idle picture facing the viewer; what is their faction (tag & 0x7fff), tag the flat they stand as. */
+/*
+ * A person whose picture is a sheet of frames (a smith at his anvil, 12 frames) stands on its first frame unless its standing pose carries the sheet's rate: the frames run FLAT_FRAME_RATE
+ * a second, from a phase picked by where it stands (as a flat's, docs/sprites.md). frames is the picture's (Image.frames); under 2 changes nothing.
+ */
+#define FLAT_FRAME_RATE 5
+void entbuild_animate(Entity *pe, int frames);
 void entbuild_make_person(Entity *pe, int slot, int w, int h, int tag, int file, int image, float x, float y, float z);
 /* While a hook runs: out made so, its picture placed by the builder. 1 when made. */
 int entbuild_person(Entity *out, int file, int image, int tag, float x, float y, float z);

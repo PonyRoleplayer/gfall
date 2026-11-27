@@ -376,6 +376,8 @@ static void ask_people(Chunk *c)
         }
         e = &c->people[n];
         entbuild_make_person(e, slot, 1, 1, (int)fl->tag, (int)fl->file, (int)fl->image, fl->x, fl->y, fl->z);
+        /* A resident whose picture has frames moves, as a building's people do (world.c). */
+        if (wres_image(slot)) { entbuild_animate(e, wres_image(slot)->frames); }
         b.nth = n;
         if (entbuild_change(&b, e)) {
             n++;

@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/formats/sndfile.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/character/vitals.h"
@@ -714,6 +715,8 @@ static void launch_arrow(const Camera *cam, int source, df_u32 weapon, int index
                 if (length > 0) { for (k = 0; k < 3; k++) { arrow->direction[k] = aim[k]/length; } }
             }
         }
+        /* The whoosh of an arrow leaving, the player's or a creature's (GFALL's own). */
+        sound_at(SND_ARROW_WHOOSH,arrow->at[0],arrow->at[1],arrow->at[2]);
         return;
     }
 }

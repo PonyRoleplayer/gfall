@@ -346,12 +346,11 @@ static GuardWorld g_world;
 static float g_guard_timer = -1.0f;
 static int g_asked;
 /* The minute the player stops being wanted, 0 for not wanted (transient: a save does not keep it); the time since the last look; the crime's penalty already taken. */
-static df_u32 g_wanted_until;
 static float g_wanted_clock;
 
 int law_wanted(void)
 {
-    return g_wanted_until && game_state()->minutes < g_wanted_until;
+    return law_state()->wanted_until && game_state()->minutes < law_state()->wanted_until;
 }
 
 void guards_set_world(const GuardWorld *world)
@@ -382,7 +381,7 @@ void guards_reset(void)
 {
     g_guard_timer = -1.0f;
     g_asked = 0;
-    g_wanted_until = 0;
+    law_state()->wanted_until = 0;
     g_penalized = 0;
 }
 
@@ -408,7 +407,7 @@ int guards_summon(int now)
     }
     made = 0;
     /* The watch is called for a crime: the player is wanted for a time, answered by an arrest. */
-    if (law_state()->crime >= 1) { g_wanted_until = game_state()->minutes+WANTED_MINUTES; }
+    if (law_state()->crime >= 1) { law_state()->wanted_until = game_state()->minutes+WANTED_MINUTES; }
     if (now) {
         /* The street's guards come, and some of the people behind the player turn out to be guards; if none did, two to five are made near. */
         made = g_world.convert ? g_world.convert(0) : 0;
@@ -488,14 +487,14 @@ int law_guards_or_court(int surrendered, int region, const CourtGuilds *guilds, 
     court->open = 0;
     standing = region_legal(region);
     mem_zero(step, sizeof(*step));
-    g_wanted_until = 0;
+    law_state()->wanted_until = 0;
     if (standing < ARREST_DEATH_BELOW && !surrendered) {
         return ARREST_DEATH;
     }
     if (standing >= ARREST_DEATH_BELOW && standing <= 0 && (random_range(0, RAND_MAX_WATCOM) & 1) && !surrendered) {
         return ARREST_DEATH;
     }
-    g_wanted_until = 0;
+    law_state()->wanted_until = 0;
     court_open(court, law_state()->crime, region, guilds, step);
     return ARREST_COURT;
 }

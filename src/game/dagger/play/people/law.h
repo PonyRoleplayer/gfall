@@ -84,7 +84,11 @@ enum {
 typedef struct LawState {
     int crime;
     unsigned char punishment[REGIONS];
+    /* The game minute the player stops being wanted, 0 for not wanted (law_wanted; saved from schema 26). */
+    df_u32 wanted_until;
 } LawState;
+/* The bytes the save writes for it (schema 26). */
+#define WANTED_WIRE_BYTES 4
 
 LawState *law_state(void);
 int law_valid(const LawState *law);

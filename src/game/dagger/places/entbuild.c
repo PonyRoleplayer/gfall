@@ -34,6 +34,13 @@ int entbuild_marker_nth(int record, int n, float *x, float *y, float *z)
     return g_builder && g_builder->marker && g_builder->marker(record, n, x, y, z);
 }
 
+void entbuild_animate(Entity *pe, int frames)
+{
+    if (frames < 2) { return; }
+    pe->pose[ENTITY_IDLE].rate = (df_u8)FLAT_FRAME_RATE;
+    pe->phase = (df_u8)(((unsigned int)df_iround(pe->x) * 7u + (unsigned int)df_iround(pe->z) * 13u) & 255u);
+}
+
 void entbuild_make_person(Entity *pe, int slot, int w, int h, int tag, int file, int image, float x, float y, float z)
 {
     entity_init(pe);

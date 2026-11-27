@@ -692,6 +692,9 @@ static void transfer(Wire *w, GameState *s)
         s->bank.house_region[BANK_PLACE_NAME - 1] = 0; s->bank.house_town[BANK_PLACE_NAME - 1] = 0;
     }
 
+    /* Wanted (schema 26): the watch is after the player until this minute. */
+    if (w->version >= 26) { wire_u32(w, &s->law.wanted_until); }
+
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
     if (w->version >= 25) {
         EntryMemory *e = &s->entry;

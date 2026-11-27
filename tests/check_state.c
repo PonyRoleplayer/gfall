@@ -241,6 +241,12 @@ static void check_entry_memory_saved(void)
     check_expect(save_read(7) && entry_bashed(9001u) && entry_memory()->tried_count == 1 && entry_memory()->tried_building[0] == 4242u && entry_memory()->tried_skill[0] == 37,
                  "a save did not keep the doors picked and bashed");
     entry_reset();
+    /* Wanted (schema 26) is kept by a save: the watch is still after the player once the game is loaded. */
+    law_state()->wanted_until = game_state()->minutes+WANTED_MINUTES;
+    check_expect(law_wanted() && state_capture_world() && save_write(7), "the state with the player wanted did not save");
+    law_state()->wanted_until = 0;
+    check_expect(!law_wanted() && save_read(7) && law_wanted(), "a save did not keep the player wanted");
+    law_state()->wanted_until = 0;
 }
 
 static void check_legacy_save(const df_u8 *current, df_u32 size)
@@ -253,7 +259,7 @@ static void check_legacy_save(const df_u8 *current, df_u32 size)
     static df_u8 quest_buf[TEST_QUEST_BUFFER];
     int quest_bytes = quest_pack(quest_buf, TEST_QUEST_BUFFER);
     const df_u32 mount_bytes = 4u;
-    df_u32 stand = 8u + (game_state()->standing.ready ? (df_u32)faction_total()*8u + REGIONS*8u : 0u) + (REGIONS*16u + 16u) + (ROOMS_MOST*12u + 4u) + (4u + REGIONS*4u) + (MEMBERSHIPS*24u + 16u + 4u + 4u + 20u) + CUSTOM_SPELLS*(4u + 89u) + ENCHANTED_ITEMS*(4u + 4u + 80u) + 4u + 4u + (df_u32)quest_bytes + CURSE_WIRE_BYTES + ENTRY_WIRE_BYTES + BIO_WIRE_BYTES + 2u*BANK_PLACE_NAME + SHIP_WIRE_BYTES + (4u + (game_state()->standing.ready ? (df_u32)faction_total()*FACTION_LINKS*8u : 0u) + 4u + REGIONS*29u + REGIONS*14u + REGIONS*4u + FACTIONS_MAX + FACTIONS_MAX*4u + RUMOURS_MOST*(4u+4u+4u+3u+4u+RUMOUR_TEXT)) + 4u + 4u + 4u + (df_u32)game_state()->places * 16u + (df_u32)game_state()->world_count * 18u;
+    df_u32 stand = 8u + (game_state()->standing.ready ? (df_u32)faction_total()*8u + REGIONS*8u : 0u) + (REGIONS*16u + 16u) + (ROOMS_MOST*12u + 4u) + (4u + REGIONS*4u) + (MEMBERSHIPS*24u + 16u + 4u + 4u + 20u) + CUSTOM_SPELLS*(4u + 89u) + ENCHANTED_ITEMS*(4u + 4u + 80u) + 4u + 4u + (df_u32)quest_bytes + CURSE_WIRE_BYTES + ENTRY_WIRE_BYTES + WANTED_WIRE_BYTES + BIO_WIRE_BYTES + 2u*BANK_PLACE_NAME + SHIP_WIRE_BYTES + (4u + (game_state()->standing.ready ? (df_u32)faction_total()*FACTION_LINKS*8u : 0u) + 4u + REGIONS*29u + REGIONS*14u + REGIONS*4u + FACTIONS_MAX + FACTIONS_MAX*4u + RUMOURS_MOST*(4u+4u+4u+3u+4u+RUMOUR_TEXT)) + 4u + 4u + 4u + (df_u32)game_state()->places * 16u + (df_u32)game_state()->world_count * 18u;
     check_expect(size > 24u+1272u+256u*124u && df_ru32(current+24+1272) == WORLD_ROOT,
                  "fixture locates the documented original object section");
     if (size <= 24u+1272u+256u*124u) { return; }

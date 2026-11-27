@@ -1065,7 +1065,7 @@ static void note_keys(Mesh *mesh)
  * all load, or do not fit a 256 sheet, stays still.
  */
 #define FLAME_RATE 12
-#define FLAT_RATE 5
+#define FLAT_RATE FLAT_FRAME_RATE
 
 static int make_sheet(World *world, int slot, int file, int image)
 {
