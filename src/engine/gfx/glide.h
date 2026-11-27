@@ -223,11 +223,6 @@ df_u32 glide_tinted(void);
  */
 void glide_decal(int on);
 /*
- * A lamp's halo: dst + texture * tint, the decal's state otherwise (no
- * depth write, no fog, clamped). Set the tint first.
- */
-void glide_halo(int on);
-/*
  * A square P_8 picture of one level, drawn through the palette on TMU0
  * at the time: the sky's tiles. glide_replace sends new texels of the
  * same shape to the same place on the card.

@@ -91,26 +91,9 @@ A flame's light wavers. The records do not say which lights are flames; the pict
 
 `light_flicker` gives a flame's brightness each frame, 179 to 255 of 255: value noise, a random level about ten times a second and a smooth step between, each light hashing its own index into the ticks, so no two flames move together. It is the tint of the light's decal pass, one register a light, so a flickering pool dims and brightens on its wall and floor. Two integer hashes and a blend a lit flame a frame, no float-to-int cast. Sprites keep their one colour from load and do not flicker. Daggerfall Unity flickers its dungeon and town lights by varying their range; this varies their strength, which is what a decal can change for nothing.
 
-## A lamp's halo
+## A lamp's halo, taken out
 
-A lit flat (`Flat.glow`: torches, candles, lamps, braziers) is drawn full bright, its picture as painted, and a lamp's pool is on the wall round it. That alone did not make the lamp itself look lit, the turquoise glass lamp least. So the nearest few lit flats the frame drew get a halo: a small disc of the light's colour added over the flat (`draw_halos` in `draw.c`, the numbers in `halo.h`).
-
-- **Which.** The sprite pass notes each lit flat it draws, already culled by the view and the occlusion cells, so a lamp behind a wall gets none. It keeps the nearest `lampglow` of them (2 by default, 0..4) between 96 and 600 units from the eye (`HALO_NEAR`, `HALO_FAR`). Nearer, the pool on the wall is the mark and a disc would fill the screen; farther, it is a few pixels.
-- **Its light.** The nearest light within 64 units of the flat's middle. A flat with none gets no halo: a lamp that gives no light is not lit. The slot keeps the light it found while the pick stays the same flat, so the lights are walked only when the pick changes.
-- **How bright.** Indoors the light's own colour and strength (`light_tint`), outdoors the street lamps' flame by the hour (none by day), times the flame's flicker. It fades in from 96 to 160 units and out from 450 to 600.
-- **How wide.** `lampglowsize` world units (32 by default, 8..64), but never more than 1.5 times the flat's larger side (`HALO_PER_FLAT`), so a candle's is small.
-- **Drawn as** an octagon round the disc, facing the screen, after the sprites and before the water (`glide_halo`). It is added, dst + picture × tint: black adds nothing. Depth tested, no depth write, no fog: fog toward the sky's colour would add that colour, so the tint fades it by distance instead. It is pulled toward the eye by half its width, and shrunk to look the same, so the wall the lamp hangs on does not cut it while a wall in front still hides it.
-- **Its picture** is the pools' lowest-band falloff (`HALO_VARIANT`): a hot middle and a soft skirt. It is on the card already: a halo costs no texture memory.
-
-### The cost model
-
-Nothing here is measured on the target. A halo's cost is its pixels: the card fills the whole octagon, its clear rim too.
-
-- **On screen** a halo is about `size × 400 / distance` pixels across at 640 × 480 (`camera_focal`), and the octagon is 83% of that square. At the default 32 units: 14,700 pixels at 96 units (where it has faded to nothing), 8,300 at 128, 5,300 at 160 (full strength), 1,500 at 300, 400 at 600.
-- **The card.** Two halos at the default are at most 29,000 pixels a frame, both at the near edge, and typically 2,000 to 11,000. At the Voodoo 1's 45 million pixels a second, that is 0.65 ms at worst and 0.05 to 0.25 ms typically. Blended pixels read the frame buffer; if the card runs them at half rate, double those.
-- **Why not cheaper.** The pixels scale with the square of the width and with the count, which is why both are small and both are console switches. A stippled cutout instead of the add would not help: the SST-1 spends a clock on each pixel it tests, kept or not, and saves only the write. The octagon in place of the square saves 17%.
-- **The 233.** Each lit flat drawn costs a distance and an insertion into a list of two. Each halo costs a view transform, eight corners and one Glide polygon. With the light walk only when the pick changes, that is some 40 µs a frame.
-- **Settings to try on the card:** `lampglow 4` and `lampglowsize 64` cost up to eight times the default (a halo `HALO_PER_FLAT` caps, a candle's, stays small); `lampglow 0` turns it off. `prof` shows it in the sprites' stage.
+A small disc of each lamp's light colour, added over the nearest two lit flats, was built on 2026-11-26 (2b81e4e) and taken out on 2026-11-27 at the user's word after seeing it: a lamp's light sits in the middle of its picture, as in the original, and a disc centred there looked wrong on every lamp. A lamp is marked by its picture drawn full bright and its pool on the wall. Ask before adding a glow again.
 
 ## Switches
 
@@ -121,8 +104,6 @@ Nothing here is measured on the target. A halo's cost is its pixels: the card fi
 | `lightrange` | 3 | A light reaches this many times its radius, 1..8, as Daggerfall Unity's range of 3. A change cuts the decals again (`gfx_set_light_range`). |
 | `lightshadow` | on | A light lays no decal on a face it cannot see (below). Off lights through floors and walls, as before. A change cuts the decals again (`gfx_set_light_shadow`). |
 | `lightview` | 0 | The squares and rings above, for lights within this many units, up to 2048. 0 is off; 1 to 63, which hold nothing, turn it on at 512. |
-| `lampglow` | 2 | Halos on the nearest this many lit flats, 0..4 (A lamp's halo). 0 is none. |
-| `lampglowsize` | 32 | A halo's width in world units, 8..64. Its pixels grow with its square. |
 
 `stats` adds how many lights lit something on screen and how many decals were drawn.
 

@@ -33,7 +33,6 @@
 #include "engine/gfx/modelview.h"
 #include "engine/gfx/viewvert.h"
 #include "engine/gfx/flatview.h"
-#include "engine/gfx/halo.h"
 
 /*
  * View signs live in camera_view. This file only clips and submits.
@@ -1580,164 +1579,6 @@ static void draw_lights(const Camera *cam, const Basis *basis)
         }
     }
     glide_decal(0);
-}
-
-/*
- * Lamp halos (docs/lighting.md, A lamp's halo; the numbers in halo.h):
- * the nearest lampglow lit flats the sprite pass drew, each a small
- * octagon of its light's colour, added after the sprites. The sprite
- * pass has culled them, by the view and the occlusion cells, so a lamp
- * behind a wall gets none.
- */
-static int g_halo_count = HALO_COUNT_DEFAULT;
-static int g_halo_size = HALO_SIZE_DEFAULT;
-static HaloPick g_halo;
-/* A flat's light is the nearest light within this of the flat's middle (a lamp's stands a quarter of its height up). */
-#define HALO_LIGHT_NEAR 64.0f
-/*
- * The falloff picture a halo is drawn with: the lowest band's, a hot
- * middle and a soft skirt to the rim (falloff in light.c). It is on the
- * card already for the pools: a halo costs no texture memory.
- */
-#define HALO_VARIANT 0
-/*
- * The light each halo slot found last and its flat's index plus one (0
- * for none), so the lights are walked only when the pick changes.
- */
-static int g_halo_flat[HALO_MAX];
-static int g_halo_light[HALO_MAX];
-
-void draw_set_lamp_glow(int count)
-{
-    g_halo_count = count < 0 ? 0 : (count > HALO_MAX ? HALO_MAX : count);
-}
-
-int draw_lamp_glow(void)
-{
-    return g_halo_count;
-}
-
-void draw_set_lamp_glow_size(int size)
-{
-    g_halo_size = size < HALO_SIZE_MIN ? HALO_SIZE_MIN : (size > HALO_SIZE_MAX ? HALO_SIZE_MAX : size);
-}
-
-int draw_lamp_glow_size(void)
-{
-    return g_halo_size;
-}
-
-static int halo_light_near(const Flat *fl, int i)
-{
-    const Light *li;
-    float dx, dy, dz;
-
-    li = light_at(i);
-    if (!li || li->radius <= 0.0f) {
-        return 0;
-    }
-    dx = li->x - fl->x;
-    dy = li->y - fl->y;
-    dz = li->z - fl->z;
-    return dx * dx + dy * dy + dz * dz < HALO_LIGHT_NEAR * HALO_LIGHT_NEAR;
-}
-
-/* Flat s's light for halo slot k: the slot's last if it is still the same flat's, else the nearest. -1 for none. */
-static int halo_light(const Flat *fl, int s, int k)
-{
-    float best_d2;
-    int best;
-    int i;
-
-    if (g_halo_flat[k] == s + 1 && halo_light_near(fl, g_halo_light[k])) {
-        return g_halo_light[k];
-    }
-    best = -1;
-    best_d2 = HALO_LIGHT_NEAR * HALO_LIGHT_NEAR;
-    for (i = 0; i < light_count(); i++) {
-        const Light *li;
-        float dx, dy, dz, d2;
-
-        li = light_at(i);
-        if (!li || li->radius <= 0.0f) {
-            continue;
-        }
-        dx = li->x - fl->x;
-        dy = li->y - fl->y;
-        dz = li->z - fl->z;
-        d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < best_d2) {
-            best_d2 = d2;
-            best = i;
-        }
-    }
-    g_halo_flat[k] = s + 1;
-    g_halo_light[k] = best;
-    return best;
-}
-
-static void draw_halos(const Camera *cam, const Basis *basis, const Level *level, int outdoor)
-{
-    int lamp;
-    int k;
-
-    if (g_halo.n < 1 || !g_light_ready || !light_active()) {
-        return;
-    }
-    /* Outdoors the street lamps, by the hour: none by day. */
-    lamp = outdoor ? light_lamps() : 255;
-    if (lamp <= 0) {
-        return;
-    }
-    glide_halo(1);
-    glide_bind(g_light_tex[HALO_VARIANT]);
-    for (k = 0; k < g_halo.n; k++) {
-        const Flat *fl;
-        Vtx v[HALO_SIDES];
-        float d, share, half, f, cx, cy, cz;
-        df_u32 c, level8;
-        int li;
-        int q;
-
-        fl = &level->scene.sprites[g_halo.sprite[k]];
-        li = halo_light(fl, g_halo.sprite[k], k);
-        if (li < 0) {
-            continue;
-        }
-        d = df_sqrt(g_halo.d2[k]);
-        /* Its strength: the distance's fade, the flame's flicker, the lamps' hour. */
-        share = halo_fade(d) * (float)light_flicker(li, g_anim_time) * (float)lamp * (1.0f / (255.0f * 255.0f));
-        level8 = (df_u32)df_iround(share * 255.0f);
-        if (level8 == 0) {
-            continue;
-        }
-        /* Its colour: the pools'. Indoors the light's own; outdoors the street lamps' flame. */
-        c = outdoor ? ((df_u32)LAMP_R << 16) | ((df_u32)LAMP_G << 8) | (df_u32)LAMP_B : light_tint(li);
-        glide_tint(((((c >> 16) & 255u) * level8 / 255u) << 16) | ((((c >> 8) & 255u) * level8 / 255u) << 8)
-                   | ((c & 255u) * level8 / 255u));
-        half = halo_side((float)g_halo_size, fl->w, fl->h) * 0.5f;
-        camera_view(cam, basis, fl->x, fl->y, fl->z, &cx, &cy, &cz);
-        /*
-         * Pulled toward the eye by half its width, and shrunk to look the
-         * same: the wall the lamp hangs on does not cut it, and a wall in
-         * front still hides it.
-         */
-        f = 1.0f - half / d;
-        cx *= f;
-        cy *= f;
-        cz *= f;
-        half *= f;
-        for (q = 0; q < HALO_SIDES; q++) {
-            float x, y;
-
-            halo_corner(q, &x, &y, &v[q].u, &v[q].v);
-            v[q].x = cx + half * x;
-            v[q].y = cy + half * y;
-            v[q].z = cz;
-        }
-        emit_poly(v, HALO_SIDES, 1.0f, 1.0f, 255.0f, 255.0f, 255.0f);
-    }
-    glide_halo(0);
 }
 
 /*
@@ -4063,22 +3904,10 @@ void draw_frame(const Camera *cam, const Level *level)
                                g_eye_snap ? -1.0f : real_secs, LIGHT_EYE_EASE);
     g_eye_snap = 0;
     g_eye_world = 1;
-    halo_pick_begin(&g_halo, g_halo_count);
     for (oi = 0; oi < norder; oi++) {
         /* One colour per sprite from the lights around it; torches full bright. */
         glide_tint(outdoor ? light_sprite_over(order[oi], sprite_day)
                            : light_sprite_rgb(order[oi]));
-        /* A lit flat drawn: one of the nearest gets a halo after the sprites. */
-        if (g_halo.cap > 0 && level->scene.sprites[order[oi]].glow) {
-            const Flat *fl;
-            float dx, dy, dz;
-
-            fl = &level->scene.sprites[order[oi]];
-            dx = fl->x - cam->x;
-            dy = fl->y - cam->y;
-            dz = fl->z - cam->z;
-            halo_pick_note(&g_halo, order[oi], dx * dx + dy * dy + dz * dz);
-        }
         if (noted) {
             const Flat *fl;
             float dx, dz;
@@ -4099,7 +3928,6 @@ void draw_frame(const Camera *cam, const Level *level)
     if (g_sprite_point) {
         glide_point_sample(0);
     }
-    draw_halos(cam, &basis, level, outdoor);
     glide_tint(0xffffffu);
     /* The water's surface, over everything under it (docs/water.md). */
     draw_water_pass(cam, &basis, &level->scene);

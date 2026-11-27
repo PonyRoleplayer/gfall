@@ -48,8 +48,6 @@ A variable prints its value when typed alone, and takes a new one as an argument
 | `tcl` | 0/1 | Collision. 1: the camera is a body that walks on floors, stops at walls, climbs stairs and falls under gravity; Q and E do nothing. 0 (default): it flies free. `tcl` alone flips it, as Quake's `noclip` does (`cmd_toggles`); every other switch alone says what it is. Only where the program gave the console its camera (GFALL, LEVELFALL's view). See `docs/collision.md`. |
 | `population` | 0/1 | Walkers come and go on their own (a settlement's people, `docs/entities.md`). 1 (default); 0: none come, and those about go once out of sight. `population` alone flips it. |
 | `spritepoint` | 0/1 | Sprites (flats, people, flora) point sampled: crisp texels, as Daggerfall drew them. 1 (default); 0 bilinear, as walls are. See `docs/entities.md`. |
-| `lampglow` | 0..4 | Halos on the nearest this many lit flats; 2 default, 0 none. See `docs/lighting.md`, A lamp's halo. |
-| `lampglowsize` | 8..64 | A lamp halo's width in world units; 32 default. Its pixels on the card grow with its square. |
 | `fpu24` | 0/1 | The render passes at the x87's 24-bit precision: faster divides, the same pictures. 1 (default); 0 to compare in the profile panel. See `docs/glide.md`, The FPU. |
 | `flatlean` | 0/1 | Flats tilt with the view looking up or down, up to 50 degrees, about their centre: their bottoms leave the floor and their tops go into what stands behind. Off (default), they stand upright facing the camera's yaw (`docs/sprites.md`, Upright). `flatlean` alone flips it. |
 | `flora` | 0/1 | A streamed world's trees and rocks (the flats with a sight, `Flat.sight`). `flora` alone flips it. Default on. |

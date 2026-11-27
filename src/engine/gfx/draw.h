@@ -80,15 +80,6 @@ int draw_fpu_single(void);
 /* Sprites point sampled (1, default: crisp, as Daggerfall drew them) or bilinear (0). */
 void draw_set_sprite_point(int on);
 int draw_sprite_point(void);
-/*
- * Lamp halos (docs/lighting.md, A lamp's halo): how many of the nearest
- * lit flats get one, 0..HALO_MAX (0 none, 2 default), and how wide, in
- * world units, HALO_SIZE_MIN..HALO_SIZE_MAX (32 default). halo.h.
- */
-void draw_set_lamp_glow(int count);
-int draw_lamp_glow(void);
-void draw_set_lamp_glow_size(int size);
-int draw_lamp_glow_size(void);
 /* Water drawn (1, default: its surface, and the eye under it in its colour) or not (docs/water.md). */
 void draw_set_water(int on);
 int draw_water(void);
