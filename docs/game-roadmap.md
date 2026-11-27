@@ -11,13 +11,15 @@ notes and [game-later.md](game-later.md) for specific gaps and what was
 closed. The first-generation player was retired on 2026-11-12 at tag
 `before-gfall-retire`.
 
-**Still missing for a full game (2026-11-24):** the main story's checkpoints
+**Still missing for a full game (2026-11-27):** the main story's checkpoints
 (the royal audiences, the later dungeon stages and every ending have never been
-played end to end); quest-specified equipment and exact site selection, the
-towns' own place rows;
-joystick and the moving local light; playtesting
-View movement in dungeon corridors; and everything that only the 233 can say
-(stability, memory, frame rate). Deliberately later: the tutorial, EAX, a
+played end to end: this is the biggest open risk); the towns' own place rows;
+joystick and the moving local light; playtesting View movement in dungeon
+corridors; and everything that only the 233 can say (stability, memory, frame
+rate: the sessions of 2026-11-25..27 added moons, lamp halos, arrows in every
+place, class folk, a model view in the bank and a logbook, none tried on the
+card yet). The one list of what is open, with the checklist rows to try, is
+[gaps-to-fix.md](gaps-to-fix.md). Deliberately later: the tutorial, EAX, a
 modern indoor map, Pony97, poison vials, worn underwear in its own slot.
 The lists below were written on 2026-11-16 and are partly out of date: where
 they disagree, game-later.md wins.
