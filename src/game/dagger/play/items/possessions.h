@@ -166,6 +166,8 @@ void possessions_close(void);
 /* A parchment over the world. An optional answer callback receives up to 16
  * typed characters, or NULL on cancellation; no callback is serialized. */
 int possessions_message(const char *text, void (*answer)(const char *));
+/* A message and, once it is taken away, a yes/no question over the same page (the guild heal's TEXT 350 then 403). 0 when the message could not be shown. */
+int possessions_message_then_ask(const char *first, const char *question, void (*answer)(int yes));
 void possessions_frame(const PlayIn *input);
 int possessions_use(df_u32 id);
 /* Wrapped message lines; returns the total, filling at most capacity from first.

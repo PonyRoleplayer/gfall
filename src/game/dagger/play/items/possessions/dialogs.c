@@ -5,6 +5,9 @@ static void (*g_answer)(const char *);
 /* Messages waiting behind the one shown (a service that has several things to say). */
 static char g_queue[4][sizeof(possessions_view.notice)];
 static int g_queued;
+/* The question waiting behind a message (possessions_message_then_ask). */
+static char g_after_ask[sizeof(possessions_view.offer)];
+static void (*g_after_cb)(int);
 
 /* A dialog over the world: the message page already up and between questions is used again (an answer's follow-up), else one is opened. */
 static int dialog_ready(void)
@@ -39,6 +42,14 @@ int possessions_ask(const char *words, void (*answer)(int yes))
     possessions_view.offer_page = 0;
     df_copy(possessions_view.yes,"Yes",sizeof(possessions_view.yes)); df_copy(possessions_view.no,"No",sizeof(possessions_view.no));
     possessions_view.prompt = PROMPT_ASK; g_ask_cb = answer; possessions_view.revision++;
+    return 1;
+}
+
+/* A message and, once it is taken away, a yes/no question: two boxes in a row, as guild_heal says TEXT 350 and then asks 403. */
+int possessions_message_then_ask(const char *first, const char *question, void (*answer)(int yes))
+{
+    if (!question || !*question || !answer || !possessions_message(first,0)) { return 0; }
+    df_copy(g_after_ask,question,sizeof(g_after_ask)); g_after_cb = answer;
     return 1;
 }
 
@@ -307,6 +318,7 @@ void possessions_dialog_clear(void)
 {
     g_answer = 0;
     g_queued = 0;
+    g_after_cb = 0;
 }
 
 void possessions_message_frame(void)
@@ -317,6 +329,14 @@ void possessions_message_frame(void)
         df_copy(possessions_view.notice,g_queue[0],sizeof(possessions_view.notice)); possessions_view.notice_page = 0;
         for (k = 1; k < g_queued; k++) { df_copy(g_queue[k-1],g_queue[k],sizeof(g_queue[0])); }
         g_queued--; possessions_view.revision++;
+    }
+    if (possessions_view.page == VIEW_MESSAGE && !possessions_view.notice[0] && !possessions_view.prompt && g_after_cb) {
+        void (*cb)(int);
+
+        cb = g_after_cb; g_after_cb = 0;
+        df_copy(possessions_view.offer,g_after_ask,sizeof(possessions_view.offer)); possessions_view.offer_page = 0;
+        df_copy(possessions_view.yes,"Yes",sizeof(possessions_view.yes)); df_copy(possessions_view.no,"No",sizeof(possessions_view.no));
+        possessions_view.prompt = PROMPT_ASK; g_ask_cb = cb; possessions_view.revision++;
     }
     if (possessions_view.page == VIEW_MESSAGE && !possessions_view.notice[0] && !possessions_view.prompt) { possessions_close(); }
 }

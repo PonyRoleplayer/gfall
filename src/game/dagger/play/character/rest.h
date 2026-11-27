@@ -9,6 +9,9 @@
  */
 #define TEXT_VAGRANT 17
 #define TEXT_VAMPIRE_HUNGRY 36
+/* rest_open's refusals (FALL.EXE guilds.c): a creature loaded, and standing in water. */
+#define TEXT_REST_ENEMIES 354
+#define TEXT_REST_WATER 355
 #define HEAL_BASE 60
 #define HEAL_RAPID 40
 /* The rapid healing flags of a class: by day, in the dark, or always. */

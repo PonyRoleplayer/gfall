@@ -646,7 +646,6 @@ static void hall_heal_answer(int yes)
 /* 1 when a question is up (the service waits for its answer). */
 static int hall_heal(void)
 {
-    static char line[400];
     int i, lowered;
 
     character_state()->health = character_state()->max_health;
@@ -655,15 +654,14 @@ static int hall_heal(void)
         if (character_state()->attribute[i] < game_state()->base_attribute[i]) { lowered++; }
     }
     if (!lowered) { hall_text(350); return 0; }
-    /* guild_heal: TEXT 350 is always said first, then 403 is asked when attributes are down. Ours is one box with both (a message waiting for a question is not built). */
+    /* guild_heal: TEXT 350 is always said first, then 403 is asked when attributes are down: two boxes in a row. */
     {
         static char first[200], ask[200];
 
         gfall_person_say_text(350, 0, first, (int)sizeof(first));
         gfall_person_say_text(403, 0, ask, (int)sizeof(ask));
-        log_format(line, (int)sizeof(line), "%s\n%s", first, ask);
+        return possessions_message_then_ask(first, ask, hall_heal_answer);
     }
-    return possessions_ask(line, hall_heal_answer);
 }
 
 /* guild_service_dispatch's Get quest (run_0006DC35.c): the quest letter of the NPC's guild, 'B' for a member and 'C' for anyone else, and the rank (the guild's for the Brotherhood, the

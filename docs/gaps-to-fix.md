@@ -12,14 +12,14 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 ## 2. Code still to do
 
 - **Quest layer.** Magic numbers: ~270 literals left (`binding.c` 84, `journal.c` 57, `hooks.c` 41, `machine.c` 42, `resources.c` 34, `persist.c` 30, `quest.c` 23; `docs/magic-numbers-gap.md`, The quest layer). A site already in use by another quest is not redrawn; a town for a building type is drawn then checked (same towns as the original's by-service draw). `QOP_FACE_FIRST_FOE` shares the value 60 with `QOP_SOUND`.
-- **Small fidelity pieces** (DOCUMENTER's tables, `game-later.md`, "Small gaps"): the guild heal's two boxes are one (350 then 403); the recipe's index as the stack count (rand % 20); the material roll's enchanted +60 (the game makes enchanted items elsewhere); the yes/no box's exact rectangles; the wall click names the nearest building, not the model's parent; "enemies nearby" for a rest or a journey is a radius of ours (the original counts every creature loaded); a rest's refusal texts and order.
-- **Wanted.** The state is not saved (`law_wanted`); a second watch after loading a save is not sent until a new crime. One game day (`WANTED_MINUTES`).
-- **People.** Rider's second swing (records 10..14), riders 493..495 and the armoured looks 45/47/49/55 are not in the street; no flee; dungeon residents (`dunstream.c`) are built without the animation rate (the smith's fix was for buildings only).
-- **Where is.** The quests' houses are not in the Places list; the knows roll's fixed per-NPC seed is ours.
-- **Logbook.** Quest entries end with their quest (FALL.EXE has no finished list); Daggerfall Unity's Finished and Notebook views and typed notes are not built. The notes file is one for every character (`gfall\COPYFILE.DAT`).
-- **Bank ship preview.** The `-`/`=` zoom keys are not built; the large ship is seen from 2300 (ours).
-- **Arrows and bow.** No whoosh in flight, no arrow sticking in a wall, no wall-hit sound (the original is silent; Daggerfall Unity plays one).
-- **Moons.** Kept above the painted treeline (0.45 rad); a per-direction ridge (`sky_ridge`) or a mask is possible later. Masser is twice Secunda (`MASSER_SIZE_RATIO`).
+- **Small fidelity pieces, still open** (`game-later.md`, "Small gaps"): the recipe's index as the stack count (rand % 20; only matters to a save); the material roll's enchanted +60 (the game makes enchanted items elsewhere); the yes/no box's exact rectangles (ask DOCUMENTER); the wall click names the nearest building, not the model's parent (needs ENGINE); "enemies nearby" is a radius of ours (the original counts every creature loaded). Done 2026-11-27: the guild heal's two boxes (350 then 403), a rest's refusals (354 for creatures, 355 for water, silent when airborne).
+- **Wanted: done.** Saved from schema 26 (`LawState.wanted_until`); a loaded game is still pursued. One game day (`WANTED_MINUTES`).
+- **People.** Rider's second swing (records 10..14), riders 493..495 and the armoured looks 45/47/49/55 are not in the street; no flee. Dungeon residents with many-frame pictures used to stand on their first frame; `entbuild_animate` now sets their rate (done).
+- **Where is: nothing open.** The quests' houses are in the "Quest Sites" category and the knows roll is seeded per NPC (`talk_knows`); the older note was stale.
+- **Logbook.** The finished list is built (a third view, 24 ended quests kept and saved). Typed notes are the Notes view. The notes file is one for every character (`gfall\COPYFILE.DAT`).
+- **Bank ship preview (later, the user's word).** A mouse-wheel zoom; the large ship is seen from 2300 (ours).
+- **Arrows and bow.** The whoosh at the arrow's start is built (`SND_ARROW_WHOOSH`); no arrow sticking in a wall, no wall-hit sound.
+- **Moons.** Kept above the painted treeline (0.45 rad); the user likes this cheap solution: no mask. Masser is twice Secunda (`MASSER_SIZE_RATIO`).
 - **Climbing.** The eave rule and the mantle (`CLIMB_MANTLE_RISE` 160) only reach a roof top within 160 units over the head; a steep roof may still stop the climb.
 - **Interiors.** The ladder (`gfall_ladder_used`) puts the player on the marker's floor with a spawn search; a house with two ladders takes the nearest marker pair.
 - **Time.** `timescale` drives the game's minutes now and the weather moves with them; nothing else was checked for what a fast clock does (quests per minute are strided over 20160 runs).
