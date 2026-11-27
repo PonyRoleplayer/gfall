@@ -218,6 +218,16 @@ void quest_global_set(int state);
 
 /* quests_run_all for a passing minute: as quest_run, and the ops that watch the clock (79) look. */
 void quest_run_minute(void);
+/* How many minute runs the quests have had: a test counts a pass's. */
+unsigned quest_minute_runs(void);
+/*
+ * The quests for a pass of minutes (time_pass_minutes runs quests_run_all for each one, none while a sentence is served): one run a minute with the game's minute set to that minute, so a timer, a courier's
+ * roll (op 76) and the reputation checks fall due at their own minute whatever the batch (a night's rest, a journey). Over QUEST_PASS_RUNS runs the minutes are taken in strides, one run for each,
+ * so a journey of months costs no more than a fortnight's rest; the 233 does not run a world walk a minute for two hundred thousand minutes.
+ */
+#define QUEST_PASS_RUNS 20160
+/* state_pass_minutes runs it (state.c). */
+
 /* quests_start_initial: the quest that starts with a new game (_BRISIEN; _TUTOR__ is left out), begun at the first frame of play in the world. */
 void quest_start_initial_later(void);
 void quest_reset(void);

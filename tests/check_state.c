@@ -171,6 +171,16 @@ static void check_time(void)
         check_expect(state_mode_pop(), "modal stack restores nested modes");
     }
     check_expect(!state_mode_pop(), "modal stack underflow is refused");
+    {
+        /* The quests run once a minute of a pass, and in strides over QUEST_PASS_RUNS runs. */
+        unsigned runs = quest_minute_runs();
+
+        state_pass_minutes(100);
+        check_expect(quest_minute_runs()-runs == 100u, "a pass of 100 minutes did not run the quests 100 times");
+        runs = quest_minute_runs();
+        state_pass_minutes(QUEST_PASS_RUNS*3u);
+        check_expect(quest_minute_runs()-runs == QUEST_PASS_RUNS, "a pass of three fortnights did not run the quests QUEST_PASS_RUNS times");
+    }
     g_previous_minute = game_state()->minutes;
     g_minutes_seen = 0;
     g_minute_order = 1;

@@ -14,7 +14,7 @@ closed. The first-generation player was retired on 2026-11-12 at tag
 **Still missing for a full game (2026-11-24):** the main story's checkpoints
 (the royal audiences, the later dungeon stages and every ending have never been
 played end to end); quest-specified equipment and exact site selection, the
-Where-is People list, the quest-minute batching and the logbook's controls and
+Where-is People list and the logbook's controls and
 notes page; towns' own place rows and the guild counters keeping purchases;
 the vampire's paper doll; joystick and the moving local light; playtesting
 View movement in dungeon corridors; and everything that only the 233 can say
@@ -50,8 +50,8 @@ they disagree, game-later.md wins.
 - Letters and guild invitations are wired. The courier (op 76, Brisienna's
   letter) follows the original: in a town's streets by day, no creature alive,
   while the world runs; rest and fast travel do not deliver. The quest-minute
-  pass still runs once per batched advance, so repeated interval and chance
-  checks of other ops can diverge. The saved log has entries on parchment. The
+  pass runs once a minute of an advance (2026-11-26, `quests_for_pass`), in
+  strides of minutes over QUEST_PASS_RUNS (20160) runs. The saved log has entries on parchment. The
   original logbook controls and copied notes page are missing.
 - Vampirism and lycanthropy have scheduled cure quests, cure opcodes and
   end-to-end tests of both adventures; the infection dreams and the crypt

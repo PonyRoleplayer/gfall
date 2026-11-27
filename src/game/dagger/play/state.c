@@ -739,6 +739,21 @@ void state_calendar(void)
     clock_set_minute((float)(g_state.minutes % MINUTES_PER_DAY));
 }
 
+/* The quests for the minutes of a pass (quest.h, QUEST_PASS_RUNS): g_state.minutes is each minute in turn, then the pass's end. */
+static void quests_for_pass(df_u32 start, df_u32 minutes)
+{
+    df_u32 stride, at, end;
+
+    stride = (minutes+QUEST_PASS_RUNS-1)/QUEST_PASS_RUNS;
+    end = start+minutes;
+    for (at = start+stride; at < end; at += stride) {
+        g_state.minutes = at;
+        quest_run_minute();
+    }
+    g_state.minutes = end;
+    quest_run_minute();
+}
+
 void state_pass_minutes(df_u32 minutes)
 {
     df_u32 i, start;
@@ -757,7 +772,7 @@ void state_pass_minutes(df_u32 minutes)
     magic_minutes(start,minutes);
     enchant_minutes();
     /* quests_run_all for each passing minute, unless a sentence is being served. */
-    if (!law_is_serving()) { quest_run_minute(); }
+    if (!law_is_serving()) { quests_for_pass(start, minutes); }
     for (i = 0; i < minutes; i++) {
         state_event(EVENT_MINUTE, 0, 0, (int)(start + i + 1));
         /* time_pass: each 161280 minutes the standings drift one point toward nothing (reputation_decay). */

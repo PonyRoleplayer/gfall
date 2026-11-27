@@ -769,8 +769,12 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
     (void)slot;
 }
 
+static unsigned g_minute_runs;
+unsigned quest_minute_runs(void) { return g_minute_runs; }
+
 void quest_run_minute(void)
 {
+    g_minute_runs++;
     g_minute = 1;
     quest_run();
     g_minute = 0;
