@@ -2564,7 +2564,7 @@ suppression rules, nighttime hidden placement, wilderness placement ahead of
 the player and reuse of released actor and texture references. Spawn-time art
 decoding and the outdoor roster still need a performance check on the 233.
 
-The bow's crosshair (2026-11-26, ours): while a bow is ready (`hud_weapon_ready` and `weapon_hold_to_draw`) and no map or full screen covers the view, a `+` stands at the view's centre (`crosshair` in `apps/gfall/main.c`), in the feed's yellow over its brown shadow. The player's arrow flies to that point (`launch_arrow`), so it lands on the cross at the distance of the first wall or its range. `crosshair=off` in `gfall\settings.cfg` (`CONFIG_FLAG_NO_CROSSHAIR`) hides it; on by default.
+The bow's crosshair (2026-11-26, ours): while a bow is ready (`hud_weapon_ready` and `weapon_hold_to_draw`) and no map or full screen covers the view, a plain plus stands at the view's centre (`crosshair` in `apps/gfall/main.c`), in the feed's yellow over a one pixel brown shadow. It is an 11 x 11 cutout picture (`pic_load`, an arm of 4 pixels, one thick), drawn at twice its size from 640 wide; it was a font glyph until 2026-11-27, and the serif face's plus looked wrong. The player's arrow flies to that point (`launch_arrow`), so it lands on the cross at the distance of the first wall or its range. `crosshair=off` in `gfall\settings.cfg` (`CONFIG_FLAG_NO_CROSSHAIR`) hides it; on by default.
 
 ## The logbook (2026-11-26)
 

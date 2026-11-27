@@ -135,19 +135,55 @@ static void fill_in(PlayIn *in, const Input *keys, float dt)
 /* The classic screen's height, the message rows' unit. */
 #define CLASSIC_SCREEN_H 200
 
-/* The bow's crosshair: a cross at the middle of the view, where the arrow lands (the arrow flies to the view's centre, combat/dungeon.c launch_arrow), in the feed's yellow over its shadow. */
-#define CROSSHAIR "+"
+/* The bow's crosshair: a plain plus at the middle of the view, where the arrow lands (the arrow flies to the view's centre, combat/dungeon.c launch_arrow), in the feed's yellow over a one pixel shadow.
+ * Drawn as a small cutout picture, not a glyph: the game's font is a serif face and its plus looks wrong. */
+#define CROSSHAIR_SIDE 11
+/* From this view width the picture is drawn at twice its size (640 x 480 and up). */
+#define CROSSHAIR_WIDE_VIEW 640
+/* The plus's arm, centre to tip, in the picture's pixels; one pixel thick. */
+#define CROSSHAIR_ARM 4
+#define CROSSHAIR_INDEX_INK 1
+#define CROSSHAIR_INDEX_SHADOW 2
+#define PALETTE_BYTES 768
 #define CROSSHAIR_INK FEED_INK
 #define CROSSHAIR_SHADOW FEED_SHADOW
 
+static int g_crosshair_pic;
+
+/* The picture: the shadow's plus one pixel right and down of the ink's, so the ink's drawn last over it. */
+static void crosshair_compose(df_u8 *pixels, df_u8 *palette)
+{
+    int c, k, dx;
+
+    mem_zero(pixels, CROSSHAIR_SIDE*CROSSHAIR_SIDE); mem_zero(palette, PALETTE_BYTES);
+    c = CROSSHAIR_SIDE/2;
+    for (dx = 1; dx >= 0; dx--) {
+        for (k = -CROSSHAIR_ARM; k <= CROSSHAIR_ARM; k++) {
+            int ink = dx ? CROSSHAIR_INDEX_SHADOW : CROSSHAIR_INDEX_INK;
+
+            pixels[(c+dx)*CROSSHAIR_SIDE + c+k+dx] = (df_u8)ink;
+            pixels[(c+k+dx)*CROSSHAIR_SIDE + c+dx] = (df_u8)ink;
+        }
+    }
+    palette[CROSSHAIR_INDEX_INK*3] = (df_u8)(CROSSHAIR_INK >> 16); palette[CROSSHAIR_INDEX_INK*3+1] = (df_u8)(CROSSHAIR_INK >> 8); palette[CROSSHAIR_INDEX_INK*3+2] = (df_u8)CROSSHAIR_INK;
+    palette[CROSSHAIR_INDEX_SHADOW*3] = (df_u8)(CROSSHAIR_SHADOW >> 16); palette[CROSSHAIR_INDEX_SHADOW*3+1] = (df_u8)(CROSSHAIR_SHADOW >> 8); palette[CROSSHAIR_INDEX_SHADOW*3+2] = (df_u8)CROSSHAIR_SHADOW;
+}
+
 static void crosshair(void)
 {
-    int width, height;
+    int side;
 
     if ((game_config()->flags & CONFIG_FLAG_NO_CROSSHAIR) || !hud_weapon_ready() || !weapon_hold_to_draw() || maps_up() || seam_screen_covers()) { return; }
-    width = ui_string_width(CROSSHAIR); height = ui_line_height();
-    /* ui_string's top counts up from the bottom of the view: the glyph's centre on the view's centre. */
-    ui_string_shadow(df_iround(df_view_cx())-width/2, df_view_h()-df_iround(df_view_cy())+height/2, CROSSHAIR, 255, CROSSHAIR_INK, CROSSHAIR_SHADOW);
+    if (!g_crosshair_pic) {
+        static df_u8 pixels[CROSSHAIR_SIDE*CROSSHAIR_SIDE], palette[PALETTE_BYTES];
+
+        crosshair_compose(pixels, palette);
+        g_crosshair_pic = pic_load(pixels, CROSSHAIR_SIDE, CROSSHAIR_SIDE, palette, 1);
+        if (!g_crosshair_pic) { return; }
+    }
+    /* Whole multiples of the picture's pixels, so its lines stay one pixel thick at 640 x 480 (twice at 320 x 240's double). */
+    side = CROSSHAIR_SIDE * (df_view_w() >= CROSSHAIR_WIDE_VIEW ? 2 : 1);
+    pic_draw(g_crosshair_pic, df_iround(df_view_cx())-side/2, df_view_h()-df_iround(df_view_cy())+side/2, side, side);
 }
 
 static void extra(void)
