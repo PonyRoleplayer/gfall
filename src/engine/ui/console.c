@@ -18,6 +18,7 @@
 #include "engine/ui/shot.h"
 #include "engine/gfx/camera.h"
 #include "engine/gfx/draw.h"
+#include "engine/gfx/halo.h"
 #include "engine/scene/entity.h"
 #include "engine/gfx/gfx.h"
 #include "engine/gfx/glide.h"
@@ -1510,6 +1511,10 @@ static void commands(void)
     cmd_toggles("population");
     cmd_var("spritepoint", draw_sprite_point, draw_set_sprite_point, 0, 1,
             "sprites point sampled, crisp as Daggerfall drew them; 0 bilinear");
+    cmd_var("lampglow", draw_lamp_glow, draw_set_lamp_glow, 0, HALO_MAX,
+            "halos on the nearest lit lamps, this many (each costs its pixels on the card); 0 none");
+    cmd_var("lampglowsize", draw_lamp_glow_size, draw_set_lamp_glow_size, HALO_SIZE_MIN, HALO_SIZE_MAX,
+            "a lamp halo's width in world units; its pixels grow with its square");
     cmd_var("fpu24", draw_fpu_single, draw_set_fpu_single, 0, 1,
             "render passes at the x87's 24-bit precision (faster divides); 0 to compare");
     cmd_var("swapahead", glide_swap_ahead, glide_set_swap_ahead, 0, 3,

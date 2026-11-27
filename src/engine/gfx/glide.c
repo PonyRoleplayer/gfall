@@ -1735,7 +1735,8 @@ df_u32 glide_tinted(void)
  * wall stays right. Clamped addressing, so the falloff picture does not
  * wrap at its border.
  */
-void glide_decal(int on)
+/* The decal's state (glide_decal), or with add the halo's (glide_halo): only the blend differs. */
+static void decal_state(int on, int add)
 {
     SETTLE;
     if (!g_opened) {
@@ -1749,7 +1750,11 @@ void glide_decal(int on)
             GR_COMBINE_LOCAL_CONSTANT,
             GR_COMBINE_OTHER_TEXTURE,
             FXFALSE);
-        glide.blend(GR_BLEND_DST_COLOR, GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE);
+        if (add) {
+            glide.blend(GR_BLEND_ONE, GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE);
+        } else {
+            glide.blend(GR_BLEND_DST_COLOR, GR_BLEND_ONE, GR_BLEND_ZERO, GR_BLEND_ONE);
+        }
         glide.depth_mask(FXFALSE);
         glide.fog_mode(GR_FOG_DISABLE);
         glide.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_CLAMP, GR_TEXTURECLAMP_CLAMP);
@@ -1760,6 +1765,22 @@ void glide_decal(int on)
     glide.fog_mode(g_fog ? GR_FOG_WITH_TABLE : GR_FOG_DISABLE);
     glide.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP);
     color_textured();
+}
+
+void glide_decal(int on)
+{
+    decal_state(on, 0);
+}
+
+/*
+ * A lamp's halo (docs/lighting.md, A lamp's halo): the decal's state but
+ * added, dst + texture * tint, so black adds nothing and the tint fades
+ * it. No fog: fog toward the sky's colour would add that colour; the
+ * frame fades a halo by its distance in the tint instead.
+ */
+void glide_halo(int on)
+{
+    decal_state(on, 1);
 }
 
 /*

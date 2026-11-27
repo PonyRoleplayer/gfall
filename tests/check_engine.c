@@ -38,6 +38,7 @@
 #include "engine/gfx/viewvert.h"
 #include "engine/gfx/flatview.h"
 #include "engine/gfx/skybody.h"
+#include "engine/gfx/halo.h"
 #include "engine/gfx/mip.h"
 #include "engine/gfx/pace.h"
 #include "engine/scene/light.h"
@@ -3510,6 +3511,58 @@ static void check_body_doors(void)
     mover_step(&sc, DOOR_SECS * 0.5f);
     z = door_walk(&b, &sc, -100.0f, 1.0f);
     check_expect(z < 100.0f, "a mover that is no door let a body through while it swung");
+}
+
+/*
+ * Lamp halos (halo.h, docs/lighting.md, A lamp's halo): the nearest few
+ * in range kept, nearest first; the fade by distance; the width capped
+ * by the flat; the octagon round the disc, clockwise, 17% under its
+ * square.
+ */
+#define HALO_TEST_LAMPS 5
+/* The octagon's area over its square's: 8 tan(pi/8) / 4. */
+#define HALO_TEST_SHARE 0.8284f
+
+static void check_halos(void)
+{
+    static const float dist[HALO_TEST_LAMPS] = { 500.0f, 200.0f, 50.0f, 700.0f, 300.0f };
+    HaloPick p;
+    float area;
+    int k;
+
+    halo_pick_begin(&p, HALO_COUNT_DEFAULT);
+    for (k = 0; k < HALO_TEST_LAMPS; k++) {
+        halo_pick_note(&p, k, dist[k] * dist[k]);
+    }
+    check_expect(p.n == 2 && p.sprite[0] == 1 && p.sprite[1] == 4,
+                 "the halos were not the two nearest lamps in range, nearest first");
+    halo_pick_begin(&p, HALO_MAX + 1);
+    check_expect(p.cap == HALO_MAX, "a halo count past HALO_MAX was not clamped");
+    halo_pick_begin(&p, 0);
+    halo_pick_note(&p, 0, HALO_NEAR_FULL * HALO_NEAR_FULL);
+    check_expect(p.n == 0, "lampglow 0 still kept a halo");
+    check_expect(halo_fade(HALO_NEAR) == 0.0f && halo_fade(HALO_FAR) == 0.0f
+                 && halo_fade((HALO_NEAR_FULL + HALO_FAR_FULL) * 0.5f) == 1.0f
+                 && check_near(halo_fade((HALO_NEAR + HALO_NEAR_FULL) * 0.5f), 0.5f, 0.001f)
+                 && check_near(halo_fade((HALO_FAR_FULL + HALO_FAR) * 0.5f), 0.5f, 0.001f),
+                 "a halo's fade by distance is wrong");
+    check_expect(check_near(halo_side((float)HALO_SIZE_DEFAULT, 8.0f, 10.0f), HALO_PER_FLAT * 10.0f, 0.001f)
+                 && check_near(halo_side((float)HALO_SIZE_DEFAULT, 40.0f, 60.0f), (float)HALO_SIZE_DEFAULT, 0.001f),
+                 "a halo's width was not capped by its flat or by the setting");
+    area = 0.0f;
+    for (k = 0; k < HALO_SIDES; k++) {
+        float x0, y0, x1, y1, u, v;
+
+        halo_corner(k, &x0, &y0, &u, &v);
+        check_expect(x0 * x0 + y0 * y0 >= 1.0f && df_absf(x0) <= 1.0f && df_absf(y0) <= 1.0f
+                     && check_near(u, 0.5f + 0.5f * x0, 0.0001f) && check_near(v, 0.5f - 0.5f * y0, 0.0001f),
+                     "a halo's corner is inside its disc, outside its square, or off its picture");
+        halo_corner((k + 1) % HALO_SIDES, &x1, &y1, &u, &v);
+        area += x0 * y1 - x1 * y0;
+    }
+    /* Clockwise with y up, as a flat's corners: the shoelace sum is negative. */
+    check_expect(area < 0.0f && check_near(-0.5f * area / 4.0f, HALO_TEST_SHARE, 0.001f),
+                 "a halo's octagon is not clockwise, or not 83% of its square");
 }
 
 static int same(const char *a, const char *b)
@@ -7490,6 +7543,7 @@ void check_engine(void)
     check_cull();
     check_extras();
     check_sky_bodies();
+    check_halos();
     check_occlusion();
     check_loader();
     check_vfs();
