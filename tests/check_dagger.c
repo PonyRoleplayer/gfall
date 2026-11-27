@@ -1574,6 +1574,38 @@ static int nearest_light(const Level *lv, const Flat *fl)
     return best;
 }
 
+/*
+ * The playtest's slope (2026-11-27): in the hold's cave passage, mesh
+ * 67027's face rises from x 1216, y 512 to x 1024, y 1024 between z -192
+ * and -64, 69 degrees from level. FALL.EXE walks up it (docs/collision.md,
+ * Slopes); a body from its foot walking -x goes well up it.
+ */
+#define HOLD_SLOPE_X 1240.0f
+#define HOLD_SLOPE_FLOOR 512.0f
+#define HOLD_SLOPE_Z (-128.0f)
+#define HOLD_SLOPE_PACE 4.0f
+#define HOLD_SLOPE_FRAMES 60
+#define HOLD_SLOPE_DT (1.0f / 30.0f)
+#define HOLD_SLOPE_CLIMB 100.0f
+
+static void check_hold_slope(World *world)
+{
+    Level lv;
+    Body body;
+    int f;
+
+    world_as_level(world, &lv);
+    body_init(&body, WALK_RADIUS, WALK_HEIGHT, WALK_STEP, WALK_EYE);
+    body_place(&body, HOLD_SLOPE_X, HOLD_SLOPE_FLOOR, HOLD_SLOPE_Z);
+    for (f = 0; f < HOLD_SLOPE_FRAMES; f++) {
+        body_step(&body, &lv.scene, -HOLD_SLOPE_PACE, 0.0f, HOLD_SLOPE_DT);
+    }
+    printf("hold slope: walked from y %.0f to %.0f, x %.0f\n", (double)HOLD_SLOPE_FLOOR, (double)body.feet[1],
+           (double)body.feet[0]);
+    check_expect(body.feet[1] > HOLD_SLOPE_FLOOR + HOLD_SLOPE_CLIMB,
+                 "a body could not walk up the hold's 69-degree cave slope");
+}
+
 static void check_lamp_colours(void)
 {
     Dungeon town;
@@ -3793,6 +3825,7 @@ int check_dagger(const char *root_in)
         check_expect(world_entity_count(world) == 42 && live == 0,
                      "the hold's creatures were read at load, not as they come near");
         world_creatures_step(world, 0, 0.0f, 0.0f);
+        check_hold_slope(world);
     }
     models = world_model_count(world);
     tris = world_triangle_count(world);

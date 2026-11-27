@@ -32,9 +32,9 @@ typedef struct CollideHit {
     /* 1 when anything was hit. */
     int hit;
     /*
-     * The steepest-up world normal among the contacts, its y: above
-     * about 0.7 the body stood on a floor; below about -0.7 it struck
-     * a ceiling.
+     * The steepest-up world normal among the contacts, its y: at or above
+     * COLLIDE_FLOOR the body met a floor it can walk up; below about -0.7
+     * it struck a ceiling.
      */
     float floor_y;
     float ceiling_y;
@@ -87,8 +87,19 @@ float collide_slide(float *pos, float vx, float vy, float vz, CollideHit *hit);
 /* 1 when the body at pos (world centre) cuts into a gathered triangle. */
 int collide_overlap(const float *pos);
 
-/* A floor's normal rises at least this steeply: 45 degrees. */
-#define COLLIDE_FLOOR 0.7f
+/*
+ * A floor's normal rises at least this steeply: a face of up to 74
+ * degrees from level, as FALL.EXE lets the player walk up. It has no
+ * slope rule: its floor is whatever a vertical probe from 25 over the
+ * feet to 40 under meets (collide_step_player, colstuff.c), and what
+ * stops the player is a probe sphere touching the face. Of the standing
+ * probe's three (D_00187B6E: 34 up radius 7, 41 up radius 11, 65 up
+ * radius 16), the middle meets a plane through the feet first, when the
+ * normal's y falls to 11 / 41. A steeper face is a wall (a ladder, a
+ * cliff), climbed with the skill. It was 0.7, 45 degrees, and the hold's
+ * 69-degree cave slope could not be walked.
+ */
+#define COLLIDE_FLOOR (11.0f / 41.0f)
 /*
  * A wall's normal rises less than this, up or down: within 30 degrees of
  * level. CollideHit.wall is the most upright such contact of a slide.

@@ -3482,6 +3482,58 @@ static void door_scene(Scene *sc, Instance *in, Mover *door)
     sc->nmovers = 1;
 }
 
+/*
+ * Slopes (docs/collision.md, Slopes): a floor, and a ramp from z
+ * RAMP_FOOT rising RAMP_RISE at an angle, its foot across the way. A body
+ * walks up one FALL.EXE walks up (under 74 degrees: the hold's cave slope
+ * is 69) and is stopped by a steeper one.
+ */
+#define RAMP_FOOT 100.0f
+#define RAMP_RISE 520.0f
+#define RAMP_WALKABLE 1.204f
+#define RAMP_TOO_STEEP 1.361f
+/* Frames of walking at DOOR_PACE: far enough to go well up the ramp. */
+#define RAMP_WALK 90
+
+/* The body's feet after walking +z from z 0 into a ramp at angle radians from level. */
+static float ramp_walk(float angle)
+{
+    static Scene sc;
+    static Instance in[2];
+    Mesh *m[2];
+    float x[4], y[4], z[4];
+    float run;
+    Body b;
+    int f;
+
+    run = RAMP_RISE * df_cos(angle) / df_sin(angle);
+    m[0] = flat_quad(-400.0f, 400.0f, -400.0f, 800.0f, 0.0f);
+    x[0] = -200.0f; y[0] = 0.0f; z[0] = RAMP_FOOT;
+    x[1] = 200.0f; y[1] = 0.0f; z[1] = RAMP_FOOT;
+    x[2] = 200.0f; y[2] = RAMP_RISE; z[2] = RAMP_FOOT + run;
+    x[3] = -200.0f; y[3] = RAMP_RISE; z[3] = RAMP_FOOT + run;
+    m[1] = fan_mesh(x, y, z, 4, 0.0f, df_cos(angle), -df_sin(angle));
+    body_scene(&sc, in, m, 2);
+    body_init(&b, WALK_RADIUS, WALK_HEIGHT, WALK_STEP, WALK_EYE);
+    body_place(&b, 0.0f, 0.0f, 0.0f);
+    for (f = 0; f < RAMP_WALK; f++) {
+        body_step(&b, &sc, 0.0f, DOOR_PACE, LIFT_DT);
+    }
+    return b.feet[1];
+}
+
+static void check_body_slopes(void)
+{
+    float up;
+    float stopped;
+
+    up = ramp_walk(RAMP_WALKABLE);
+    stopped = ramp_walk(RAMP_TOO_STEEP);
+    printf("slopes: up a 69-degree ramp to %.0f, at a 78-degree one %.0f\n", (double)up, (double)stopped);
+    check_expect(up > RAMP_RISE * 0.25f, "a body did not walk up a 69-degree ramp, as FALL.EXE does");
+    check_expect(stopped < WALK_STEP, "a body walked up a 78-degree ramp, steeper than FALL.EXE lets it");
+}
+
 /* A body put at x 0, z from, walking along z by dir for DOOR_WALK frames: where it ends along z. */
 static float door_walk(Body *b, const Scene *sc, float from, float dir)
 {
@@ -7553,6 +7605,7 @@ void check_engine(void)
     check_spawn();
     check_body_lifts();
     check_body_doors();
+    check_body_slopes();
     check_console();
     check_mip();
     check_detail();

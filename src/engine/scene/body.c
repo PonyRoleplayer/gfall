@@ -611,7 +611,12 @@ void body_step(Body *b, const Scene *scene, float want_dx, float want_dz, float 
      * Across. On the ground the upper body meets walls, and what is under
      * a step it walks over. A slope it meets lifts it as it slides; that
      * lift is undone by sliding back down, so the feet do not go forward
-     * at their own height into what lifted it (a steep ramp, a ladder).
+     * at their own height into what lifted it (a ladder, a riser too
+     * high). But a slope it can walk up (COLLIDE_FLOOR), steep enough to
+     * meet the upper body before the feet, holds it up: when the slide
+     * back down is stopped and there is a floor at the new place higher
+     * than the feet were and within a step of them, it goes on up it, as
+     * FALL.EXE walks up any face its probe spheres miss.
      * In the air the whole body slides, up a slope and all.
      */
     put(before, b->feet);
@@ -628,9 +633,16 @@ void body_step(Body *b, const Scene *scene, float want_dx, float want_dz, float 
         } else if (df_absf(c[1] - y0) > LIFTED) {
             collide_slide(c, 0.0f, y0 - c[1], 0.0f, 0);
             if (df_absf(c[1] - y0) > REACHED) {
-                /* It could not get back down: it stays where it was. */
-                c[0] = before[0];
-                c[2] = before[2];
+                float up;
+
+                if (floor_under(b, c[0], c[2], before[1] + b->step, before[1] + LIFTED, &up)) {
+                    /* Up a slope: the feet where the slide down stopped; the floor below settles them. */
+                    b->feet[1] = c[1] - centre_up(b);
+                } else {
+                    /* It could not get back down: it stays where it was. */
+                    c[0] = before[0];
+                    c[2] = before[2];
+                }
             }
         }
         b->feet[0] = c[0];
