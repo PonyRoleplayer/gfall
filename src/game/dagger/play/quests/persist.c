@@ -54,11 +54,11 @@ static void qwire_quest(QWire *w, QuestState *q, int read)
     for (i = 0; i < q->qbn.n_timer; i++) { QI(q->timer[i].flags); QU(q->timer[i].start); QU(q->timer[i].delay); }
     for (i = 0; i < q->qbn.n_item; i++) { QI(q->item[i].gold); QI(q->item[i].amount); QI(q->item[i].given); QU(q->item[i].object); QI(q->item[i].place); QI(q->item[i].laid); QI(q->item[i].carrier); }
     count = 0;
-    if (!read) { for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].flags || q->qbn.op[i].last_minutes || q->qbn.op[i].opcode == 25 || q->qbn.op[i].opcode == 9) { count++; } } }
+    if (!read) { for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].flags || q->qbn.op[i].last_minutes || q->qbn.op[i].opcode == QOP_COUNTDOWN || q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { count++; } } }
     QI(count);
     if (read && (count < 0 || count > q->qbn.n_op)) { w->bad = 1; return; }
     if (read) { for (k = 0; k < count && !w->bad; k++) { i = (int)qget(w); if (i < 0 || i >= q->qbn.n_op) { w->bad = 1; return; } q->qbn.op[i].flags = (int)qget(w); q->qbn.op[i].last_minutes = qget(w); q->qbn.op[i].arg[2].value = (int)qget(w); q->qbn.op[i].arg[4].value = (int)qget(w); } }
-    else { for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].flags || q->qbn.op[i].last_minutes || q->qbn.op[i].opcode == 25 || q->qbn.op[i].opcode == 9) { v = (df_u32)i; qput(w, v); qput(w, (df_u32)q->qbn.op[i].flags); qput(w, q->qbn.op[i].last_minutes); qput(w, (df_u32)q->qbn.op[i].arg[2].value); qput(w, (df_u32)q->qbn.op[i].arg[4].value); } } }
+    else { for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].flags || q->qbn.op[i].last_minutes || q->qbn.op[i].opcode == QOP_COUNTDOWN || q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { v = (df_u32)i; qput(w, v); qput(w, (df_u32)q->qbn.op[i].flags); qput(w, q->qbn.op[i].last_minutes); qput(w, (df_u32)q->qbn.op[i].arg[2].value); qput(w, (df_u32)q->qbn.op[i].arg[4].value); } } }
     for (i = 0; i < q->qbn.n_item; i++) { QI(q->qbn.item[i].flags); }
     for (i = 0; i < q->qbn.n_place; i++) {
         QI(q->qbn.place[i].flags);

@@ -30,6 +30,55 @@ extern const QuestWorld *quest_world;
 /* The quest ops (quest-machine.md 3.x), by what each does; the numbers are the files'. Ops 58, 59, 82 and 84 are the curse ops (docs/curses.md). A face op below QOP_FACE_FIRST_FOE is a person's. */
 /* Op 29 (ask yes or no): its operands are the state set with no beside the state set with yes, and the question's QRC id; the yes state is 1, the no state 2 (prompt_answer). */
 #define QOP_ASK_MESSAGE_ARG 3
+/*
+ * The ops that events and talk answer rather than run (events.c; quest-machine.md 3.x): a person talked to, one paid, an item given to one, a faction's person talked to, an item the pack took and
+ * one put down, a spell cast, a foe killed and a foe hit.
+ */
+#define QOP_FOE_KILLED 2
+#define QOP_FOE_HIT 21
+#define QOP_ITEM_TAKEN 3
+#define QOP_ITEM_DROPPED 5
+#define QOP_GIVE_TO_PERSON 1
+#define QOP_TALK_PERSON 28
+#define QOP_PAY_PERSON 71
+#define QOP_SPELL_CAST 73
+#define QOP_TALK_FACTION 78
+/* The flags of a QBN record (qbn.h), as the machine reads and writes them: a place or an item hidden from the talk topics (op 11), a person's the same; a person shown in a house's list, one the
+ * talk passes through, one a building is opened for (ops 46, 48, 82, 81); a place opened by op 81. */
+#define QBN_TOPIC_HIDDEN 128
+#define QBN_PERSON_TOPIC_HIDDEN 0x8000
+#define QBN_PERSON_OFF_STAGE 0xA00
+#define QBN_PERSON_TALK_THROUGH 0x2000
+#define QBN_PERSON_OPENS_BUILDING 0x4000
+#define QBN_PERSON_FACTION_ONLY 0x100
+#define QBN_PLACE_OPENED 64
+/* A timer's flags (quest_timer_update, quest-machine.md 2.9): bits 0 and 1 latch its state when it expires, bit 1 makes it a pulse of one run, bit 2 toggles it, bit 3 restarts it, bit 4 doubles
+ * its delay, bit 6 is set while it runs and bit 7 is the state it sets. QBN_TIMER_NO_LINKS (0x300) is the file's marker for a timer with no places. */
+#define QTIMER_LATCH 1
+#define QTIMER_PULSE 2
+#define QTIMER_TOGGLE 4
+#define QTIMER_RESTART 8
+#define QTIMER_DOUBLE 16
+#define QTIMER_RUNNING 64
+#define QTIMER_EXPIRED 128
+#define QBN_TIMER_NO_LINKS 0x300
+/* A quest's journey estimate (quest_travel_minutes): the route's minutes plus QUEST_TRAVEL_PAD, times QUEST_TRAVEL_NUM over 2^QUEST_TRAVEL_SHIFT (a half more), and a week more for each end that is a far kind. */
+#define QUEST_TRAVEL_PAD 2880
+#define QUEST_TRAVEL_NUM 384
+#define QUEST_TRAVEL_SHIFT 8
+#define QUEST_FAR_PLACE_MINUTES 10080
+/* The quests' global states (quest_runtime.globals): the number a state's value is taken from, 6 bits. */
+#define QUEST_GLOBALS 64
+/* The texts of a quest's end and rewards (TEXT.RSC/QRC ids the machine says itself): the reward box, and the rumours of a quest lost and won; rumour flags 8: ended. */
+#define QUEST_TEXT_REWARD 1004
+#define QUEST_TEXT_LOST 1006
+#define QUEST_TEXT_WON 1007
+#define QUEST_RUMOUR_ENDED 8
+/* The reputation a reward gives with the quest's faction, and the foes a repeating op makes at once at most. */
+#define QUEST_REWARD_REPUTATION 5
+#define QUEST_FOES_AT_ONCE 16
+/* A foe's thing key takes its copy number in four bits. */
+#define QUEST_FOE_COPY_MASK 15
 enum {
     QOP_PLACE_ITEM = 0,
     QOP_REWARD = 4,

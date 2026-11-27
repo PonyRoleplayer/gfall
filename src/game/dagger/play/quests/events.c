@@ -6,7 +6,7 @@
 static int is_person(const QuestState *q, int i, int who, int faction)
 {
     if (i < 0 || i >= q->qbn.n_person || !q->person[i].bound) { return 0; }
-    if (q->qbn.person[i].kind == -8 || (q->qbn.person[i].kind == -1 && !(q->qbn.person[i].flags & 0x100) && q->person[i].faction)) { return q->person[i].faction == faction; }
+    if (q->qbn.person[i].kind == -8 || (q->qbn.person[i].kind == -1 && !(q->qbn.person[i].flags & QBN_PERSON_FACTION_ONLY) && q->person[i].faction)) { return q->person[i].faction == faction; }
     return q->person[i].who == who;
 }
 
@@ -24,17 +24,17 @@ int quest_talk(int who, int faction)
             QbnOp *op;
 
             op = &q->qbn.op[i];
-            if (op->opcode == 28 && !(op->arg[0].value == -1) && is_person(q, op->arg[1].value, who, faction)) {
+            if (op->opcode == QOP_TALK_PERSON && !(op->arg[0].value == -1) && is_person(q, op->arg[1].value, who, faction)) {
                 quest_arg_set(q, op, 0, 1); quest_op_done(q, op);
                 /* The click is consumed unless the person's talk passes through (flag 0x2000). */
-                if (!(q->qbn.person[op->arg[1].value].flags & 0x2000)) { consumed = 1; }
-            } else if (op->opcode == 71 && is_person(q, op->arg[3].value, who, faction)) {
+                if (!(q->qbn.person[op->arg[1].value].flags & QBN_PERSON_TALK_THROUGH)) { consumed = 1; }
+            } else if (op->opcode == QOP_PAY_PERSON && is_person(q, op->arg[3].value, who, faction)) {
                 if (gold_can_afford(op->arg[2].value)) {
                     gold_spend(op->arg[2].value);
                     quest_arg_set(q, op, 0, 1); quest_arg_set(q, op, 1, 0); quest_op_done(q, op);
                 } else { quest_arg_set(q, op, 0, 0); quest_arg_set(q, op, 1, 1); }
                 consumed = 1;
-            } else if (op->opcode == 1 && !(op->flags & 1) && is_person(q, op->arg[2].value, who, faction)) {
+            } else if (op->opcode == QOP_GIVE_TO_PERSON && !(op->flags & 1) && is_person(q, op->arg[2].value, who, faction)) {
                 /* The item given to the person: carried, it is taken from the player and forgotten, and the state set. */
                 int n;
 
@@ -43,9 +43,9 @@ int quest_talk(int who, int faction)
                     inventory_unequip(q->item[n].object);
                     object_delete(q->item[n].object); quest_item_forget(q, n);
                     quest_arg_set(q, op, 0, 1); quest_op_done(q, op);
-                    if (!(q->qbn.person[op->arg[2].value].flags & 0x2000)) { consumed = 1; }
+                    if (!(q->qbn.person[op->arg[2].value].flags & QBN_PERSON_TALK_THROUGH)) { consumed = 1; }
                 }
-            } else if (op->opcode == 78 && op->arg[1].literal && op->arg[1].value == faction) {
+            } else if (op->opcode == QOP_TALK_FACTION && op->arg[1].literal && op->arg[1].value == faction) {
                 quest_arg_set(q, op, 0, 1); consumed = 1;
             }
         }
@@ -69,13 +69,13 @@ void quest_event(int kind, df_u32 subject, df_u32 other)
             QbnOp *op;
 
             op = &q->qbn.op[i];
-            if (kind == EVENT_GIVE && op->opcode == 3 && !op->arg[1].literal) {
+            if (kind == EVENT_GIVE && op->opcode == QOP_ITEM_TAKEN && !op->arg[1].literal) {
                 n = op->arg[1].value;
                 if (n >= 0 && n < q->qbn.n_item && q->item[n].object == subject) { quest_arg_set(q, op, 0, 1); quest_op_done(q, op); }
-            } else if (kind == EVENT_DROP && op->opcode == 5 && !op->arg[1].literal) {
+            } else if (kind == EVENT_DROP && op->opcode == QOP_ITEM_DROPPED && !op->arg[1].literal) {
                 n = op->arg[1].value;
                 if (n >= 0 && n < q->qbn.n_item && q->item[n].object == subject && other != game_state()->inventory_id && quest_in_place(q, op->arg[2].value)) { quest_arg_set(q, op, 0, 1); quest_op_done(q, op); }
-            } else if (kind == EVENT_SPELL && op->opcode == 73 && !(op->flags & 1) && quest_arg_state(q, op, 0)) {
+            } else if (kind == EVENT_SPELL && op->opcode == QOP_SPELL_CAST && !(op->flags & 1) && quest_arg_state(q, op, 0)) {
                 const ObjectInfo *spell;
 
                 spell = object_at(subject);
@@ -102,15 +102,15 @@ static void foe_event(int number, int opcode)
 
             op = &q->qbn.op[i];
             if (op->opcode != opcode || op->arg[1].literal || op->arg[1].value != f) { continue; }
-            if (opcode == 2) {
+            if (opcode == QOP_FOE_KILLED) {
                 if (q->qbn.foe[f].killed < op->arg[2].value) { q->qbn.foe[f].killed++; }
                 if (q->qbn.foe[f].killed >= op->arg[2].value) { quest_arg_set(q, op, 0, 1); quest_op_done(q, op); }
             } else { quest_arg_set(q, op, 0, 1); }
         }
-        if (opcode == 2 && q->foe[f].live > 0) { q->foe[f].live--; }
-        if (opcode == 2) { quest_foe_dropped(q, f); }
+        if (opcode == QOP_FOE_KILLED && q->foe[f].live > 0) { q->foe[f].live--; }
+        if (opcode == QOP_FOE_KILLED) { quest_foe_dropped(q, f); }
     }
 }
 
-void quest_foe_killed(int number) { foe_event(number, 2); }
-void quest_foe_hit(int number) { foe_event(number, 21); }
+void quest_foe_killed(int number) { foe_event(number, QOP_FOE_KILLED); }
+void quest_foe_hit(int number) { foe_event(number, QOP_FOE_HIT); }

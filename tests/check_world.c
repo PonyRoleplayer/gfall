@@ -7,6 +7,7 @@
 #include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/formats/img.h"
+#include <dirent.h>
 #include "../apps/gfall/seam.h"
 #include "../apps/gfall/buildings/buildings.h"
 #include "../apps/gfall/people/callbacks.h"
@@ -1826,6 +1827,32 @@ void check_world(const char *root)
                         possessions_close();
                     }
                     quest_reset();
+                    {
+                        /* Every quest of ARENA2 starts in Daggerfall (binds its places, people and items) and survives six runs; only the two that are one reputation change and an end (S0000106, S0000107) are over at once. */
+                        DIR *dir; struct dirent *ent; int total = 0, failed = 0, ran = 0, instant = 0;
+                        char qname[16];
+                        int kept = state_capture_world() && save_write(9);
+
+                        dir = opendir("daggerfall/DAGGER/ARENA2");
+                        while (dir && (ent = readdir(dir)) != 0) {
+                            size_t ln = strlen(ent->d_name);
+                            int sl;
+
+                            if (ln < 5 || strcmp(ent->d_name + ln - 4, ".QBN") || ln > 12) { continue; }
+                            memcpy(qname, ent->d_name, ln - 4); qname[ln - 4] = 0;
+                            total++;
+                            quest_reset();
+                            quest_set_questor((int)gfall_people_id(), 851, "Theodore Gaering", "Daggerfall");
+                            sl = quest_start(qname, 851);
+                            if (sl < 0) { failed++; continue; }
+                            { int f; for (f = 0; f < 6; f++) { quest_run(); } ran++; if (!quest_at(sl)) { instant++; } }
+                            quest_reset();
+                        }
+                        if (dir) { closedir(dir); }
+                        if (kept) { save_read(9); }
+                        check_expect(total == 232 && !failed && ran == total && instant == 2, "quest: not every quest of ARENA2 starts and runs in Daggerfall, or one more than S0000106 and S0000107 is over at once");
+                        quest_reset();
+                    }
                     /* The longest quest record (S0000011.QRC 1010, 5628 characters in all its variants) fits the text buffers. */
                     {
                         static char longest[NOTICE_MAX+64];

@@ -24,11 +24,11 @@ static df_u32 travel_delay(const QuestPlace *a, const QuestPlace *b)
     int px, py, region, here, sx, sy, minutes;
     df_u32 delay;
 
-    if (!quest_world || !quest_world->journey || !quest_world->here) { return 2880u * 384u >> 8; }
+    if (!quest_world || !quest_world->journey || !quest_world->here) { return (df_u32)QUEST_TRAVEL_PAD * QUEST_TRAVEL_NUM >> QUEST_TRAVEL_SHIFT; }
     quest_world->here(&region, &here, &px, &py);
     sx = a ? a->px : px; sy = a ? a->py : py;
-    minutes = quest_world->journey(sx, sy, b->px, b->py) + 2880;
-    delay = ((df_u32)minutes * 384u) >> 8;
+    minutes = quest_world->journey(sx, sy, b->px, b->py) + QUEST_TRAVEL_PAD;
+    delay = ((df_u32)minutes * QUEST_TRAVEL_NUM) >> QUEST_TRAVEL_SHIFT;
     return delay;
 }
 
@@ -42,28 +42,28 @@ void quest_timer_start(QuestState *q, int t)
     int l1, l2;
 
     tm = &q->qbn.timer[t]; rt = &q->timer[t];
-    l1 = (tm->flags & 0x300) ? -1 : tm->link1; l2 = (tm->flags & 0x300) ? -1 : tm->link2;
+    l1 = (tm->flags & QBN_TIMER_NO_LINKS) ? -1 : tm->link1; l2 = (tm->flags & QBN_TIMER_NO_LINKS) ? -1 : tm->link2;
     delay = 0;
     if (tm->type == 0) { delay = (df_u32)random_range((int)tm->minimum, (int)tm->maximum); }
     else if (tm->type == 1) { delay = (df_u32)tm->minimum; }
     else if (tm->type == 2 || tm->type == 4) {
         if (l1 >= 0 && l1 < q->qbn.n_place && q->place[l1].bound) {
             delay = travel_delay(0, &q->place[l1]);
-            if (far_kind(q->place[l1].type)) { delay += 10080u; }
+            if (far_kind(q->place[l1].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
         }
     } else if (tm->type == 3) {
         if (l1 >= 0 && l2 >= 0 && l1 < q->qbn.n_place && l2 < q->qbn.n_place && q->place[l1].bound && q->place[l2].bound) {
             delay = travel_delay(&q->place[l1], &q->place[l2]);
-            if (far_kind(q->place[l1].type) || far_kind(q->place[l2].type)) { delay += 10080u; }
+            if (far_kind(q->place[l1].type) || far_kind(q->place[l2].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
         }
     } else if (tm->type == 5) {
         if (l1 >= 0 && l2 >= 0 && l1 < q->qbn.n_place && l2 < q->qbn.n_place && q->place[l1].bound && q->place[l2].bound) {
             delay = travel_delay(0, &q->place[l1]) + travel_delay(&q->place[l1], &q->place[l2]);
-            if (far_kind(q->place[l1].type)) { delay += 10080u; }
-            if (far_kind(q->place[l2].type)) { delay += 10080u; }
+            if (far_kind(q->place[l1].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
+            if (far_kind(q->place[l2].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
         }
     }
-    if (rt->flags & 16) { delay <<= 1; }
+    if (rt->flags & QTIMER_DOUBLE) { delay <<= 1; }
     rt->delay = delay; rt->start = game_state()->minutes;
 }
 
@@ -85,11 +85,11 @@ static void timers_run(QuestState *q)
     now = game_state()->minutes;
     for (t = 0; t < q->qbn.n_timer; t++) {
         flags = q->timer[t].flags;
-        if (flags & 2) { flags &= ~128; timer_state(q, t, 0); }
-        if ((flags & 64) && now - q->timer[t].start > q->timer[t].delay) {
-            if (flags & 3) { flags |= 128; } else if (flags & 4) { flags ^= 128; }
-            timer_state(q, t, (flags & 128) != 0);
-            if (flags & 8) { q->timer[t].start = now; } else { flags &= ~64; }
+        if (flags & QTIMER_PULSE) { flags &= ~QTIMER_EXPIRED; timer_state(q, t, 0); }
+        if ((flags & QTIMER_RUNNING) && now - q->timer[t].start > q->timer[t].delay) {
+            if (flags & (QTIMER_LATCH | QTIMER_PULSE)) { flags |= QTIMER_EXPIRED; } else if (flags & QTIMER_TOGGLE) { flags ^= QTIMER_EXPIRED; }
+            timer_state(q, t, (flags & QTIMER_EXPIRED) != 0);
+            if (flags & QTIMER_RESTART) { q->timer[t].start = now; } else { flags &= ~QTIMER_RUNNING; }
         }
         q->timer[t].flags = flags;
     }
@@ -103,7 +103,7 @@ static int state_value(const QuestState *q, int index)
 
     if (index < 0 || index >= q->qbn.n_state) { return 0; }
     st = &q->qbn.state[index];
-    return st->is_global ? quest_runtime.globals[st->value & 63] : st->value;
+    return st->is_global ? quest_runtime.globals[st->value & (QUEST_GLOBALS - 1)] : st->value;
 }
 
 static void state_store(QuestState *q, int index, int value)
@@ -112,7 +112,7 @@ static void state_store(QuestState *q, int index, int value)
 
     if (index < 0 || index >= q->qbn.n_state) { return; }
     st = &q->qbn.state[index];
-    if (st->is_global) { quest_runtime.globals[st->value & 63] = (df_u8)(value ? 1 : 0); } else { st->value = value ? 1 : 0; }
+    if (st->is_global) { quest_runtime.globals[st->value & (QUEST_GLOBALS - 1)] = (df_u8)(value ? 1 : 0); } else { st->value = value ? 1 : 0; }
 }
 
 int quest_state(int slot, int index) { return quest_at(slot) ? state_value(&quest_runtime.slots[slot], index) : 0; }
@@ -241,9 +241,9 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
             for (i = 1; i < 4 && i < op->argc; i++) {
                 n = op->arg[i].value;
                 if (op->arg[i].literal || n < 0) { continue; }
-                if (i == 1 && n < q->qbn.n_place) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.place[n].flags |= 128; } else { q->qbn.place[n].flags &= 127; } }
-                if (i == 2 && n < q->qbn.n_person) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.person[n].flags |= 0x8000; } else { q->qbn.person[n].flags &= ~0x8000; } }
-                if (i == 3 && n < q->qbn.n_item) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.item[n].flags |= 128; } else { q->qbn.item[n].flags &= 127; } }
+                if (i == 1 && n < q->qbn.n_place) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.place[n].flags |= QBN_TOPIC_HIDDEN; } else { q->qbn.place[n].flags &= ~QBN_TOPIC_HIDDEN; } }
+                if (i == 2 && n < q->qbn.n_person) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.person[n].flags |= QBN_PERSON_TOPIC_HIDDEN; } else { q->qbn.person[n].flags &= ~QBN_PERSON_TOPIC_HIDDEN; } }
+                if (i == 3 && n < q->qbn.n_item) { if (op->opcode == QOP_TOPICS_HIDE) { q->qbn.item[n].flags |= QBN_TOPIC_HIDDEN; } else { q->qbn.item[n].flags &= ~QBN_TOPIC_HIDDEN; } }
             }
             quest_op_done(q, op);
         }
@@ -264,7 +264,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         /* Once: the person hidden (flags 0xA00) or shown. */
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             n = op->arg[1].value;
-            if (n >= 0 && n < q->qbn.n_person) { if (op->opcode == QOP_HIDE_PERSON) { q->qbn.person[n].flags |= 0xA00; } else { q->qbn.person[n].flags &= ~0xA00; } }
+            if (n >= 0 && n < q->qbn.n_person) { if (op->opcode == QOP_HIDE_PERSON) { q->qbn.person[n].flags |= QBN_PERSON_OFF_STAGE; } else { q->qbn.person[n].flags &= ~QBN_PERSON_OFF_STAGE; } }
             quest_op_done(q, op);
         }
         break;
@@ -286,7 +286,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
 
             region = 0;
             if (quest_world && quest_world->here) { quest_world->here(&region, &here, &px, &py); }
-            if (region != 31) {
+            if (region != SHIP_REGION) {
                 char child[12];
                 int k, lo, hi, active;
 
@@ -309,8 +309,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 int made;
 
                 foe = &q->foe[op->arg[1].value];
-                for (made = 0; quest_world && quest_world->spawn_foe && made < q->qbn.foe[op->arg[1].value].count && made < 16; made++) {
-                    if (!quest_world->spawn_foe(q->qbn.foe[op->arg[1].value].type, QUEST_FOE_THING(foe->number, foe->next & 15))) { break; }
+                for (made = 0; quest_world && quest_world->spawn_foe && made < q->qbn.foe[op->arg[1].value].count && made < QUEST_FOES_AT_ONCE; made++) {
+                    if (!quest_world->spawn_foe(q->qbn.foe[op->arg[1].value].type, QUEST_FOE_THING(foe->number, foe->next & QUEST_FOE_COPY_MASK))) { break; }
                     foe->next++;
                     foe->live++;
                 }
@@ -376,9 +376,9 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         /* Once: the place and the person marked open to the quest (place flag 64, person 0x4000). */
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             n = op->arg[1].value;
-            if (!op->arg[1].literal && n >= 0 && n < q->qbn.n_place) { q->qbn.place[n].flags |= 64; }
+            if (!op->arg[1].literal && n >= 0 && n < q->qbn.n_place) { q->qbn.place[n].flags |= QBN_PLACE_OPENED; }
             n = op->arg[2].value;
-            if (!op->arg[2].literal && n >= 0 && n < q->qbn.n_person) { q->qbn.person[n].flags |= 0x4000; }
+            if (!op->arg[2].literal && n >= 0 && n < q->qbn.n_person) { q->qbn.person[n].flags |= QBN_PERSON_OPENS_BUILDING; }
         }
         break;
     case QOP_TELEPORT_PLAYER:
@@ -400,7 +400,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             q->rewarded = 1;
             quest_op_done(q, op);
-            quest_show_message(q, 1004);
+            quest_show_message(q, QUEST_TEXT_REWARD);
             /* The two guilds' invitation quests join the guild instead (rank 0, nothing given, no reputation): by their names, case blind. */
             if (same_name_blind(q->qbn.name, "L0A01L00") || same_name_blind(q->qbn.name, "O0A0AL00")) {
                 GuildStep joined;
@@ -408,7 +408,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 guild_join(q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? 0 : 3, q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? 108 : 42, game_state()->minutes, &joined);
                 break;
             }
-            if (q->qbn.faction) { faction_change_reputation(q->qbn.faction, 5); }
+            if (q->qbn.faction) { faction_change_reputation(q->qbn.faction, QUEST_REWARD_REPUTATION); }
             for (i = 1; i < op->argc; i++) {
                 n = op->arg[i].value;
                 if (op->arg[i].literal || n < 0 || n >= q->qbn.n_item || q->item[n].given) { continue; }
@@ -505,7 +505,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         if (quest_arg_state(q, op, 0)) {
             if (!q->rewarded && q->qbn.faction) { faction_change_reputation(q->qbn.faction, -2); }
             quest_op_done(q, op);
-            quest_rumour_add(slot, q->rewarded ? 1007 : 1006, 0, 8);
+            quest_rumour_add(slot, q->rewarded ? QUEST_TEXT_WON : QUEST_TEXT_LOST, 0, QUEST_RUMOUR_ENDED);
             quest_rumour_questor(slot, q->rewarded);
             q->ended = 1;
         }
@@ -517,8 +517,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         /* Once: start the timer that is not running, its delay worked from now. */
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             n = op->arg[1].value;
-            if (n >= 0 && n < q->qbn.n_timer && !(q->timer[n].flags & 64)) {
-                quest_timer_start(q, n); q->timer[n].flags = (q->timer[n].flags | 64) & ~128;
+            if (n >= 0 && n < q->qbn.n_timer && !(q->timer[n].flags & QTIMER_RUNNING)) {
+                quest_timer_start(q, n); q->timer[n].flags = (q->timer[n].flags | QTIMER_RUNNING) & ~QTIMER_EXPIRED;
             }
             quest_op_done(q, op);
         }
@@ -526,7 +526,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
     case QOP_TIMER_STOP:
         if (quest_arg_state(q, op, 0)) {
             n = op->arg[1].value;
-            if (n >= 0 && n < q->qbn.n_timer) { q->timer[n].flags &= ~64; }
+            if (n >= 0 && n < q->qbn.n_timer) { q->timer[n].flags &= ~QTIMER_RUNNING; }
             quest_op_done(q, op);
         }
         break;
@@ -742,8 +742,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 int made;
 
                 if (op->arg[4].value != -1) { op->arg[4].value--; }
-                for (made = 0; quest_world && quest_world->spawn_foe && made < q->qbn.foe[op->arg[1].value].count && made < 16; made++) {
-                    if (!quest_world->spawn_foe(q->qbn.foe[op->arg[1].value].type, QUEST_FOE_THING(foe->number, (foe->next++) & 15))) { break; }
+                for (made = 0; quest_world && quest_world->spawn_foe && made < q->qbn.foe[op->arg[1].value].count && made < QUEST_FOES_AT_ONCE; made++) {
+                    if (!quest_world->spawn_foe(q->qbn.foe[op->arg[1].value].type, QUEST_FOE_THING(foe->number, (foe->next++) & QUEST_FOE_COPY_MASK))) { break; }
                     foe->live++;
                 }
             }
@@ -761,7 +761,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
     case QOP_OP_82:
         /* The person's talk passes through (flag 0x2000) while the state is set. */
         n = op->arg[1].value;
-        if (n >= 0 && n < q->qbn.n_person) { if (quest_arg_state(q, op, 0)) { q->qbn.person[n].flags |= 0x2000; } else { q->qbn.person[n].flags &= ~0x2000; } }
+        if (n >= 0 && n < q->qbn.n_person) { if (quest_arg_state(q, op, 0)) { q->qbn.person[n].flags |= QBN_PERSON_TALK_THROUGH; } else { q->qbn.person[n].flags &= ~QBN_PERSON_TALK_THROUGH; } }
         break;
     default:
         break;
