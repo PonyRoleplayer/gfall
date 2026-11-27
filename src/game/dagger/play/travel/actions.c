@@ -70,6 +70,16 @@ static int answer_matches(const char *answers, const char *answer)
 static int g_trespass_level;
 int actions_trespassing(void) { return g_trespass_level > TRESPASS_LEVEL_FREE; }
 
+int actions_info_text(int model)
+{
+    int i;
+
+    for (i = 0; i < g_count; i++) {
+        if (g_link[i].data.model == model && g_link[i].data.kind == ACTION_TRESPASS) { return TEXT_TRESPASS_INFO+g_link[i].data.axis; }
+    }
+    return 0;
+}
+
 static void answer(const char *text)
 {
     int next, index;

@@ -655,7 +655,14 @@ static int hall_heal(void)
         if (character_state()->attribute[i] < game_state()->base_attribute[i]) { lowered++; }
     }
     if (!lowered) { hall_text(350); return 0; }
-    gfall_person_say_text(403, 0, line, (int)sizeof(line));
+    /* guild_heal: TEXT 350 is always said first, then 403 is asked when attributes are down. Ours is one box with both (a message waiting for a question is not built). */
+    {
+        static char first[200], ask[200];
+
+        gfall_person_say_text(350, 0, first, (int)sizeof(first));
+        gfall_person_say_text(403, 0, ask, (int)sizeof(ask));
+        log_format(line, (int)sizeof(line), "%s\n%s", first, ask);
+    }
     return possessions_ask(line, hall_heal_answer);
 }
 

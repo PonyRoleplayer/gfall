@@ -1,4 +1,5 @@
 #include "game/dagger/play/input/activate.h"
+#include "game/dagger/play/travel/actions.h"
 #include "engine/core/mem.h"
 #include "engine/scene/ent.h"
 #include "engine/scene/entity.h"
@@ -278,7 +279,10 @@ int activate(const Scene *scene, const Camera *cam, int mode,
         const Usable *usable = &scene->usables[hit.usable];
         const char *name = g_building_info && usable->kind == USE_PASSAGE ? g_building_info(usable) : 0;
 
-        if (name || usable->label) { interact_say(name ? name : usable->label); }
+        int trespass = usable->model >= 0 ? actions_info_text(usable->model) : 0;
+
+        if (trespass) { interact_say(words_state(trespass)); }
+        else if (name || usable->label) { interact_say(name ? name : usable->label); }
     }
     return 1;
 }

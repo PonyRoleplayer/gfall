@@ -45,6 +45,9 @@ void actions_close(void);
  * only while it is over TRESPASS_LEVEL_FREE (player_frame_update: D_0019628C > 5). Reset when a dungeon opens. */
 #define TRESPASS_LEVEL_FREE 5
 int actions_trespassing(void);
+/* A trespass link (action 99) read in info mode (run_0006480F.c 341..346): TEXT TEXT_TRESPASS_INFO + its level; 0 when the model has none. */
+#define TEXT_TRESPASS_INFO 7700
+int actions_info_text(int model);
 int actions_trigger(const Scene *scene, int model, int event);
 int actions_accepts(int trigger, int event);
 void actions_step(float seconds);
