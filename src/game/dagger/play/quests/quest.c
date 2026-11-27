@@ -36,6 +36,7 @@ void quest_end(int slot)
     if (q->used) {
         log_print(LOG_INFO, "quest: %s ends (%s), minute %u", q->qbn.name,
                   q->ended ? "its end op" : "refused or stopped", (unsigned)game_state()->minutes);
+        logbook_finish(slot);
         logbook_forget_quest(q->qbn.id);
     }
     for (i = 0; i < QUEST_FACES; i++) {

@@ -1280,6 +1280,16 @@ void check_quest(void)
         check_expect(k > 0 && strstr(log, "Fighters Guild of") && strstr(log, "Wayrest") && strstr(log, "Dungeon of Test") && !strstr(log, "%qdt"), "quest: the log's entry is not 1030 with its date, the town and the dungeon");
         quest_end(s2);
         check_expect(logbook_text(log, sizeof(log)) <= 0 && !logbook_slot(0)->used, "quest: the log kept the entries of a quest that ended");
+        /* The finished list (ours): what the log said is kept as one entry, saved with the quests. */
+        check_expect(logbook_finished_count() == 1 && logbook_finished_entry(0, log, sizeof(log)) && strstr(log, "Dungeon of Test") && strstr(log, "Wayrest"), "quest: a quest that ended left no finished entry with its log");
+        {
+            static df_u8 blob[70000];
+            int len = quest_pack(blob, sizeof(blob));
+
+            quest_reset();
+            check_expect(len > 0 && logbook_finished_count() == 0 && quest_unpack(blob, len) && logbook_finished_count() == 1 && logbook_finished_entry(0, log, sizeof(log)) && strstr(log, "Dungeon of Test"),
+                         "quest: the finished list did not survive a pack and unpack");
+        }
         quest_set_text(give_text);
         quest_reset();
     }

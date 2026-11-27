@@ -7,6 +7,12 @@
 #define QUEST_DIALOG_CAP 6144
 
 /* Shared by quest modules. persist.c encodes each field explicitly. */
+typedef struct FinishedQuest {
+    int used;
+    df_u32 minute;
+    char text[FINISHED_TEXT];
+} FinishedQuest;
+
 typedef struct QuestRuntime {
     QuestState slots[QUESTS];
     df_u8 globals[64];
@@ -14,6 +20,7 @@ typedef struct QuestRuntime {
     Rumour rumours[RUMOURS];
     QuestFace faces[QUEST_FACES];
     QuestAccess access[QUEST_ACCESS];
+    FinishedQuest finished[FINISHED_MOST];
 } QuestRuntime;
 
 typedef struct QuestTextHooks {
@@ -173,6 +180,8 @@ void quest_put_item_down(QuestState *q, int i);
 void quest_foe_dropped(QuestState *q, int f);
 /* Journal and text. */
 void logbook_forget_quest(int id);
+/* The quest in slot ends: its log is kept as a finished entry (before it is forgotten). */
+void logbook_finish(int slot);
 void logbook_repair(void);
 void quest_face_set(const QuestState *q, int kind, int index, int on);
 void quest_rumour_add(int slot, int message, int target, int flags);

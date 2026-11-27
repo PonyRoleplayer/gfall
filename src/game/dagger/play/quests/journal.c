@@ -145,6 +145,55 @@ static int logbook_quest(const LogSlot *entry)
     return -1;
 }
 
+void logbook_finish(int slot)
+{
+    static char raw[QUEST_DIALOG_CAP], said[QUEST_DIALOG_CAP];
+    FinishedQuest *done;
+    int i, k, n, at;
+
+    if (slot < 0 || slot >= QUESTS || !quest_runtime.slots[slot].used || !quest_text_hooks.read) { return; }
+    for (i = 0; i < LOG_SLOTS; i++) {
+        const LogSlot *entry = &quest_runtime.log[i];
+        char text[FINISHED_TEXT];
+
+        if (!entry->used || entry->quest_id != quest_runtime.slots[slot].qbn.id) { continue; }
+        at = 0; text[0] = 0;
+        for (k = 0; k < 10; k++) {
+            if (!entry->message[k]) { continue; }
+            raw[0] = 0;
+            if (quest_text_hooks.read(quest_runtime.slots[slot].qbn.name, entry->message[k], 0, raw, sizeof(raw)) <= 0 || !raw[0]) { continue; }
+            quest_expand(slot, raw, said, sizeof(said), entry->minutes[k], entry->place[k]);
+            at += log_format(text+at, FINISHED_TEXT-at, "%s%s", at ? "\n" : "", said);
+            if (at >= FINISHED_TEXT-1) { break; }
+        }
+        if (!text[0]) { return; }
+        for (n = 0; n < FINISHED_MOST && quest_runtime.finished[n].used; n++) { }
+        if (n == FINISHED_MOST) {
+            for (n = 1; n < FINISHED_MOST; n++) { quest_runtime.finished[n-1] = quest_runtime.finished[n]; }
+            n = FINISHED_MOST-1;
+        }
+        done = &quest_runtime.finished[n];
+        done->used = 1; done->minute = game_state()->minutes;
+        log_format(done->text, FINISHED_TEXT, "%s", text);
+        return;
+    }
+}
+
+int logbook_finished_count(void)
+{
+    int n;
+
+    for (n = 0; n < FINISHED_MOST && quest_runtime.finished[n].used; n++) { }
+    return n;
+}
+
+int logbook_finished_entry(int index, char *out, int cap)
+{
+    if (index < 0 || index >= FINISHED_MOST || !quest_runtime.finished[index].used) { out[0] = 0; return 0; }
+    log_format(out, cap, "%s", quest_runtime.finished[index].text);
+    return 1;
+}
+
 void logbook_forget_quest(int id)
 {
     int i;

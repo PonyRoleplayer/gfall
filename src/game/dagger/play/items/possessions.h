@@ -37,6 +37,8 @@ enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PR
 #define LIST_NAME 24
 /* The most a notice, a letter or a quest message holds: the longest quest record is 5628 characters (QUEST_DIALOG_CAP, quests/internal.h), paged NOTICE_LINES lines at a time. */
 #define NOTICE_MAX 6144
+/* The logbook's views: the running quests' entries, the finished quests (ours) and the notes page (what was copied from the talk window). */
+enum { LOGBOOK_QUESTS, LOGBOOK_FINISHED, LOGBOOK_NOTES, LOGBOOK_VIEWS };
 /* A notice line with a tab is two columns (the Affiliations box): the text after the tab starts AFFILIATION_RANK_X pixels along the box, the original's x 128; the header is in AFFILIATION_HEADER_INK, the rows in the notice's. */
 #define AFFILIATION_RANK_X 128
 #define AFFILIATION_HEADER_INK 236
@@ -46,8 +48,8 @@ typedef struct Possessions {
     int page, underlay, tab, action, scroll[2], selected, skill_group, skill_scroll;
     int prompt, book_page, notice_page, offer_page, painting, casting;
     int drag, drag_offset, repeat_step;
-    /* The logbook (logbook.c): the first entry shown, the notes page instead of the quests' (the dialog's button), and how many entries the view has. */
-    int logbook_first, logbook_notes, logbook_count;
+    /* The logbook (logbook.c): the first entry shown, the view (LOGBOOK_QUESTS, LOGBOOK_FINISHED or LOGBOOK_NOTES: the dialog's button cycles them) and how many entries it has. */
+    int logbook_first, logbook_view, logbook_count;
     /* The bank's ship list (BANK01I0, the turning ship): 1 while the list is the ships', and the row the pointer is on (the ship shown). */
     int list_ships, list_hover;
     float repeat_time;

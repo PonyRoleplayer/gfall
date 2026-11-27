@@ -107,6 +107,13 @@ int quest_pack(df_u8 *out, int cap)
     }
     for (i = 0; i < QUEST_ACCESS; i++) { qput(&w, (df_u32)quest_runtime.access[i].used); qput(&w, (df_u32)quest_runtime.access[i].quest_id); qput(&w, (df_u32)quest_runtime.access[i].region); qput(&w, (df_u32)quest_runtime.access[i].index); qput(&w, (df_u32)quest_runtime.access[i].block); qput(&w, (df_u32)quest_runtime.access[i].record); qput(&w, (df_u32)quest_runtime.access[i].access); qput(&w, quest_runtime.access[i].until); }
     for (i = 0; i < QUEST_FACES; i++) { qput(&w, (df_u32)quest_runtime.faces[i].used); qput(&w, (df_u32)quest_runtime.faces[i].quest_id); qput(&w, (df_u32)quest_runtime.faces[i].kind); qput(&w, (df_u32)quest_runtime.faces[i].index); qput(&w, (df_u32)quest_runtime.faces[i].face); }
+    /* The finished quests (schema 27), after everything else: a count, then a minute and the text of each. */
+    for (i = 0, used = 0; i < FINISHED_MOST; i++) { used += quest_runtime.finished[i].used != 0; }
+    qput(&w, (df_u32)used);
+    for (i = 0; i < FINISHED_MOST; i++) {
+        if (!quest_runtime.finished[i].used) { continue; }
+        qput(&w, quest_runtime.finished[i].minute); qbytes(&w, quest_runtime.finished[i].text, FINISHED_TEXT, 0);
+    }
     return w.bad ? -1 : w.n;
 }
 
@@ -152,6 +159,16 @@ int quest_unpack(const df_u8 *in, int len)
     }
     for (i = 0; i < QUEST_ACCESS && !w.bad; i++) { quest_runtime.access[i].used = (int)qget(&w); quest_runtime.access[i].quest_id = (int)qget(&w); quest_runtime.access[i].region = (int)qget(&w); quest_runtime.access[i].index = (int)qget(&w); quest_runtime.access[i].block = (int)qget(&w); quest_runtime.access[i].record = (int)qget(&w); quest_runtime.access[i].access = (int)qget(&w); quest_runtime.access[i].until = qget(&w); }
     for (i = 0; i < QUEST_FACES && !w.bad; i++) { quest_runtime.faces[i].used = (int)qget(&w); quest_runtime.faces[i].quest_id = (int)qget(&w); quest_runtime.faces[i].kind = (int)qget(&w); quest_runtime.faces[i].index = (int)qget(&w); quest_runtime.faces[i].face = (int)qget(&w); }
+    /* The finished quests follow, when the bytes go on (an older save's end here). */
+    if (!w.bad && w.n < len) {
+        n = (int)qget(&w);
+        if (n < 0 || n > FINISHED_MOST) { w.bad = 1; }
+        for (k = 0; k < n && !w.bad; k++) {
+            quest_runtime.finished[k].used = 1; quest_runtime.finished[k].minute = qget(&w);
+            qbytes(&w, quest_runtime.finished[k].text, FINISHED_TEXT, 1);
+            quest_runtime.finished[k].text[FINISHED_TEXT-1] = 0;
+        }
+    }
     if (w.bad || w.n != len) { quest_reset(); return 0; }
     logbook_repair();
     for (i = 0; i < QUESTS; i++) {

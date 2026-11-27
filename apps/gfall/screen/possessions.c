@@ -805,7 +805,8 @@ static void paint_logbook(void)
     height = face->height;
     y = LOGBOOK_Y;
     for (entry = view->logbook_first; entry < view->logbook_count && y <= LOGBOOK_LAST_Y; entry++) {
-        if (view->logbook_notes) { df_copy(text, notes_entry(entry), (int)sizeof(text)); }
+        if (view->logbook_view == LOGBOOK_NOTES) { df_copy(text, notes_entry(entry), (int)sizeof(text)); }
+        else if (view->logbook_view == LOGBOOK_FINISHED) { if (!logbook_finished_entry(entry, text, (int)sizeof(text))) { break; } }
         else if (!logbook_entry(entry, text, (int)sizeof(text))) { break; }
         rows = wrap_with(face, text, lines, LOGBOOK_ROWS, LOGBOOK_WIDTH);
         for (k = 0; k < rows && y <= LOGBOOK_LAST_Y; k++, y += height) {

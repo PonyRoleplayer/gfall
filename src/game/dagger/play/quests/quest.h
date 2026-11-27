@@ -161,6 +161,14 @@ int logbook_text(char *out, int cap);
  */
 int logbook_entry(int index, char *out, int cap);
 int logbook_entries(void);
+/*
+ * The finished quests (ours: FALL.EXE has no finished list, Daggerfall Unity has a Finished view): when a quest ends, what its log said, each message expanded as it was, is kept as one entry,
+ * the newest last, at most FINISHED_MOST (the oldest goes). A quest that logged nothing leaves none. Saved with the quests.
+ */
+#define FINISHED_MOST 24
+#define FINISHED_TEXT 480
+int logbook_finished_count(void);
+int logbook_finished_entry(int index, char *out, int cap);
 
 /*
  * The notes page: what was copied from the talk window (logbook_copy_text). ONE file beside the program, gfall\COPYFILE.DAT, for every character and save (the original's ARENA2\COPYFILE.DAT; the
