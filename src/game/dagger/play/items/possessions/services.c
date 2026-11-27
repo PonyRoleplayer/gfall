@@ -325,6 +325,12 @@ int possessions_service(int kind)
     return 1;
 }
 
+void possessions_notice_over(const char *text)
+{
+    df_copy(possessions_view.notice, text ? text : "", sizeof(possessions_view.notice));
+    possessions_view.notice_page = 0; possessions_view.revision++;
+}
+
 int possessions_guild(int member, const char *label)
 {
     if (!possessions_service(SERVICE_GUILD)) { return 0; }

@@ -889,6 +889,7 @@ void gfall_hall_enter(int person_faction, int hall_faction)
     GuildStep step;
     Membership *m;
     const char *label;
+    int promoted;
 
     g_hall.faction = hall_faction;
     g_hall.kind = guild_kind_of_faction(hall_faction);
@@ -897,17 +898,23 @@ void gfall_hall_enter(int person_faction, int hall_faction)
         gfall_start_talk();
         return;
     }
-    if (guild_promote(g_hall.kind, hall_faction, faction_rep(hall_faction), game_state()->minutes, &step) && step.text) {
-        hall_text(step.text);
-        return;
-    }
+    promoted = guild_promote(g_hall.kind, hall_faction, faction_rep(hall_faction), game_state()->minutes, &step) && step.text;
     label = guild_service_label(person_faction);
     if (!label) {
-        gfall_start_talk();
+        /* No service to show: the promotion's box, else the person talks. */
+        if (promoted) { hall_text(step.text); } else { gfall_start_talk(); }
         return;
     }
     m = guild_find_faction(hall_faction);
-    possessions_guild(m != 0, label);
+    if (!possessions_guild(m != 0, label)) { return; }
+    /* guild_join_or_promote runs before guild_menu: its box shows, then the menu opens on the same click. The box lies over the menu here and a click takes it away. */
+    if (promoted) {
+        static char line[600];
+        const Membership *member = guild_find_faction(hall_faction);
+
+        gfall_person_say_text(step.text, member ? guild_rank_name(member->kind, member->rank) : 0, line, (int)sizeof(line));
+        possessions_notice_over(line);
+    }
 }
 
 /* The coven's menu (coven_menu_open, coven_menu_frame, click.c 796..: DAED00I0.IMG): Talk, Summon (daedra_summon of this coven: the day's prince for every coven, Hircine at Glenmoril) and Quest (coven_menu_quest:

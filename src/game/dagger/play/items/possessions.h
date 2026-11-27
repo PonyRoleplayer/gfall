@@ -60,6 +60,8 @@ void possessions_reset(void);
 const Possessions *possessions_state(void);
 const BookInfo *reading_state(void);
 int possessions_open(int page, df_u32 remote);
+/* Words laid over the page that is open (a parchment a click takes away), as possessions_message cannot while another page is up. */
+void possessions_notice_over(const char *text);
 /* logbook_open: the quests' entries, or the notes page when notes is 1 (the notebook key). */
 int possessions_logbook_open(int notes);
 /*
