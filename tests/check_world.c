@@ -1688,12 +1688,14 @@ void check_world(const char *root)
                 click_at(255, 125);
                 check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count > 20, "maker: the add button did not list the effects");
                 row = -1;
-                for (k2 = 0; k2 < possessions_state()->list_count && k2 < LIST_SHOWN; k2++) { if (!strcmp(possessions_state()->list[k2], "Damage")) { row = k2; } }
+                for (k2 = 0; k2 < possessions_state()->list_count; k2++) { if (!strcmp(possessions_state()->list[k2], "Damage")) { row = k2; } }
                 check_expect(row >= 0, "maker: Damage is not in the list of effects");
                 if (row >= 0) {
-                    click_at(150, 34 + row * 8 + 3);
+                    /* The popup shows LIST_SHOWN rows: the down arrow scrolls one a click. */
+                    while (row >= possessions_state()->list_top+LIST_SHOWN) { click_at(POPUP_ARROW_X+2, POPUP_DOWN_Y+2); }
+                    click_at(150, POPUP_Y + (row-possessions_state()->list_top) * POPUP_ROW + 3);
                     check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count == 3 && !strcmp(possessions_state()->list[0], "Health"), "maker: Damage did not ask for its subtype");
-                    click_at(150, 37);
+                    click_at(150, POPUP_Y + 3);
                     check_expect(maker_state()->kind != 0 && maker_state()->spell[1] == 0, "maker: the subtype did not open the numbers");
                     talk_shot("maker1");
                     up = -1;
@@ -1746,15 +1748,16 @@ void check_world(const char *root)
                     check_expect(itemmaker_state()->item == gem2, "itemmaker: a click on the list did not take the item");
                     click_at(40, 187);
                     check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count > 3, "itemmaker: ADD POWERS did not list the powers");
-                    click_at(150, 34 + 4 * 8 + 3);
+                    click_at(150, POPUP_Y + 4 * POPUP_ROW + 3);
                     check_expect(possessions_state()->prompt == PROMPT_LIST || itemmaker_state()->pending < 0, "itemmaker: a power chosen did not ask for its parameter");
-                    if (possessions_state()->prompt == PROMPT_LIST) { click_at(150, 37); }
+                    if (possessions_state()->prompt == PROMPT_LIST) { click_at(150, POPUP_Y + 3); }
                     check_expect(itemmaker_state()->kind[0] == 0 && itemmaker_state()->pending < 0, "itemmaker: the first slot is not a finished power");
                     talk_shot("itemmaker1");
                     click_at(25, 61);
                     check_expect(itemmaker_state()->kind[0] == -1, "itemmaker: a click on a power's row did not take it out");
                     click_at(40, 187);
-                    click_at(150, 34 + 11 * 8 + 3);
+                    while (11 >= possessions_state()->list_top+LIST_SHOWN) { click_at(POPUP_ARROW_X+2, POPUP_DOWN_Y+2); }
+                    click_at(150, POPUP_Y + (11-possessions_state()->list_top) * POPUP_ROW + 3);
                     before_gold = character_state()->gold;
                     click_at(225, 122);
                     check_expect(possessions_state()->notice[0] != 0, "itemmaker: ENCHANT said nothing");
@@ -1788,7 +1791,7 @@ void check_world(const char *root)
                 check_expect(possessions_state()->prompt == PROMPT_ASK, "guild: the lesson's price was not asked");
                 click_at(117, 125);
                 check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count == 11, "guild: the trainer's skills were not listed");
-                click_at(150, 38);
+                click_at(150, POPUP_Y + 3);
                 check_expect(character_state()->gold == gold - 200 && game_state()->minutes == before + 180 && guilds_state()->last_training == before &&
                              possessions_state()->notice[0] != 0, "guild: the lesson did not cost 200 and take three hours");
                 possessions_close();

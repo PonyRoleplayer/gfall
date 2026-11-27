@@ -1242,14 +1242,20 @@ int gfall_screen_present_possessions(void)
         }
     }
     if (view->prompt == PROMPT_LIST && !view->list_ships) {
-        /* list_popup_open_strings: the rows in a box, each eight pixels from y 34. */
-        int k;
+        /* list_popup_open_strings (support.c): PICK00I0.IMG, the rows from the top shown, the row under the pointer in the selected ink, the arrows' track and a thumb in the bar. */
+        ImgPicture frame;
+        int k, shown, thumb, y;
 
-        int shown;
-
+        if (img_load("PICK00I0.IMG",&frame)) { gfall_screen_blit_ix(frame.x,frame.y,frame.pixels,frame.width,frame.height,0); }
         shown = view->list_count < LIST_SHOWN ? view->list_count : LIST_SHOWN;
-        gfall_screen_fill_box(100,26,120,shown*8+14,45); gfall_screen_outline(100,26,120,shown*8+14,145);
-        for (k = 0; k < shown; k++) { smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,106,34+k*8,145,156,view->list[view->list_top+k]); }
+        for (k = 0; k < shown; k++) {
+            smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,POPUP_X+1,POPUP_Y+1+k*POPUP_ROW,view->list_top+k == view->list_hover ? POPUP_SELECTED_INK : POPUP_INK,156,view->list[view->list_top+k]);
+        }
+        if (view->list_count > shown) {
+            thumb = POPUP_BAR_H*shown/view->list_count; if (thumb < POPUP_BAR_W) { thumb = POPUP_BAR_W; }
+            y = POPUP_BAR_Y+(POPUP_BAR_H-thumb)*view->list_top/(view->list_count-shown);
+            gfall_screen_fill_box(POPUP_ARROW_X,y,POPUP_BAR_W,thumb,114); gfall_screen_outline(POPUP_ARROW_X,y,POPUP_BAR_W,thumb,123);
+        }
     } else if (view->prompt == PROMPT_ASK && view->page == VIEW_MESSAGE) {
         char lines[ASK_LINES][96];
         int first = view->offer_page * ASK_LINES;

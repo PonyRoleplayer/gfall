@@ -14,7 +14,26 @@ enum { ITEM_INFO, ITEM_EQUIP, ITEM_REMOVE, ITEM_USE };
 enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PROMPT_ANSWER, PROMPT_OFFER, PROMPT_AMOUNT, PROMPT_ASK, PROMPT_NUMBER, PROMPT_LIST };
 #define LIST_MOST 64
 /* How many of a list's rows show at once; the rest scroll. */
-#define LIST_SHOWN 20
+/*
+ * The list popup (list_popup_open_strings, support.c; DOCUMENTER): PICK00I0.IMG centred (x 60, y 36), the rows in a rectangle of POPUP_W by LIST_SHOWN * POPUP_ROW at (POPUP_X, POPUP_Y), the up
+ * arrow (POPUP_ARROW_X, POPUP_UP_Y) and the down arrow (POPUP_ARROW_X, POPUP_DOWN_Y), each POPUP_ARROW_W by POPUP_ARROW_H, and the bar at POPUP_ARROW_X + 0, from POPUP_BAR_Y, POPUP_BAR_W by
+ * POPUP_BAR_H; inks 146, the selected row 244.
+ */
+#define LIST_SHOWN 9
+#define POPUP_X 85
+#define POPUP_Y 62
+#define POPUP_W 140
+#define POPUP_ROW 8
+#define POPUP_ARROW_X 239
+#define POPUP_UP_Y 47
+#define POPUP_DOWN_Y 145
+#define POPUP_ARROW_W 8
+#define POPUP_ARROW_H 9
+#define POPUP_BAR_Y 58
+#define POPUP_BAR_W 9
+#define POPUP_BAR_H 83
+#define POPUP_INK 146
+#define POPUP_SELECTED_INK 244
 #define LIST_NAME 24
 /* The most a notice, a letter or a quest message holds: the longest quest record is 5628 characters (QUEST_DIALOG_CAP, quests/internal.h), paged NOTICE_LINES lines at a time. */
 #define NOTICE_MAX 6144

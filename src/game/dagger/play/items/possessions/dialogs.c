@@ -28,7 +28,7 @@ int possessions_list(const char names[][LIST_NAME], int count, void (*pick)(int 
 
     if (!names || count < 1 || count > LIST_MOST || !pick || !dialog_ready()) { return 0; }
     for (i = 0; i < count; i++) { df_copy(possessions_view.list[i],names[i],LIST_NAME); }
-    possessions_view.list_count = count; possessions_view.list_top = 0; possessions_view.prompt = PROMPT_LIST; g_list_cb = pick; possessions_view.revision++;
+    possessions_view.list_count = count; possessions_view.list_top = 0; possessions_view.list_hover = 0; possessions_view.prompt = PROMPT_LIST; g_list_cb = pick; possessions_view.revision++;
     return 1;
 }
 
@@ -251,18 +251,24 @@ void possessions_prompt_frame(const PlayIn *in, int click)
         return;
     }
     if (possessions_view.prompt == PROMPT_LIST) {
-        /* The rows are 8 pixels from y 34; a click on one picks it, Escape none. */
+        /* The rows are POPUP_ROW pixels from POPUP_Y; a click on one picks it, the arrows scroll, Escape none. */
         int shown;
 
         shown = possessions_view.list_count < LIST_SHOWN ? possessions_view.list_count : LIST_SHOWN;
         if (in->ch == 27) { prompt_reject(); }
         else if (in->key == KEY_DOWN || in->key == KEY_NEXT) { if (possessions_view.list_top+shown < possessions_view.list_count) { possessions_view.list_top += in->key == KEY_NEXT ? shown : 1; if (possessions_view.list_top+shown > possessions_view.list_count) { possessions_view.list_top = possessions_view.list_count-shown; } possessions_view.revision++; } }
         else if (in->key == KEY_UP || in->key == KEY_PRIOR) { if (possessions_view.list_top) { possessions_view.list_top -= in->key == KEY_PRIOR ? shown : 1; if (possessions_view.list_top < 0) { possessions_view.list_top = 0; } possessions_view.revision++; } }
-        else if (click && in->cx > 100 && in->cx < 220 && in->cy >= 34 && (in->cy-34)/8 < shown) {
+        else if (click && possessions_hit(in->cx,in->cy,POPUP_ARROW_X-1,POPUP_UP_Y-1,POPUP_ARROW_X+POPUP_ARROW_W,POPUP_UP_Y+POPUP_ARROW_H)) {
+            if (possessions_view.list_top > 0) { possessions_view.list_top--; possessions_view.revision++; }
+        } else if (click && possessions_hit(in->cx,in->cy,POPUP_ARROW_X-1,POPUP_DOWN_Y-1,POPUP_ARROW_X+POPUP_ARROW_W,POPUP_DOWN_Y+POPUP_ARROW_H)) {
+            if (possessions_view.list_top+shown < possessions_view.list_count) { possessions_view.list_top++; possessions_view.revision++; }
+        } else if (possessions_hit(in->cx,in->cy,POPUP_X-1,POPUP_Y-1,POPUP_X+POPUP_W,POPUP_Y+shown*POPUP_ROW) && (in->cy-POPUP_Y)/POPUP_ROW != possessions_view.list_hover-possessions_view.list_top && !click) {
+            possessions_view.list_hover = possessions_view.list_top+(in->cy-POPUP_Y)/POPUP_ROW; possessions_view.revision++;
+        } else if (click && possessions_hit(in->cx,in->cy,POPUP_X-1,POPUP_Y-1,POPUP_X+POPUP_W,POPUP_Y+shown*POPUP_ROW)) {
             void (*cb)(int);
             int row;
 
-            row = possessions_view.list_top+(in->cy-34)/8;
+            row = possessions_view.list_top+(in->cy-POPUP_Y)/POPUP_ROW;
             cb = g_list_cb; g_list_cb = 0;
             possessions_view.prompt = 0; possessions_view.list_count = 0;
             if (cb) { cb(row); }
