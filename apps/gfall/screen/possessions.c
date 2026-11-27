@@ -379,6 +379,13 @@ static int wrap_with(const SmallFont *font, const char *text, char lines[][96], 
     return lines[rows][0] ? rows + 1 : rows;
 }
 
+/* The first tab of a string, or 0 (the exe has no C runtime: no strchr). */
+static char *find_tab(const char *text)
+{
+    for (; *text; text++) { if (*text == '\t') { return (char *)text; } }
+    return 0;
+}
+
 static int wrap_words(const char *text, char lines[][96], int most, int width)
 {
     return wrap_with(gfall_screen_font(), text, lines, most, width);
@@ -1217,7 +1224,22 @@ int gfall_screen_present_possessions(void)
             log_format(lines[shown++],96,"Page %d/%d  PgUp/PgDn",view->notice_page+1,(count+NOTICE_LINES-1)/NOTICE_LINES);
         }
         gfall_screen_paper_box(lines,shown,0,&x,&y,&cols,&rows,&ty);
-        gfall_screen_lay_paper(x,y,cols,rows); gfall_screen_paint_lines(lines,shown,1,x,ty,146);
+        gfall_screen_lay_paper(x,y,cols,rows);
+        if (find_tab(view->notice)) {
+            /* The Affiliations box: a name, then the rank at its column (the first line, the header, in its own colour). */
+            int k;
+
+            for (k = 0; k < shown; k++) {
+                char *tab = find_tab(lines[k]);
+                int ink = k == 0 ? AFFILIATION_HEADER_INK : 146;
+
+                if (tab) { *tab = 0; }
+                smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,x+8,ty+k*7,ink,156,lines[k]);
+                if (tab) { smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,x+8+AFFILIATION_RANK_X,ty+k*7,ink,156,tab+1); }
+            }
+        } else {
+            gfall_screen_paint_lines(lines,shown,1,x,ty,146);
+        }
     }
     if (view->prompt == PROMPT_LIST && !view->list_ships) {
         /* list_popup_open_strings: the rows in a box, each eight pixels from y 34. */

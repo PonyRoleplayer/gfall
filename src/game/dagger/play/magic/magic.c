@@ -682,10 +682,10 @@ int magic_indicators(void)
 void magic_status(void)
 {
     char text[2048], line[96];
-    int i, used;
+    int i, used, header;
     Effect *e;
     AilmentInfo *a;
-    df_copy(text,"Active magic and ailments:\n",sizeof(text)); used = length(text);
+    df_copy(text,"Active magic and ailments:\n",sizeof(text)); used = length(text); header = used;
     for (i = 0; i < EFFECTS && used < 1800; i++) {
         e = &magic_state()->effect[i];
         if (!e->active || e->target.place || e->target.thing) { continue; }
@@ -698,8 +698,13 @@ void magic_status(void)
         log_format(line,sizeof(line),"%s %d: %s\n",a->id >= 128 ? "Poison" : "Disease",a->id,a->stage ? "active" : "latent");
         df_copy(text+used,line,sizeof(text)-used); used = length(text);
     }
+    /* The curses are ailments too: a vampire, a werewolf or a wereboar in form, or an infection taken that has not broken out. */
+    if (curse_is_vampire()) { df_copy(text+used,"Vampirism\n",sizeof(text)-used); used = length(text); }
+    else if (curse_is_lycanthrope() || curse_beast()) { df_copy(text+used,"Lycanthropy\n",sizeof(text)-used); used = length(text); }
+    else if (curse_infected()) { df_copy(text+used,"An infection is taking hold\n",sizeof(text)-used); used = length(text); }
     /* status_show: TEXT.RSC 22 (the date, the time and where the player stands), then show_health_status: the ailments, or record 18 when there are none. Active spells are ours. */
     { static char intro[300]; if (status_intro(intro,sizeof(intro)) > 0) { possessions_message(intro,0); } }
-    if (used == 26) { df_copy(text,words_state(WORDS_NO_EFFECTS),sizeof(text)); }
+    /* Nothing active, no ailment and no curse: TEXT 18, "You are healthy." (the test compared against 26, one short of the header's length, and never matched). */
+    if (used == header) { df_copy(text,words_state(WORDS_NO_EFFECTS),sizeof(text)); }
     if (text[0]) { possessions_message(text,0); }
 }

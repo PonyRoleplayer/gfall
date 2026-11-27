@@ -59,14 +59,15 @@ static void sheet_affiliations(void)
     int i, n, count;
 
     n = 0; count = 0;
-    n += log_format(text + n, (int)sizeof(text) - n, "Affiliation        Rank");
+    /* sheet_affiliation_line, sheet_show_affiliations: a header and a row for each membership, the second column (the rank) at x AFFILIATION_RANK_X: a tab here, which the screen turns into that column. */
+    n += log_format(text + n, (int)sizeof(text) - n, " Affiliation\tRank");
     for (i = 0; i < MEMBERSHIPS; i++) {
         const Membership *m;
 
         m = &guilds_state()->m[i];
         if (!m->used) { continue; }
         faction = faction_def(faction_index(m->faction));
-        n += log_format(text + n, (int)sizeof(text) - n, "\n%s: %s", faction ? faction->name : "?", guild_rank_name(m->kind, m->rank));
+        n += log_format(text + n, (int)sizeof(text) - n, "\n %s\t%s ", faction ? faction->name : "?", guild_rank_name(m->kind, m->rank));
         count++;
     }
     df_copy(possessions_view.notice, count ? text : words_state(19), sizeof(possessions_view.notice));

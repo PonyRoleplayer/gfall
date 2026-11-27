@@ -18,6 +18,9 @@ enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PR
 #define LIST_NAME 24
 /* The most a notice, a letter or a quest message holds: the longest quest record is 5628 characters (QUEST_DIALOG_CAP, quests/internal.h), paged NOTICE_LINES lines at a time. */
 #define NOTICE_MAX 6144
+/* A notice line with a tab is two columns (the Affiliations box): the text after the tab starts AFFILIATION_RANK_X pixels along the box, the original's x 128; the header is in AFFILIATION_HEADER_INK, the rows in the notice's. */
+#define AFFILIATION_RANK_X 128
+#define AFFILIATION_HEADER_INK 236
 #define NOTICE_LINES 16
 #define ASK_LINES 13
 typedef struct Possessions {
