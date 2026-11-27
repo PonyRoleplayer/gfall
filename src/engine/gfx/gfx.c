@@ -588,6 +588,17 @@ void gfx_automap(const Level *level, const AutomapView *view, df_u32 back)
     glide_fog(fog);
 }
 
+void gfx_model_picture(const Image *img, int pic, ModelPicture *out)
+{
+    draw_model_picture(img, pic, out);
+}
+
+void gfx_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int x, int top, int w, int h,
+                    float yaw, float distance, float height)
+{
+    draw_model_view(mesh, pics, npics, x, top, w, h, yaw, distance, height);
+}
+
 void gfx_set_extra(void (*fn)(void))
 {
     draw_set_extra(fn);

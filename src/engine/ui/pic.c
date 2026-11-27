@@ -844,6 +844,30 @@ int pic_size(int id, int *w, int *h)
     return 1;
 }
 
+int pic_texture(int id, df_u32 *handle)
+{
+    const Pic *p;
+    const Tile *t;
+
+    if (id < 1 || id > PIC_MAX || !g_pic[id].used || !g_ops || !handle) {
+        return 0;
+    }
+    p = &g_pic[id];
+    /* One square tile, the whole picture, opaque and on the card: a texture a face can repeat. */
+    if (p->cutout || p->missing || p->first == NO_TILE) {
+        return 0;
+    }
+    t = &g_tile[p->first];
+    if (t->next != NO_TILE || !t->on || t->side != p->w || t->side != p->h) {
+        return 0;
+    }
+    if (pic_format(p) == PIC_FMT_P8) {
+        g_ops->palette(pal_key(p->pal), g_pal[p->pal].table);
+    }
+    *handle = t->handle;
+    return 1;
+}
+
 void pic_draw(int id, int x, int top, int w, int h)
 {
     if (id < 1 || id > PIC_MAX || !g_pic[id].used) {

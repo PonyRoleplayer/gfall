@@ -111,6 +111,18 @@ Each tile is a quad of its own. Every quad edge is computed from an integer pixe
 
 The RAM cost is a byte a texel, cutouts included: 65 KB for a full screen. A full colour picture takes 2 bytes a texel. On a card without the key, a cutout is widened to 1555 as it is sent, in a static buffer of one tile.
 
+## A model in a screen
+
+A game's screen may show a 3D model in a rectangle: the bank's ship turning (FALL.EXE's BANK00I0 list, ARCH3D 41506 and 41511), later a house. `gfx_model_view` draws one (`draw_model_view` in `draw.c`).
+
+- **Its pictures are screen pictures.** Each picture the mesh's faces use is loaded with `pic_load` as one opaque square of a power of two, at most `PIC_TILE_MAX`, the picture stretched or tiled to it as the level's are sent: the `Image` the game would hand the texture cache, its pixels and its palette. Such a picture is one tile, so one texture a face can repeat across; `pic_texture` gives its handle and sends its palette. So the model's pictures sit in the game's own room (`pic_set_room`), taken before the place's pictures at every `gfx_prepare`. A screen can show the model whatever place is loaded under it, and nothing the place or the stream's residency owns is touched. The game sizes the room for them; a ship's few pictures at 64 × 64 are some 4 KB each.
+- **The faces' pictures.** A `ModelPicture` is a `pic_load` id and the scale from a face's u, v (the source picture's texels) to the square (`image_inv`'s, span over power of two times width). `gfx_model_picture` makes it from the `Image`. Tri.slot is the index into the game's array of them. A face whose slot has no picture, or whose picture is not a texture now (`pic_texture` 0: a cutout, two tiles, not on the card), is not drawn.
+- **The view.** The mesh turns `yaw` radians about its up axis at its origin. The eye stands `height` up and `distance` back along -z, looking along +z. FALL.EXE's camera (0, -100, -D) has y down, so its -100 is a height of 100 here. The projection is the world's focal length (`camera_focal`), its axis through the rectangle's middle (`g_proj_cx`, `g_proj_cy`, moved for the call and put back), and faces are cut exactly at the rectangle's edges, so nothing spills onto the screen round it.
+- **Depth.** The rectangle's depth is cleared first, its colour kept: a quad over it at alpha 0, the depth test off and the depth written as far as W goes (`MODEL_VIEW_DEPTH`, gfx_automap's ground's). So the model stands over the screen's picture there and never behind a world drawn under the screen.
+- **Light.** Full bright, white tint: FALL.EXE's 16128 of 65535 is 63 of its 64 shade rows, the top. No fog. Back faces dropped by the world's rule (`modelview_faces`): a lone triangle shows both sides.
+- **When.** In the frame after the pictures under it (`gfx_set_under` or `gfx_set_extra`), once a frame. It ends with the card's state as it found it but for the palette, which the next picture or the level sends again by its key.
+- **Cost.** A ship is a few hundred triangles, each turned, tested and sent as one polygon: well under a millisecond of the 233. The fill is the model's pixels inside the rectangle, a fraction of 102 × 90 classic pixels scaled to the view, plus the rectangle's clear.
+
 ## The 233
 
 - **Uploading:** a full screen is 29 downloads, about 66 KB over PCI, a millisecond or two. Load a screen when it opens, not every frame.
@@ -130,7 +142,8 @@ The RAM cost is a byte a texel, cutouts included: 65 KB for a full screen. A ful
 - a 160 × 120 full colour picture in its 29 tiles of 565 and 40 KB, drawn opaque and whole with no palette, its texels little-endian;
 - `pic_update`: one pixel changed sends its one tile again, its texel the new one, with the room and the tiles on the card unchanged; the same pixels again send nothing; two pixels in two of the bottom strip's tiles send two; a bad id or no pixels is refused;
 - `pic_set_palette`: new colours drawn under a new key with nothing uploaded; the same colours again keep the key; `pic_update` works after it; a picture sharing a slot that changes leaves the other its colours and key, and the two share again once their colours meet; a bad id or no colours is refused; a 1555 cutout on a card with no key sends each of its tiles again, in the same room;
-- `check_pic_box`: a box's mean rounded to the nearest, a size that does not divide covering every source pixel once, a larger output or a short stride refused.
+- `check_pic_box`: a box's mean rounded to the nearest, a size that does not divide covering every source pixel once, a larger output or a short stride refused;
+- `pic_texture`: a 64 × 64 opaque square is one texture, its handle given and its palette sent; a 128 × 64 picture (two tiles), a cutout and no picture are not textures. `gfx_model_view`'s drawing is Glide's and is not run on the host: its target check is a checklist row.
 
 ## Not yet
 

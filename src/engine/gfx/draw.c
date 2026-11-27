@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include "engine/gfx/draw.h"
+#include "engine/gfx/gfx.h"
 #include "engine/assets/level.h"
 #include "engine/core/log.h"
 #include "engine/core/prof.h"
@@ -13,6 +14,7 @@
 #include "engine/ui/build.h"
 #include "engine/ui/hud.h"
 #include "engine/ui/font.h"
+#include "engine/ui/pic.h"
 #include "engine/gfx/texcache.h"
 #include "engine/gfx/texres.h"
 #include "engine/gfx/mip.h"
@@ -94,6 +96,13 @@ static int g_faces_drop;
 static float g_clip_x = (320.0f + CLIP_MARGIN) / 417.0f;
 static float g_clip_y = (240.0f + CLIP_MARGIN) / 417.0f;
 static float g_focal = 417.0f;
+/*
+ * Where the view's axis meets the screen: the view's centre, set with the
+ * slopes (clip_slopes); a model in a screen's rectangle moves it there
+ * for its faces (draw_model_view).
+ */
+static float g_proj_cx = 320.0f;
+static float g_proj_cy = 240.0f;
 /* The frame's clip values as the corner cache reads them, set with the ones above (clip_slopes). */
 static ViewClip g_view_clip;
 
@@ -136,8 +145,10 @@ static void clip_slopes(void)
     if (g_focal < 1.0f) {
         g_focal = 1.0f;
     }
-    g_clip_x = (df_view_cx() + CLIP_MARGIN) / g_focal;
-    g_clip_y = (df_view_cy() + CLIP_MARGIN) / g_focal;
+    g_proj_cx = df_view_cx();
+    g_proj_cy = df_view_cy();
+    g_clip_x = (g_proj_cx + CLIP_MARGIN) / g_focal;
+    g_clip_y = (g_proj_cy + CLIP_MARGIN) / g_focal;
     /* The same four for the corner cache (viewvert.h). */
     g_view_clip.limit = g_limit;
     g_view_clip.slope_x = g_clip_x;
@@ -485,8 +496,8 @@ static int project_vert(DrawVert *dv, const Vtx *v, float inv_w, float inv_h,
     }
     oow = 1.0f / v->z;
     ooz = (65535.0f * DF_NEAR) * oow;
-    sx = df_view_cx() + v->x * g_focal * oow;
-    sy = df_view_cy() + v->y * g_focal * oow;
+    sx = g_proj_cx + v->x * g_focal * oow;
+    sy = g_proj_cy + v->y * g_focal * oow;
     if (sx < -2048.0f || sx > 2048.0f || sy < -2048.0f || sy > 2048.0f) {
         return 0;
     }
@@ -1727,6 +1738,148 @@ static void draw_halos(const Camera *cam, const Basis *basis, const Level *level
         emit_poly(v, HALO_SIDES, 1.0f, 1.0f, 255.0f, 255.0f, 255.0f);
     }
     glide_halo(0);
+}
+
+/*
+ * A model in a rectangle of a game's screen (gfx_model_view; docs/
+ * pictures.md, A model in a screen). The depth its rectangle is cleared
+ * to: as far as the card's W goes, gfx_automap's ground's.
+ */
+#define MODEL_VIEW_DEPTH 60000.0f
+
+void draw_model_picture(const Image *img, int pic, ModelPicture *out)
+{
+    out->pic = pic;
+    out->inv_w = 0.0f;
+    out->inv_h = 0.0f;
+    if (img && img->width > 0 && img->height > 0 && img->pot_w > 0 && img->pot_h > 0) {
+        image_inv(img, &out->inv_w, &out->inv_h);
+    }
+}
+
+void draw_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int x, int top, int w, int h,
+                     float yaw, float distance, float height)
+{
+    DrawVert q[4];
+    float was_cx, was_cy, was_clip_x, was_clip_y, was_limit, was_focal;
+    float c, s, ex, ey, ez;
+    int fog;
+    int bound;
+    int f;
+    int k;
+
+    if (!mesh || !mesh->tris || !pics || w < 1 || h < 1 || distance <= DF_NEAR) {
+        return;
+    }
+    fog = glide_fog_on();
+    glide_fog(0);
+    /* The rectangle's depth, its colour kept: alpha 0 over it, the depth written always, as far as W goes. */
+    glide_opacity(0, 0);
+    glide_flat_reset(1);
+    for (k = 0; k < 4; k++) {
+        q[k].x = (float)((k == 1 || k == 2) ? x + w : x);
+        q[k].y = (float)(k >= 2 ? top - h : top);
+        q[k].oow = 1.0f / MODEL_VIEW_DEPTH;
+        q[k].ooz = 65535.0f * DF_NEAR / MODEL_VIEW_DEPTH;
+        q[k].sow = 0.0f;
+        q[k].tow = 0.0f;
+        q[k].r = 0.0f;
+        q[k].g = 0.0f;
+        q[k].b = 0.0f;
+    }
+    glide_polygon(q, 4);
+    glide_flat_reset(0);
+    glide_opacity(-1, 0);
+    /* Full bright: FALL.EXE's 16128 of 65535 is 63 of its 64 shade rows, the top. */
+    glide_tint(0xffffffu);
+    /* The world's projection, its axis through the rectangle's middle, cut exactly at its edges. */
+    was_cx = g_proj_cx;
+    was_cy = g_proj_cy;
+    was_clip_x = g_clip_x;
+    was_clip_y = g_clip_y;
+    was_limit = g_limit;
+    was_focal = g_focal;
+    g_focal = camera_focal();
+    if (g_focal < 1.0f) {
+        g_focal = 1.0f;
+    }
+    g_proj_cx = (float)x + (float)w * 0.5f;
+    g_proj_cy = (float)top - (float)h * 0.5f;
+    g_clip_x = (float)w * 0.5f / g_focal;
+    g_clip_y = (float)h * 0.5f / g_focal;
+    g_limit = MODEL_VIEW_DEPTH;
+    /*
+     * The model turns by yaw (x' = c x + s z, z' = c z - s x) and the eye
+     * stands at (0, height, -distance). In the model's own frame the eye
+     * is that turned back, for the back-face test.
+     */
+    c = df_cos(yaw);
+    s = df_sin(yaw);
+    ex = s * distance;
+    ey = height;
+    ez = -c * distance;
+    bound = 0;
+    for (f = 0; f < (mesh->faces ? mesh->nfaces : 1); f++) {
+        int first;
+        int n;
+        int t;
+
+        if (mesh->faces) {
+            const Face *face;
+            const Tri *tri;
+
+            face = &mesh->faces[f];
+            if (face->ntris < 1 || face->first < 0 || face->first + face->ntris > mesh->ntris) {
+                continue;
+            }
+            tri = &mesh->tris[face->first];
+            /* The world's rule (modelview_faces): a lone triangle shows both sides. */
+            if (face->ntris >= 2 && face->nx * (tri->x[0] - ex) + face->ny * (tri->y[0] - ey)
+                + face->nz * (tri->z[0] - ez) >= 0.0f) {
+                continue;
+            }
+            first = face->first;
+            n = face->ntris;
+        } else {
+            first = 0;
+            n = mesh->ntris;
+        }
+        for (t = first; t < first + n; t++) {
+            const Tri *tri;
+            Vtx v[3];
+            int slot;
+
+            tri = &mesh->tris[t];
+            slot = (int)tri->slot;
+            if (tri->slot == SLOT_NONE || slot >= npics || pics[slot].pic < 1) {
+                continue;
+            }
+            if (pics[slot].pic != bound) {
+                df_u32 handle;
+
+                if (!pic_texture(pics[slot].pic, &handle)) {
+                    continue;
+                }
+                glide_bind(handle);
+                bound = pics[slot].pic;
+            }
+            for (k = 0; k < 3; k++) {
+                v[k].x = c * tri->x[k] + s * tri->z[k];
+                v[k].y = tri->y[k] - height;
+                v[k].z = c * tri->z[k] - s * tri->x[k] + distance;
+                v[k].u = tri->u[k];
+                v[k].v = tri->v[k];
+            }
+            emit_poly(v, 3, pics[slot].inv_w, pics[slot].inv_h, 255.0f, 255.0f, 255.0f);
+        }
+    }
+    g_proj_cx = was_cx;
+    g_proj_cy = was_cy;
+    g_clip_x = was_clip_x;
+    g_clip_y = was_clip_y;
+    g_limit = was_limit;
+    g_focal = was_focal;
+    glide_fog(fog);
 }
 
 /*

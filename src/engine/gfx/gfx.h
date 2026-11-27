@@ -184,6 +184,37 @@ float gfx_stream_budget(float fallback_ms);
  */
 struct AutomapView;
 void gfx_automap(const Level *level, const struct AutomapView *view, df_u32 back);
+/*
+ * A model in a rectangle of a game's screen (docs/pictures.md, A model
+ * in a screen): the bank's ship turning, a house. Its pictures are the
+ * game's screen pictures (pic.h), each loaded as one opaque square of a
+ * power of two, the picture stretched or tiled to it as the level's are
+ * sent, so they sit in the game's room (pic_set_room) and need nothing
+ * of the place's. A ModelPicture is one, for the faces whose Tri.slot is
+ * its index: the pic_load id and the scale from a face's u, v (the
+ * picture's texels) to the square, made by gfx_model_picture from the
+ * Image the picture was made as (its width, span and power of two).
+ */
+typedef struct ModelPicture {
+    int pic;
+    float inv_w, inv_h;
+} ModelPicture;
+void gfx_model_picture(const Image *img, int pic, ModelPicture *out);
+/*
+ * mesh turned yaw radians about its up axis at its origin, seen from
+ * height up and distance back along -z, looking along +z, into the
+ * rectangle w x h whose top left is x, top (pic_draw's screen pixels,
+ * from the lower left), cut to it. The projection is the world's focal
+ * length (camera_focal), centred on the rectangle. The rectangle's depth
+ * is cleared and its colour kept, so the model stands over the screen's
+ * picture there and never behind a world drawn under it. Full bright, no
+ * fog, its back faces dropped. A face whose slot has no picture, or
+ * whose picture is not a texture now (pic_texture), is not drawn. Call
+ * it in the frame after the pictures under it (gfx_set_under or
+ * gfx_set_extra), once a frame; the card's state is put back after.
+ */
+void gfx_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int x, int top, int w, int h,
+                    float yaw, float distance, float height);
 /* Drawn after the frame and before the swap. 0 clears it. */
 void gfx_set_extra(void (*fn)(void));
 /* Drawn after the scene and before the HUD. 0 clears it. */

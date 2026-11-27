@@ -5,6 +5,14 @@
 #include "engine/gfx/camera.h"
 
 struct Level;
+struct Mesh;
+struct Image;
+struct ModelPicture;
+
+/* gfx_model_picture and gfx_model_view's work (gfx.h; docs/pictures.md, A model in a screen). */
+void draw_model_picture(const struct Image *img, int pic, struct ModelPicture *out);
+void draw_model_view(const struct Mesh *mesh, const struct ModelPicture *pics, int npics, int x, int top,
+                     int w, int h, float yaw, float distance, float height);
 
 /*
  * Longest visible list one frame draws, for models and for sprites.

@@ -110,6 +110,14 @@ int pic_set_palette(int id, const df_u8 *rgb);
 void pic_free(int id);
 /* Its size; 0 for an id not loaded. */
 int pic_size(int id, int *w, int *h);
+/*
+ * A picture as a model's texture (gfx_model_view): 1 and its card handle
+ * when it is opaque, one square tile of a power of two (at most
+ * PIC_TILE_MAX) and on the card, its palette sent to the card (P_8) as a
+ * draw would. 0 otherwise: load a model's picture as such a square, as
+ * the level's are sent (stretched or tiled to it).
+ */
+int pic_texture(int id, df_u32 *handle);
 /* The whole picture into the rectangle w x h whose top left is x, top. */
 void pic_draw(int id, int x, int top, int w, int h);
 /*

@@ -2087,6 +2087,31 @@ static void check_pictures(void)
         check_expect(g_pc_texel[0] == 0x00 && g_pc_texel[1] == 0xf8,
                      "a full colour tile's texels were not the picture's, little-endian");
     }
+    /*
+     * A picture as a model's texture (pic_texture, gfx_model_view): a
+     * 64 x 64 opaque square is one tile, its handle given and its palette
+     * sent; a 128 x 64 (two tiles) and a cutout are not textures.
+     */
+    {
+        df_u32 handle;
+        int t;
+        int wide;
+        int cut;
+
+        pic_begin(0, 140u * 1024u, &ops);
+        t = pic_load(screen, 64, 64, rgb, 0);
+        wide = pic_load(screen, 128, 64, rgb, 0);
+        cut = pic_load(screen, 64, 64, rgb, 1);
+        handle = 0;
+        g_pc_pal = -1;
+        check_expect(pic_texture(t, &handle) && handle != 0 && g_pc_pal >= 0,
+                     "a 64 x 64 picture was not one texture with its palette sent");
+        check_expect(!pic_texture(wide, &handle) && !pic_texture(cut, &handle) && !pic_texture(0, &handle),
+                     "a picture of two tiles, a cutout or no picture was taken as a texture");
+        pic_free(t);
+        pic_free(wide);
+        pic_free(cut);
+    }
     pic_end();
 }
 
