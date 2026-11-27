@@ -44,6 +44,9 @@ void potions_register(void);
 int potion_count(void);
 /* The recipe's name (its spell's), its value, the spell's id. */
 const char *potion_name(int recipe);
+/* The potion maker's name box (potions.c 148, 335, 359): "Unnamed potion" when the maker opens, the loaded recipe's spell name once a recipe is loaded. */
+#define POTION_UNNAMED "Unnamed potion"
+const char *potion_maker_name(void);
 int potion_value(int recipe);
 int potion_spell(int recipe);
 /* Its ingredients: how many, and the group and index of the n-th (the original's -2 ends the list). */

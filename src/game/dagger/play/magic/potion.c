@@ -160,8 +160,17 @@ const Cauldron *cauldron_state(void)
     return &g_cauldron;
 }
 
+/* The recipe loaded into the cauldron, -1 for none (the name box says "Unnamed potion" until one is). */
+static int g_loaded_recipe = -1;
+
+const char *potion_maker_name(void)
+{
+    return g_loaded_recipe >= 0 ? potion_name(g_loaded_recipe) : POTION_UNNAMED;
+}
+
 void cauldron_clear(void)
 {
+    g_loaded_recipe = -1;
     mem_zero(&g_cauldron, sizeof(g_cauldron));
     mem_fill(g_cauldron.key, CAULDRON_EMPTY, CAULDRON);
 }
@@ -597,5 +606,6 @@ int recipe_load(int recipe)
             if (o && o->group == group[i] && o->index == index[i]) { cauldron_add(pack[k]); break; }
         }
     }
+    g_loaded_recipe = recipe;
     return 1;
 }

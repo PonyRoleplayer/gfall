@@ -111,9 +111,12 @@ void check_potion(void)
         for (k = 0; k < n; k++) { item[k] = item_create(game_state()->inventory_id, group[k], index[k], -1); }
         check_expect(recipe_create(game_state()->inventory_id, 2) && recipes_known(pack, 64) >= 1, "potion: a recipe item was not known");
         check_expect(recipe_load(2) && cauldron_count() == 4 && potion_match(2, cauldron_state()), "potion: a recipe did not load its ingredients");
+        check_expect(!strcmp(potion_maker_name(), potion_name(2)), "potion: the maker's name box is not the loaded recipe's");
         cauldron_clear();
         for (k = 0; k < n; k++) { object_delete(item[k]); }
         check_expect(!recipe_load(2), "potion: a recipe loaded without its ingredients");
+        cauldron_clear();
+        check_expect(!strcmp(potion_maker_name(), POTION_UNNAMED), "potion: the maker's name box is not Unnamed potion with no recipe");
         /* An unknown brew: two unrelated ingredients lend their effects; the bottle is worth nothing and drinks as a spell of its own. */
         cauldron_clear();
         item[0] = item_create(game_state()->inventory_id, 14, 0, -1);

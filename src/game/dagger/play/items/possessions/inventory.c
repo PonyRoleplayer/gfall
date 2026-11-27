@@ -162,6 +162,22 @@ static void show_item_info(const ObjectInfo *item)
     possessions_view.painting = item->group == ITEM_GROUP_PAINTING ? painting_info(item->id,possessions_view.notice,sizeof(possessions_view.notice)) : 0;
     if (!possessions_view.painting) { item_info(item->id,possessions_view.notice,sizeof(possessions_view.notice)); }
     possessions_view.notice_page = 0;
+    g_info_next[0] = 0;
+    {
+        /* inv_item_info for a recipe (inven.c 911..925): "Recipe for %po." (%po is "Potion of " and the recipe's spell), then a second box of the ingredients, one a line. */
+        int recipe = recipe_of(item->id), group[RECIPE_INGREDIENTS], index[RECIPE_INGREDIENTS], n, k, at;
+
+        if (recipe >= 0) {
+            log_format(possessions_view.notice,sizeof(possessions_view.notice),"Recipe for Potion of %s.",potion_name(recipe));
+            n = potion_ingredients(recipe,group,index,RECIPE_INGREDIENTS);
+            for (k = at = 0; k < n; k++) {
+                const ItemDef *def = item_def(group[k],index[k]);
+
+                if (def) { at += log_format(g_info_next+at,(int)sizeof(g_info_next)-at,"%s%s",at ? "\n" : "",def->name); }
+            }
+            return;
+        }
+    }
     /* inven.c 971: an enchanted item has a second box, TEXT.RSC 1016 "Item powers: %mpw", once the first is let go. */
     g_info_next[0] = 0;
     if (item_enchanted(item->id)) {

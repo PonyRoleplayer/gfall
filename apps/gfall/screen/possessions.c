@@ -1008,7 +1008,7 @@ static void paint_potion_maker(void)
     view = possessions_state();
     gfall_screen_cover_screen(0,0,0);
     if (img_load("MASK00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
-    gfall_screen_text_at(31,185,"Unnamed potion");
+    gfall_screen_text_at(31,185,potion_maker_name());
     log_format(line,sizeof(line),"%d",character_state()->gold); gfall_screen_text_at(235,185,line);
     count = ingredient_list(ids,512);
     for (i = view->scroll[0], n = 0; i < count && n < 12; i++, n++) {
