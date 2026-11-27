@@ -403,6 +403,17 @@ static void paint_bank(void)
     if (possessions_state()->prompt == PROMPT_AMOUNT) {
         log_format(line,sizeof(line),"%s_",possessions_state()->input); gfall_screen_text_at(157,152,line);
     }
+    if (possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_ships) {
+        /* bank_draw_ship_list: BANK01I0 (225 x 129 at 48,15) over the screen, the prices at x 52, seven pixels a row from y 38; the ship under the pointer turns in the window on the right (ship.c). */
+        ImgPicture panel;
+        int row;
+
+        if (img_load("BANK01I0.IMG",&panel)) { gfall_screen_blit_ix(panel.x,panel.y,panel.pixels,panel.width,panel.height,0); }
+        for (row = 0; row < possessions_state()->list_count; row++) {
+            gfall_screen_text_at(52,38+7*row,possessions_state()->list[row]);
+            if (row == possessions_state()->list_hover) { gfall_screen_outline(50,37+7*row,108,9,145); }
+        }
+    }
 }
 
 static void paint_inventory(void)
@@ -1208,7 +1219,7 @@ int gfall_screen_present_possessions(void)
         gfall_screen_paper_box(lines,shown,0,&x,&y,&cols,&rows,&ty);
         gfall_screen_lay_paper(x,y,cols,rows); gfall_screen_paint_lines(lines,shown,1,x,ty,146);
     }
-    if (view->prompt == PROMPT_LIST) {
+    if (view->prompt == PROMPT_LIST && !view->list_ships) {
         /* list_popup_open_strings: the rows in a box, each eight pixels from y 34. */
         int k;
 

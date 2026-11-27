@@ -76,8 +76,8 @@ they disagree, game-later.md wins.
   and news are built (play/people/politics.c; the notice boards; the rulers).
   Installed noble work already includes ordinary R0C quests from marked nobles.
 - Banks have accounts and loans. Houses and ships can be bought and used (chests,
-  the cabin, resting aboard, landing on the ship's marker); the large ship's
-  turning preview is not built. Building access still approximates some original
+  the cabin, resting aboard, landing on the ship's marker); the bank's turning ship
+  preview is built (2026-11-27). Building access still approximates some original
   flags and trespass behavior (lockpick memory is saved since schema 25). Street people still use the
   places layer's pool.
 - The opening, death, infection and scripted movies and the princes' FLC

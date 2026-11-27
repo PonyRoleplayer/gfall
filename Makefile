@@ -300,7 +300,7 @@ GFALL_APP_SRC := \
 	apps/gfall/world/world.c \
 	apps/gfall/world/hooks.c
 
-GFALL_SRC := apps/gfall/main.c $(GFALL_APP_SRC) $(GFALL_GAME_SRC) $(ENGINE_SRC) $(DAGGER_SRC) $(PLAY_SRC)
+GFALL_SRC := apps/gfall/main.c apps/gfall/screen/ship.c $(GFALL_APP_SRC) $(GFALL_GAME_SRC) $(ENGINE_SRC) $(DAGGER_SRC) $(PLAY_SRC)
 
 # RENDERFALL shows models alone: the readers they need and no place.
 RENDER_SRC := apps/renderfall/main.c $(ENGINE_SRC) \

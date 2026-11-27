@@ -16,6 +16,11 @@ static int dialog_ready(void)
 static void (*g_ask_cb)(int yes);
 static void (*g_number_cb)(int amount);
 static void (*g_list_cb)(int row);
+/* The ship list's rows (bank_draw_ship_list, bank.c): the prices at x SHIP_LIST_X0 (+ the text), seven pixels a row from y SHIP_LIST_Y, within SHIP_LIST_X1. */
+#define SHIP_LIST_X0 51
+#define SHIP_LIST_X1 160
+#define SHIP_LIST_Y 38
+#define SHIP_LIST_ROW 7
 
 int possessions_list(const char names[][LIST_NAME], int count, void (*pick)(int row))
 {
@@ -200,7 +205,7 @@ static void prompt_reject(void)
         void (*cb)(int);
 
         cb = g_list_cb; g_list_cb = 0;
-        possessions_view.prompt = 0; possessions_view.list_count = 0;
+        possessions_view.prompt = 0; possessions_view.list_count = 0; possessions_view.list_ships = 0;
         if (cb) { cb(-1); }
         return;
     }
@@ -228,6 +233,21 @@ void possessions_prompt_frame(const PlayIn *in, int click)
             if (possessions_view.offer_page < last) { possessions_view.offer_page++; }
             else { prompt_accept(); }
         } else if (right) { prompt_reject(); }
+        return;
+    }
+    if (possessions_view.prompt == PROMPT_LIST && possessions_view.list_ships) {
+        /* The ship list (bank_draw_ship_list): prices at x 52, seven pixels a row from y 38, the ship under the pointer turning on the right; a click picks, Escape none. */
+        int row = (in->cy-SHIP_LIST_Y)/SHIP_LIST_ROW;
+
+        if (in->cx > SHIP_LIST_X0 && in->cx < SHIP_LIST_X1 && in->cy >= SHIP_LIST_Y && row < possessions_view.list_count && row != possessions_view.list_hover) { possessions_view.list_hover = row; possessions_view.revision++; }
+        if (in->ch == 27) { prompt_reject(); }
+        else if (click && in->cx > SHIP_LIST_X0 && in->cx < SHIP_LIST_X1 && in->cy >= SHIP_LIST_Y && row < possessions_view.list_count) {
+            void (*cb)(int);
+
+            cb = g_list_cb; g_list_cb = 0;
+            possessions_view.prompt = 0; possessions_view.list_count = 0; possessions_view.list_ships = 0;
+            if (cb) { cb(row); }
+        }
         return;
     }
     if (possessions_view.prompt == PROMPT_LIST) {

@@ -41,6 +41,7 @@
 
 #include "seam.h"
 #include "screen/screen.h"
+#include "screen/ship.h"
 #include "world/world.h"
 
 static float frame_secs(void)
@@ -155,6 +156,8 @@ static void extra(void)
     seam_present();
     if (chargen_mode() == UI_WORLD && !maps_up() && !seam_screen_covers()) { gfall_screen_draw_mount(); }
     play_draw();
+    /* The bank's turning ship, over the pictures drawn so far. */
+    gfall_ship_preview((unsigned)GetTickCount());
     /* Chargen captions used to be painted on the map. The pictures carry the words. */
     if (chargen_mode() != UI_WORLD) {
         return;

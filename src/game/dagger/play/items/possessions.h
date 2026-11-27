@@ -26,6 +26,8 @@ typedef struct Possessions {
     int drag, drag_offset, repeat_step;
     /* The logbook (logbook.c): the first entry shown, the notes page instead of the quests' (the dialog's button), and how many entries the view has. */
     int logbook_first, logbook_notes, logbook_count;
+    /* The bank's ship list (BANK01I0, the turning ship): 1 while the list is the ships', and the row the pointer is on (the ship shown). */
+    int list_ships, list_hover;
     float repeat_time;
     df_u32 remote, book;
     /* A shop session over the inventory (MARKET_*, 0 for none), the total its cost panel shows, and the offer box's words. */

@@ -253,7 +253,7 @@ static void bank_buy_ship_click(void)
     if (!bank_in_port()) { bank_say(TEXT_NOT_A_PORT); return; }
     log_format(rows[0], LIST_NAME, "%d", SHIP_SMALL_PRICE);
     log_format(rows[1], LIST_NAME, "%d", SHIP_LARGE_PRICE);
-    possessions_list((const char (*)[LIST_NAME])rows, 2, ship_picked);
+    if (possessions_list((const char (*)[LIST_NAME])rows, 2, ship_picked)) { possessions_view.list_ships = 1; possessions_view.list_hover = 0; }
 }
 
 static void bank_click(int x, int y)
