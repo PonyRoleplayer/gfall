@@ -105,8 +105,6 @@ void dungeon_set_pacified(int index, int passive);
 /* Same human variant as the walking art; no sprite pointers enter saves. */
 void dungeon_variant(int index, int texture_kind);
 int dungeon_nearby(const Camera *camera, float reach);
-/* 1 when any hostile creature is loaded, asleep or not, near or far: the original's creature_count != 0 that refuses a rest or a journey (rest_open, rest_update, travel). */
-int dungeon_any_loaded(void);
 /* How many creatures are loaded and alive, of any team and temper: the original's creature_count, which a quest's courier (op 76) waits on. */
 int dungeon_alive(void);
 /* A creature thrown (damage_knockback) by force and amount the way yaw points, and hurt: an area spell's (radius * AREA_KNOCKBACK_MUL, radius). */

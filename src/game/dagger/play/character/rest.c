@@ -73,13 +73,12 @@ void rest_close(void)
 
 int rest_open(const Scene *scene, const Camera *cam)
 {
-    (void)cam; /* the refusal counts every creature loaded, wherever the player stands */
     if (g.open) { return 1; }
     if (!game_state()->ready || character_state()->health <= 0) { return 0; }
     /* A vampire who has not killed for 16 hours cannot rest (rest_open: TEXT.RSC 36). */
     if (curse_hungry()) { msg_set(words_state(TEXT_VAMPIRE_HUNGRY)); return 0; }
     /* rest_open (FALL.EXE, guilds.c): a creature near says TEXT 354; falling or jumping is refused without a word; water says TEXT 355. */
-    if (dungeon_any_loaded()) { msg_set(words_state(TEXT_REST_ENEMIES)); return 0; }
+    if (dungeon_nearby(cam,ENEMIES_NEAR)) { msg_set(words_state(TEXT_REST_ENEMIES)); return 0; }
     if (!scene) { return 0; }
     if (move_in_water()) { msg_set(words_state(TEXT_REST_WATER)); return 0; }
     if (!move_body()->grounded) { return 0; }
@@ -150,7 +149,7 @@ void rest_frame(const PlayIn *in, const Camera *cam)
         }
     } else {
         if (click && in->cx >= 140 && in->cx <= 179 && in->cy >= 76 && in->cy <= 85) { rest_close(); return; }
-        if (dungeon_any_loaded()) { msg_set(words_state(TEXT_REST_ENEMIES)); rest_close(); return; }
+        if (dungeon_nearby(cam,ENEMIES_NEAR)) { msg_set(words_state(TEXT_REST_ENEMIES)); rest_close(); return; }
         {
             /* rest_update: a tavern room whose time has run out wakes the sleeper. */
             RestSite site;
