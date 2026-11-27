@@ -47,6 +47,8 @@ void activate_set_container(int what, int (*use)(int index));
 void activate_set_global(int what, void (*use)(int state));
 /* A town's notice board (OTHER_NOTICE): the game shows what the region's notice board says. */
 void activate_set_notice(int what, void (*use)(void));
+/* A building's ladder (OTHER_LADDER): used by hand it is the game's to climb; 1 when it did. */
+void activate_set_ladder(int what, int (*use)(void));
 /* A person in the view (not a usable): the game's to talk to, or to name in info mode. aim is the camera the pick came from. 1 when it took the use. */
 void activate_set_person(int (*use)(const Camera *aim, int mode));
 /* A person standing in a building (a usable of kind USE_TALK): the game's to talk to, to offer a panel for, or to name. dist is how far along the view they stand. 1 when it took the use. */

@@ -1,4 +1,5 @@
 #include "game/dagger/play/state.h"
+#include "game/dagger/places/doors.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/travel/maps.h"
@@ -179,6 +180,47 @@ static int bed_count(void)
     for (n = 0; world_marker_nth(travel_whole_world(), 4, n, &x, &y, &z); n++) {
     }
     return n;
+}
+
+/* The nearest marker of a record to a point, by ladder_climb's distance (marker_nearest_cb): the height counts double. 1 when there is one. */
+#define LADDER_HEIGHT_WEIGHT 2.0f
+static int nearest_marker(int record, const float *at, float *out)
+{
+    float x, y, z, d, best;
+    int n, found;
+
+    found = 0; best = 0;
+    for (n = 0; world_marker_nth(travel_whole_world(), record, n, &x, &y, &z); n++) {
+        d = (x-at[0])*(x-at[0])+LADDER_HEIGHT_WEIGHT*(y-at[1])*(y-at[1])+(z-at[2])*(z-at[2]);
+        if (!found || d < best) { best = d; out[0] = x; out[1] = y; out[2] = z; found = 1; }
+    }
+    return found;
+}
+
+int gfall_ladder_used(void)
+{
+    const Level *level = seam_level();
+    Body *body = move_body();
+    SpawnSpot spot = {0};
+    float bottom[3], top[3], here[3], x, y, z;
+    const float *to;
+
+    here[0] = body->feet[0]; here[1] = body->feet[1]; here[2] = body->feet[2];
+    if (!level || !nearest_marker(LADDER_BOTTOM_MARKER, here, bottom) || !nearest_marker(LADDER_TOP_MARKER, here, top)) { return 1; }
+    /* To whichever end is farther in height: up from below, down from above (ladder_climb, func_0009A7B8.c). Facing kept. */
+    to = df_absf(here[1]-bottom[1]) > df_absf(here[1]-top[1]) ? bottom : top;
+    spot.x = to[0]; spot.y = to[1]; spot.z = to[2];
+    spot.outer = body->radius * 4.0f;
+    spot.climb = WALK_HEIGHT;
+    spot.radius = body->radius;
+    spot.height = body->height;
+    spot.flags = SPAWN_DRY;
+    /* Settled on the floor there, as Daggerfall Unity's FixStanding does. */
+    if (!spawn_find(&level->scene, 0, &spot, &x, &y, &z)) { x = to[0]; y = to[1]; z = to[2]; }
+    move_place(x, y + WALK_EYE, z, game_state()->yaw);
+    body->grounded = 1;
+    body_step(body, &level->scene, 0.0f, 0.0f, 0.0f);
+    return 1;
 }
 
 void gfall_go_to_bed(df_u32 building, int tavern)

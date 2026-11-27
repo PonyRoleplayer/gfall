@@ -585,6 +585,15 @@ int doors_build(DoorBuild *b)
                 u->what = OTHER_SHELF;
                 /* The shelf's variant: its model is 41000 + variant (DFU ObjectId2), which the stock lists are chosen by. */
                 u->tag = (int)(b->act[i].id % 100u);
+            } else if (b->act[i].id == LADDER_MODEL) {
+                Usable *l;
+
+                l = new_use(b, USE_OTHER, "ladder", DOOR_REACH);
+                if (!l) {
+                    break;
+                }
+                l->model = i;
+                l->what = OTHER_LADDER;
             } else if (is_container(b->act[i].id)) {
                 Usable *c;
 

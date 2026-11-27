@@ -4,6 +4,7 @@
 #include "game/dagger/tables/itemdefs.h"
 #include "check_util.h"
 #include "game/dagger/formats/rmb.h"
+#include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/formats/img.h"
 #include "../apps/gfall/seam.h"
@@ -1494,6 +1495,38 @@ void check_world(const char *root)
             for (k = 0; k < n; k++) { has |= interior_shopkeeper(&people[k]); }
             if (rows[i].type == 1) { house_keepers += has; }
             else if (rows[i].type == 0 || rows[i].type == 2 || rows[i].type == 3 || rows[i].type == 13) { shops++; shopkeepers += has; }
+        }
+        /* Ladders (ladder_climb): a building whose interior has the ladder model has both of its editor markers, the bottom (199.21) and the top (199.22). */
+        {
+            Bsa *arch = bsa_open("ARCH3D.BSA");
+            static ArchEnt cache[ARCH_CACHE];
+            int ncache = 0, ladders = 0, complete = 0;
+
+            for (i = 0; arch && rows && i < count; i++) {
+                const unsigned char *bytes;
+                unsigned size;
+                Block *interior;
+
+                bytes = town_block_bytes(region_t, index_t, rows[i].block, &size);
+                interior = rmb_load_interior(bytes, size, arch, rows[i].record, cache, &ncache);
+                if (!interior) { continue; }
+                for (k = 0; k < interior->ninst; k++) {
+                    if (interior->act[k].id == LADDER_MODEL) {
+                        int a, up = 0, down = 0;
+
+                        ladders++;
+                        for (a = 0; a < interior->nmarker; a++) {
+                            up += interior->marker[a].record == LADDER_TOP_MARKER;
+                            down += interior->marker[a].record == LADDER_BOTTOM_MARKER;
+                        }
+                        complete += up > 0 && down > 0;
+                        break;
+                    }
+                }
+            }
+            if (arch) { bsa_close(arch); }
+            printf("interior: %d buildings have a ladder, %d with both markers\n", ladders, complete);
+            check_expect(ladders > 0 && complete == ladders, "ladders: a building's ladder has no bottom or no top marker");
         }
         printf("interior: %d buildings, %d people, %d of %d shops have a shopkeeper, %d houses\n", count, people_total, shopkeepers, shops, house_keepers);
         check_expect(people_total > 20 && shops > 5 && shopkeepers * 2 > shops && house_keepers == 0, "people: the block's shopkeepers are not in the shops");

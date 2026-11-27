@@ -6,6 +6,8 @@
 #include "game/dagger/play/people/law.h"
 
 int gfall_shelf_used(int index, int variant);
+/* A building's ladder used (ladder_climb): to the interior's other end, 1 when the player moved. */
+int gfall_ladder_used(void);
 int gfall_container_used(int index);
 /* A notice board used (click_show_building_info, click.c 1088): the town name, then the region's regional news. */
 void gfall_notice_used(void);

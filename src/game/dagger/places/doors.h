@@ -41,6 +41,15 @@ enum {
 #define OTHER_CONTAINER 2
 /* A dungeon model whose action sets one of the quests' 64 global states (RDB action 31; tag is the state's number, the action's axis byte): used by hand, it is the game's to say. */
 #define OTHER_GLOBAL 3
+/*
+ * A building's ladder (click_interior_model, ladder_climb): the prop model 41409 (block model 414, variant 9) in an interior. Used by hand within DOOR_REACH it teleports the player between the
+ * interior's two editor markers (TEXTURE.199 record 21, the ladder's bottom, and 22, its top), to whichever is farther from the player in height; facing and sound unchanged. An interior has no
+ * floors of its own: the markers are in the same block.
+ */
+#define OTHER_LADDER 5
+#define LADDER_MODEL 41409u
+#define LADDER_BOTTOM_MARKER 21
+#define LADDER_TOP_MARKER 22
 /* A town's notice board (click_show_building_info: model 417, variant 39, id NOTICE_BOARD_MODEL): used by hand, the game shows the region's news. */
 #define OTHER_NOTICE 4
 #define NOTICE_BOARD_MODEL 41739u
