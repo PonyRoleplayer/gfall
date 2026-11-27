@@ -5,6 +5,7 @@
 #include "game/dagger/play/character/vitals.h"
 #include "game/dagger/play/magic/magic.h"
 #include "engine/ui/cmd.h"
+#include "engine/core/log.h"
 
 static int g_god;
 
@@ -26,11 +27,31 @@ void god_set(int enabled)
     god_protect();
 }
 
+/* The most gold a save accepts (state.c's validity check): the cheat stops there. */
+#define GOLD_MOST 100000000
+
+/* gold N: N more gold in the pack (a negative N takes it, to 0). */
+static void gold_command(int argc, char **argv)
+{
+    int amount;
+    long total;
+
+    if (!game_state()->ready || argc != 2 || !cmd_parse_int(argv[1],&amount)) {
+        log_text(LOG_PRINT,"gold <amount>: add that much gold (a negative amount takes it away)."); return;
+    }
+    total = (long)character_state()->gold+(long)amount;
+    if (total < 0) { total = 0; }
+    if (total > GOLD_MOST) { total = GOLD_MOST; }
+    character_state()->gold = (int)total;
+    log_print(LOG_PRINT,"You have %d gold.",character_state()->gold);
+}
+
 void cheats_startup(void)
 {
     g_god = 0;
     magic_commands();
     quest_commands();
+    cmd_add("gold",gold_command,"amount","Add gold to the player (a negative amount takes it away).");
     curse_commands();
     if (cmd_var("tgm",god_mode,god_set,0,1,"God mode: certain hits and protected vitals.")) {
         cmd_toggles("tgm");
