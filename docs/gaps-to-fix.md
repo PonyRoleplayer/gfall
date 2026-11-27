@@ -12,7 +12,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 ## 2. Code still to do
 
 - **Quest layer.** Magic numbers: ~270 literals left (`binding.c` 84, `journal.c` 57, `hooks.c` 41, `machine.c` 42, `resources.c` 34, `persist.c` 30, `quest.c` 23; `docs/magic-numbers-gap.md`, The quest layer). A site already in use by another quest is not redrawn; a town for a building type is drawn then checked (same towns as the original's by-service draw). `QOP_FACE_FIRST_FOE` shares the value 60 with `QOP_SOUND`.
-- **Small fidelity pieces, still open:** only the wall click's real building (asked of ENGINE; the click names the nearest building). Done 2026-11-27: the guild heal's two boxes, a rest's refusals (354, 355, silent airborne), the enchanted +60 material term, any loaded hostile creature refuses a rest or journey, the yes/no box as `msgbox_render` makes it (sized to its text, centred, buttons 32 x 16 at x 112 and 176 four below the text, strict hit test: `box_button_y`). Kept: a recipe's index stays `message` 1..20, the same rand % 20 draw; the original keeps it in the stack count, which here also scales an item's weight (`describe.c`), so moving it would change weights for nothing.
+- **Small fidelity pieces: all done 2026-11-27** (the guild heal's two boxes, a rest's refusals, the enchanted +60, any loaded creature refuses a rest or journey, the yes/no box, the wall click's real building). Kept: a recipe's index stays `message` 1..20 (the stack count also scales weight here).
 - **Wanted: done.** Saved from schema 26 (`LawState.wanted_until`); a loaded game is still pursued. One game day (`WANTED_MINUTES`).
 - **People.** Rider's second swing (records 10..14), riders 493..495 and the armoured looks 45/47/49/55 are not in the street; no flee. Dungeon residents with many-frame pictures used to stand on their first frame; `entbuild_animate` now sets their rate (done).
 - **Where is: nothing open.** The quests' houses are in the "Quest Sites" category and the knows roll is seeded per NPC (`talk_knows`); the older note was stale.
@@ -33,5 +33,5 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 ## 4. Rules to ask DOCUMENTER or ENGINE
 
-- DOCUMENTER: what the original's yes/no box rectangles are (`msgbox_yes_no_rsc`); the guild menu's promotion order for a person with no service; the town's building from a wall click (the model's parent) if a cheaper way than a nearest-building search exists.
-- ENGINE: a measured cost for `gfx_model_view`; a way to read a streamed model's building so the wall click is exact.
+- DOCUMENTER: what the original's yes/no box rectangles are (`msgbox_yes_no_rsc`); the guild menu's promotion order for a person with no service.
+- ENGINE: a measured cost for `gfx_model_view`.

@@ -94,7 +94,7 @@ void activate_aim(const Camera *camera, int cursor_mode, int cursor_active,
 
 static int g_container_what = -1;
 static int (*g_container_use)(int index);
-static void (*g_wall_use)(float x, float y, float z);
+static void (*g_wall_use)(float x, float y, float z, int model);
 static int g_ladder_what = -1;
 static int (*g_ladder_use)(void);
 static int g_notice_what = -1;
@@ -130,7 +130,7 @@ void activate_set_container(int what, int (*use)(int index))
 
 void activate_set_notice(int what, void (*use)(void)) { g_notice_what = what; g_notice_use = use; }
 
-void activate_set_wall(void (*use)(float x, float y, float z)) { g_wall_use = use; }
+void activate_set_wall(void (*use)(float x, float y, float z, int model)) { g_wall_use = use; }
 
 void activate_set_ladder(int what, int (*use)(void)) { g_ladder_what = what; g_ladder_use = use; }
 
@@ -211,7 +211,7 @@ int activate(const Scene *scene, const Camera *cam, int mode,
             activate_aim(cam, cursor_mode, cursor_active, at_centre, classic_x, classic_y, &aim);
             if (g_person_use(&aim, mode)) { return 1; }
         }
-        if (hit.model >= 0 && g_wall_use) { g_wall_use(x+dx*hit.wall, y+dy*hit.wall, z+dz*hit.wall); return 1; }
+        if (hit.model >= 0 && g_wall_use) { g_wall_use(x+dx*hit.wall, y+dy*hit.wall, z+dz*hit.wall, hit.model); return 1; }
         return 0;
     }
     if (hit.entity && hit.usable < 0) {

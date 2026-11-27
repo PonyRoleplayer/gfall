@@ -1,3 +1,4 @@
+#include "game/dagger/places/wild.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/travel/doors.h"
@@ -169,29 +170,24 @@ int gfall_building_map_name(const TownBuilding *building, int region, int index,
 }
 
 /*
- * click_town_scenery (click.c 1076..1084): a click on a town's wall in any mode and at any distance names the building (and marks it on the town map), and a shop that is shut says when it opens. Ours finds the building
- * by where the ray met the wall: the nearest of the town's buildings to that point, within WALL_BUILDING_RADIUS (the original takes the model's own parent).
+ * click_town_scenery (click.c 1076..1084): a click on a town's wall in any mode and at any distance names the building (and marks it on the town map), and a shop that is shut says when it opens. The building is
+ * the hit model's own (wild_model_building: its block and record, as the original's parent); a prop, the ground or a wall of no building names none.
  */
-#define WALL_BUILDING_RADIUS 900.0f
-void gfall_building_wall(float x, float y, float z)
+void gfall_building_wall(float x, float y, float z, int model)
 {
     Camera at;
-    const TownBuilding *list, *best;
+    const TownBuilding *best;
     HoursPlayer hours;
     Membership *m;
     static char name[65], text[64];
-    float tx, tz, nearest, d;
-    int region, index, block, record, count, i, from, to;
+    float tx, tz;
+    int region, index, block, record, from, to;
 
     if (world_where()->where.kind != WHERE_WORLD) { return; }
     at.x = x; at.y = y; at.z = z; at.yaw = at.pitch = 0;
     if (!travel_town_here(&at, &region, &index, &tx, &tz, &block, &record)) { return; }
-    list = town_buildings(region, index, &count);
-    best = 0; nearest = WALL_BUILDING_RADIUS*WALL_BUILDING_RADIUS;
-    for (i = 0; list && i < count; i++) {
-        d = (list[i].x-tx)*(list[i].x-tx)+(list[i].z-tz)*(list[i].z-tz);
-        if (d < nearest) { nearest = d; best = &list[i]; }
-    }
+    if (!wild_model_building(model, &block, &record)) { return; }
+    best = town_building(region, index, block, record);
     if (!best || best->type == BUILDING_CITY_WALL) { return; }
     gfall_building_note(best, region, index, 0);
     if (gfall_building_map_name(best, region, index, name, sizeof(name))) { msg_set(name); }
