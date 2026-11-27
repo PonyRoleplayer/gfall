@@ -2481,6 +2481,47 @@ static void check_stream(void)
             }
             check_expect(houses > 200 && flats > 100 && doors > 50 && lamps > 10,
                          "the stream's chunks in Daggerfall lack its houses, flats, doors or lamps");
+            /*
+             * A model knows its building (wild_model_building): every
+             * marked one names a building of the town's list by its block
+             * and record, as a wall click asks; a slot's ground names none.
+             */
+            {
+                const TownBuilding *list;
+                int count;
+                int marked;
+                int listed;
+                int ground;
+                int m;
+
+                list = town_buildings(KNIGHTS_REGION, KNIGHTS_PLACE, &count);
+                marked = listed = ground = 0;
+                for (m = 0; m < sc->nmodels; m++) {
+                    int blk, rec, j;
+
+                    if (!sc->models[m].mesh || !wild_model_building(m, &blk, &rec)) {
+                        continue;
+                    }
+                    marked++;
+                    for (j = 0; list && j < count; j++) {
+                        if (list[j].block == blk && list[j].record == rec) {
+                            listed++;
+                            break;
+                        }
+                    }
+                }
+                for (k = 0; k < STREAM_SLOTS; k++) {
+                    int f, n, fa, r;
+
+                    stream_slot_models(k, &f, &n, &fa, &r);
+                    if (n > 0) {
+                        ground += wild_model_building(f, 0, 0);
+                    }
+                }
+                printf("stream: %d models marked with their building, %d of them in the town's list\n", marked, listed);
+                check_expect(marked > 100 && listed == marked && ground == 0 && !wild_model_building(-1, 0, 0),
+                             "a streamed town's models do not name their buildings, or name ones not in the town");
+            }
             check_expect(lit > lamps / 2 && !far,
                          "the stream's lamps did not lay their pools, or laid them away from the lamp");
             /* Each chunk's far ground covers what its near ground does, in fewer quads. */

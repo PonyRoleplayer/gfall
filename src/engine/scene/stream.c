@@ -53,6 +53,8 @@ static int g_ccx;
 static int g_ccz;
 static Slot g_slot[STREAM_SLOTS];
 static Instance *g_models;
+/* The fill's mark for each model, beside g_models (StreamOut.model_tags, stream_model_tag). */
+static df_u32 *g_model_tags;
 static Bound *g_bounds;
 static Flat *g_sprites;
 static Light *g_lights;
@@ -92,6 +94,7 @@ static void empty_slot(int s)
 
     for (i = s * g_cap.models; i < (s + 1) * g_cap.models; i++) {
         g_models[i].mesh = 0;
+        g_model_tags[i] = 0;
         g_bounds[i].cx = g_bounds[i].cy = g_bounds[i].cz = 0.0f;
         /* Negative: the collision grid and the use ray pass over it. */
         g_bounds[i].ex = g_bounds[i].ey = g_bounds[i].ez = -1.0f;
@@ -242,6 +245,7 @@ static int open_stream(Scene *scene, const StreamSource *src, int radius, int ra
     g_cap.usables = g_cap.usables > 0 ? g_cap.usables : 1;
     g_cap.movers = g_cap.movers > 0 ? g_cap.movers : 1;
     g_models = ALLOC(Instance, SLOTS * g_cap.models);
+    g_model_tags = ALLOC(df_u32, SLOTS * g_cap.models);
     g_bounds = ALLOC(Bound, SLOTS * g_cap.models);
     g_sprites = ALLOC(Flat, SLOTS * g_cap.sprites);
     g_lights = ALLOC(Light, SLOTS * g_cap.lights);
@@ -258,7 +262,7 @@ static int open_stream(Scene *scene, const StreamSource *src, int radius, int ra
     if (g_cap.water < 0) {
         g_cap.water = 0;
     }
-    if (!g_models || !g_bounds || !g_sprites || !g_lights || !g_emitters || !g_usables
+    if (!g_models || !g_model_tags || !g_bounds || !g_sprites || !g_lights || !g_emitters || !g_usables
         || !g_movers || !g_spans || (g_cap.entities && !g_entities) || (g_cap.water && !g_water)) {
         log_text(LOG_ERROR, "stream: out of memory for its slots");
         return 0;
@@ -352,6 +356,14 @@ void stream_close(void)
     g_scene = 0;
     g_filling = -1;
     g_save_keep = 1;
+}
+
+df_u32 stream_model_tag(int model)
+{
+    if (!g_open || !g_model_tags || model < 0 || model >= SLOTS * g_cap.models) {
+        return 0;
+    }
+    return g_model_tags[model];
 }
 
 void stream_reload(void)
@@ -965,6 +977,7 @@ static void start_fill(int s, int cx, int cz)
     g_slot[s].cz = cz;
     g_slot[s].data = 0;
     g_out.models = &g_models[s * g_cap.models];
+    g_out.model_tags = &g_model_tags[s * g_cap.models];
     g_out.sprites = &g_sprites[s * g_cap.sprites];
     g_out.lights = &g_lights[s * g_cap.lights];
     g_out.emitters = &g_emitters[s * g_cap.emitters];

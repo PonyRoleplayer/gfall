@@ -79,4 +79,22 @@ void wild_here(const Camera *cam, int *px, int *py);
  */
 int wild_outside(double wx, double wz);
 
+/*
+ * The building a streamed town's model is part of, as FALL.EXE's
+ * click_town_scenery takes a model's parent: its block, the block's
+ * number in its location's record (TownBuilding.block), and its record,
+ * the block's building record (TownBuilding.record, ModelAct.record). 1
+ * when model, a scene index (a use ray's hit, InteractHit.model), is part
+ * of a building; 0 for the ground, a block's own props and walls, or no
+ * stream. The region and town are where the hit is (travel_town_here).
+ *
+ * The chunk's fill marks each building model (StreamOut.model_tags,
+ * stream_model_tag): WILD_TAG_BUILDING, the block shifted by
+ * WILD_TAG_BLOCK_SHIFT, the record under it, each at most WILD_TAG_FIELD.
+ */
+#define WILD_TAG_BUILDING 0x10000u
+#define WILD_TAG_BLOCK_SHIFT 8
+#define WILD_TAG_FIELD 0xff
+int wild_model_building(int model, int *block, int *record);
+
 #endif

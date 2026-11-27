@@ -89,6 +89,13 @@ typedef struct StreamOut {
     Entity *entities;
     Water *water;
     /*
+     * One per model written, beside models: the source's mark for it,
+     * what the model is to the game (a streamed town's building,
+     * wild_model_building), read back by stream_model_tag. 0 unless the
+     * fill sets it: the slot's are zeroed when it empties.
+     */
+    df_u32 *model_tags;
+    /*
      * What is written so far; the fill keeps them between its steps. Not
      * "near" and "far": windows.h defines both as empty macros.
      */
@@ -147,6 +154,13 @@ int stream_chunk_size(void);
 int stream_slots(void);
 /* Every chunk goes (the source's drop for each), and the stream stops. */
 void stream_close(void);
+/*
+ * The mark the fill gave model (a scene index: a use ray's hit,
+ * InteractHit.model), StreamOut.model_tags; 0 for none, for an index
+ * outside the stream's models, or with no stream open. The engine
+ * carries it with the model's slot and never reads it.
+ */
+df_u32 stream_model_tag(int model);
 /*
  * 0: the next stream_close does not write chunks back into the keep.
  * A new game and a load have already put the keep they want; closing the

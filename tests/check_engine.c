@@ -2406,6 +2406,8 @@ static int dun_fill(void *user, int cx, int cz, StreamOut *out)
     in->m[0] = in->m[4] = in->m[8] = 1.0f;
     in->x = 1024.0f;
     in->z = 1024.0f;
+    /* Its mark (stream_model_tag): the chunk's key, as a town marks a model's building. */
+    out->model_tags[0] = dun_key(cx, cz, 0).thing;
     out->models_n = 1;
     m = &out->movers[0];
     mem_zero(m, sizeof(Mover));
@@ -2531,6 +2533,18 @@ static void check_dungeon_stream(void)
             }
         }
         check_expect(found, "stream_slot_entities did not give block 1,0's creature, in the scene's frame");
+        /* Each model's mark as its fill gave it, by its scene index; a model not marked, and no model, 0. */
+        found = 0;
+        for (s = 0; s < STREAM_SLOTS; s++) {
+            int f, nn, fa, r;
+
+            if (stream_slot_chunk(s, &cx, &cz) && cx == 1 && cz == 0) {
+                stream_slot_models(s, &f, &nn, &fa, &r);
+                found = stream_model_tag(f) == dun_key(1, 0, 0).thing && stream_model_tag(f + 1) == 0;
+            }
+        }
+        check_expect(found && stream_model_tag(-1) == 0 && stream_model_tag(sc.nmodels) == 0,
+                     "a streamed model's mark is not the one its fill gave");
     }
     /* Play: block 1,0's door opened; block 0,1's creature moved 100 east and killed. */
     m = dun_mover(&sc, 1, 0);

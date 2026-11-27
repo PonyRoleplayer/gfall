@@ -939,6 +939,12 @@ static void place_rest(Chunk *c, StreamOut *out)
         if (b->inst[i].mesh->id == 0) {
             continue;
         }
+        /* The building it is part of, by its block and record: wild_model_building. */
+        if (out->model_tags && b->act && b->act[i].record >= 0 && b->act[i].record <= WILD_TAG_FIELD
+            && c->block >= 0 && c->block <= WILD_TAG_FIELD) {
+            out->model_tags[out->models_n] = WILD_TAG_BUILDING | ((df_u32)c->block << WILD_TAG_BLOCK_SHIFT)
+                | (df_u32)b->act[i].record;
+        }
         in = &out->models[out->models_n++];
         *in = b->inst[i];
         in->x += c->bx;
@@ -1785,4 +1791,21 @@ void wild_here(const Camera *cam, int *px, int *py)
     stream_chunk_at(cam, &cx, &cz);
     *px = cx >= 0 ? cx / WORLDMAP_BLOCKS : -1;
     *py = cz >= 0 ? WORLDMAP_H - 1 - cz / WORLDMAP_BLOCKS : -1;
+}
+
+int wild_model_building(int model, int *block, int *record)
+{
+    df_u32 tag;
+
+    tag = stream_model_tag(model);
+    if (!(tag & WILD_TAG_BUILDING)) {
+        return 0;
+    }
+    if (block) {
+        *block = (int)((tag >> WILD_TAG_BLOCK_SHIFT) & WILD_TAG_FIELD);
+    }
+    if (record) {
+        *record = (int)(tag & WILD_TAG_FIELD);
+    }
+    return 1;
 }
