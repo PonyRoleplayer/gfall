@@ -183,6 +183,22 @@ In the castle, T-junctions inside models went from 196 edges in 87 models to 4 e
 
 Over the 3000 random views the weld costs a little: occlusion drops 49.6% of the hold's frustum models (50.0 straightened only), 72.9% of the castle's at far 8192 (73.1), 13.2% of the city's (13.9). A seam welded inside one model can leave a corner on an edge that another model's face also borders. The views above, the ones that were reported slow, gain far more. Lost pixels stay 0 in all four runs.
 
+### Slits
+
+A face that stops a little short of a face of its own model it would meet square leaves a slit the void shows through, black in a dungeon. The playtest found one full height beside the hold's first stair (2026-11-27): model 61218's treads and risers end 2 units short of its side walls at x -64 and 64. It is no T-junction (the faces share no edge), so weld does not touch it. Across ARCH3D.BSA, 827 of 10,237 models have such a face.
+
+`slit_find` (`arch3d.c`) closes them at load, inside one model, on the corner table, before `corners_sort`, so weld then sees the moved corners and inserts the new junctions. `slit_apply` makes the same moves to each pass's face after `straighten`, its texels moved along the face's own mapping. A face F closes onto a face G of its model when:
+- they meet near square (`SLIT_SQUARE`: |nF . nG| at most 0.1);
+- every corner of F is on one side of G's plane, none on it (nearer than `SLIT_TOUCH`, a quarter unit: F meets G already, as a trim's side does), and the nearest within `SLIT_GAP`, 3 units;
+- some corner within the gap has its foot on G's plane inside G (or within `WELD_NEAR` of its edge): F's edge runs along G. Not every corner: the stair's side wall follows its steps, and a tread's nose stands just past its outline;
+- and no other face of the model lies between any such corner and its foot, so a floor that meets a wall's front never goes through to its back face.
+
+Each such corner moves onto the plane of the nearest G it closes onto, along G's normal (F being square to G, it stays flat). A tread between two walls closes at both ends. All of ARCH3D.BSA: 11,597 faces closed. The hold's stair: 32 faces, every tread and riser wall to wall. Model 457: 34 faces, 2430 square units more.
+
+- **Cost.** All of ARCH3D.BSA loads in 263 ms on the host, 176 without the pass: some 9 µs a model, about 0.3 ms on the 233. The castle's model 451 takes 1.55 ms, 0.86 without: about 25 ms more on the 233, once a session. A face looks only at faces whose box reaches its own (`g_sbyx`, by the box's lowest x). The tables are static, about 230 KB (a plane, a box and a corner range for each of up to 4096 faces, and a move for each corner).
+- **What it does not do.** A slit between two placed models stays open: a mesh is shared by every placement, as with T-junctions. A face that only touches G's plane at a slant (|nF . nG| over 0.1) is left alone. A gap over 3 units is taken as meant.
+- **Tests.** `check_stair_slits` (dagger): the stair's 32 faces closed, each wall to wall. `check_jambs`, the hold's triangle count (9392) and its decals through walls (2123) count what closing changed.
+
 ### What it does not do
 
 - A T-junction between two placed models stays open. The loader welds only inside one model; a mesh is shared by every placement, so a weld against a neighbour would need a copy per placement.

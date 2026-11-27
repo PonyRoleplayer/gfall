@@ -813,7 +813,9 @@ static void check_smooth(void)
  * Model 457 has door-jamb faces 2 units wide. The old loader dropped a
  * real corner from three of them, by angle, and lost 12 square units
  * of each: 3281346 in all. Every corner kept, the faces' triangles add
- * up to the file's polygons, 3281382.
+ * up to the file's polygons, 3281382; and the 34 faces that stopped 2
+ * short of a wall closed onto it (Slits, docs/culling.md), 2430 more:
+ * 3283812.
  */
 static void check_jambs(void)
 {
@@ -851,8 +853,61 @@ static void check_jambs(void)
         area += cx * 0.5;
     }
     printf("model 457 faces %d triangles %d area %.0f\n", mesh->nfaces, mesh->ntris, area);
-    check_expect(mesh->nfaces == 498 && area > 3281380.0 && area < 3281384.0,
-                 "model 457's door jambs are not whole");
+    check_expect(mesh->nfaces == 498 && area > 3283810.0 && area < 3283814.0,
+                 "model 457's door jambs are not whole, or its slits did not close");
+}
+
+/*
+ * The hold's stair, model 61218 (the playtest's slit, 2026-11-27): its
+ * treads and risers stopped 2 units short of its side walls at x -64 and
+ * 64, a black slit full height on each side. Closed (docs/culling.md,
+ * Slits), every one runs wall to wall.
+ */
+#define STAIR_MODEL 61218
+#define STAIR_WALL 64.0f
+#define STAIR_FACES 32
+
+static void check_stair_slits(void)
+{
+    Bsa *bsa;
+    const BsaRec *rec;
+    Mesh *mesh;
+    int closed;
+    int treads;
+    int whole;
+    int f;
+
+    bsa = bsa_open("ARCH3D.BSA");
+    rec = bsa ? bsa_find_id(bsa, STAIR_MODEL) : 0;
+    closed = arch3d_slit_faces();
+    mesh = rec ? arch3d_load(bsa_read(bsa, rec), rec->size, STAIR_MODEL) : 0;
+    closed = arch3d_slit_faces() - closed;
+    check_expect(mesh != 0, "the hold's stair did not load");
+    if (!mesh) {
+        return;
+    }
+    treads = whole = 0;
+    for (f = 0; f < mesh->nfaces; f++) {
+        const Face *fc = &mesh->faces[f];
+        float lo = 1.0e9f, hi = -1.0e9f;
+        int t, k;
+
+        /* A tread (facing up) or a riser (facing along z): square to the side walls. */
+        if (df_absf(fc->nx) > 0.5f) {
+            continue;
+        }
+        for (t = fc->first; t < fc->first + fc->ntris; t++) {
+            for (k = 0; k < 3; k++) {
+                lo = mesh->tris[t].x[k] < lo ? mesh->tris[t].x[k] : lo;
+                hi = mesh->tris[t].x[k] > hi ? mesh->tris[t].x[k] : hi;
+            }
+        }
+        treads++;
+        whole += check_near(lo, -STAIR_WALL, 0.01f) && check_near(hi, STAIR_WALL, 0.01f);
+    }
+    printf("hold stair: %d faces closed, %d of %d treads and risers wall to wall\n", closed, whole, treads);
+    check_expect(closed == STAIR_FACES && whole == STAIR_FACES,
+                 "the hold's stair still stops short of its side walls");
 }
 
 /*
@@ -3799,6 +3854,7 @@ int check_dagger(const char *root_in)
     check_data();
     check_smooth();
     check_jambs();
+    check_stair_slits();
     check_v25();
     check_fly();
     check_levels();
@@ -3842,8 +3898,10 @@ int check_dagger(const char *root_in)
      * 9075 before arch3d kept every real corner and welded T-junctions:
      * the extra triangles are the corners of thin jambs it used to drop,
      * and the corners it inserts where faces meet partway along an edge.
+     * 9315 before slits closed (docs/culling.md, Slits): a face closed
+     * onto a wall meets the wall's edges partway, and weld inserts those.
      */
-    check_expect(tris == 9315, "triangle count");
+    check_expect(tris == 9392, "triangle count");
     /* RDB object type 2: 71 lights in the hold's five blocks. See docs/lighting.md. */
     printf("lights %d\n", world_light_count(world));
     check_expect(world_light_count(world) == 71, "light count");
@@ -4026,7 +4084,8 @@ int check_dagger(const char *root_in)
                     pool = decal_area(&core);
                     printf("hold decal area: %.0f units2\n", pool + core);
                 }
-                check_expect(through == 2124 && lit > 1000 && lit < through * 4 / 5,
+                /* 2124 before slits closed: one decal fewer cut through a wall where a face now meets it. */
+                check_expect(through == 2123 && lit > 1000 && lit < through * 4 / 5,
                              "the hold's lights still reach through its walls");
             }
             check_expect(flick > 20 && flick < hl.scene.nlights, "the hold's flames do not flicker, or all do");

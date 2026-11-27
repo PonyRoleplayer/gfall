@@ -20,5 +20,11 @@ Mesh *arch3d_load(const df_u8 *rec, df_u32 size, df_u32 id);
 int arch3d_uv_failures(void);
 /* Faces skipped because a point reference fell outside the point table. */
 int arch3d_bad_refs(void);
+/*
+ * Faces closed onto a face of their model they stopped short of, across
+ * a slit (docs/culling.md, Slits), counted over every load so far: the
+ * hold's stair (61218) closes its treads and risers onto its side wall.
+ */
+int arch3d_slit_faces(void);
 
 #endif
