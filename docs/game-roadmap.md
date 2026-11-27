@@ -79,7 +79,7 @@ they disagree, game-later.md wins.
 - Banks have accounts and loans. Houses and ships can be bought and used (chests,
   the cabin, resting aboard, landing on the ship's marker); the large ship's
   turning preview is not built. Building access still approximates some original
-  flags, lockpick persistence and trespass behavior. Street people still use the
+  flags and trespass behavior (lockpick memory is saved since schema 25). Street people still use the
   places layer's pool.
 - The opening, death, infection and scripted movies and the princes' FLC
   scenes play (`skip_opening` in settings.cfg turns the opening off; untested on

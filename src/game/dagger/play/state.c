@@ -154,6 +154,8 @@ ClassInfo *career_edit(void)
     return &g_state.career;
 }
 
+EntryMemory *entry_memory(void) { return &g_state.entry; }
+
 LodgingState *lodging_state(void)
 {
     return &g_state.lodging;

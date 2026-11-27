@@ -6,6 +6,7 @@
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/play/people/lodging.h"
+#include "game/dagger/play/people/entry.h"
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/politics.h"
@@ -29,7 +30,7 @@
 #define MINUTES_PER_WEEK 10080u
 #define MONTHS 12
 
-#define STATE_VERSION 24
+#define STATE_VERSION 25
 #define STATE5_WIRE_BYTES 348
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
@@ -175,6 +176,7 @@ typedef struct GameState {
     StandingState standing;
     BankState bank;
     LodgingState lodging;
+    EntryMemory entry;
     LawState law;
     GuildsState guilds;
     /* The politics, region flags and news (schema 20). */
@@ -204,6 +206,8 @@ StandingState *standing_state(void);
 BankState *bank_state(void);
 /* The rooms rented and the last meal (lodging.h). */
 LodgingState *lodging_state(void);
+/* The doors picked and bashed in the town the player is in (entry.h; schema 25). */
+EntryMemory *entry_memory(void);
 /* The crime noted and each region's punishment (law.h). */
 LawState *law_state(void);
 const char *state_error(void);

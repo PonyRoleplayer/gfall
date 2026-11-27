@@ -13,16 +13,9 @@
 
 /* See entry.h. */
 
-#define TRIED_MOST 32
+#define TRIED_MOST ENTRY_MEMORY_MOST
 
-/* lockpick_skill_tried is kept on the building's door record in the original; here by building. */
-static struct { df_u32 building; int skill; } g_tried[TRIED_MOST];
-static int g_tried_count;
-
-/* A street door bashed open (flag 16): kept for the visit to the town, as the original keeps it until the town reloads. */
-static df_u32 g_bashed[TRIED_MOST];
-static int g_bashed_count;
-
+/* lockpick_skill_tried is kept on the building's door record in the original; here by building, in the saved state (EntryMemory). A street door bashed open (flag 16) is kept for the visit to the town, as the original keeps it until the town reloads. */
 static struct { df_u32 building, expires; int level, used; } g_grant[TRIED_MOST];
 
 void entry_reset(void)
@@ -30,8 +23,7 @@ void entry_reset(void)
     int i;
 
     for (i = 0; i < TRIED_MOST; i++) { g_grant[i].used = 0; }
-    g_tried_count = 0;
-    g_bashed_count = 0;
+    mem_zero(entry_memory(), sizeof(EntryMemory));
 }
 
 void entry_grant(df_u32 building, int type, int level, df_u32 now)
@@ -76,14 +68,14 @@ int entry_trespass(int restriction, int access, int was)
 
 void entry_set_bashed(df_u32 building)
 {
-    if (!entry_bashed(building) && g_bashed_count < TRIED_MOST) { g_bashed[g_bashed_count++] = building; }
+    if (!entry_bashed(building) && entry_memory()->bashed_count < TRIED_MOST) { entry_memory()->bashed[entry_memory()->bashed_count++] = building; }
 }
 
 int entry_bashed(df_u32 building)
 {
     int i;
 
-    for (i = 0; i < g_bashed_count; i++) { if (g_bashed[i] == building) { return 1; } }
+    for (i = 0; i < entry_memory()->bashed_count; i++) { if (entry_memory()->bashed[i] == building) { return 1; } }
     return 0;
 }
 
@@ -91,8 +83,8 @@ static int was_tried(df_u32 building, int skill)
 {
     int i;
 
-    for (i = 0; i < g_tried_count; i++) {
-        if (g_tried[i].building == building && g_tried[i].skill == skill) {
+    for (i = 0; i < entry_memory()->tried_count; i++) {
+        if (entry_memory()->tried_building[i] == building && entry_memory()->tried_skill[i] == skill) {
             return 1;
         }
     }
@@ -103,15 +95,17 @@ static void note_tried(df_u32 building, int skill)
 {
     int i;
 
-    for (i = 0; i < g_tried_count; i++) {
-        if (g_tried[i].building == building) {
-            g_tried[i].skill = skill;
+    EntryMemory *memory = entry_memory();
+
+    for (i = 0; i < memory->tried_count; i++) {
+        if (memory->tried_building[i] == building) {
+            memory->tried_skill[i] = skill;
             return;
         }
     }
-    if (g_tried_count < TRIED_MOST) {
-        g_tried[g_tried_count].building = building;
-        g_tried[g_tried_count++].skill = skill;
+    if (memory->tried_count < TRIED_MOST) {
+        memory->tried_building[memory->tried_count] = building;
+        memory->tried_skill[memory->tried_count++] = skill;
     }
 }
 

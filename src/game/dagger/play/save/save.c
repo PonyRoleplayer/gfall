@@ -692,6 +692,16 @@ static void transfer(Wire *w, GameState *s)
         s->bank.house_region[BANK_PLACE_NAME - 1] = 0; s->bank.house_town[BANK_PLACE_NAME - 1] = 0;
     }
 
+    /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
+    if (w->version >= 25) {
+        EntryMemory *e = &s->entry;
+        int k;
+
+        wire_int(w, &e->tried_count); wire_int(w, &e->bashed_count);
+        if (e->tried_count < 0 || e->tried_count > ENTRY_MEMORY_MOST || e->bashed_count < 0 || e->bashed_count > ENTRY_MEMORY_MOST) { w->bad = 1; e->tried_count = e->bashed_count = 0; }
+        for (k = 0; k < ENTRY_MEMORY_MOST; k++) { wire_u32(w, &e->tried_building[k]); wire_int(w, &e->tried_skill[k]); wire_u32(w, &e->bashed[k]); }
+    }
+
     /* The biography's lasting modifiers (schema 19). */
     if (w->version >= 19) {
         CharacterState *c = &s->who;

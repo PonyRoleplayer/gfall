@@ -31,7 +31,7 @@ for now. Each line names where to look.
 - **Teleport shows the ordinary journey popup**, not TELE00I0's yes/no (`g_teleport` in `apps/gfall/screen/maps.c`).
 - **The spell shop's list is seeded with the person's own number**, the original with the high word of their record id; people's ids are ours (`tag * 31 + faction`).
 - **Magic-shop stock is not flagged "not owned" (32)**, so the price scale and "unidentified" bits of those items are not there.
-- **Doors keep hours now** (`entry.c`), but the building's own flag 16 and access level are not read from the blocks, a house's "by day" is the clock's 6..18 (`is_daytime` is the sky's), and a door picked is remembered by Lockpicking value in a table that is not saved.
+- **Doors keep hours now** (`entry.c`), but the building's own flag 16 and access level are not read from the blocks, a house's "by day" is the clock's 6..18 (`is_daytime` is the sky's), and a door picked is remembered by Lockpicking value (saved from schema 25, 2026-11-26: `EntryMemory`, with the street doors bashed; emptied on entering another town).
 - **A shut shop's shelf opens as a plain container** with no crime for taking from it (the original may note theft); house furniture's "private property" prompt (record 37) and its alarm roll are not built (`shelf_used`).
 - **Direction words** use GFALL's compass, not `xn_math_angle_to_point`'s bands; the building distance is `longer + half the shorter`, not `xn_math_approx_dist2d` (`talk_say`, `talk_distance_to`).
 - **The list popup's place (x 100..220, from y 26) and the yes/no box's size are guessed** from the other screens, not read from the original's `list_popup_*`.

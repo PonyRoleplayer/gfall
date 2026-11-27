@@ -1,12 +1,28 @@
 #ifndef GFALL_ENTRY_H
 #define GFALL_ENTRY_H
 
+#include "engine/core/df.h"
+
 /*
  * building_try_enter and the door's lock (maplogic.c, archive.c; inline there): a building of type BUILDING_ALWAYS_OPEN is always open, those under the first house open by the hours (with
  * BUILDING_FLAG_OPEN a shop is shut and a house open), a house by day lets in HOUSE_OPEN_CHANCE in 100 by its id (TEXT_HOUSE_OPEN), and a door's lock is DOOR_LOCK_MIN plus the sign's seed
  * mod DOOR_LOCK_SPREAD. An access level of ACCESS_OPEN opens it; a lock of LOCK_IMPOSSIBLE or more cannot be picked; a pick's chance is the skill less LOCK_PER_LEVEL a level of lock; it is seen
  * when a roll of 1..PICK_SEEN_ROLL is under PICK_SEEN_BASE less Stealth.
  */
+/*
+ * What the doors of the town the player is in remember (a save keeps it, schema 25): the Lockpicking skill each building's door was last tried at (a door is not tried again until the skill
+ * rises: lockpick_skill_tried, kept on the door's record in the original) and the street doors bashed open (flag 16). entry_reset empties both on entering another town.
+ */
+#define ENTRY_MEMORY_MOST 32
+typedef struct EntryMemory {
+    df_u32 tried_building[ENTRY_MEMORY_MOST];
+    int tried_skill[ENTRY_MEMORY_MOST];
+    int tried_count;
+    df_u32 bashed[ENTRY_MEMORY_MOST];
+    int bashed_count;
+} EntryMemory;
+/* The bytes the save writes for it (schema 25): the two counts, then a building, a skill and a bashed door a row. */
+#define ENTRY_WIRE_BYTES (4+4+ENTRY_MEMORY_MOST*12)
 #define BUILDING_ALWAYS_OPEN 24
 #define BUILDING_FLAG_OPEN 16
 #define HOUSE_OPEN_CHANCE 50
