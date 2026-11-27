@@ -8,7 +8,7 @@ Outdoor places have a clock and a calendar, a sky, light by the hour (the sun by
 
 A game that keeps its own time (GFALL counts minutes in its state) calls `clock_set_driven(1)` and moves the clock itself with `clock_set_day` and `clock_set_minute`. The frame then moves nothing: `clock_advance` returns the game minutes the clock was moved since the frame before, whatever the frame's seconds, so the weather follows the game's time (a rest or a journey lands as one jump; a clock set back, an earlier save, as nothing). The scale stays the engine's number: `timescale` sets it, and the game reads it with `clock_scale` to pace its own minutes, so the console speeds up the game's time and not only the sky's. Saying driven again while driven changes nothing, so a game may say it with every pass of its minutes.
 
-Indoors nothing reads the clock.
+Indoors nothing is drawn by the clock; the weather still follows it, unseen (`docs/weather.md`).
 
 ## The calendar and the seasons
 
