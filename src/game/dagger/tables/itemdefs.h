@@ -61,6 +61,11 @@ enum { MENS_KHAJIIT_SUIT = 15, WOMENS_KHAJIIT_SUIT = 11 };
 #define MATERIAL_LEVEL_LOW_MUL 4
 #define MATERIAL_LEVEL_HIGH_MUL 2
 #define MATERIAL_ROLL_CLAMP 256
+/* Inside any building (player_environment 2, not only a shop) the roll falls by (MATERIAL_QUALITY_PIVOT - the building's quality) times MATERIAL_QUALITY_MUL (item_roll_material, equip.c 235..280):
+ * a poor shop sells poorer metal. Plus MATERIAL_ENCHANTED_ADD, to 255, for an item that has an enchantment when its material is rolled. */
+#define MATERIAL_QUALITY_PIVOT 14
+#define MATERIAL_QUALITY_MUL 2
+#define MATERIAL_ENCHANTED_ADD 60
 #define MATERIAL_COLOR_BASE 16
 #define MATERIAL_VALUE_MUL 3
 #define MATERIAL_SCALE 4

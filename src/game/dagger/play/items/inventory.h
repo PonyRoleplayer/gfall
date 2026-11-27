@@ -36,6 +36,8 @@
 #define FORBID_SHIELD_SHIFT 2
 #define FORBID_ARMOR_TYPE_SHIFT 6
 
+/* The quality of the building the player stands in for the material roll of what is made there (-1 out of doors). */
+void items_set_building(int quality);
 df_u32 item_create(df_u32 parent, int group, int index, int material);
 void item_name(const ObjectInfo *item, char *out, int capacity);
 int item_tab(const ObjectInfo *item);

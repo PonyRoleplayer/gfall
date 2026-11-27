@@ -13,11 +13,16 @@
 static const char *g_error = "";
 const char *inventory_error(void) { return g_error; }
 
+/* The quality of the building the player is in, -1 outside (items_set_building): item_roll_material's term for a place that is not out of doors. */
+static int g_building_quality = -1;
+void items_set_building(int quality) { g_building_quality = quality; }
+
 static int metal_roll(void)
 {
     int roll, level, metal;
     level = character_state()->level - MATERIAL_LEVEL_PIVOT;
     roll = random_range(0, MATERIAL_ROLL_MAX) + (level < 0 ? level * MATERIAL_LEVEL_LOW_MUL : level * MATERIAL_LEVEL_HIGH_MUL);
+    if (g_building_quality >= 0) { roll -= (MATERIAL_QUALITY_PIVOT-g_building_quality)*MATERIAL_QUALITY_MUL; }
     if (roll < 0) { roll = 0; }
     if (roll > MATERIAL_ROLL_CLAMP) { roll = MATERIAL_ROLL_CLAMP; }
     for (metal = 0; metal < MATERIALS - 1 && roll > material_share(metal); metal++) {

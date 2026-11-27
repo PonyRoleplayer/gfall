@@ -26,8 +26,29 @@ static int count_items(df_u32 container)
     return inventory_rows(container, -1, ids, 64);
 }
 
+/* A weapon made inside a poor building is of poorer metal than one made out of doors (item_roll_material's building term). */
+static void check_building_metal(void)
+{
+    df_u32 box, id;
+    long out, poor;
+    int i, saved = character_state()->level;
+
+    character_state()->level = 30;
+    box = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+    out = poor = 0;
+    items_set_building(-1);
+    for (i = 0; i < 200 && box; i++) { id = item_create(box, ITEM_GROUP_WEAPON, 7, -1); if (id) { out += object_at(id)->material; object_delete(id); } }
+    items_set_building(0);
+    for (i = 0; i < 200 && box; i++) { id = item_create(box, ITEM_GROUP_WEAPON, 7, -1); if (id) { poor += object_at(id)->material; object_delete(id); } }
+    items_set_building(-1);
+    check_expect(poor < out, "a weapon made in a building of quality 0 is not of poorer metal than one made out of doors");
+    if (box) { object_delete(box); }
+    character_state()->level = saved;
+}
+
 void check_shelf(void)
 {
+    check_building_metal();
     int groups[SHOP_GROUPS_MOST];
     df_u32 container, ids[64];
     int n, i, total, stocks, one_group, shelves;

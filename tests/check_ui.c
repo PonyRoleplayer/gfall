@@ -1305,7 +1305,7 @@ static void check_death(void)
     check_expect(w == 50 && h == 60,"inventory icons are never enlarged beyond their native art");
 }
 
-/* The notification feed: newest on top, an older entry a row lower, five at most, fading, a repeat renewing rather than stacking. */
+/* The notification feed, as the original's HUD messages: 16 slots, a message in the first free one for MSG_LIFE, rows that do not close up, a seventeenth dropped, a repeat renewing rather than stacking. */
 static int tenth_width(const char *text) { return (int)strlen(text) * 10; }
 static void check_feed(void)
 {
@@ -1314,20 +1314,24 @@ static void check_feed(void)
 
     msg_clear();
     msg_set("one"); msg_set("two");
-    check_expect(strcmp(msg_entry(0,&alpha),"two") == 0 && strcmp(msg_entry(1,0),"one") == 0 && alpha == 255 && !msg_entry(2,0),
-                 "the feed shows the newest entry on top and the first one a row lower");
-    msg_set("two"); msg_set("two");
-    check_expect(msg_entry(1,0) && strcmp(msg_entry(1,0),"one") == 0 && !msg_entry(2,0),"a line equal to the newest renews it, it is not stacked");
-    for (i = 3; i <= 7; i++) { char line[8]; line[0] = (char)('0'+i); line[1] = 0; msg_set(line); }
-    check_expect(strcmp(msg_entry(0,0),"7") == 0 && strcmp(msg_entry(4,0),"3") == 0 && !msg_entry(5,0),
-                 "at most five entries show: a sixth drops the oldest");
+    check_expect(strcmp(msg_entry(0,0),"one") == 0 && strcmp(msg_entry(1,&alpha),"two") == 0 && alpha == 255 && !msg_entry(2,0),
+                 "the feed puts each message in the first free slot");
+    msg_set("two");
+    check_expect(msg_entry(1,0) && !msg_entry(2,0),"a line equal to the newest renews it, it is not stacked");
+    msg_tick(MSG_LIFE*0.6f); msg_set("three");
+    msg_tick(MSG_LIFE*0.6f);
+    check_expect(!msg_entry(0,0) && !msg_entry(1,0) && msg_entry(2,0) && strcmp(msg_entry(2,0),"three") == 0,
+                 "a message goes when its life is over and the rows below do not close up");
+    msg_set("four");
+    check_expect(msg_entry(0,0) && strcmp(msg_entry(0,0),"four") == 0, "a free slot above is taken first");
+    msg_clear();
+    for (i = 0; i < MSG_SLOTS+3; i++) { char line[8]; line[0] = (char)('a'+i); line[1] = 0; msg_set(line); }
+    check_expect(msg_entry(MSG_SLOTS-1,0) && strcmp(msg_entry(MSG_SLOTS-1,0),"p") == 0 && strcmp(message_line(),"p") == 0, "a message past the last slot was not dropped");
+    msg_clear(); msg_set("fade");
     msg_tick(MSG_LIFE-MSG_FADE/2);
-    check_expect(msg_entry(0,&alpha) && alpha > 100 && alpha < 160,"an entry fades over its last two seconds");
-    msg_set("late"); msg_tick(0.9f);
-    check_expect(strcmp(msg_entry(0,&alpha),"late") == 0 && alpha == 255 && msg_entry(1,&alpha) && alpha < 100,
-                 "a newer entry is fresh while the older ones go on fading");
+    check_expect(msg_entry(0,&alpha) && alpha > 100 && alpha < 160,"a message fades over the end of its life");
     msg_tick(MSG_LIFE);
-    check_expect(!msg_entry(0,0) && message_line()[0] == 0,"every entry is gone after its life");
+    check_expect(!msg_entry(0,0) && message_line()[0] == 0,"every message is gone after its life");
     possessions_set_measure(tenth_width);
     i = notice_lines("A line of words that is too long for one row of the parchment box.",0,lines,8);
     check_expect(i >= 2 && strlen(lines[0]) <= 25 && strlen(lines[1]) <= 25,"a notice is fitted to the parchment's pixel width");

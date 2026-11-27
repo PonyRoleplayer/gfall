@@ -1,4 +1,5 @@
 #include "game/dagger/play/state.h"
+#include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/travel/doors.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/formats/dungeon.h"
@@ -278,6 +279,7 @@ void gfall_building_entered(const PlaceWhere *where, int restoring)
     /* The bashed doors and the picks tried last as long as the town stays loaded (building_try_enter's flags, support.c). */
     if (where->region != town_region || where->index != town_index) { entry_reset(); town_region = where->region; town_index = where->index; }
     g_in_building = town_building_key(where->region, where->index, where->block, where->record);
+    items_set_building(town_building(where->region, where->index, where->block, where->record) ? town_building(where->region, where->index, where->block, where->record)->quality : -1);
     seed = game_state()->random;
     g_sneak_pick = (unsigned)random_range(0, RAND_MAX_WATCOM);
     if (restoring) { random_seed(seed); }
@@ -289,6 +291,7 @@ void gfall_building_left(void)
     if (!g_in_building) { return; }
     entry_leave(g_in_building);
     g_in_building = 0;
+    items_set_building(-1);
     g_trespassing = 0;
     ambience_set_song(0);
 }

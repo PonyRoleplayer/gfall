@@ -132,6 +132,8 @@ static void fill_in(PlayIn *in, const Input *keys, float dt)
 /* The notification feed's ink and its shadow: the game's text yellow (the parchment's, 231 231 0) over its dark brown shadow (ART_PAL's 156). The engine's own text, the console and the FPS counter, stays white. */
 #define FEED_INK 0xE7E700u
 #define FEED_SHADOW 0x5D4E0Eu
+/* The classic screen's height, the message rows' unit. */
+#define CLASSIC_SCREEN_H 200
 
 /* The bow's crosshair: a cross at the middle of the view, where the arrow lands (the arrow flies to the view's centre, combat/dungeon.c launch_arrow), in the feed's yellow over its shadow. */
 #define CROSSHAIR "+"
@@ -167,9 +169,11 @@ static void extra(void)
     if (line && line[0]) {
         const char *entry;
         int alpha, row;
-        /* ui_string's top counts up from the bottom of the view: the feed is centred along the top, the newest first and each older entry a row lower. */
-        for (row = 0; (entry = msg_entry(row, &alpha)) != 0; row++) {
-            ui_string_shadow((df_view_w() - ui_string_width(entry)) / 2, df_view_h() - 12 - row * ui_line_height(), entry, alpha, FEED_INK, FEED_SHADOW);
+        /* ui_string's top counts up from the bottom of the view: the feed is centred along the top, a message in its slot's row, MSG_ROW of 200 apart from MSG_TOP (the rows between do not close up). */
+        for (row = 0; row < MSG_SLOTS; row++) {
+            entry = msg_entry(row, &alpha);
+            if (!entry) { continue; }
+            ui_string_shadow((df_view_w() - ui_string_width(entry)) / 2, df_view_h() - (MSG_TOP + row * MSG_ROW) * df_view_h() / CLASSIC_SCREEN_H - ui_line_height(), entry, alpha, FEED_INK, FEED_SHADOW);
         }
     }
 }
