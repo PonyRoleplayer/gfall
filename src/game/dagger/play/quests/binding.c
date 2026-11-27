@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "game/dagger/formats/dungeon.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/standing.h"
@@ -12,6 +13,18 @@ static struct { int set, who, faction; char name[40], town[33]; } g_questor;
 
 /* The kinds of location: towns 0..2, the dungeons 4, 7, 10, 12 and 13. */
 static int is_town(int type) { return type >= 0 && type <= 2; }
+/* The candidates of a place of the region (bind_place), in the map's order. */
+#define QUEST_CANDIDATES_MOST 4096
+static int g_candidate[QUEST_CANDIDATES_MOST];
+
+/* A dungeon's kind (DUN_TYPE_*) from its location's own record; DUN_TYPE_NONE when it will not read. */
+static int dungeon_kind(const LocationInfo *lo)
+{
+    static Dungeon d;
+
+    return dungeon_load_at(lo->region, lo->index, &d) ? d.dungeon_type : DUN_TYPE_NONE;
+}
+
 int quest_location_is_dungeon(int type) { return type == 4 || type == 7 || type == 10 || type == 12 || type == 13; }
 
 static int location_used(int slot, int place, int region, int index)
@@ -61,7 +74,7 @@ static int bind_place(int slot, int i)
     QuestState *q;
     const QbnPlace *pl;
     LocationInfo lo;
-    int region, here, px, py, count, n, tries, pick, k, ordinal;
+    int region, here, px, py, count, n, tries, k, ordinal;
 
     q = &quest_runtime.slots[slot]; pl = &q->qbn.place[i];
     if (!quest_world || !quest_world->count || !quest_world->location || !quest_world->here) { return 1; }
@@ -85,21 +98,27 @@ static int bind_place(int slot, int i)
         }
         return 0;
     }
+    /*
+     * The candidates once, in the map's order: the locations of the region of the kind (a town, a dungeon), other than the one the player is in. A dungeon of a type (p2, the dungeon's kind) is
+     * drawn from the dungeons of that type when the region has some (Daggerfall Unity's rule: FALL.EXE's `location_load_nth_dungeon_of_type` loads the n-th dungeon whatever its type, a bug not
+     * kept); with none of the type any dungeon will do, as the original's fallback.
+     */
+    n = 0;
+    for (k = 0; k < count && n < QUEST_CANDIDATES_MOST; k++) {
+        if (!quest_world->location(k, &lo) || lo.region != region || lo.index == here) { continue; }
+        if (pl->p1 == 1 ? !quest_location_is_dungeon(lo.type) : pl->p1 == 0 ? !is_town(lo.type) : 1) { continue; }
+        g_candidate[n++] = k;
+    }
+    if (!n) { return 0; }
+    if (pl->p1 == 1 && pl->p2 >= 0) {
+        int typed;
+
+        for (typed = 0, k = 0; k < n; k++) { if (quest_world->location(g_candidate[k], &lo) && dungeon_kind(&lo) == pl->p2) { g_candidate[typed++] = g_candidate[k]; } }
+        if (typed) { n = typed; }
+    }
     for (tries = 0; tries < 100; tries++) {
-        n = 0;
-        for (k = 0; k < count; k++) {
-            if (!quest_world->location(k, &lo) || lo.region != region || lo.index == here) { continue; }
-            if (pl->p1 == 1 ? !quest_location_is_dungeon(lo.type) : pl->p1 == 0 ? !is_town(lo.type) : 1) { continue; }
-            n++;
-        }
-        if (!n) { return 0; }
-        pick = random_range(0, n - 1); ordinal = -1; n = 0;
-        for (k = 0; k < count && ordinal < 0; k++) {
-            if (!quest_world->location(k, &lo) || lo.region != region || lo.index == here) { continue; }
-            if (pl->p1 == 1 ? !quest_location_is_dungeon(lo.type) : pl->p1 == 0 ? !is_town(lo.type) : 1) { continue; }
-            if (n++ == pick) { ordinal = k; }
-        }
-        if (ordinal < 0 || !quest_world->location(ordinal, &lo)) { return 0; }
+        ordinal = g_candidate[random_range(0, n - 1)];
+        if (!quest_world->location(ordinal, &lo)) { return 0; }
         if (location_used(slot, i, lo.region, lo.index)) { continue; }
         place_from(&q->place[i], ordinal, &lo);
         if (pl->p1 != 0 || bind_building(q, i, (unsigned)random_range(0, 32767))) { return 1; }
