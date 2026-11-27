@@ -77,8 +77,12 @@ static unsigned g_revision;
 static int g_present_mode = -1;
 static int g_screen_kind;
 static int g_hud_loaded;
+/* The HUD's plain IMG pictures (bar, modes, health, fatigue, magicka, compass strip, compass box, options). */
+#define HUD_ART 8
 static ImgAnimation g_compass_data;
 static int g_compass_pic, g_compass_frame = -1;
+/* The compass's frames the game keeps a picture id for (compass_set, play.c's table). */
+#define COMPASS_FRAMES 32
 static ImgPicture g_options_art, g_controls_art, g_controls_view, g_mouse_art;
 static ImgPicture g_files_art, g_save_label_art;
 static CifSet g_pointer_art;
@@ -111,16 +115,14 @@ static int rgb_of(const ImgPicture *pic, df_u8 *rgb)
     return img_art_palette(rgb);
 }
 
-static int load_img(const char *name, int cutout)
+/* A picture read once and kept in art, uploaded under its own palette: the world's HUD art, which gives the card back at the title and is sent again on entering a world without another read. */
+static int kept_img(const char *name, ImgPicture *art, int cutout)
 {
-    ImgPicture pic;
     df_u8 rgb[768];
 
-    if (!img_load(name, &pic) || !rgb_of(&pic, rgb)) {
-        log_print(LOG_WARN, "gfall: %s did not load", name);
-        return 0;
-    }
-    return pic_load(pic.pixels, pic.width, pic.height, rgb, cutout);
+    if (!art->pixels && !img_load(name, art)) { log_print(LOG_WARN, "gfall: %s did not load", name); return 0; }
+    if (!rgb_of(art, rgb)) { return 0; }
+    return pic_load(art->pixels, art->width, art->height, rgb, cutout);
 }
 
 static int menu_picture(const char *name, ImgPicture *art)
@@ -300,10 +302,10 @@ static void load_compass(void)
 {
     df_u8 rgb[768];
     int i;
-    if (!img_load_bss("CMPA00I0.BSS", &g_compass_data) || !img_art_palette(rgb)) { return; }
+    if ((!g_compass_data.pixels && !img_load_bss("CMPA00I0.BSS", &g_compass_data)) || !img_art_palette(rgb)) { return; }
     g_compass_pic = pic_load(g_compass_data.pixels, g_compass_data.width, g_compass_data.height, rgb, 1);
     g_compass_frame = 0;
-    for (i = 0; i < g_compass_data.frames && i < 32; i++) {
+    for (i = 0; i < g_compass_data.frames && i < COMPASS_FRAMES; i++) {
         compass_set(i, g_compass_pic, g_compass_data.width, g_compass_data.height);
     }
 }
@@ -413,7 +415,7 @@ static void load_overlay(void)
     const CifFrame *frame;
     df_u8 rgb[768];
 
-    if (!cif_open("MCOL00I0.CIF", &g_overlay) || !img_art_palette(rgb)) {
+    if ((!g_overlay.n && !cif_open("MCOL00I0.CIF", &g_overlay)) || !img_art_palette(rgb)) {
         return;
     }
     {
@@ -485,12 +487,29 @@ int gfall_background(int klass, int question, int answer)
     }
     return 1;
 }
+/* The HUD's pictures are the world's: back at the title they give the card's picture room (pic_set_room) to the menus, whose 320 x 200 screens would otherwise not fit once a world was
+ * visited (the Load screen's art went missing after a death with "is not on the card: 384 KB of room"). gfall_screen_enter_world loads them again (g_hud_loaded). */
+static void drop_hud_pictures(void)
+{
+    static const int slots[] = { PIC_BAR, PIC_MODES, PIC_HEALTH, PIC_FATIGUE, PIC_MAGICKA, PIC_OVERLAY, PIC_OVERLAY_1, PIC_OVERLAY_2, PIC_OVERLAY_3, PIC_COMPASS_WIDE, PIC_COMPBOX, PIC_OPTIONS };
+    int i;
+
+    if (!g_hud_loaded) { return; }
+    for (i = 0; i < (int)(sizeof(slots) / sizeof(slots[0])); i++) { pic_free(play_pic(slots[i])); pic_set(slots[i], 0); }
+    if (g_compass_pic) {
+        for (i = 0; i < g_compass_data.frames && i < COMPASS_FRAMES; i++) { compass_set(i, 0, 0, 0); }
+        pic_free(g_compass_pic); g_compass_pic = 0;
+    }
+    g_hud_loaded = 0;
+}
+
 void seam_title(void)
 {
     static const int which[4] = {3,4,6,7};
     static const int slots[4] = {PIC_YES,PIC_NO,PIC_MALE,PIC_FEMALE};
     int i;
     gfall_screen_clear_composition();
+    drop_hud_pictures();
     /* Re-upload retained menu art; repeated deaths allocate no new sources. */
     pic_set(PIC_TITLE,menu_picture("PICK03I0.IMG",&g_title_art));
     pic_set(PIC_BACK,pic_load(g_land,g_land_w,g_land_h,g_map_rgb,0));
@@ -1631,14 +1650,14 @@ void gfall_screen_enter_world(void)
         }
     }
     if (!g_hud_loaded) {
-        pic_set(PIC_BAR, load_img("MAIN00I0.IMG", 0));
-        pic_set(PIC_MODES, load_img("MAIN01I0.IMG", 0));
-        pic_set(PIC_HEALTH, load_img("MAIN03I0.IMG", 0));
-        pic_set(PIC_FATIGUE, load_img("MAIN04I0.IMG", 0));
-        pic_set(PIC_MAGICKA, load_img("MAIN05I0.IMG", 0));
-        pic_set(PIC_COMPASS_WIDE, load_img("COMPASS.IMG", 0));
-        pic_set(PIC_COMPBOX, load_img("COMPBOX.IMG", 0));
-        pic_set(PIC_OPTIONS, load_img("OPTN00I0.IMG", 0));
+        static ImgPicture art[HUD_ART];
+        static const struct { int slot; const char *file; } hud[HUD_ART] = {
+            { PIC_BAR, "MAIN00I0.IMG" }, { PIC_MODES, "MAIN01I0.IMG" }, { PIC_HEALTH, "MAIN03I0.IMG" }, { PIC_FATIGUE, "MAIN04I0.IMG" },
+            { PIC_MAGICKA, "MAIN05I0.IMG" }, { PIC_COMPASS_WIDE, "COMPASS.IMG" }, { PIC_COMPBOX, "COMPBOX.IMG" }, { PIC_OPTIONS, "OPTN00I0.IMG" }
+        };
+        int i;
+
+        for (i = 0; i < HUD_ART; i++) { pic_set(hud[i].slot, kept_img(hud[i].file, &art[i], 0)); }
         load_compass();
         load_overlay();
         g_hud_loaded = 1;
