@@ -17,6 +17,8 @@
  * (the original reads rumours its region events write).
  */
 
+/* The most of an answer the copy button holds. */
+#define TW_LAST 2048
 #define TW_ITEMS 96
 #define TW_ITEM_TEXT 65
 #define TW_LINES 160
@@ -96,6 +98,8 @@ typedef struct TalkWin {
     int question_count;
     /* The window closes after this text: a hostile greeting (record shown as a message). */
     int done;
+    /* What the person said last, unwrapped, for the Copy to logbook button (D_001966BB: set by each answer, empty when the window opens). */
+    char last[TW_LAST];
     unsigned revision;
 } TalkWin;
 

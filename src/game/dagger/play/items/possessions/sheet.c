@@ -30,9 +30,7 @@ static void sheet_click(int x, int y)
                    game_state()->career.name, character_state()->reputation[0], character_state()->reputation[1],
                    character_state()->reputation[2],character_state()->reputation[3],character_state()->reputation[4]);
     } else if (possessions_hit(x,y,1,164,67,178)) {
-        /* logbook_open: the entries of the quests that are running, or an empty log. */
-        if (logbook_text(possessions_view.notice, sizeof(possessions_view.notice)) <= 0) { df_copy(possessions_view.notice, "Your quest log is empty.", sizeof(possessions_view.notice)); }
-        possessions_view.notice_page = 0;
+        possessions_logbook_open(0);
     }
     else if (possessions_hit(x,y,140,5,170,195)) {
         static const char *attribute[] = {"Strength","Intelligence","Willpower","Agility","Endurance","Personality","Speed","Luck"};

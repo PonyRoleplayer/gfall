@@ -9,7 +9,7 @@
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/talkwin.h"
 
-enum { VIEW_NONE, VIEW_INVENTORY, VIEW_SHEET, VIEW_SPELLS, VIEW_BOOK, VIEW_MESSAGE, VIEW_BANK, VIEW_COURT, VIEW_TALK, VIEW_SERVICE, VIEW_POTION, VIEW_SPELLSHOP, VIEW_MAKER, VIEW_ITEMMAKER, VIEW_TRANSPORT };
+enum { VIEW_NONE, VIEW_INVENTORY, VIEW_SHEET, VIEW_SPELLS, VIEW_BOOK, VIEW_MESSAGE, VIEW_BANK, VIEW_COURT, VIEW_TALK, VIEW_SERVICE, VIEW_POTION, VIEW_SPELLSHOP, VIEW_MAKER, VIEW_ITEMMAKER, VIEW_TRANSPORT, VIEW_LOGBOOK };
 enum { ITEM_INFO, ITEM_EQUIP, ITEM_REMOVE, ITEM_USE };
 enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PROMPT_ANSWER, PROMPT_OFFER, PROMPT_AMOUNT, PROMPT_ASK, PROMPT_NUMBER, PROMPT_LIST };
 #define LIST_MOST 64
@@ -24,6 +24,8 @@ typedef struct Possessions {
     int page, underlay, tab, action, scroll[2], selected, skill_group, skill_scroll;
     int prompt, book_page, notice_page, offer_page, painting, casting;
     int drag, drag_offset, repeat_step;
+    /* The logbook (logbook.c): the first entry shown, the notes page instead of the quests' (the dialog's button), and how many entries the view has. */
+    int logbook_first, logbook_notes, logbook_count;
     float repeat_time;
     df_u32 remote, book;
     /* A shop session over the inventory (MARKET_*, 0 for none), the total its cost panel shows, and the offer box's words. */
@@ -53,6 +55,8 @@ void possessions_reset(void);
 const Possessions *possessions_state(void);
 const BookInfo *reading_state(void);
 int possessions_open(int page, df_u32 remote);
+/* logbook_open: the quests' entries, or the notes page when notes is 1 (the notebook key). */
+int possessions_logbook_open(int notes);
 /*
  * The inventory as a shop (inventory_open's trade mode): the player's pack on the left and, on
  * the right, the shelf's goods for buying or the counter for selling and repair. mode is

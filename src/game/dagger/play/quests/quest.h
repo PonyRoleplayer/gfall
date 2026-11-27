@@ -155,6 +155,27 @@ void logbook_add(int quest_slot, int index, int message);
 void logbook_remove(int quest_slot, int index);
 /* logbook_build_entries: every entry of the quests that are running, in order, as text; its length. */
 int logbook_text(char *out, int cap);
+/*
+ * The logbook's entries one at a time (logbook_build_entries): quest slot 0..31, then step 0..9, each message expanded with its quest's names, its place (%cn) and the minute it was written (%qdt),
+ * a message with no text skipped. Entry index into out; 0 past the last. logbook_entries counts them.
+ */
+int logbook_entry(int index, char *out, int cap);
+int logbook_entries(void);
+
+/*
+ * The notes page: what was copied from the talk window (logbook_copy_text). ONE file beside the program, gfall\COPYFILE.DAT, for every character and save (the original's ARENA2\COPYFILE.DAT; the
+ * game never writes into ARENA2). Entries are NUL-terminated strings; a copy is wrapped to NOTES_LINE_PIXELS, each line its own entry, then a one-space entry; a file over NOTES_TRIM_BYTES
+ * before an append loses whole lines from its front until it is under it; at most NOTES_LOAD_BYTES are read.
+ */
+#define NOTES_LINE_PIXELS 240
+#define NOTES_TRIM_BYTES 32768
+#define NOTES_LOAD_BYTES 35000
+#define NOTES_FILE "gfall\\COPYFILE.DAT"
+/* width(text) is the pixels of a string in the font the text is shown in. Appends; 1 when written. */
+int notes_copy(const char *text, int (*width)(const char *text));
+/* Read the file; how many entries (0 with no file). notes_entry(i) is entry i, or "" past them. */
+int notes_load(void);
+const char *notes_entry(int index);
 
 /* Rumours (3.6): a line of text a quest adds when it starts (1005), ends (1006 lost, 1007 won) and for its questor (1008 and 1009, to be told in the greeting). People tell them as news
  * (flags 4 and 8) for 30 days, the questor's for 180. A quest that ended takes its start rumour with it. */

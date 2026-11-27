@@ -619,7 +619,9 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     }
     if (in->pressed[TRANSPORT] && g_transport) { g_transport(); }
     if (in->pressed[MAGIC_ITEM]) { possessions_magic_items(); }
-    if (in->pressed[SHEET]) { possessions_open(VIEW_SHEET,0); }
+    if (in->pressed[LOG]) { possessions_logbook_open(0); }
+    else if (in->pressed[NOTE]) { possessions_logbook_open(1); }
+    else if (in->pressed[SHEET]) { possessions_open(VIEW_SHEET,0); }
     else if (in->pressed[INVENTORY]) { possessions_open(VIEW_INVENTORY,0); }
     else if (in->pressed[CAST]) { possessions_cast(); }
     if (in->pressed[RECAST]) { magic_recast(); }

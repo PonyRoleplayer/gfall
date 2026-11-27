@@ -36,7 +36,7 @@ for now. Each line names where to look.
 - **Direction words** use GFALL's compass, not `xn_math_angle_to_point`'s bands; the building distance is `longer + half the shorter`, not `xn_math_approx_dist2d` (`talk_say`, `talk_distance_to`).
 - **The list popup's place (x 100..220, from y 26) and the yes/no box's size are guessed** from the other screens, not read from the original's `list_popup_*`.
 - **At most four messages queue** on the message page (`g_queue`); more are dropped.
-- **The dialogue’s “Copy to logbook” button** does nothing.
+- **The dialogue’s “Copy to logbook” button** copies the person's last answer to the notes page (2026-11-26; `notes_copy`, `gfall\COPYFILE.DAT`).
 - **Spellbook holds 128**; a purchase past it fails silently.
 - **Citizens never fight back** (as in the original, a swing kills them outright); the "people fighting back" were the guards. A citizen killed is gone with no corpse; witnesses count the victim, as the original's order has it.
 - **Guild invitations are counted but never delivered** (letters are quests); a Brotherhood kill is counted for a watchman in a dungeon only, not for a pedestrian (`guild_count_crime(6, 5)`), (a picked street door now counts for the Thieves; a dungeon door's pick does not, as in the original).

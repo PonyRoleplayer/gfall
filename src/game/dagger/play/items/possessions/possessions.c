@@ -53,7 +53,7 @@ void possessions_close(void)
 
 int possessions_open(int page, df_u32 remote)
 {
-    if (!game_state()->ready || page < VIEW_INVENTORY || page > VIEW_TRANSPORT) { return 0; }
+    if (!game_state()->ready || page < VIEW_INVENTORY || page > VIEW_LOGBOOK) { return 0; }
     /* inventory_open: a beast has no pack to open (docs/curses.md 7.3). */
     if (page == VIEW_INVENTORY && curse_beast()) { msg_set("You cannot access the inventory while shapechanged..."); return 0; }
     if (page == VIEW_SPELLS) {
@@ -85,7 +85,7 @@ int possessions_open(int page, df_u32 remote)
     }
     /* inventory_open and an ordinary sheet_open are silent. Only the two
      * book screens play OpenBook (DAGGER.SND ID 237) on entry. */
-    if (page == VIEW_SPELLS || page == VIEW_BOOK) { play_sound(237); }
+    if (page == VIEW_SPELLS || page == VIEW_BOOK || page == VIEW_LOGBOOK) { play_sound(237); }
     possessions_view.revision++;
     return 1;
 }
@@ -100,6 +100,10 @@ static int page_frame(const PlayIn *in, int click)
 {
     int page = possessions_view.page;
 
+    if (in->ch == 27 && page == VIEW_LOGBOOK) {
+        possessions_logbook_close();
+        return 0;
+    }
     if (in->ch == 27 && page != VIEW_TALK && page != VIEW_MAKER) {
         possessions_close();
         return 0;
@@ -110,6 +114,7 @@ static int page_frame(const PlayIn *in, int click)
     case VIEW_SHEET: possessions_sheet_frame(in, click); break;
     case VIEW_SPELLS: return possessions_spellbook_frame(in, click);
     case VIEW_BOOK: possessions_reading_frame(in, click); break;
+    case VIEW_LOGBOOK: possessions_logbook_frame(in, click); break;
     case VIEW_SPELLSHOP: possessions_spellshop_frame(in, click); break;
     case VIEW_ITEMMAKER: possessions_itemmaker_frame(in, click); break;
     case VIEW_MAKER: possessions_spellmaker_frame(in, click); break;

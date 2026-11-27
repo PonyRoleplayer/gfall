@@ -46,5 +46,8 @@ int possessions_read_open(int record);
 void possessions_read_close(void);
 void possessions_book_page(int page);
 void possessions_reading_frame(const PlayIn *in, int click);
+void possessions_logbook_frame(const PlayIn *in, int click);
+/* The dialog's close and Escape in the logbook: the notes page goes back to the quests, else the logbook closes. */
+void possessions_logbook_close(void);
 
 #endif

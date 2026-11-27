@@ -1,6 +1,7 @@
 #include "game/dagger/play/people/talkwin.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/standing.h"
+#include "game/dagger/play/quests/quest.h"
 #include "game/dagger/play/play.h"
 #include "engine/core/mem.h"
 #include "game/dagger/tables/talkdata.h"
@@ -151,6 +152,7 @@ static void question_line(const char *text, int flag)
 /* talk_say_text and talk_say_string: a blank line between sayings, then the words (190..302), the log at its end. */
 static void say_lines(const char *text)
 {
+    copy(g.last, TW_LAST, text);
     if (g.answer_count) {
         push_answer("", 0);
     }
@@ -583,7 +585,10 @@ int talkwin_click(int x, int y)
             make_question();
             g.revision++;
             break;
-        case TB_COPY: break;
+        case TB_COPY:
+            /* talk_button_copy_to_logbook: only after something was said; each press appends again, no sound. */
+            if (g.last[0]) { notes_copy(g.last, text_width); }
+            break;
         case TB_GOODBYE: talkwin_close(); break;
         case TB_LIST_UP: list_scroll(-1); break;
         case TB_LIST_DOWN: list_scroll(1); break;

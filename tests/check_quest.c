@@ -5,6 +5,7 @@
 #include <string.h>
 #include "check_quest.h"
 #include "check_util.h"
+#include "engine/platform/fs.h"
 #include "game/dagger/formats/qbn.h"
 #include "game/dagger/play/quests/quest.h"
 #include "game/dagger/play/people/talk.h"
@@ -43,6 +44,35 @@ static int real_text(const char *quest, int message, int in_text_rsc, char *out,
     if (in_text_rsc) { return textrsc_read(message, out, cap); }
     sprintf(file, "%s.QRC", quest);
     return textrsc_read_in(file, message, out, cap);
+}
+
+static int six_pixels(const char *text) { int n = 0; while (text[n]) { n++; } return n*6; }
+
+/* The notes page: a copy is wrapped at 240 pixels into entries, each copy ends with a one-space entry, and a file over 32768 bytes loses its first lines. */
+static void check_notes(void)
+{
+    static char text[200];
+    int i, n, before;
+
+    fs_delete(NOTES_FILE);
+    check_expect(notes_load() == 0 && notes_entry(0)[0] == 0, "notes: a file that is not there has entries");
+    for (i = 0; i < 99; i++) { text[i] = (char)('a'+i%26); if (i%9 == 8) { text[i] = ' '; } }
+    text[99] = 0;
+    check_expect(notes_copy(text, six_pixels), "notes: the copy was not written");
+    n = notes_load();
+    /* 99 characters at 6 pixels pass 240 at the 41st: a line of about 41, another of about 41 and the rest, then the one-space entry. */
+    check_expect(n >= 3 && n <= 5 && notes_entry(n-1)[0] == ' ' && notes_entry(n-1)[1] == 0 && strlen(notes_entry(0)) < 60, "notes: the copy was not wrapped into lines and a separating entry");
+    before = n;
+    check_expect(notes_copy(text, six_pixels) && notes_load() == before*2, "notes: a second copy was not appended whole");
+    for (i = 0; i < 400; i++) { notes_copy(text, six_pixels); }
+    check_expect(notes_load() > 0, "notes: the file did not stay readable when it grew");
+    {
+        df_u32 size = 0;
+        df_u8 *bytes = fs_read_beside(NOTES_FILE, &size);
+
+        check_expect(bytes && size <= NOTES_TRIM_BYTES+300, "notes: the file was not trimmed from its front");
+    }
+    fs_delete(NOTES_FILE);
 }
 
 static int w_count(void) { return 5; }
@@ -512,6 +542,7 @@ static void check_cures(void)
 
 void check_quest(void)
 {
+    check_notes();
     static Qbn q;
     static df_u8 file[4096];
     DIR *dir;

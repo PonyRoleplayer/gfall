@@ -219,6 +219,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/quests/binding.c \
 	src/game/dagger/play/quests/resources.c \
 	src/game/dagger/play/quests/journal.c \
+	src/game/dagger/play/quests/notes.c \
 	src/game/dagger/play/quests/machine.c \
 	src/game/dagger/play/quests/events.c \
 	src/game/dagger/play/quests/persist.c \
@@ -238,6 +239,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/items/possessions/inventory.c \
 	src/game/dagger/play/items/possessions/sheet.c \
 	src/game/dagger/play/items/possessions/reading.c \
+	src/game/dagger/play/items/possessions/logbook.c \
 	src/game/dagger/play/items/possessions/dialogs.c \
 	src/game/dagger/play/save/save.c \
 	src/game/dagger/play/character/vitals.c \

@@ -238,6 +238,51 @@ void logbook_remove(int quest_slot, int index)
     }
 }
 
+int logbook_entry(int index, char *out, int cap)
+{
+    int i, k, quest, seen;
+    static char raw[QUEST_DIALOG_CAP];
+
+    prune(0);
+    seen = 0;
+    for (i = 0; i < LOG_SLOTS; i++) {
+        if (!quest_runtime.log[i].used) { continue; }
+        quest = logbook_quest(&quest_runtime.log[i]);
+        if (quest < 0) { continue; }
+        for (k = 0; k < 10; k++) {
+            if (!quest_runtime.log[i].message[k] || !quest_text_hooks.read) { continue; }
+            raw[0] = 0;
+            if (quest_text_hooks.read(quest_runtime.slots[quest].qbn.name, quest_runtime.log[i].message[k], 0, raw, sizeof(raw)) <= 0 || !raw[0]) { continue; }
+            if (seen++ != index) { continue; }
+            quest_expand(quest, raw, out, cap, quest_runtime.log[i].minutes[k], quest_runtime.log[i].place[k]);
+            return 1;
+        }
+    }
+    out[0] = 0;
+    return 0;
+}
+
+int logbook_entries(void)
+{
+    int i, k, quest, n;
+    static char raw[QUEST_DIALOG_CAP];
+
+    prune(0);
+    n = 0;
+    for (i = 0; i < LOG_SLOTS; i++) {
+        if (!quest_runtime.log[i].used) { continue; }
+        quest = logbook_quest(&quest_runtime.log[i]);
+        if (quest < 0) { continue; }
+        for (k = 0; k < 10; k++) {
+            if (!quest_runtime.log[i].message[k] || !quest_text_hooks.read) { continue; }
+            raw[0] = 0;
+            if (quest_text_hooks.read(quest_runtime.slots[quest].qbn.name, quest_runtime.log[i].message[k], 0, raw, sizeof(raw)) <= 0 || !raw[0]) { continue; }
+            n++;
+        }
+    }
+    return n;
+}
+
 int logbook_text(char *out, int cap)
 {
     int i, k, n, quest;

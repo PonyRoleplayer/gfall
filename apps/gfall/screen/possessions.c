@@ -345,7 +345,7 @@ static void paint_item_cell(const ObjectInfo *item, int x, int y)
 }
 
 /* Words filled into lines no wider than width pixels, a word never split; how many lines. */
-static int wrap_words(const char *text, char lines[][96], int most, int width)
+static int wrap_with(const SmallFont *font, const char *text, char lines[][96], int most, int width)
 {
     char test[96];
     int rows, len, word, i;
@@ -361,7 +361,7 @@ static int wrap_words(const char *text, char lines[][96], int most, int width)
         if (len) { test[len++] = ' '; }
         for (i = 0; i < word && len < 94; i++) { test[len++] = text[i]; }
         test[len] = 0;
-        if (lines[rows][0] && smallfont_width(gfall_screen_font(),test) > width) {
+        if (lines[rows][0] && smallfont_width(font,test) > width) {
             if (++rows >= most) { rows = most - 1; break; }
             lines[rows][0] = 0;
             continue;
@@ -370,6 +370,11 @@ static int wrap_words(const char *text, char lines[][96], int most, int width)
         text += word;
     }
     return lines[rows][0] ? rows + 1 : rows;
+}
+
+static int wrap_words(const char *text, char lines[][96], int most, int width)
+{
+    return wrap_with(gfall_screen_font(), text, lines, most, width);
 }
 
 /* The bank (bank_draw, src/hand/func_0006BA50.c): BANK00I0.IMG at its place, the balance, the gold carried, and a loan with its date. */
@@ -746,6 +751,44 @@ static void flush_book_line(char *line, int *used, int *x, int y, int centered, 
         }
     }
     *used = 0;
+}
+
+/*
+ * The logbook (logbook_draw, logbook.c): LGBK00I0.IMG is the whole screen; the entries from the first shown are drawn in font 4 from x 30, y 25, each wrapped to the book's width, an entry ended by a
+ * blank line, until y passes 160 (no clip and no "more" mark). Default colour 146. The notes page draws the copied text the same way.
+ */
+#define LOGBOOK_FONT 4
+#define LOGBOOK_X 30
+#define LOGBOOK_Y 25
+#define LOGBOOK_LAST_Y 160
+#define LOGBOOK_WIDTH 240
+#define LOGBOOK_INK 146
+#define LOGBOOK_ROWS 24
+static void paint_logbook(void)
+{
+    static ImgPicture picture;
+    static char text[NOTICE_MAX], lines[LOGBOOK_ROWS][96];
+    const Possessions *view;
+    const SmallFont *face;
+    int entry, rows, k, y, height;
+
+    view = possessions_state();
+    gfall_screen_cover_screen(0,0,0);
+    if (img_load("LGBK00I0.IMG",&picture)) { gfall_screen_blit_ix(picture.x,picture.y,picture.pixels,picture.width,picture.height,0); }
+    face = &g_book_font[LOGBOOK_FONT];
+    if (!face->bytes) { return; }
+    height = face->height;
+    y = LOGBOOK_Y;
+    for (entry = view->logbook_first; entry < view->logbook_count && y <= LOGBOOK_LAST_Y; entry++) {
+        if (view->logbook_notes) { df_copy(text, notes_entry(entry), (int)sizeof(text)); }
+        else if (!logbook_entry(entry, text, (int)sizeof(text))) { break; }
+        rows = wrap_with(face, text, lines, LOGBOOK_ROWS, LOGBOOK_WIDTH);
+        for (k = 0; k < rows && y <= LOGBOOK_LAST_Y; k++, y += height) {
+            smallfont_draw(face,gfall_screen_pixels(),320,181,LOGBOOK_X,y,LOGBOOK_INK,156,lines[k]);
+        }
+        /* An empty entry (the notes' one-space separator) is eight pixels; any other ends on a blank line. */
+        y += rows ? height : 8;
+    }
 }
 
 static void paint_readable_book(void)
@@ -1143,6 +1186,7 @@ int gfall_screen_present_possessions(void)
         gfall_screen_cover_screen(0,0,0);
         if (view->court.open && img_load("CORT01I0.IMG",&court)) { gfall_screen_blit_ix(court.x,court.y,court.pixels,court.width,court.height,0); }
     }
+    else if (view->page == VIEW_LOGBOOK) { paint_logbook(); }
     else { paint_readable_book(); }
     if (view->notice[0] && view->painting) { paint_painting(view->painting-1,view->notice); }
     else if (view->notice[0]) {
