@@ -2,12 +2,12 @@
 
 One list of what is open after the sessions of 2026-11-25..27. The per-system notes stay in `docs/game-later.md`; what to try on the real machine is `docs/playtest-checklist.html` (rows 102..127, and 116b). Nothing here was run on the VM yet.
 
-## 1. Waiting on a decision
+## 1. Decided (2026-11-27)
 
-- **Towns keeping their own changes.** A town has no place row (dungeons have: `PlaceRow`, `place_sweep`): its keep rows and ground piles are not swept and its seeds use the current epoch. Needs the user's go-ahead (a larger change: rows for towns, what to sweep, save schema).
-- **The melee arc.** The player's blow lands within 56 degrees either side (`PLAYER_MELEE_ARC` 320 of 2048; the original's 35). Assumed to be what "the angle feels constrained" meant; if it was the camera's field of view, say so.
-- **HUD messages.** Now the original's: 16 slots, 1.98 s, each row stays. Much shorter than the old 7 s feed; if it reads too fast, lengthen `MSG_LIFE` (`play/ui/msg.h`).
-- **The lamp halo.** Built small and cheap (`lampglow` 2, `lampglowsize` 32; engine, `docs/lighting.md`). Does it read as lit, and does the Voodoo mind? Tune on the card.
+- **Towns keeping their own changes: not wanted.** A town has no place row and its keep rows and ground piles are not swept; the user does not need it. Dropped from the roadmap.
+- **The view's vertical range** was what "the angle feels constrained" meant, not the melee blow: the view looks up and down 80 degrees (`PITCH_LIMIT` 455, the original's was 45) and the blow's arc is the original's again.
+- **HUD messages** (16 slots, 1.98 s, each row stays): good as they are.
+- **The lamp halo: removed** (the light's source sits in the middle of the sprite, as in the original; asked of ENGINE).
 
 ## 2. Code still to do
 
@@ -27,7 +27,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 
 ## 3. To check on the real machine (the checklist rows)
 
-102 lamp colours (Knights of the Dragon); 103 arrows in town, wilderness and dungeon; 104 the moons (engine); 105 moon phases and the calendar; 106 the player's pain voice; 107 climbing under an eave; 108 skills only after sleep or a journey, no journey with enemies near; 109 a human archer; 110 the yellow notice feed; 111 doors solid only shut (engine); 112 wanted and the second offer to surrender; 113 the bow's crosshair; 114 a ladder; 115 the smith's animation; 116 lamp halos (engine), 116b a guild counter's purchases; 117 the logbook and Copy to logbook; 118 the vampire's doll; 119 Where is, People; 120 the bank's turning ship; 121 the Affiliations box and the status screen; 122 a wall click; 123 a promotion box over the menu; 124 recipes and the potion maker; 125 the HUD message slots; 126 the list popup; 127 the mastered-skill notice.
+102 lamp colours (Knights of the Dragon); 103 arrows in town, wilderness and dungeon; 104 the moons (engine); 105 moon phases and the calendar; 106 the player's pain voice; 107 climbing under an eave; 108 skills only after sleep or a journey, no journey with enemies near; 109 a human archer; 110 the yellow notice feed; 111 doors solid only shut (engine); 112 wanted and the second offer to surrender; 113 the bow's crosshair; 114 a ladder; 115 the smith's animation; 116b a guild counter's purchases (116, the halo, is gone with it); 117 the logbook and Copy to logbook; 118 the vampire's doll; 119 Where is, People; 120 the bank's turning ship; 121 the Affiliations box and the status screen; 122 a wall click; 123 a promotion box over the menu; 124 recipes and the potion maker; 125 the HUD message slots; 126 the list popup; 127 the mastered-skill notice.
 
 Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, the lamp halo's cost (`prof`), memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 

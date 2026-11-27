@@ -108,7 +108,8 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define SWIM_SINK_WEIGHT 250
 #define SLOWFALL_SPEED 60
 #define CROUCH_SCALE 0.5f
-#define PITCH_LIMIT 256
+/* How far the view looks up or down, in 2048ths of a turn: 455 is 80 degrees (Daggerfall Unity's limit). FALL.EXE's is 256, 45 degrees (player_mouse_look, func_00081096.c), which the player found too little. */
+#define PITCH_LIMIT 455
 #define LOOK_KEY_SPEED 160.0f
 #define WALK_ADD 200
 #define ATTRIBUTE_NEUTRAL 50

@@ -13,8 +13,7 @@ closed. The first-generation player was retired on 2026-11-12 at tag
 
 **Still missing for a full game (2026-11-27):** the main story's checkpoints
 (the royal audiences, the later dungeon stages and every ending have never been
-played end to end: this is the biggest open risk); the towns' own place rows;
-joystick and the moving local light; playtesting View movement in dungeon
+played end to end: this is the biggest open risk); joystick and the moving local light; playtesting View movement in dungeon
 corridors; and everything that only the 233 can say (stability, memory, frame
 rate: the sessions of 2026-11-25..27 added moons, lamp halos, arrows in every
 place, class folk, a model view in the bank and a logbook, none tried on the

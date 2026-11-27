@@ -747,7 +747,7 @@ void dungeon_strike(const Scene *scene, const Camera *cam, const StrikeInfo *s)
         distance = df_sqrt(dx*dx+dz*dz);
         if (distance > MELEE_REACH || df_absf(e->y-move_body()->feet[1]) > MELEE_REACH) { continue; }
         facing = df_cos(df_atan2(dx,dz)-cam->yaw);
-        if (distance > MELEE_ARC_SKIP && facing <= df_cos(PLAYER_MELEE_ARC*DF_TAU/ANGLE_FULL)) { continue; }
+        if (distance > MELEE_ARC_SKIP && facing <= df_cos(MELEE_ARC*DF_TAU/ANGLE_FULL)) { continue; }
         point[0] = e->x; point[1] = e->y+FOE_CHEST_HEIGHT; point[2] = e->z;
         if (!visible(scene,from,point)) { continue; }
         dungeon_alert(i);

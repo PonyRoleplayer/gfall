@@ -1089,7 +1089,7 @@ static void check_movement_directions(void)
     in.mouse_dy = -10000;
     move_frame(&scene, &in);
     move_camera(&cam);
-    check_expect(check_near(cam.pitch, DF_TAU / 8, 0.001f), "upward look has the classic pitch limit");
+    check_expect(check_near(cam.pitch, PITCH_LIMIT * DF_TAU / ANGLE_FULL, 0.001f), "upward look stops at PITCH_LIMIT (80 degrees)");
     in.mouse_dy = 0;
     pressed[LOOK_HOME] = 1;
     move_frame(&scene, &in);
