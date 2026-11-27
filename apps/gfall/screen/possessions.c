@@ -41,6 +41,7 @@
 #include "game/dagger/play/travel/travelmap.h"
 
 #include "game/dagger/play/character/curse.h"
+#include "game/dagger/play/character/chargen.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/tables/tables.h"
 
@@ -1263,25 +1264,25 @@ int gfall_screen_present_possessions(void)
         int count = notice_lines(view->offer, first, lines, ASK_LINES);
         int shown = count - first;
         int more = shown > ASK_LINES;
-        int x, y, cols, rows, ty;
+        int x, y, cols, rows, ty, by;
 
         if (more) { shown = ASK_LINES; }
         gfall_screen_paper_box(lines, shown, 1, &x, &y, &cols, &rows, &ty);
-        if (cols < 8) { cols = 8; x = 160 - cols * 11; }
-        y = 145 - rows * 22;
+        /* msgbox_render: the box is the text's size and centred (at least two tiles each way), the buttons four below the text. */
         if (gfall_screen_paper_ready()) { gfall_screen_lay_paper(x,y,cols,rows); }
         else { gfall_screen_fill_box(x,y,cols*22,rows*22,45); gfall_screen_outline(x,y,cols*22,rows*22,145); }
-        gfall_screen_paint_lines(lines,shown,1,x,y+6,146);
+        gfall_screen_paint_lines(lines,shown,1,x,ty,146);
+        by = box_button_y(shown);
         if (count > ASK_LINES) {
             log_format(line,sizeof(line),"Page %d/%d  PgUp/PgDn",view->offer_page+1,(count+ASK_LINES-1)/ASK_LINES);
             gfall_screen_centered_text(160,107,line,146);
         }
         if (!more && gfall_screen_paper_ready()) {
-            gfall_screen_lay_button(3,112,117); gfall_screen_lay_button(4,176,117);
+            gfall_screen_lay_button(3,CHOICE_X0,by); gfall_screen_lay_button(4,CHOICE_X1,by);
         } else {
-            gfall_screen_centered_text(128,121,more ? "Next" : view->yes,145);
+            gfall_screen_centered_text(CHOICE_X0+CHOICE_W/2,by+4,more ? "Next" : view->yes,145);
             if (!more || view->offer_page) {
-                gfall_screen_centered_text(192,121,more ? "Back" : view->no,145);
+                gfall_screen_centered_text(CHOICE_X1+CHOICE_W/2,by+4,more ? "Back" : view->no,145);
             }
         }
     } else if (view->prompt == PROMPT_OFFER || view->prompt == PROMPT_ASK) {

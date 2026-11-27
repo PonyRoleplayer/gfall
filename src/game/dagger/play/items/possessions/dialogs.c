@@ -1,5 +1,6 @@
 #include "internal.h"
 #include "engine/core/log.h"
+#include "game/dagger/play/character/chargen.h"
 
 static void (*g_answer)(const char *);
 /* Messages waiting behind the one shown (a service that has several things to say). */
@@ -224,14 +225,28 @@ static void prompt_reject(void)
     possessions_view.offer[0] = 0; possessions_view.prompt = 0;
 }
 
+/* The lines the open question shows on its page (ASK_LINES at most; a long one is paged). */
+int possessions_ask_lines(void)
+{
+    int total, first, shown;
+
+    total = notice_lines(possessions_view.offer,0,0,0);
+    first = possessions_view.offer_page * ASK_LINES;
+    shown = total - first;
+    if (shown > ASK_LINES) { shown = ASK_LINES; }
+    return shown < 1 ? 1 : shown;
+}
+
 void possessions_prompt_frame(const PlayIn *in, int click)
 {
     int n;
 
     if (possessions_view.prompt == PROMPT_ASK && possessions_view.page == VIEW_MESSAGE && g_ask_cb) {
         int last;
-        int left = click && possessions_hit(in->cx,in->cy,84,116,151,134);
-        int right = click && possessions_hit(in->cx,in->cy,169,116,236,134);
+        /* msgbox_button_at: strictly inside the 32 x 16 button, which sits where box_button_y puts the row for this many lines. */
+        int by = box_button_y(possessions_ask_lines());
+        int left = click && in->cx > CHOICE_X0 && in->cx < CHOICE_X0+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
+        int right = click && in->cx > CHOICE_X1 && in->cx < CHOICE_X1+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
 
         if (!left && !right && in->ch != 13 && in->ch != 27 && in->key != KEY_PRIOR && in->key != KEY_NEXT) { return; }
         last = (notice_lines(possessions_view.offer,0,0,0)-1)/ASK_LINES;

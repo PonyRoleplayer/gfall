@@ -68,6 +68,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include "game/dagger/play/character/chargen.h"
 
 static GameState g_before;
 static MotionState g_motion;
@@ -108,6 +109,12 @@ static void click_at(int x, int y)
     possessions_frame(&in);
 }
 
+/* A click on the open question's Yes (or Next), or its No (or Back), where msgbox_render puts the buttons for the lines it shows. */
+static void click_ask(int right)
+{
+    click_at((right ? CHOICE_X1 : CHOICE_X0) + CHOICE_W / 2, box_button_y(possessions_ask_lines()) + CHOICE_H / 2);
+}
+
 static int g_asked, g_number, g_shop_id;
 static void shop_bought(int id) { g_shop_id = id; }
 static void ask_done(int yes) { g_asked = yes; }
@@ -142,7 +149,7 @@ static void check_guild_rank_dialogues(void)
     click_at(160,55);
     check_expect(possessions_state()->prompt == PROMPT_ASK,"Fighters Guild asks whether to join");
     pages = (notice_lines(possessions_state()->offer, 0, 0, 0) + ASK_LINES - 1) / ASK_LINES;
-    while (pages-- > 0) { click_at(128,125); }
+    while (pages-- > 0) { click_ask(0); }
     member = guild_find_faction(41);
     check_expect(member && member->rank == 0 && strstr(possessions_state()->notice,"Apprentice"),
                  "Fighters Guild welcome names the player's new rank");
@@ -948,7 +955,7 @@ static void check_spider_quest(void)
     if (!building) { possessions_close(); quest_end(slot); return; }
     gfall_building_name(building, region, index, name, sizeof(name));
     i = (notice_lines(possessions_state()->offer, 0, 0, 0) + ASK_LINES - 1) / ASK_LINES;
-    while (i-- > 0) { click_at(128,125); }
+    while (i-- > 0) { click_ask(0); }
     check_expect(name[0] && strcmp(name, "Daggerfall") && strstr(possessions_state()->notice, name),
                  "spider quest: the acceptance should name the building");
     possessions_close();
@@ -1056,7 +1063,7 @@ static void check_offer_pages(void)
     strcat(offer, "Are you interested?");
     g_asked = -1;
     check_expect(possessions_ask(offer, ask_done), "quest prompt: open a two-page offer");
-    click_at(128,125);
+    click_ask(0);
     check_expect(g_asked == -1 && possessions_state()->offer_page == 1 &&
                  notice_lines(possessions_state()->offer, ASK_LINES, last, 1) == ASK_LINES + 1 &&
                  !strcmp(last[0], "Are you interested?"),
@@ -1066,7 +1073,7 @@ static void check_offer_pages(void)
     check_expect(g_asked == -1 && possessions_state()->offer_page == 0,
                  "quest prompt: Page Up should return to the first page");
     type_char(13);
-    click_at(192,125);
+    click_ask(1);
     check_expect(g_asked == 0 && !possessions_state()->page,
                  "quest prompt: No on the last page should answer once");
 }
@@ -1631,10 +1638,10 @@ void check_world(const char *root)
             g_asked = -1;
             check_expect(possessions_ask("Join the guild?", ask_done) && possessions_state()->prompt == PROMPT_ASK, "people: the question did not open");
             talk_shot("guild1");
-            click_at(117, 125);
+            click_ask(0);
             check_expect(g_asked == 1 && possessions_state()->page == VIEW_NONE, "people: Yes did not reach its callback and close");
             check_expect(possessions_ask("Join the guild?", ask_done), "people: the question did not open again");
-            click_at(203, 125);
+            click_ask(1);
             check_expect(g_asked == 0 && possessions_state()->page == VIEW_NONE, "people: No did not reach its callback and close");
             g_number = -1;
             check_expect(possessions_number("How much?", number_done) && possessions_state()->prompt == PROMPT_NUMBER, "people: the number did not open");
@@ -1790,7 +1797,7 @@ void check_world(const char *root)
                              !strcmp(possessions_state()->service_label, "Training"), "guild: the Fighters' trainer did not open the member's menu");
                 click_at(160, 73);
                 check_expect(possessions_state()->prompt == PROMPT_ASK, "guild: the lesson's price was not asked");
-                click_at(117, 125);
+                click_ask(0);
                 check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count == 11, "guild: the trainer's skills were not listed");
                 click_at(150, POPUP_Y + 3);
                 check_expect(character_state()->gold == gold - 200 && game_state()->minutes == before + 180 && guilds_state()->last_training == before &&
@@ -1805,7 +1812,7 @@ void check_world(const char *root)
                     seam_hall_enter(851, 41);
                     check_expect(possessions_state()->page == VIEW_SERVICE, "quest: the Fighters' quest giver did not open the member's menu");
                     click_at(160, 73);
-                    if (possessions_state()->prompt == PROMPT_ASK) { click_at(117, 125); }
+                    if (possessions_state()->prompt == PROMPT_ASK) { click_ask(0); }
                     started = 0;
                     for (q3 = 0; q3 < quest_count(); q3++) { if (quest_at(q3) && quest_at(q3)->qbn.name[0] == 'M' && quest_at(q3)->qbn.name[2] == 'B') { started++; } }
                     check_expect(started == 1, "quest: Get Quest did not start one quest of the Fighters Guild");
