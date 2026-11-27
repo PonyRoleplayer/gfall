@@ -31,6 +31,8 @@
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/people/entry.h"
+#include "game/dagger/play/people/hours.h"
+#include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/lodging.h"
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/tables/sounds.h"
@@ -163,6 +165,45 @@ int gfall_building_map_name(const TownBuilding *building, int region, int index,
     gfall_building_name(building, region, index, out, cap);
     random_seed(seed);
     return out[0] ? (note->game[1] ? TOWNMAP_MARKED : TOWNMAP_NAMED) : 0;
+}
+
+/*
+ * click_town_scenery (click.c 1076..1084): a click on a town's wall in any mode and at any distance names the building (and marks it on the town map), and a shop that is shut says when it opens. Ours finds the building
+ * by where the ray met the wall: the nearest of the town's buildings to that point, within WALL_BUILDING_RADIUS (the original takes the model's own parent).
+ */
+#define WALL_BUILDING_RADIUS 900.0f
+void gfall_building_wall(float x, float y, float z)
+{
+    Camera at;
+    const TownBuilding *list, *best;
+    HoursPlayer hours;
+    Membership *m;
+    static char name[65], text[64];
+    float tx, tz, nearest, d;
+    int region, index, block, record, count, i, from, to;
+
+    if (world_where()->where.kind != WHERE_WORLD) { return; }
+    at.x = x; at.y = y; at.z = z; at.yaw = at.pitch = 0;
+    if (!travel_town_here(&at, &region, &index, &tx, &tz, &block, &record)) { return; }
+    list = town_buildings(region, index, &count);
+    best = 0; nearest = WALL_BUILDING_RADIUS*WALL_BUILDING_RADIUS;
+    for (i = 0; list && i < count; i++) {
+        d = (list[i].x-tx)*(list[i].x-tx)+(list[i].z-tz)*(list[i].z-tz);
+        if (d < nearest) { nearest = d; best = &list[i]; }
+    }
+    if (!best || best->type == BUILDING_CITY_WALL) { return; }
+    gfall_building_note(best, region, index, 0);
+    if (gfall_building_map_name(best, region, index, name, sizeof(name))) { msg_set(name); }
+    m = guild_find_kind(0); hours.brotherhood = m ? m->rank : -1;
+    m = guild_find_kind(3); hours.thieves = m ? m->rank : -1;
+    m = guild_find_kind(2); hours.fighters = m ? m->rank : -1;
+    m = guild_find_kind(1); hours.mages = m ? m->rank : -1;
+    if (best->type != BUILDING_HOUSE_FOR_SALE && best->type < BUILDING_TEMPLE &&
+        !building_open(best->type, best->faction, town_building_key(region, index, best->block, best->record), game_state()->minutes, IS_DAYTIME((int)(game_state()->minutes%MINUTES_PER_DAY)), &hours) &&
+        building_hours(best->type, &from, &to)) {
+        log_format(text, sizeof(text), "Store is closed. Open from %d:00 to %d:00.", from, to);
+        msg_set(text);
+    }
 }
 
 static const char *building_info(const Usable *door)
@@ -338,6 +379,7 @@ void gfall_building_install(void)
     bank_set_ship_places(ship_places);
     names_set_expand(building_expand);
     activate_set_building_info(building_info);
+    activate_set_wall(gfall_building_wall);
     door_set_street_bash(gfall_building_bash);
     door_set_castle(in_castle);
 }

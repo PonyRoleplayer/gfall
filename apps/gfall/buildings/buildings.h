@@ -8,6 +8,8 @@
 unsigned gfall_building_id(const TownBuilding *building);
 void gfall_building_name(const TownBuilding *building, int region, int index, char *out, int cap);
 void gfall_building_visit(const PlaceWhere *where);
+/* A click on a wall of a town's building (activate_set_wall): its name on the HUD and on the town map, and, for a shop shut for the hour, when it opens (click_show_building_info). */
+void gfall_building_wall(float x, float y, float z);
 void gfall_building_note(const TownBuilding *building, int region, int index, int from_directions);
 int gfall_building_map_name(const TownBuilding *building, int region, int index, char *out, int cap);
 void gfall_building_announce(const PlaceWhere *where);

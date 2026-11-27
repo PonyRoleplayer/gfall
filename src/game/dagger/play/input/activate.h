@@ -49,6 +49,8 @@ void activate_set_global(int what, void (*use)(int state));
 void activate_set_notice(int what, void (*use)(void));
 /* A building's ladder (OTHER_LADDER): used by hand it is the game's to climb; 1 when it did. */
 void activate_set_ladder(int what, int (*use)(void));
+/* A click on a wall (the use ray stopped at a model that is nothing usable) in any mode and at any distance: the game says what building it is (click_town_scenery, click.c 1076..1084). x, y, z is the point the ray met. */
+void activate_set_wall(void (*use)(float x, float y, float z));
 /* A person in the view (not a usable): the game's to talk to, or to name in info mode. aim is the camera the pick came from. 1 when it took the use. */
 void activate_set_person(int (*use)(const Camera *aim, int mode));
 /* A person standing in a building (a usable of kind USE_TALK): the game's to talk to, to offer a panel for, or to name. dist is how far along the view they stand. 1 when it took the use. */
