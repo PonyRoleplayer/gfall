@@ -155,6 +155,11 @@ static void doll_insert(DollLayer *layers, int *count, int slot, int image, int 
     layers[at].slot = slot; layers[at].image = image; layers[at].order = order;
 }
 
+/* The paper doll of a vampire (curse_form 8): race 8's background, the birth race's body, VAMP00I0.CIF's head: frames 0..7 the women's, 8..15 the men's, one per birth race. */
+#define VAMPIRE_FORM 8
+#define VAMPIRE_BACKGROUND "SCBG08I0.IMG"
+#define VAMPIRE_HEADS "VAMP00I0.CIF"
+#define VAMPIRE_MALE_FRAMES 8
 static void paint_doll(int x, int y)
 {
     const CareerRace *race;
@@ -165,7 +170,7 @@ static void paint_doll(int x, int y)
     const CifFrame *face = 0;
     Image *image;
     DollLayer layers[27];
-    int i, n, slot, image_id, layer, cloak, px, py, have_faces;
+    int i, n, slot, image_id, layer, cloak, px, py, have_faces, vampire;
     race = career_race(character_state()->race+1);
     /* A beast has its own picture, background and body in one, and wears nothing (docs/curses.md 7.3). */
     if (curse_beast()) {
@@ -174,15 +179,17 @@ static void paint_doll(int x, int y)
         gfall_screen_blit_ix(x,y,g_doll,110,184,0);
         return;
     }
-    if (!race || !img_load(race->background,&back) || back.width < 118 || back.height < 191) { return; }
+    /* A vampire is race 8: its own background (SCBG08I0), the birth race's body as it is, a VAMP00I0 head (the sex's eight, the birth race's) and the same worn items (paperdoll_draw, func_00058E15.c). */
+    vampire = curse_form() == VAMPIRE_FORM;
+    if (!race || !img_load(vampire ? VAMPIRE_BACKGROUND : race->background,&back) || back.width < 118 || back.height < 191) { return; }
     for (i = 0; i < 184; i++) { mem_copy(g_doll_back+i*110,back.pixels+(i+7)*back.width+8,110); }
     mem_copy(g_doll,g_doll_back,sizeof(g_doll));
     for (i = 0; i < (int)sizeof(g_doll); i++) { doll_owners()[i] = 255; }
     /* The body is drawn once, the race's first picture; what the player wears goes on it as layers (the second, "clothed" picture was drawn over it, so the worn clothes were painted twice). */
     doll_img(character_state()->female ? race->body_female : race->body_male);
-    have_faces = cif_open(character_state()->female ? race->heads_female : race->heads_male,&faces);
+    have_faces = cif_open(vampire ? VAMPIRE_HEADS : character_state()->female ? race->heads_female : race->heads_male,&faces);
     if (have_faces) {
-        face = cif_frame(&faces,character_state()->face);
+        face = cif_frame(&faces,vampire ? (character_state()->female ? 0 : VAMPIRE_MALE_FRAMES)+character_state()->race : character_state()->face);
         if (face) { doll_layer(face->pixels,face->w,face->h,face->x,face->y,-1,-1,0); }
     }
     n = cloak = 0;
