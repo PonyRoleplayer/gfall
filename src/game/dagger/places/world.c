@@ -1423,12 +1423,28 @@ static void add_emitters(World *world)
 #define LAMP_UNLIT_LAMP 12
 /* A lamp's colour is the mean of its picture's brightest share of texels, one in this many: its flame, its glass. */
 #define LAMP_HUE_SHARE 5
+/* The eye's weights of red, green and blue in a texel's brightness, of LUMA_WHOLE. */
+#define LUMA_R 3
+#define LUMA_G 6
+#define LUMA_B 1
+#define LUMA_WHOLE 10
+/*
+ * How far a lamp's colour is pushed from its own grey: each channel's
+ * distance from the colour's brightness times this. A picture's
+ * brightest texels are its glass and flame with their white highlights,
+ * so their mean is pale (the Knights' turquoise lamp aef3ff, nearly
+ * white), and a pale pool on Daggerfall's warm walls is only a
+ * brightening. Pushed, the turquoise lamp casts blue-green and a flame
+ * the torch's orange.
+ */
+#define LAMP_SATURATION 1.8f
 
 /*
  * The colour of the light a lamp's picture shows: the mean of its
- * brightest fifth of drawn texels under the place's palette, scaled so
- * its brightest channel is full. A flame comes out warm, the Knights'
- * turquoise lamp blue-green. White when the picture has nothing drawn.
+ * brightest fifth of drawn texels under the place's palette, pushed from
+ * its grey by LAMP_SATURATION, then scaled so its brightest channel is
+ * full. A flame comes out warm orange, the Knights' turquoise lamp
+ * blue-green. White when the picture has nothing drawn.
  */
 static df_u32 lamp_hue(const World *world, const Image *img)
 {
@@ -1438,7 +1454,10 @@ static df_u32 lamp_hue(const World *world, const Image *img)
     df_u32 n;
     df_u32 want;
     df_u32 got;
-    df_u32 r, g, b, top;
+    df_u32 r, g, b;
+    float c[3];
+    float grey;
+    float top;
     int i;
 
     if (!img || !img->index || img->width < 1 || img->height < 1) {
@@ -1447,20 +1466,20 @@ static df_u32 lamp_hue(const World *world, const Image *img)
     mem_zero(count, sizeof(count));
     mem_zero(sum, sizeof(sum));
     n = 0;
-    /* Texels by brightness (0..255, the eye's weights 3, 6, 1 of 10), with their colours summed. */
+    /* Texels by brightness (0..255, the eye's weights), with their colours summed. */
     for (i = 0; i < img->width * img->height; i++) {
-        int c;
+        int k;
         int lum;
 
-        c = img->index[i];
-        if (!c) {
+        k = img->index[i];
+        if (!k) {
             continue;
         }
-        lum = ((int)world->pal.r[c] * 3 + (int)world->pal.g[c] * 6 + (int)world->pal.b[c]) / 10;
+        lum = ((int)world->pal.r[k] * LUMA_R + (int)world->pal.g[k] * LUMA_G + (int)world->pal.b[k] * LUMA_B) / LUMA_WHOLE;
         count[lum]++;
-        sum[lum][0] += world->pal.r[c];
-        sum[lum][1] += world->pal.g[c];
-        sum[lum][2] += world->pal.b[c];
+        sum[lum][0] += world->pal.r[k];
+        sum[lum][1] += world->pal.g[k];
+        sum[lum][2] += world->pal.b[k];
         n++;
     }
     if (!n) {
@@ -1475,12 +1494,24 @@ static df_u32 lamp_hue(const World *world, const Image *img)
         g += sum[i][1];
         b += sum[i][2];
     }
-    top = r > g ? r : g;
-    top = top > b ? top : b;
-    if (!top) {
+    /* The sums stand for the mean: only the channels' ratios are kept. Once a lamp, at load. */
+    c[0] = (float)r;
+    c[1] = (float)g;
+    c[2] = (float)b;
+    grey = (c[0] * (float)LUMA_R + c[1] * (float)LUMA_G + c[2] * (float)LUMA_B) / (float)LUMA_WHOLE;
+    top = 0.0f;
+    for (i = 0; i < 3; i++) {
+        c[i] = grey + (c[i] - grey) * LAMP_SATURATION;
+        if (c[i] < 0.0f) {
+            c[i] = 0.0f;
+        }
+        top = c[i] > top ? c[i] : top;
+    }
+    if (top <= 0.0f) {
         return 0xffffffu;
     }
-    return ((r * 255u / top) << 16) | ((g * 255u / top) << 8) | (b * 255u / top);
+    return ((df_u32)df_iround(c[0] * 255.0f / top) << 16) | ((df_u32)df_iround(c[1] * 255.0f / top) << 8)
+        | (df_u32)df_iround(c[2] * 255.0f / top);
 }
 
 /* A building's inside: lamp's light from its own word, its colour from its picture. 0 when it gives none. */

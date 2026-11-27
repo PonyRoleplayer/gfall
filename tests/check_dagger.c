@@ -1542,8 +1542,14 @@ static int uses_file(const World *world, int file)
 #define KNIGHTS_CHANDELIER_RADIUS 128.0f
 /* A lamp's light stands a quarter of its height above its middle; any within this is its own. */
 #define KNIGHTS_LAMP_NEAR 48.0f
-/* How much a channel must lead another to call a colour blue-green or warm. */
-#define HUE_MARGIN 20u
+/*
+ * A colour is blue-green when its blue and green are each this many times
+ * its red, and warm when its blue is under this share of its red (the
+ * dungeon torch's 1.0, 0.8, 0.55 is 0.55): pools that read as such on
+ * Daggerfall's warm walls (LAMP_SATURATION in world.c).
+ */
+#define TEAL_LEAD 1.8f
+#define WARM_BLUE 0.65f
 /* A channel at full: a pool drawn at full strength has its colour's brightest channel there. */
 #define CHANNEL_FULL 255u
 
@@ -1575,6 +1581,7 @@ static void check_lamp_colours(void)
     Level lv;
     int teal, warm, chandelier;
     int warm_ok;
+    df_u32 warm_rgb[2];
     int i;
 
     w = exterior_load_at(KNIGHTS_REGION, KNIGHTS_PLACE, &town)
@@ -1603,12 +1610,15 @@ static void check_lamp_colours(void)
         } else if (fl->image == KNIGHTS_BRAZIER || fl->image == KNIGHTS_TORCH) {
             df_u32 c = k >= 0 ? lv.scene.lights[k].rgb : 0;
 
+            if (warm < 2) {
+                warm_rgb[warm] = c;
+            }
             warm++;
-            warm_ok = warm_ok && k >= 0 && ((c >> 16) & 255u) > (c & 255u) + HUE_MARGIN;
+            warm_ok = warm_ok && k >= 0 && (float)(c & 255u) < WARM_BLUE * (float)((c >> 16) & 255u);
         }
     }
     check_expect(teal >= 0, "the turquoise lamp, with no light in its file, gave none");
-    check_expect(warm == 2 && warm_ok, "the brazier's and the torch's lights are not warm");
+    check_expect(warm == 2 && warm_ok, "the brazier's and the torch's lights are not warm orange");
     check_expect(chandelier >= 0
                  && check_near(lv.scene.lights[chandelier].radius * (float)LIGHT_RANGE_DEFAULT, KNIGHTS_CHANDELIER_RADIUS, 1.0f),
                  "the chandelier does not reach the radius its file gives");
@@ -1617,16 +1627,17 @@ static void check_lamp_colours(void)
         const Decal *d;
         int n;
 
-        check_expect((c & 255u) > ((c >> 16) & 255u) + HUE_MARGIN && ((c >> 8) & 255u) > ((c >> 16) & 255u) + HUE_MARGIN,
+        check_expect((float)(c & 255u) >= TEAL_LEAD * (float)((c >> 16) & 255u)
+                     && (float)((c >> 8) & 255u) >= TEAL_LEAD * (float)((c >> 16) & 255u),
                      "the turquoise lamp's light is not blue-green");
         check_expect((c & 255u) == CHANNEL_FULL || ((c >> 8) & 255u) == CHANNEL_FULL,
                      "the turquoise lamp, at the typical lamp's intensity, is not drawn at full strength");
         light_build(&lv.scene);
         n = light_decals(teal, &d);
         check_expect(n > 0 && light_tint(teal) == c, "the turquoise lamp's pool was not cut, or not tinted its colour");
-        printf("knights' hall: %d lights; the turquoise lamp's %06x, %d decals; the chandelier reaches %.0f\n",
-               lv.scene.nlights, (unsigned)c, n, (double)(lv.scene.lights[chandelier >= 0 ? chandelier : teal].radius
-                                                        * (float)LIGHT_RANGE_DEFAULT));
+        printf("knights' hall: %d lights; the turquoise lamp's %06x, %d decals; brazier and torch %06x %06x; the chandelier reaches %.0f\n",
+               lv.scene.nlights, (unsigned)c, n, (unsigned)(warm > 0 ? warm_rgb[0] : 0), (unsigned)(warm > 1 ? warm_rgb[1] : 0),
+               (double)(lv.scene.lights[chandelier >= 0 ? chandelier : teal].radius * (float)LIGHT_RANGE_DEFAULT));
         light_build(0);
     }
 }
