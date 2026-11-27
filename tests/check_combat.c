@@ -575,6 +575,7 @@ static void injuries(void)
     }
     before = character_state()->health;
     check_expect(dungeon_nearby(&g_cam,1024),"an alerted hostile creature prevents resting nearby");
+    check_expect(dungeon_any_loaded(),"any hostile creature loaded refuses a rest, near or not");
     for (i = 0; i < 200 && character_state()->health == before; i++) { dungeon_step(&g_scene,&g_cam,0.05f); }
     check_expect(character_state()->health < before,"an alerted creature's animated attack can injure the player");
     damage_player(10000,0);

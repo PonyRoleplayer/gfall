@@ -38,6 +38,8 @@
 
 /* The quality of the building the player stands in for the material roll of what is made there (-1 out of doors). */
 void items_set_building(int quality);
+/* On while an enchanted item is being made, so its material roll is raised (MATERIAL_ENCHANTED_ADD). */
+void items_set_enchanted(int on);
 df_u32 item_create(df_u32 parent, int group, int index, int material);
 void item_name(const ObjectInfo *item, char *out, int capacity);
 int item_tab(const ObjectInfo *item);

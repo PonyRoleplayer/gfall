@@ -188,6 +188,16 @@ int dungeon_nearby(const Camera *cam, float reach)
     }
     return 0;
 }
+int dungeon_any_loaded(void)
+{
+    const Entity *e;
+    int i;
+    for (i = 0; i < g_count; i++) {
+        e = g_foe[i].entity;
+        if (e->live && !e->dead && !g_foe[i].passive && g_foe[i].team != TEAM_PLAYER) { return 1; }
+    }
+    return 0;
+}
 void dungeon_blood(int red, int green) { g_blood[0] = red; g_blood[1] = green; }
 
 df_u32 dungeon_container(int i)

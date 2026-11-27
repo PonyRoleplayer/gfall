@@ -17,11 +17,16 @@ const char *inventory_error(void) { return g_error; }
 static int g_building_quality = -1;
 void items_set_building(int quality) { g_building_quality = quality; }
 
+/* 1 while an item that has an enchantment is made (items_set_enchanted): item_roll_material adds MATERIAL_ENCHANTED_ADD, up to MATERIAL_ROLL_MAX. */
+static int g_enchanted_roll;
+void items_set_enchanted(int on) { g_enchanted_roll = on; }
+
 static int metal_roll(void)
 {
     int roll, level, metal;
     level = character_state()->level - MATERIAL_LEVEL_PIVOT;
     roll = random_range(0, MATERIAL_ROLL_MAX) + (level < 0 ? level * MATERIAL_LEVEL_LOW_MUL : level * MATERIAL_LEVEL_HIGH_MUL);
+    if (g_enchanted_roll) { roll += MATERIAL_ENCHANTED_ADD; if (roll > MATERIAL_ROLL_MAX) { roll = MATERIAL_ROLL_MAX; } }
     if (g_building_quality >= 0) { roll -= (MATERIAL_QUALITY_PIVOT-g_building_quality)*MATERIAL_QUALITY_MUL; }
     if (roll < 0) { roll = 0; }
     if (roll > MATERIAL_ROLL_CLAMP) { roll = MATERIAL_ROLL_CLAMP; }

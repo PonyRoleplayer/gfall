@@ -167,7 +167,9 @@ df_u32 magic_item_create(df_u32 container, int which)
         if (kinds < 1) {
             return 0;
         }
+        items_set_enchanted(1);
         id = item_create(container, kind, random_range(0, kinds - 1), -1);
+        items_set_enchanted(0);
         item = object_edit(id);
         if (!item) {
             return 0;
