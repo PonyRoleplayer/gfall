@@ -30,6 +30,14 @@
 #define STAT_MOST 100
 #define LEVEL_ATTRIBUTE_SUM_MOST 800
 #define SND_LEVEL_UP 364
+/*
+ * The mastered-skill notice: TEXT_SKILL_MASTERED (%pcn the class, %ski the skill) in a box and SND_SKILL_MASTERED when a skill is raised to SKILL_MOST and is one of the class's first six
+ * (its three primary and three major: FALL.EXE's set; Daggerfall Unity's is the primary only). FALL.EXE has this in raise_skills' else branch, which no skill can reach (a mastered class skill is
+ * skipped before it), so it never showed: a dead path made live, a box for each skill (FALL.EXE would show only the last). Once for good without a saved bit: the check takes the curses' skill
+ * bonuses off first (docs/curses.md 10), so a skill is raised to 100 only once, whatever a vampire's thirty comes and goes.
+ */
+#define TEXT_SKILL_MASTERED 4020
+#define SND_SKILL_MASTERED 34
 
 /* Persistent original skill/rest/level advancement. See docs/game.md. */
 #include "game/dagger/tables/tables.h"

@@ -4,6 +4,8 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/ui/msg.h"
+#include "game/dagger/play/ui/words.h"
+#include "game/dagger/play/items/possessions.h"
 #include "game/dagger/tables/progressdefs.h"
 #include "engine/core/log.h"
 
@@ -46,6 +48,35 @@ int progress_raised(int skill)
                        (progress_state()->raised_hi & (1u << (skill-SKILL_BITS_LO))) != 0;
 }
 
+/* One of the class's first six skills: three primary and three major. */
+static int class_first_six(const ClassInfo *career, int skill)
+{
+    int i;
+
+    for (i = 0; i < PRIMARY_SKILLS; i++) { if (career->primary[i] == skill || career->major[i] == skill) { return 1; } }
+    return 0;
+}
+
+/* TEXT 4020 with its macros put in, in a box, and its sound. */
+static void skill_mastered(int skill)
+{
+    static char text[300];
+    const char *raw = words_state(TEXT_SKILL_MASTERED);
+    int n = 0;
+
+    for (; *raw && n < (int)sizeof(text) - 1; ) {
+        const char *with = 0;
+
+        if (raw[0] == '%' && raw[1] == 'p' && raw[2] == 'c' && raw[3] == 'n') { with = game_state()->career.name; }
+        else if (raw[0] == '%' && raw[1] == 's' && raw[2] == 'k' && raw[3] == 'i') { with = skill_name(skill); }
+        if (with) { n += log_format(text+n,(int)sizeof(text)-n,"%s",with); raw += 4; }
+        else { text[n++] = *raw++; }
+    }
+    text[n] = 0;
+    possessions_message(text,0);
+    play_sound(SND_SKILL_MASTERED);
+}
+
 static void rest_checks(void)
 {
     ProgressState *progress;
@@ -71,6 +102,7 @@ static void rest_checks(void)
         if (skill < SKILL_BITS_LO) { progress->raised_lo |= 1u << skill; }
         else { progress->raised_hi |= 1u << (skill-SKILL_BITS_LO); }
         log_format(message,sizeof(message),"Your %s skill has improved.",skill_name(skill)); msg_set(message);
+        if (who->skill[skill] == SKILL_MOST && class_first_six(career,skill)) { skill_mastered(skill); }
     }
     level = (progress_sum(who,career)-progress->base_sum+LEVEL_SUM_ADD)/LEVEL_SUM_DIV;
     if (level < 1) { level = 1; }

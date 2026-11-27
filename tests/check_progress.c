@@ -1,4 +1,6 @@
 #include "check_progress.h"
+#include <string.h>
+#include "game/dagger/formats/textrsc.h"
 #include "check_util.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/possessions.h"
@@ -6,6 +8,18 @@
 #include "engine/core/mem.h"
 
 static GameState g_before;
+
+/* TEXT 4020 as the game has it, with its two macros. */
+static int mastered_words(int id, char *dst, int cap)
+{
+    const char *text = "Congratulations, %pcn, you are now a Master of %ski.";
+    int i;
+
+    if (id != TEXT_SKILL_MASTERED) { return -1; }
+    for (i = 0; text[i] && i < cap-1; i++) { dst[i] = text[i]; }
+    dst[i] = 0;
+    return i;
+}
 
 void check_progress(void)
 {
@@ -50,5 +64,19 @@ void check_progress(void)
                  "the sheet spinner spends the saved points on the chosen attribute");
     possessions_close();
     check_expect(!possessions_state()->page && !progress_state()->active,"a completed level-up returns to play");
+    {
+        /* The mastered-skill notice: a primary skill raised from 99 to 100 says TEXT 4020 with the skill's name in a box. */
+        int mastered = game_state()->career.primary[0];
+
+        character_state()->skill[mastered] = SKILL_MOST-1; state_clear_skill_uses(mastered);
+        for (i = 0; i < 20000; i++) { skill_use(mastered); }
+        set_word_variants(0); set_words(mastered_words);
+        state_pass_minutes(SKILL_CHECK_MINUTES+1); progress_rest();
+        check_expect(character_state()->skill[mastered] == SKILL_MOST && possessions_state()->page == VIEW_MESSAGE &&
+                     strstr(possessions_state()->notice,skill_name(mastered)) && !strstr(possessions_state()->notice,"%ski") && !strstr(possessions_state()->notice,"%pcn"),
+                     "a primary skill raised to 100 did not say the mastered-skill text with its macros put in");
+        possessions_close();
+        set_words(textrsc_read); set_word_variants(textrsc_variant);
+    }
     state_restore(&g_before); state_restore_world();
 }
