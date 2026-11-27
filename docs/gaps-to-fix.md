@@ -7,7 +7,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 - **Towns keeping their own changes: not wanted.** A town has no place row and its keep rows and ground piles are not swept; the user does not need it. Dropped from the roadmap.
 - **The view's vertical range** was what "the angle feels constrained" meant, not the melee blow: the view looks up and down 80 degrees (`PITCH_LIMIT` 455, the original's was 45) and the blow's arc is the original's again.
 - **HUD messages** (16 slots, 1.98 s, each row stays): good as they are.
-- **The lamp halo: removed** (the light's source sits in the middle of the sprite, as in the original; asked of ENGINE).
+- **The lamp halo: removed** (the light's source sits in the middle of the sprite, as in the original; ENGINE took it out in 090b772 and the lamp colours stay). Ask before adding a glow again.
 
 ## 2. Code still to do
 
@@ -29,9 +29,9 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 
 102 lamp colours (Knights of the Dragon); 103 arrows in town, wilderness and dungeon; 104 the moons (engine); 105 moon phases and the calendar; 106 the player's pain voice; 107 climbing under an eave; 108 skills only after sleep or a journey, no journey with enemies near; 109 a human archer; 110 the yellow notice feed; 111 doors solid only shut (engine); 112 wanted and the second offer to surrender; 113 the bow's crosshair; 114 a ladder; 115 the smith's animation; 116b a guild counter's purchases (116, the halo, is gone with it); 117 the logbook and Copy to logbook; 118 the vampire's doll; 119 Where is, People; 120 the bank's turning ship; 121 the Affiliations box and the status screen; 122 a wall click; 123 a promotion box over the menu; 124 recipes and the potion maker; 125 the HUD message slots; 126 the list popup; 127 the mastered-skill notice.
 
-Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, the lamp halo's cost (`prof`), memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
+Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 
 ## 4. Rules to ask DOCUMENTER or ENGINE
 
 - DOCUMENTER: what the original's yes/no box rectangles are (`msgbox_yes_no_rsc`); the guild menu's promotion order for a person with no service; the town's building from a wall click (the model's parent) if a cheaper way than a nearest-building search exists.
-- ENGINE: measured costs for the halo and `gfx_model_view`; a way to read a streamed model's building so the wall click is exact.
+- ENGINE: a measured cost for `gfx_model_view`; a way to read a streamed model's building so the wall click is exact.
