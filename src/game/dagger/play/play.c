@@ -545,6 +545,8 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         g_mouse_prev = in->mouse_held;
         return FRAME_MENU;
     }
+    /* No screen is up here: a mode left on the stack would stop the clock for good (state.h). */
+    state_mode_settle();
     /* The renderer steps triggers after our frame. Apply its pending arrival
      * before this frame's movement, combat, or opening a save/options screen. */
     if (move_take_teleport()) {

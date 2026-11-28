@@ -297,6 +297,12 @@ void object_purge(df_u32 id);
 void state_settings(int flags, int mouse_mode);
 int state_mode_push(int mode);
 int state_mode_pop(void);
+/*
+ * The frame's guard, called where no screen is up (the map, a page, the options and the rest screen have all taken their frames): a mode still on the stack there is a leak, and it would stop the
+ * game's clock for good, since minutes pass in the world's mode only (a VM report of 2026-11-28: time stood still after a court case, even at timescale 2000, cause not found). 1 when one was found:
+ * the mode is the world's again and a warning names what was left, for the log.
+ */
+int state_mode_settle(void);
 void state_set_place(int region, int location, int environment);
 void state_pose(float x, float eye_y, float z, int yaw, int pitch);
 /* The frame caller excludes menus/focus loss; modes also gate the clock. */

@@ -3,6 +3,7 @@
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
 #include "engine/core/mem.h"
+#include "engine/core/log.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/magic/magic.h"
@@ -673,6 +674,18 @@ int state_mode_pop(void)
     }
     g_state.mode = g_state.mode_stack[--g_state.depth];
     g_state.mode_stack[g_state.depth] = 0;
+    return 1;
+}
+
+int state_mode_settle(void)
+{
+    if (!g_state.ready || (g_state.mode == GAME_WORLD && !g_state.depth)) {
+        return 0;
+    }
+    log_print(LOG_WARN, "state: mode %d was left on with %d under it and no screen up; back to the world's", g_state.mode, g_state.depth);
+    g_state.mode = GAME_WORLD;
+    g_state.depth = 0;
+    mem_zero(g_state.mode_stack, sizeof(g_state.mode_stack));
     return 1;
 }
 

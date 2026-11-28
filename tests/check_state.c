@@ -222,6 +222,17 @@ static void check_time(void)
     }
     check_expect(!state_mode_pop(), "modal stack underflow is refused");
     {
+        /* A mode left on the stack with no screen up would stop the clock for good: the frame's guard puts the world's mode back, once. */
+        df_u32 before;
+
+        check_expect(!state_mode_settle(), "mode guard: a clean stack was reported as a leak");
+        check_expect(state_mode_push(GAME_READING) && state_mode_settle() && game_state()->mode == GAME_WORLD && !game_state()->depth && !state_mode_settle(),
+                     "mode guard: a mode left on the stack was not cleared");
+        before = game_state()->minutes;
+        state_advance_ms(60000);
+        check_expect(game_state()->minutes > before, "mode guard: the clock does not run after the guard");
+    }
+    {
         /* The quests run once a minute of a pass, and in strides over QUEST_PASS_RUNS runs. */
         unsigned runs = quest_minute_runs();
 

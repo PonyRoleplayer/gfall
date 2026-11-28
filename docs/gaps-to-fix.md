@@ -23,6 +23,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 - **Moons.** Kept above the painted treeline (0.45 rad); the user likes this cheap solution: no mask. Masser is twice Secunda (`MASSER_SIZE_RATIO`).
 - **Climbing.** The mantle (`CLIMB_MANTLE_RISE` 160) is tried first now and only where a body fits; it reaches a top within 160 units over the head. A narrow eave no longer drops the climber (2026-11-28, checklist row 131). A cornice too narrow to stand on is stepped round by the bumps, untested on real buildings.
 - **Interiors.** The ladder (`gfall_ladder_used`) puts the player on the marker's floor with a spawn search; a house with two ladders takes the nearest marker pair.
+- **The clock stopped after a court case (VM, 2026-11-28; not reproduced on the host).** Minutes pass in the world's mode only, so a screen mode left on the stack stops them for good. Cause not found. A guard in the frame (`state_mode_settle`, where no screen is up) puts the world's mode back and logs `state: mode N was left on...`: if the line shows in the console, send it: the number names the screen that leaked.
 - **Time.** `timescale` drives the game's minutes now and the weather moves with them; nothing else was checked for what a fast clock does (quests per minute are strided over 20160 runs).
 - **Sound.** No trespass-music tests on the card; the bow's creak is position 452 (a 2 s clip), unheard.
 
