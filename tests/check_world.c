@@ -72,6 +72,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include "game/dagger/play/character/chargen.h"
+#include "engine/gfx/texcache.h"
 
 static TestSnapshot g_before;
 static MotionState g_motion;
@@ -394,6 +395,10 @@ static void check_castle_entry(void)
         check_expect(travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_DUNGEON && travel_place_data()->location_id == cases[i].castle,
                      "castle: using the front door enters its dungeon regardless of the hour");
+        /* The castles are the largest places loaded whole. Past the texture cache's table the game ended with "texture count" at the door (VM, 2026-11-28: 699 pictures against 512), and
+         * creatures past FOES stood as pictures nothing could hit (Sentinel's 166 against 128). */
+        check_expect(seam_level()->nimages <= TEXCACHE_PICTURES, "GFALL's world suite: a castle's pictures within TEXCACHE_PICTURES");
+        check_expect(seam_level()->scene.nentities <= FOES && dungeon_count() <= FOES, "GFALL's world suite: a castle's creatures within FOES");
         door = passage(DOOR_EXIT);
         check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,

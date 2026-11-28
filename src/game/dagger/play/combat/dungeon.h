@@ -64,7 +64,9 @@
 #define FOE_SWING_SPEED_ADD 6
 #define FOE_THINK_HZ 20
 
-#define FOES 128
+/* The creatures of a place the game looks after. The most any of the 4,232 dungeons has is 180 (region 1, index 223; 42 dungeons have more than 128, the castles of Sentinel and Daggerfall
+ * among them: counted on the host by loading each, 2026-11-28). A place's creatures past FOES would stand as pictures that nothing can hit or wake. */
+#define FOES 192
 #define FOE_ACTORS (FOES + 16)
 #define ARROWS 16
 typedef struct ArrowInfo {
