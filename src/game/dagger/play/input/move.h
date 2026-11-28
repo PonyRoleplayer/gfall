@@ -66,7 +66,8 @@ void move_restore(const MotionState *motion);
  * The classic steering grid is nine regions, three by three (intrface.c): the forward cell's speed is scaled by weight over STEER_FORWARD_DIV (a little faster than straight), the others over
  * STEER_DIV; the keys give every weight STEER_WEIGHT_KEYS. A slide turns the heading by a quarter turn, the back by a half. Climbing: a wall probe ours (CLIMB_PROBE_PAD past the body), the
  * player standing nearly still (moved under CLIMB_MOVED_MAX), facing the wall within CLIMB_COS_MIN/256, CLIMB_DELAY_TICKS of BIOS ticks (BIOS_TICKS_PER_SECOND) against it, then rising at
- * 1/CLIMB_SPEED_DIV of the speed; a Khajiit has KHAJIIT_CLIMB_BONUS more skill and a climber may slip once a minute when two rolls pass CLIMB_SLIP_ROLL and the skill. A jump costs JUMP_FATIGUE,
+ * 1/CLIMB_SPEED_DIV of the speed; a Khajiit has KHAJIIT_CLIMB_BONUS more skill and a climber may slip when two rolls pass CLIMB_SLIP_ROLL and the skill, once in CLIMB_SLIP_MINUTES game minutes
+ * of the classic clock, counted in the climb's own seconds (CLIMB_SLIP_SECONDS) so the console's timescale does not throw a climber off the wall every frame. A jump costs JUMP_FATIGUE,
  * floating FLOAT_SPEED a second, and a swimmer over SWIM_SINK_WEIGHT carried sinks at FLOAT_SPEED unless levitating or water-walking. Ours: the slowfall cap SLOWFALL_SPEED, the crouch's
  * CROUCH_SCALE, the view's pitch limit and key speed.
  */
@@ -81,6 +82,8 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define BIOS_TICKS_PER_SECOND 18.2065f
 #define CLIMB_SPEED_DIV 3
 #define KHAJIIT_CLIMB_BONUS 30
+#define CLIMB_SLIP_MINUTES 2
+#define CLIMB_SLIP_SECONDS ((float)(CLIMB_SLIP_MINUTES * GAME_MINUTE_TICKS) / BIOS_TICKS_PER_SECOND)
 /*
  * An eave over the climb (GFALL's addition, Daggerfall Unity's ClimbingMotor overhang bump; FALL.EXE hangs there pressing against the ceiling): when the rise is stopped above, a ray up from the
  * front of the head (CLIMB_FRONT_REACH of the radius out) over half the height and CLIMB_BUMP_FRONT more, if clear, steps CLIMB_BUMP_AWAY back from the wall; else a ray up from just behind the
@@ -96,12 +99,19 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define CLIMB_BUMP_UP 12.0f
 #define CLIMB_BLOCKED_RATIO 0.5f
 /*
- * Last, when neither ray is clear (a broad eave or a roof over the wall's top, which the rays cannot see round): the climber goes over it. A ray down from CLIMB_MANTLE_RISE above the head, a body's
- * radius out toward the wall, finds the top face of what stops the rise; if that is above the middle of the body and there is room to stand on it, the feet are put CLIMB_MANTLE_LIFT over it and the
- * climb ends there (GFALL's own: the player reaches the top of the building; FALL.EXE hangs under it).
+ * First of all, before either bump (GFALL's own: the player reaches the top of the building; FALL.EXE hangs under it): the climber goes over what stops the rise when there is a top to stand on. A
+ * ray down from CLIMB_MANTLE_RISE above the head, a body's radius out toward the wall, finds the top face; if that is above the middle of the body and a body fits there (the upper body, a step
+ * above the feet, touches nothing: body_can_stand asked for CLIMB_FIT_SLACK more than the height, since it answers yes without looking for a body no taller), the feet are put CLIMB_MANTLE_LIFT
+ * over it and the climb ends. CLIMB_MANTLE_SPOTS places are tried: that one, then straight up from where the climber is, then a radius back from the wall. A pitched roof's eave over the wall, a
+ * slab the wall goes on through, a parapet's top are all taken this way; a cornice too narrow to stand on is stepped round by the bumps.
+ * The bumps take the climber away from the wall: the wall probe reaches that much further (up to CLIMB_AWAY_MOST) until the climb ends, or stepping round an eave would read as the wall's end and
+ * drop the climber (it did: a loop of rising 50 units and falling under every eave narrower than the body).
  */
 #define CLIMB_MANTLE_RISE 160.0f
 #define CLIMB_MANTLE_LIFT 1.0f
+#define CLIMB_FIT_SLACK 1.0f
+#define CLIMB_MANTLE_SPOTS 3
+#define CLIMB_AWAY_MOST 48.0f
 #define CLIMB_SLIP_ROLL 95
 #define JUMP_FATIGUE 11
 #define FLOAT_SPEED 80

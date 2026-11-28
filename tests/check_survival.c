@@ -3,6 +3,7 @@
 #include "check_util.h"
 #include "game/dagger/play/character/survival.h"
 #include "game/dagger/tables/magic.h"
+#include "game/dagger/tables/careers.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -10,6 +11,15 @@
 #include "engine/core/mem.h"
 #include "engine/scene/walker.h"
 
+/* The pitched-roof fixture: a wall at ROOF_WALL_Z up to ROOF_WALL_TOP, and a roof rising at 45 degrees from its eave at (ROOF_EAVE_Y, ROOF_EAVE_Z), a body's radius before the wall, over ROOF_RUN. */
+#define ROOF_WALL_Z 30.0f
+#define ROOF_WALL_TOP 116.0f
+#define ROOF_EAVE_Z (ROOF_WALL_Z - WALK_RADIUS)
+#define ROOF_EAVE_Y 100.0f
+#define ROOF_RUN 200.0f
+/* The slip-cadence check: this many frames with this many game minutes passing in each. */
+#define CLIMB_FAST_CLOCK_FRAMES 60
+#define CLIMB_FAST_CLOCK_MINUTES 100
 static TestSnapshot g_before;
 static Scene g_scene;
 static Instance g_model[3];
@@ -86,6 +96,60 @@ static void movement(void)
         held[FORWARD] = 0;
         check_expect(move_body()->feet[1] > 148 && !move_climbing(),"a climber under an eave goes over it, onto the roof");
         who->conditions = was; g_scene.nmodels = 1; g_scene.version++;
+    }
+    {
+        /* A pitched roof over a wall (the house in Daggerfall a climb fell from, 2026-11-28): the wall stops at the roof, whose eave stands a body's radius out over the climber's head. The
+         * bump back used to take the climber out of the wall probe's reach, so the climb ended under the eave and the body dropped, again and again. Now the feet go onto the roof. */
+        static const float point[4][3][3] = {
+            {{-100,0,ROOF_WALL_Z},{100,0,ROOF_WALL_Z},{100,ROOF_WALL_TOP,ROOF_WALL_Z}},
+            {{-100,0,ROOF_WALL_Z},{100,ROOF_WALL_TOP,ROOF_WALL_Z},{-100,ROOF_WALL_TOP,ROOF_WALL_Z}},
+            {{-100,ROOF_EAVE_Y,ROOF_EAVE_Z},{100,ROOF_EAVE_Y,ROOF_EAVE_Z},{100,ROOF_EAVE_Y+ROOF_RUN,ROOF_EAVE_Z+ROOF_RUN}},
+            {{-100,ROOF_EAVE_Y,ROOF_EAVE_Z},{100,ROOF_EAVE_Y+ROOF_RUN,ROOF_EAVE_Z+ROOF_RUN},{-100,ROOF_EAVE_Y+ROOF_RUN,ROOF_EAVE_Z+ROOF_RUN}}
+        };
+        static Instance model[3];
+        static Mesh mesh[2];
+        static Tri tri[4];
+        Scene roofed;
+        CharacterState *who = character_state();
+        int was = who->conditions, f, t, k, rose;
+
+        mem_zero(model,sizeof(model)); mem_zero(mesh,sizeof(mesh)); mem_zero(tri,sizeof(tri));
+        for (t = 0; t < 4; t++) {
+            for (k = 0; k < 3; k++) { tri[t].x[k] = point[t][k][0]; tri[t].y[k] = point[t][k][1]; tri[t].z[k] = point[t][k][2]; }
+        }
+        model[0] = g_model[0];
+        for (t = 0; t < 2; t++) {
+            mesh[t].tris = tri+t*2; mesh[t].ntris = 2; model[t+1].mesh = &mesh[t];
+            model[t+1].m[0] = model[t+1].m[4] = model[t+1].m[8] = 1;
+        }
+        mesh[0].ex = 100; mesh[0].ey = mesh[0].cy = ROOF_WALL_TOP*0.5f; mesh[0].cz = ROOF_WALL_Z;
+        mesh[1].ex = 100; mesh[1].ey = mesh[1].ez = ROOF_RUN*0.5f; mesh[1].cy = ROOF_EAVE_Y+ROOF_RUN*0.5f; mesh[1].cz = ROOF_EAVE_Z+ROOF_RUN*0.5f;
+        mem_zero(&roofed,sizeof(roofed)); roofed.models = model; roofed.nmodels = 3;
+        who->conditions |= COND_CLIMBING;
+        move_place(0,WALK_EYE,0,0); held[FORWARD] = 1; move.region = 1; rose = 0;
+        for (f = 0; f < 3000 && (move_climbing() || move_body()->feet[1] < ROOF_EAVE_Y); f++) {
+            move_frame(&roofed,&move);
+            if (move_climbing()) { rose = 1; }
+        }
+        check_expect(rose && !move_climbing() && move_body()->grounded && move_body()->feet[1] >= ROOF_EAVE_Y && move_body()->feet[2] > ROOF_EAVE_Z,
+                     "a climber under a pitched roof's eave ends up standing on the roof");
+        for (f = 0; f < 60; f++) { move_frame(&roofed,&move); }
+        check_expect(move_body()->feet[1] >= ROOF_EAVE_Y && !move_climbing(),"the climber walks on up the roof and does not drop back off the eave");
+        held[FORWARD] = 0; who->conditions = was;
+    }
+    {
+        /* The slip roll follows the climb's own seconds: a fast clock (the console's timescale, here a hundred game minutes a frame) used to roll it every frame and throw the climber off at once. */
+        CharacterState *who = character_state();
+        int skill = who->skill[SKILL_CLIMBING], f;
+
+        who->skill[SKILL_CLIMBING] = 0; who->conditions &= ~COND_CLIMBING;
+        g_scene.nmodels = 2; g_scene.version++;
+        move_place(0,WALK_EYE,0,0); held[FORWARD] = 1; move.region = 1;
+        for (f = 0; f < 200 && !move_climbing(); f++) { move_frame(&g_scene,&move); }
+        check_expect(move_climbing(),"slip cadence: the climb did not start");
+        for (f = 0; f < CLIMB_FAST_CLOCK_FRAMES && move_climbing(); f++) { state_pass_minutes(CLIMB_FAST_CLOCK_MINUTES); move_frame(&g_scene,&move); }
+        check_expect(move_climbing(),"a fast game clock does not roll the climber's slip every frame");
+        held[FORWARD] = 0; who->skill[SKILL_CLIMBING] = skill; g_scene.nmodels = 1; g_scene.version++;
     }
     g_scene.nmodels = 1; g_scene.version++; g_scene.water = &g_water; g_scene.nwater = 1;
     move_place(0,WALK_EYE,0,0); held[FLOAT_UP] = 1;

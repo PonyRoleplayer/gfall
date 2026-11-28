@@ -797,17 +797,17 @@ void state_advance_ms(df_u32 milliseconds)
     if (!g_state.ready || g_state.mode != GAME_WORLD || g_state.depth) {
         return;
     }
-    /* PIT 1193182 / 65536 BIOS ticks/sec; 90 ticks per game minute.
+    /* PIT_HZ / PIT_TICK_COUNTS BIOS ticks a second, GAME_MINUTE_TICKS ticks a game minute (state.h).
      * Bounded multiplies keep the period CPU on 32-bit integer arithmetic. */
     while (milliseconds) {
         step = milliseconds > 1000u ? 1000u : milliseconds;
         milliseconds -= step;
-        fraction = g_state.tick_fraction + step * 1193182u;
-        ticks = g_state.ticks + fraction / 65536000u;
-        g_state.tick_fraction = fraction % 65536000u;
-        g_state.ticks = ticks % 90u;
-        if (ticks >= 90u) {
-            pass_minutes(ticks / 90u, 1);
+        fraction = g_state.tick_fraction + step * PIT_HZ;
+        ticks = g_state.ticks + fraction / PIT_TICK_MS_COUNTS;
+        g_state.tick_fraction = fraction % PIT_TICK_MS_COUNTS;
+        g_state.ticks = ticks % GAME_MINUTE_TICKS;
+        if (ticks >= GAME_MINUTE_TICKS) {
+            pass_minutes(ticks / GAME_MINUTE_TICKS, 1);
         }
     }
 }
@@ -952,7 +952,7 @@ static int clock_and_view_valid(const GameState *state)
 
     if (state->next_low < OBJECT_ID_FIRST || state->next_low > OBJECT_ID_END ||
         state->minutes > 0x7fffffffu || state->stealth_minute > state->minutes ||
-        state->ticks >= 90u || state->tick_fraction >= 65536000u ||
+        state->ticks >= GAME_MINUTE_TICKS || state->tick_fraction >= PIT_TICK_MS_COUNTS ||
         !(state->frame_fraction >= 0 && state->frame_fraction < 1) ||
         state->settings_flags < 0 || state->settings_flags > 3 ||
         state->mouse_mode < 0 || state->mouse_mode > 1 ||

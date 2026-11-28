@@ -23,6 +23,14 @@
 
 /* The day: MINUTES_PER_DAY minutes, daylight from DAWN_MINUTE to DUSK_MINUTE (06:00 to 18:00). */
 #define MINUTES_PER_DAY 1440u
+/*
+ * The game's clock is the PC's timer (time_pass): the PIT counts PIT_HZ times a second and gives a BIOS tick every PIT_TICK_COUNTS of them (18.2 a second); a game minute is
+ * GAME_MINUTE_TICKS ticks, 4.94 real seconds at the classic pace. PIT_TICK_MS_COUNTS is a tick's counts times a thousand, so milliseconds turn into ticks in whole numbers.
+ */
+#define PIT_HZ 1193182u
+#define PIT_TICK_COUNTS 65536u
+#define PIT_TICK_MS_COUNTS (PIT_TICK_COUNTS * 1000u)
+#define GAME_MINUTE_TICKS 90u
 /* The year: DAYS_PER_YEAR days of MINUTES_PER_DAY (tamriel.c). */
 #define MINUTES_PER_YEAR 518400u
 #define DAWN_MINUTE 360

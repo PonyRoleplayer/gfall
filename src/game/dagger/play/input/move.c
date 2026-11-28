@@ -415,14 +415,18 @@ static void stand_up(const Scene *scene)
     body_set_size(&g_body, WALK_HEIGHT, WALK_EYE);
 }
 
+/* How far the eave bumps have stepped the climber back from the wall in this climb (move.h): the wall probe reaches that much further. */
+static float g_climb_away;
+
 static int wall_near(const Scene *scene)
 {
     UseHit hit;
-    float yaw;
+    float yaw, reach;
     yaw = g_yaw*(DF_TAU/ANGLE_FULL);
+    reach = g_body.radius+CLIMB_PROBE_PAD+g_climb_away;
     interact_cast(scene,g_body.feet[0],g_body.feet[1]+2,g_body.feet[2],
-                    df_sin(yaw),0,df_cos(yaw),g_body.radius+CLIMB_PROBE_PAD,&hit);
-    return hit.model >= 0 && hit.wall <= g_body.radius+CLIMB_PROBE_PAD;
+                    df_sin(yaw),0,df_cos(yaw),reach,&hit);
+    return hit.model >= 0 && hit.wall <= reach;
 }
 
 /* 1 when nothing of the place is within len straight up from the point. */
@@ -434,36 +438,55 @@ static int ceiling_clear(const Scene *scene, float x, float y, float z, float le
     return !(hit.model >= 0 && hit.wall <= len);
 }
 
-/* The overhang bump (move.h): the rise was stopped by an eave, so step round it. */
+/* A bump took the climber this far from the wall. */
+static void climb_stepped_away(float distance)
+{
+    g_climb_away += distance;
+    if (g_climb_away > CLIMB_AWAY_MOST) { g_climb_away = CLIMB_AWAY_MOST; }
+}
+
+/* Over what stops the rise (move.h): the top face of what is above, found from higher up, and the feet put there if a body fits. The spots tried, in order: a radius toward the wall (the roof
+ * beyond the wall's line), straight up (a slab the wall goes on through), a radius back. 1 when the climber stands on one. */
+static int climb_mantle(const Scene *scene, float wx, float wz)
+{
+    static const float spot[CLIMB_MANTLE_SPOTS] = { 1.0f, 0.0f, -1.0f };
+    UseHit hit;
+    float ox, oy, oz, saved[3], len, mid;
+    int k;
+
+    mid = g_body.feet[1]+g_body.height*0.5f;
+    oy = g_body.feet[1]+g_body.height+CLIMB_MANTLE_RISE;
+    len = CLIMB_MANTLE_RISE+g_body.height;
+    saved[0] = g_body.feet[0]; saved[1] = g_body.feet[1]; saved[2] = g_body.feet[2];
+    for (k = 0; k < CLIMB_MANTLE_SPOTS; k++) {
+        ox = saved[0]+wx*g_body.radius*spot[k]; oz = saved[2]+wz*g_body.radius*spot[k];
+        interact_cast(scene,ox,oy,oz,0,-1,0,len,&hit);
+        if (hit.model < 0 || hit.wall > len || oy-hit.wall <= mid) { continue; }
+        body_place(&g_body,ox,oy-hit.wall+CLIMB_MANTLE_LIFT,oz);
+        if (body_can_stand(&g_body,scene,g_body.height+CLIMB_FIT_SLACK)) {
+            survival_state()->climbing = 0; survival_state()->climb_time = 0; g_body.grounded = 1;
+            return 1;
+        }
+    }
+    body_place(&g_body,saved[0],saved[1],saved[2]);
+    return 0;
+}
+
+/* The rise was stopped from above (move.h): onto its top when a body fits there, else the overhang bumps step round it. */
 static void climb_overhang(const Scene *scene)
 {
     float yaw, wx, wz, mid;
 
     yaw = g_yaw*(DF_TAU/ANGLE_FULL);
     wx = df_sin(yaw); wz = df_cos(yaw);
+    if (climb_mantle(scene,wx,wz)) { return; }
     mid = g_body.feet[1]+g_body.height*0.5f;
     if (ceiling_clear(scene,g_body.feet[0]+wx*g_body.radius*CLIMB_FRONT_REACH,mid,g_body.feet[2]+wz*g_body.radius*CLIMB_FRONT_REACH,g_body.height*0.5f+CLIMB_BUMP_FRONT)) {
         body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_AWAY,0,-wz*CLIMB_BUMP_AWAY);
+        climb_stepped_away(CLIMB_BUMP_AWAY);
     } else if (ceiling_clear(scene,g_body.feet[0]-wx*g_body.radius*CLIMB_BACK_REACH,mid,g_body.feet[2]-wz*g_body.radius*CLIMB_BACK_REACH,g_body.height*0.5f+CLIMB_BUMP_BACK_RAY)) {
         body_fly_step(&g_body,scene,-wx*CLIMB_BUMP_BACK,CLIMB_BUMP_UP,-wz*CLIMB_BUMP_BACK);
-    } else {
-        /* Over it: the top face of what is above, found from higher up, and the feet put there if a body fits. */
-        UseHit hit;
-        float ox, oy, oz, saved[3], len;
-
-        ox = g_body.feet[0]+wx*g_body.radius; oz = g_body.feet[2]+wz*g_body.radius;
-        oy = g_body.feet[1]+g_body.height+CLIMB_MANTLE_RISE;
-        len = CLIMB_MANTLE_RISE+g_body.height;
-        interact_cast(scene,ox,oy,oz,0,-1,0,len,&hit);
-        if (hit.model >= 0 && hit.wall <= len && oy-hit.wall > mid) {
-            saved[0] = g_body.feet[0]; saved[1] = g_body.feet[1]; saved[2] = g_body.feet[2];
-            body_place(&g_body,ox,oy-hit.wall+CLIMB_MANTLE_LIFT,oz);
-            if (body_can_stand(&g_body,scene,g_body.height)) {
-                survival_state()->climbing = 0; g_body.grounded = 1;
-            } else {
-                body_place(&g_body,saved[0],saved[1],saved[2]);
-            }
-        }
+        climb_stepped_away(CLIMB_BUMP_BACK);
     }
 }
 
@@ -476,15 +499,18 @@ static void climb_update(const Scene *scene, float dx, float dz, float moved, fl
     survival = survival_state();
     if (survival->climbing) {
         if (!scene || g_water || (character_state()->conditions & COND_LEVITATING) || !wall_near(scene)) {
-            survival->climbing = 0;
+            survival->climbing = 0; survival->climb_time = 0;
             /* The last probe is at foot height. Once it clears the lip, let
              * the walking step take the feet onto that floor. */
             g_body.grounded = 1;
-        } else if (game_state()->minutes-survival->climb_minute > 1) {
+        } else if ((survival->climb_time += dt) >= CLIMB_SLIP_SECONDS) {
+            /* The slip roll, once in CLIMB_SLIP_MINUTES minutes of the classic clock: counted in the climb's own seconds, not the game's minutes, which the console's timescale can run through
+             * in a frame (a roll every frame threw the climber off at once). */
+            survival->climb_time -= CLIMB_SLIP_SECONDS;
             survival->climb_minute = game_state()->minutes; skill_use(SKILL_CLIMBING);
             chance = character_state()->skill[SKILL_CLIMBING]+(curse_race() == PLAYER_RACE_KHAJIIT ? KHAJIIT_CLIMB_BONUS : 0);
             if (!(character_state()->conditions & COND_CLIMBING) && random_range(1,PERCENT) > CLIMB_SLIP_ROLL && random_range(1,PERCENT) > chance) {
-                survival->climbing = 0; survival->climb_failed = 1;
+                survival->climbing = 0; survival->climb_failed = 1; survival->climb_time = 0;
             }
         }
     } else {
@@ -495,7 +521,7 @@ static void climb_update(const Scene *scene, float dx, float dz, float moved, fl
             !(character_state()->conditions & COND_LEVITATING) && length > 0 && moved < CLIMB_MOVED_MAX*CLIMB_MOVED_MAX && into >= (float)CLIMB_COS_MIN/RATIO_ONE) {
             survival->climb_time += dt;
             if (survival->climb_time > CLIMB_DELAY_TICKS/BIOS_TICKS_PER_SECOND) {
-                survival->climbing = 1; survival->climb_time = 0;
+                survival->climbing = 1; survival->climb_time = 0; g_climb_away = 0;
                 survival->climb_minute = game_state()->minutes;
                 skill_use(SKILL_CLIMBING); msg_set("Climbing mode.");
             }
