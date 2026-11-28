@@ -801,6 +801,8 @@ static void foe_part(World *world, int n)
         if (!make_sheet(world, slot, file, image)) {
             texture_pad(img);
         }
+        /* Its square made, its raw pixels given back: nothing reads a creature's again. */
+        texture_drop_raw(img);
         extent = flat_extent(img->width, img->xscale);
         texcache_resident_add(slot, img, 1, extent > 0 ? (float)img->width / (float)extent : 1.0f);
         return;

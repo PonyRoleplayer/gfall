@@ -11,6 +11,17 @@
 void mem_init(void);
 void mem_shutdown(void);
 void *mem_alloc(df_u32 bytes);
+/*
+ * Give back p, bytes long, to the heap mem_alloc would take from now (one
+ * set with mem_heap_use, else the temp heap, else the main heap), which
+ * must be the heap p came from: free in the same context it was taken
+ * in. Off the track if the track holds it; kept when the track has
+ * overflowed. For what a load makes and then has no more use for (a
+ * sheet's frames once laid out, a sprite's raw pixels once its square is
+ * made: texture.c), on a heap that otherwise frees nothing until the
+ * place closes. Never on a scratch buffer or a mem_keep one.
+ */
+void mem_release(void *p, df_u32 bytes);
 
 /*
  * A second heap for one model. Allocations after mem_temp_begin die in

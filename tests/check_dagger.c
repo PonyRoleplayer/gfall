@@ -1642,6 +1642,14 @@ static int nearest_light(const Level *lv, const Flat *fl)
 #define HOLD_SLOPE_FRAMES 60
 #define HOLD_SLOPE_DT (1.0f / 30.0f)
 #define HOLD_SLOPE_CLIMB 100.0f
+/*
+ * The hold's 42 creatures, every picture read: 7.6 MB, their squares
+ * alone. It was 10.7 when each sheet kept its later frames and its first
+ * frame's own square, and each picture its raw pixels (texture_sheet,
+ * texture_drop_raw; docs/memory.md, What a place gives back).
+ */
+#define HOLD_MB 1048576u
+#define HOLD_CREATURES_MB 9u
 
 static void check_hold_slope(World *world)
 {
@@ -3933,7 +3941,16 @@ int check_dagger(const char *root_in)
         }
         check_expect(world_entity_count(world) == 42 && live == 0,
                      "the hold's creatures were read at load, not as they come near");
-        world_creatures_step(world, 0, 0.0f, 0.0f);
+        {
+            df_u32 m0, t0, m1, t1;
+
+            mem_stats(&m0, &t0);
+            world_creatures_step(world, 0, 0.0f, 0.0f);
+            mem_stats(&m1, &t1);
+            printf("hold creatures: %.1f MB read\n", (double)((m1 - m0) + (t1 - t0)) / (double)HOLD_MB);
+            check_expect((m1 - m0) + (t1 - t0) < HOLD_CREATURES_MB * HOLD_MB,
+                         "the hold's creatures took more memory than their squares need");
+        }
         check_hold_slope(world);
     }
     models = world_model_count(world);

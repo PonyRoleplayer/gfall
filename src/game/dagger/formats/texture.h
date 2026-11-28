@@ -85,6 +85,17 @@ int texture_extent(int pixels, int scale);
  * calls them once the palette is loaded and it knows each image's use.
  */
 void texture_pad(Image *img);
+/*
+ * A sprite's raw pixels (Image.index) given back once its square is made
+ * (texture_pad, texture_sheet), index 0 after: the square is what goes to
+ * the card, and nothing draws from the raw pixels. A creature's sheets:
+ * 4.5 MB in Castle Daggerfall. Only where nothing reads them again: not
+ * a wall's picture (texture_smooth reads them for a season's turn), not
+ * a lamp's (its light's colour is read from them, world.c's lamp_hue),
+ * not one whose square is its raw pixels. In the heap the picture was
+ * read in (mem_release).
+ */
+void texture_drop_raw(Image *img);
 void texture_smooth(Image *img, const df_u8 *pr, const df_u8 *pg, const df_u8 *pb);
 
 /* What the "texture" loader writes. file and image pick the record. */

@@ -1029,6 +1029,24 @@ static void shrink_keeping_extent(Image *img, int shrink)
     img->height = h;
 }
 
+/*
+ * The frames texture_sheet read after the first, given back once laid out
+ * (or on a failure): each one's pixels, its square only those pixels
+ * (g_want_pot), and its Image.
+ */
+static void sheet_frames_free(Image **frame, int count)
+{
+    int k;
+
+    for (k = count - 1; k >= 1; k--) {
+        if (!frame[k]) {
+            continue;
+        }
+        mem_release(frame[k]->index, (df_u32)frame[k]->width * (df_u32)frame[k]->height);
+        mem_release(frame[k], (df_u32)sizeof(Image));
+    }
+}
+
 int texture_sheet(Image *img, int file, int image)
 {
     Image *frame[TEXTURE_SHEET_FRAMES];
@@ -1040,6 +1058,8 @@ int texture_sheet(Image *img, int file, int image)
     int cols;
     int shrink;
     int k;
+    df_u8 *old_pot;
+    df_u32 old_pot_bytes;
 
     if (!img) {
         return 0;
@@ -1060,6 +1080,7 @@ int texture_sheet(Image *img, int file, int image)
             g_want_pot = 1;
         }
         if (!frame[k]) {
+            sheet_frames_free(frame, k);
             return 0;
         }
         fw = frame[k]->width > fw ? frame[k]->width : fw;
@@ -1094,10 +1115,12 @@ int texture_sheet(Image *img, int file, int image)
         }
     }
     if (side > 256) {
+        sheet_frames_free(frame, frames);
         return 0;
     }
     pot = (df_u8 *)mem_alloc((df_u32)side * (df_u32)side);
     if (!pot) {
+        sheet_frames_free(frame, frames);
         return 0;
     }
     for (k = 0; k < frames; k++) {
@@ -1124,9 +1147,18 @@ int texture_sheet(Image *img, int file, int image)
             }
         }
     }
+    /*
+     * Laid out: the later frames given back, and the first frame's own
+     * square, which the sheet replaces (it was up to 64 KB a sheet, kept
+     * on a heap that frees nothing until the place closes).
+     */
+    sheet_frames_free(frame, frames);
+    old_pot = img->pot != img->index ? img->pot : 0;
+    old_pot_bytes = (df_u32)img->pot_w * (df_u32)img->pot_h;
     if (shrink > 1) {
         shrink_keeping_extent(img, shrink);
     }
+    mem_release(old_pot, old_pot_bytes);
     img->pot = pot;
     img->pot_w = side;
     img->pot_h = side;
@@ -1137,4 +1169,13 @@ int texture_sheet(Image *img, int file, int image)
     img->frame_dx = fw + TEXTURE_SHEET_GAP;
     img->frame_dy = fh + TEXTURE_SHEET_GAP;
     return 1;
+}
+
+void texture_drop_raw(Image *img)
+{
+    if (!img || !img->index || !img->pot || img->pot == img->index) {
+        return;
+    }
+    mem_release(img->index, (df_u32)img->width * (df_u32)img->height);
+    img->index = 0;
 }

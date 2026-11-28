@@ -6345,6 +6345,52 @@ static void check_mem_keep(void)
     mem_heap_delete(heap);
 }
 
+/*
+ * mem_release: a block given back to the heap it came from, off the track
+ * that holds it (so its owner never frees it twice), kept when the track
+ * has overflowed, and its bytes off the heap's count.
+ */
+static void check_mem_release(void)
+{
+    MemHeap *heap;
+    MemHeap *was;
+    void *list[4];
+    void *a;
+    void *b;
+    void *c;
+    df_u32 m0, t0, m1, t1;
+    int count;
+
+    heap = mem_heap_new();
+    was = mem_heap_use(heap);
+    count = 0;
+    mem_track(list, 4, &count);
+    a = mem_alloc(32);
+    b = mem_alloc(48);
+    c = mem_alloc(16);
+    mem_release(b, 48);
+    mem_track(0, 0, 0);
+    mem_heap_use(was);
+    check_expect(count == 2 && list[0] == a && list[1] == c && mem_heap_bytes(heap) == 48,
+                 "mem_release did not take a block off its heap and its track");
+    was = mem_heap_use(heap);
+    count = 0;
+    mem_track(list, 1, &count);
+    a = mem_alloc(8);
+    b = mem_alloc(8);
+    mem_release(b, 8);
+    mem_track(0, 0, 0);
+    mem_heap_use(was);
+    check_expect(a && count == 2 && mem_heap_bytes(heap) == 64,
+                 "mem_release freed a block an overflowed track may still list");
+    mem_heap_delete(heap);
+    mem_stats(&m0, &t0);
+    a = mem_alloc(1000);
+    mem_release(a, 1000);
+    mem_stats(&m1, &t1);
+    check_expect(m1 == m0 && t1 == t0, "mem_release did not give the bytes back to the heap's count");
+}
+
 /* One frame fed to the profile: frame_ms long, swap_ms of it the swap, at mhz. */
 static void prof_feed_frame(float frame_ms, float swap_ms, int mhz)
 {
@@ -7624,6 +7670,7 @@ void check_engine(void)
     check_water();
     check_sound_walls();
     check_mem_keep();
+    check_mem_release();
     check_prof();
     check_prof_spare();
     check_texres();

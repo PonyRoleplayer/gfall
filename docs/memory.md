@@ -133,6 +133,15 @@ Collision (`docs/collision.md`) keeps a grid of model indices on the place's hea
 
 `paint` records each mesh's unique texture slots in `slot_keys`. Nothing in the frame reads that list anymore. Do not bring the distance bands back to decide which map is sharp.
 
+## What a place gives back
+
+A place's heap (the temp heap, or one set with `mem_heap_use`) frees nothing until the place closes, so what a load makes and then has no use for stays there. `mem_release(p, bytes)` gives one block back to the heap `mem_alloc` would take from now, which must be the heap it came from, and takes the block off the track if the track holds it (a streamed world's pictures are freed piece by piece by their track, `wres.c`). An overflowed track keeps the block, since its list may lack it. The bytes come off `mem_stats`'s count.
+
+- **A sheet's frames.** `texture_sheet` reads each later frame of an animated record, lays it into the sheet, and now gives it back, its pixels and its `Image`. It gives back the first frame's own square too, which the sheet replaces: up to 64 KB a sheet. Every animated picture was keeping both, flames and people as well as creatures.
+- **A sprite's raw pixels.** `texture_drop_raw` gives back `Image.index` once the square is made (`texture_pad`, `texture_sheet`); the square is what goes to the card. `world.c` calls it for each creature picture (`foe_part`). Not for a wall's picture (`texture_smooth` reads its raw pixels again at a season's turn) nor a lamp's (`lamp_hue` reads its colour from them).
+- **What it saves** (host, every creature read): Privateer's Hold 18.3 MB of temp heap down to 15.1, its 42 creatures from 10.7 MB to 7.6; Scourg Barrow, the dungeon with the most creatures (180), 40.4 MB down to 30.2. The game's action sheets, read through `texture_sheet` too, shed their frames the same way; the game drops their raw pixels with `texture_drop_raw`.
+- **Test.** `check_mem_release` (engine): a block off its heap and its track, kept by an overflowed track, its bytes off the count. The hold's creatures under 9 MB (`HOLD_CREATURES_MB`, `check_dagger.c`).
+
 ## Since 2026-11-20: what the saves, the movies and the places hold
 
 - **Movies.** A ring of 4 decoded frames (4 x 64000 bytes), the palettes and ticks they carry, and one read window of 128 KB, static (`movie.c`, `vid.c`).

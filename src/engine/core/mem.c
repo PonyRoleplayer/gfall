@@ -60,6 +60,40 @@ static void track(void *p)
     }
 }
 
+/*
+ * Before mem_release frees p: off the track if the track holds it, so its
+ * owner never frees it again. 0, and p is kept, when the track has
+ * overflowed: its list then lacks some blocks and moving one would leave
+ * a stale copy the owner would free twice.
+ */
+static int untrack(void *p)
+{
+    int i;
+    int n;
+
+    if (!g_track || !g_track_count || g_use != g_track_heap) {
+        return 1;
+    }
+    n = *g_track_count;
+    if (n > g_track_cap) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        if (g_track[i] == p) {
+            g_track[i] = g_track[n - 1];
+            (*g_track_count)--;
+            break;
+        }
+    }
+    return 1;
+}
+
+/* The bytes off a heap's count, never below nothing. */
+static void uncount(df_u32 *count, df_u32 bytes)
+{
+    *count = bytes < *count ? *count - bytes : 0;
+}
+
 MemHeap *mem_heap_use(MemHeap *h)
 {
     MemHeap *was;
@@ -275,6 +309,24 @@ void *mem_alloc(df_u32 bytes)
     return base_alloc(bytes);
 }
 
+void mem_release(void *p, df_u32 bytes)
+{
+    if (!p || !untrack(p)) {
+        return;
+    }
+    if (g_use) {
+        mem_heap_free(g_use, p);
+        return;
+    }
+    if (g_temp_heap) {
+        mem_heap_free(g_temp_heap, p);
+        uncount(&g_temp_bytes, bytes);
+        return;
+    }
+    free(p);
+    uncount(&g_main_bytes, bytes);
+}
+
 int mem_temp_begin(void)
 {
     if (g_temp_heap) {
@@ -457,6 +509,25 @@ void *mem_alloc(df_u32 bytes)
         return p;
     }
     return base_alloc(bytes);
+}
+
+void mem_release(void *p, df_u32 bytes)
+{
+    HANDLE heap;
+
+    if (!p || !untrack(p)) {
+        return;
+    }
+    if (g_use) {
+        mem_heap_free(g_use, p);
+        return;
+    }
+    heap = g_temp ? g_temp : g_heap;
+    if (!heap) {
+        return;
+    }
+    HeapFree(heap, 0, p);
+    uncount(g_temp ? &g_temp_bytes : &g_main_bytes, bytes);
 }
 
 void *mem_keep(df_u32 bytes)
