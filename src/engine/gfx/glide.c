@@ -25,8 +25,8 @@ typedef char gfall_fog_table_is_64[(GR_FOG_TABLE_SIZE == 64) ? 1 : -1];
 /*
  * One entry per uploaded map. A place keeps a small copy of every
  * picture, then a second copy of the ones close to the camera.
- * The image table is TEX_SLOTS in texcache.c (384). This array has
- * to hold that table, the font, and the near copies.
+ * The image table is TEXCACHE_PICTURES in texcache.h (1024). This array
+ * has to hold that table, the font, and the near copies.
  */
 /* Records: a place's pictures, or a streamed world's two copies of each (docs/streaming.md). */
 #define GPU_SLOTS 4608

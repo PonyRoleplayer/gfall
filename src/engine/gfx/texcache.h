@@ -14,6 +14,19 @@ struct Image;
  * that still does not fit is left unbound. See docs/glide.md.
  */
 
+/*
+ * The most pictures a place loaded whole may have (Level.nimages): the
+ * cache's tables. GFALL's castles carry 600 to 700 once the game has
+ * put in its creatures' and people's sheets (Castle Daggerfall 699,
+ * Wayrest 631, Sentinel 600); the places loader alone gives the largest
+ * dungeon 231. It was 512, and entering a castle stopped the game on
+ * "texture count". A place past this still opens: the pictures past it
+ * are not put on the card, with a warning (docs/memory.md). The card's
+ * records (GPU_SLOTS in glide.c, 4608) hold two copies of each on the
+ * residency path, and the screen pictures' tiles beside them.
+ */
+#define TEXCACHE_PICTURES 1024
+
 int texcache_upload(const struct Level *level);
 /* 1 when slot has a texture to bind. */
 int texcache_bind(int slot);

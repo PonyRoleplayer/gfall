@@ -21,7 +21,7 @@
  * size, and every picture is on the card instead of some drawing with
  * the last bound one. See docs/glide.md and docs/memory.md.
  */
-#define TEX_SLOTS 512
+#define TEX_SLOTS TEXCACHE_PICTURES
 /*
  * A place loaded whole keeps this much of the card back for the pictures
  * only its entities wear, which come and go by distance as a streamed
@@ -246,10 +246,15 @@ int texcache_upload(const Level *level)
         return 0;
     }
     n = level->nimages;
-    if (n < 1 || n > TEX_SLOTS) {
+    if (n < 1) {
         g_why = "texture count";
-        log_print(LOG_ERROR, "textures: %d pictures, the cache holds 1..%d", n, TEX_SLOTS);
+        log_print(LOG_ERROR, "textures: a place with no pictures");
         return 0;
+    }
+    /* Past the tables: the place still opens, its pictures past them unbound (texcache_bind refuses them). */
+    if (n > TEX_SLOTS) {
+        log_print(LOG_WARN, "textures: %d pictures, the cache holds %d; the rest are not on the card", n, TEX_SLOTS);
+        n = TEX_SLOTS;
     }
     g_chain = glide_mipmap();
     /* Pictures the card can take: square, a power of two, 1..256. */
