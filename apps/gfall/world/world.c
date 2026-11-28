@@ -130,6 +130,9 @@ static void marker6(float *x, float *y, float *z)
 }
 
 #define HOLD_TREASURES 128
+/* The TEXTURE files a place loaded whole keeps read at once: twice the largest (961 KB) and room for a few of the usual 35 KB, so the kind whose sheets are being read is not given back
+ * mid-way (ENGINE's sizing, 2026-11-28). */
+#define HOLD_TEXTURE_FILE_BYTES (2u * 1024u * 1024u)
 /* A loaded actor can add four five-view poses and one corpse. A
  * prepared spawn can also add its walk and idle poses. */
 #define HOLD_EXTRA_IMAGES (ENCOUNTER_ART * 31 + HOLD_TREASURES + 16)
@@ -326,6 +329,8 @@ static void action_sheet_make(Image **images, int slot, int on_card)
     image = texture_load(file,record);
     if (!image) { return; }
     if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
+    /* Its square is what the card takes: the raw pixels go back to the heap (texture.h). */
+    texture_drop_raw(image);
     images[slot] = image;
     w = texture_extent(image->width,image->xscale); h = texture_extent(image->height,image->yscale);
     if (on_card) { texcache_resident_add(slot,image,1,w > 0 ? (float)image->width/(float)w : 1.0f); }
@@ -644,6 +649,7 @@ static int prepare_encounter_art(int kind, int archive, Image **images, df_u8 *c
             image = texture_load(file,record);
             if (!image) { continue; }
             if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
+            texture_drop_raw(image);
             slot = (*slots)++; images[slot] = image; cutout[slot] = 1;
             pose->slot[view] = (df_u16)slot;
             pose->w[view] = (df_u16)texture_extent(image->width,image->xscale);
@@ -1137,6 +1143,9 @@ int seam_open_place(int restoring, int changing, float *x, float *y, float *z)
         travel_from_save(&where,feet,origin,game_state()->yaw*(DF_TAU/2048),game_state()->pitch*(DF_TAU/2048));
     } else if (!changing) { travel_start_game(); }
     travel_set_dungeon_streaming(0);
+    /* A place loaded whole kept every TEXTURE file it read until it closed; under this cap the files sit in the texture cache's own heap, the least recently read given back first, and the
+     * place keeps only its decoded pictures. The streamed world sets its own cap as it opens (wild.c). */
+    if (!travel_next_is_world()) { texture_cache_limit(HOLD_TEXTURE_FILE_BYTES); }
     g_place_open = travel_open(&g_level,1);
     g_world = travel_whole_world();
     {

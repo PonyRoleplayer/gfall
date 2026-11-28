@@ -754,11 +754,13 @@ static void creature_poses(const Level *level)
         for (p = 0; p < 4; p++) {
             slot = e->pose[acts[p]].slot[0];
             if (slot == 0xffff) { continue; }
+            /* The picture as the game makes it: a sheet of its frames or a padded square. The place's copy has given its raw pixels back (texture_drop_raw), so the squares are compared. */
             expected = texture_load(archive,records[p]);
-            if (expected && expected->frames > 1) { texture_sheet(expected,archive,records[p]); }
+            if (expected && (expected->frames <= 1 || !texture_sheet(expected,archive,records[p]))) { texture_pad(expected); }
             actual = slot < level->nimages ? level->images[slot] : 0;
             check_expect(expected && actual && expected->width == actual->width && expected->height == actual->height &&
-                         !memcmp(expected->index,actual->index,actual->width*actual->height),
+                         expected->pot_w == actual->pot_w && expected->pot_h == actual->pot_h && actual->pot &&
+                         !memcmp(expected->pot,actual->pot,actual->pot_w*actual->pot_h),
                          "every human hurt, attack and ranged pose uses its walking archive and sex");
             check_expect(e->pose[acts[p]].h[0] > 0,"a human combat pose has drawable dimensions");
             checked++;

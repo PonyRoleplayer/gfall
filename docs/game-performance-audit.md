@@ -1,0 +1,59 @@
+# The game layer on the 233: what eats time and memory (2026-11-28)
+
+An audit of `src/game/dagger/play/` and `apps/gfall/` for the Pentium MMX 233 with 64 MB, made by reading the frame's path and timing the suspects on the host. The engine and `places/` were tuned earlier with the profile (`docs/profile.md`, `docs/pentium-mmx-performance-audit.md`); this is the game's own share, the `play` stage of `prof`.
+
+Host timings are a modern machine's. The 233 is taken as 50 to 100 times slower for code that walks memory. Nothing here was measured on the target: the `prof` panel's `play` stage on the VM is the judge (checklist rows 132 and 133).
+
+## The frame's path
+
+`apps/gfall/main.c` each frame: `play_frame` (rules, the body, combat, magic, the quests), `seam_world_step` (the stream, the street, the building), `seam_creatures` (piles, creature pictures), then `gfx_frame`, which calls back `seam_present` and `play_draw` for the HUD and the pages. A page that is up (inventory, talk, a message) replaces the world's part of `play_frame`.
+
+## Found and fixed
+
+| What | Where | Before | Now |
+|---|---|---|---|
+| Finding an object by its id walked every row | `objects.c` `object_store_find`, behind `object_at` and `object_edit`, called everywhere | 78 ns a hit and 1,445 ns a miss with 1,600 objects (host); the table was 256 rows until 2026-11-28, now it grows | a hash index in the store: 3 ns either way |
+| The pack's weight for the walk's speed | `play_frame`, every eighth frame | every item walked, and for each its owners by more walks: 974 µs with 1,600 objects (host), a hitch of tens of ms on the 233 eight times a second | 18 µs a sum, and summed only when an object or the purse changed (`inventory_pack_weight`, `object_serial`) |
+| The piles on the ground outdoors | `ground_frame`, every frame | every object walked, and every object again for each pile in range | chosen again only on a change, a move of 32 units, or a sprite the engine took back |
+| A place's treasure, corpses and dropped piles | `hold_dropped_piles` (`apps/gfall/world/world.c`), at every game event (a kill, a hurt, a minute) | two walks of the objects for each treasure and corpse | the place's containers gathered in two walks, then asked |
+| The save's snapshot | `main.c`, at every pause | `gfx_thumbnail` reads the frame back from the card: 50 to 70 ms in the VM's log at every message box, page and map | taken when the options open, the only way to the Save screen |
+| A creature's sight ray | `foe_step`, every frame for each creature awake | a triangle gather every 384 units of the ray, up to six a creature a frame | 20 times a second (`FOE_SIGHT_PERIOD`, the original's think), the answer kept between |
+| The arrows carried | `arrow_count`, every frame a bow is ready | a walk of the objects | kept until an object changes |
+| Creature action sheets | `hold_creature_art`, at a place's door | every kind's attack, hurt, cast, shoot and corpse sheets read at once: Castle Daggerfall 40.1 MB of place heap, the hold 29.8 | read as a creature of the kind comes near (`hold_action_art_step`, `docs/entities.md`); with ENGINE's give-backs (a sheet's frames, a sprite's raw pixels) and a 2 MB cap on the TEXTURE files kept (`HOLD_TEXTURE_FILE_BYTES`): 11.8 and 9.5 MB at the door |
+
+Bugs met on the way and fixed: a climb dropped under every eave narrower than the body, and a fast clock threw a climber off (`docs/fixed-bugs.md`); creatures past the 128th of a place stood inert (`FOES` is 192; 42 dungeons have more than 128, the most 180); entering a castle ended the game with "texture count" (ENGINE: the texture cache holds 1024 pictures); a screen mode left on the stack would stop the clock for good (`state_mode_settle` clears it and logs it).
+
+## Left, in the order I would take them
+
+1. **Pages read their art from disk at every repaint.** `apps/gfall/screen/possessions.c` loads each page's IMG, CIF and TEXTURE files into a heap of its own for every repaint and frees it after (`img_load`, `cif_open`, `texture_load_frame`, `texture_forget`): the talk window three files, the inventory a file for each item shown and the paper doll's layers. A repaint follows every change of the page's revision, a hover over a list row included. This is the likeliest cause of menus that feel slow under the pointer. The way: keep a page's art while the page is up (one heap for the page's life, dropped at close).
+2. **The quest machine runs every op of every active quest every frame** (`quest_run` from `state_frame`, as FALL.EXE's `quests_run_all`). Up to 32 quests of some 20 to 100 ops: a dispatch and a gate each. With lookups by id cheap now this is thousands of small steps a frame, unmeasured on the target. If `prof` shows it, run it at the original's pace (some 20 times a second) and keep the per-minute pass as it is.
+3. **Encounter kinds no placed creature shares are read whole at the door** (`prepare_encounter_art`: 31 pictures a kind, up to `ENCOUNTER_ART` 20 kinds). The same on-demand reading as the action sheets would take them, with the walk sheets read before a spawn is let in.
+4. **The item maker's rows and a worn item's enchantments** are looked up each frame for every equipped slot (`enchant_frame` through `item_enchantment`). Cheap now that an object is found at once; `itemmaker_row` still walks its own table.
+5. **`moonsky_frame`** works two moons' directions out with trigonometry every frame of the night. A few thousand cycles; it changes once a game minute and could be kept between.
+6. **The window glass is drawn by day as well as by night** since 2026-11-28 (`draw.c`, the glass pass no longer stops when the lamps are out). It is the engine's and the Voodoo's fill, not the game's: ENGINE should weigh it in a town by day.
+
+Memory at a place's door, place heap on the host (about 10 MB more is kept outside the place, and up to 2 MB of TEXTURE files in the cache's own heap): Castle Daggerfall 40.1 MB before, 11.8 now; Wayrest's palace 32.6, 11.0; Sentinel's 33.9, 10.9; Privateer's Hold 29.8, 9.5; the dungeon with the most creatures (region 1, index 223) 45.6, 8.9. The heap grows with the kinds met and falls only when the place closes.
+
+## Sizes: the files to split
+
+The rule of thumb here is that a C file should be readable in one sitting. These are past it in the game layer (bytes; lines are long in this codebase):
+
+| File | Bytes | A split that follows what it does |
+|---|---|---|
+| `tables/classic.c` | 76 KB | data cooked from FALL.EXE: by table, as `tables/` already is |
+| `places/world.c` | 76 KB | pictures, creatures, water, doors and lights each have their own passes |
+| `play/combat/dungeon.c` | 64 KB | creature state and saves, the motor (`foe_step`), arrows, targets |
+| `apps/gfall/screen/possessions.c` | 63 KB | one file a page (inventory and doll, talk, bank, books, makers) |
+| `places/wild.c` | 58 KB | the land, the towns on it, flora, the sky by the camera |
+| `apps/gfall/screen/screen.c` | 57 KB | boot art, chargen screens, panels and files, the HUD's pictures |
+| `apps/gfall/world/world.c` | 52 KB | place open and close, creature and encounter art, piles and treasures, arrows |
+
+None was split in this pass: each split moves statics that many functions share and wants its own change with the tests run after. `apps/gfall/world/world.c` is the first I would do, since the art code now has a life of its own (`hold_creature_art`, `hold_action_art_step`, the encounter art).
+
+## Numbers named in this pass
+
+The clock's PIT constants and the 90 ticks of a game minute (`state.h`); the pile's archive, size and key bit, the corpse's usable and the treasure kinds (`apps/gfall/world/world.c`, `ground.h`); the creature picture radius and budget; `ENEMIES_NEAR` used where 1024 stood in `play_frame`. The quest layer's literals are still as `docs/magic-numbers-gap.md` lists them.
+
+## How to check on the VM
+
+`prof` and `prof log` (docs/profile.md) in: the hold after a fight with corpses about; a town street by day and by night; Castle Daggerfall's throne room and a corridor; with the inventory open while moving the pointer over the lists. The `play` stage is the game's. A frame that takes much longer than its neighbours every so often is the pattern the fixed items made; say where it still shows.

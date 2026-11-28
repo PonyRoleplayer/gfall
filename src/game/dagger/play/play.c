@@ -555,7 +555,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     }
     actions_step(in->dt);
     if (possessions_state()->page || play_dead()) { weapon_cancel(); return FRAME_MENU; }
-    if (progress_state()->active && !dungeon_nearby(cam,1024)) {
+    if (progress_state()->active && !dungeon_nearby(cam,ENEMIES_NEAR)) {
         weapon_cancel();
         possessions_open(VIEW_SHEET,0);
         return FRAME_MENU;

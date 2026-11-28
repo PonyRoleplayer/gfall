@@ -63,9 +63,14 @@ int weapon_sector(int dx, int dy)
 
 int arrow_count(void)
 {
+    static df_u32 serial;
+    static int known, count;
     const ObjectInfo *o;
-    int i, count;
-    count = 0;
+    int i;
+
+    /* Asked every frame a bow is ready: the walk of the objects is made again only when one may have changed (object_serial). */
+    if (known && serial == object_serial()) { return count; }
+    serial = object_serial(); known = 1; count = 0;
     for (i = 0; i < object_span(); i++) {
         o = object_row(i);
         if (o->id && o->parent == game_state()->inventory_id && o->type == RECORD_ITEM &&
