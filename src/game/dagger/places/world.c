@@ -1725,6 +1725,10 @@ static void mark_glass(World *world)
         world->glass[i] = (df_u8)(world->wall[i] && !world->cutout[i]
                                   && swap_window((int)world->key_file[i], (int)world->key_image[i]));
         world->nglass += world->glass[i];
+        /* Its 255s are plain black, not glass: kept out of the palette's glass entry (texture_no_glass). */
+        if (!world->glass[i] && !world->cutout[i]) {
+            texture_no_glass(world->images[i]);
+        }
     }
 }
 

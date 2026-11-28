@@ -265,6 +265,14 @@ void glide_release(df_u32 handle);
  */
 void glide_glow(int on, df_u32 rgb);
 /*
+ * The level palette's glass entry (MIP_GLASS), 0xRRGGBB: what a window's
+ * glass shows in the walls' own pass, shaded as the wall is. Black but
+ * outdoors by day, when it is the daylight's blue-grey (docs/daylight.md,
+ * Windows): by day the glass costs no pass of its own. Sent to the card
+ * only when it changes, kept across a new level palette.
+ */
+void glide_glass(df_u32 rgb);
+/*
  * The water's surface (docs/water.md): rgb (0xRRGGBB) at alpha 0..255
  * from the constant colour alone, no texel and no vertex colour; blended
  * over the frame, depth tested but not written, fogged as the scene is.

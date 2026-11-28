@@ -96,6 +96,15 @@ void texture_pad(Image *img);
  * read in (mem_release).
  */
 void texture_drop_raw(Image *img);
+/*
+ * An opaque picture with no window glass: its glass index (MIP_GLASS,
+ * 255, black in Daggerfall's palette, as index 0 is) turned to index 0 in
+ * its square, the same black. The level palette's glass entry is the
+ * glass's colour by day (glide_glass; docs/daylight.md, Windows), and 197
+ * pictures use 255 as plain black: they must not turn blue-grey. Not for
+ * a cutout, whose index 0 is clear.
+ */
+void texture_no_glass(Image *img);
 void texture_smooth(Image *img, const df_u8 *pr, const df_u8 *pg, const df_u8 *pb);
 
 /* What the "texture" loader writes. file and image pick the record. */

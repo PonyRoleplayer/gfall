@@ -29,7 +29,12 @@ A season that turns while a town is shown (a `date`, a `season`, or a fast `time
 
 Exterior window glass is palette index 255 (`MIP_GLASS`), black in `ART_PAL.COL`, as index 0 is. Which pictures are windows is Daggerfall Unity's `IsExteriorWindow` (`swap_window`): record 3 of the general sets, the gables 75 to 77, records 0 and 2 of the city specials 79 and 80, record 0 of 82 and 83, and a few named ones. 98 of the 308 such pictures have glass. The gables in many climates have none. The pass runs outdoors.
 
-197 other pictures use index 255 as black. `draw_windows` (`draw.c`) redraws the visible window faces after the walls and the lamp decals, using a palette with colour only at entry 255 (`glide_glow`). The depth test passes on equal, and the pass adds the glass colour to the frame. A muted blue-grey by day (52, 69, 82) blends to Daggerfall Unity's warm window colour at dusk (204, 146, 45) with the street lamps. Each model's glass fades from the fog's start to its end. Meshes without window pictures skip the pass by their slot keys. The pass downloads and restores the palette once per frame with visible windows.
+197 other pictures use index 255 as black. At load they give it up: an opaque picture with no window glass has its 255s turned to index 0, the same black (`texture_no_glass`; `world.c`'s `mark_glass` for a town loaded whole, `wres.c` for the stream's walls). So on the card index 255 is only glass.
+
+- **By day** the glass is a muted blue-grey (52, 69, 82), the level palette's own entry 255 (`glide_glass`, set each frame from `draw_frame`, sent to the card only when it changes). The walls' own pass shows it, shaded and fogged with its wall, and no pass of its own is drawn. It fades as the lamps come on, and is black indoors and in any place with no glass.
+- **After dark** (the lamps past `WINDOW_LAMPS_ON`, 0.02) `draw_windows` (`draw.c`) redraws the visible window faces after the walls and the lamp decals, through a palette with colour only at entry 255 (`glide_glow`). The depth test passes on equal, and the pass adds Daggerfall Unity's warm window colour (204, 146, 45) times the lamps, at full strength however dark the night has made the wall. Each model's glass fades from the fog's start to its end by hand, since the fog does not touch an added pass. Meshes without window pictures skip the pass by their slot keys. The pass downloads and restores the palette once a frame with visible windows.
+- **Why by the palette.** From 2026-11-28 the blue-grey was added by the same pass all day, so every frame of daylight re-sent every visible window face and filled its pixels again, blended: in Daggerfall's middle 1,578 of 16,168 faces are window pictures, on 225 models. The palette entry costs one download at dusk and none by day.
+- **Test.** `check_dagger.c`: in the farm (both seasons) and in Daggerfall's stream, no opaque picture without glass keeps index 255, and the windows keep theirs (`glass_index_count`).
 
 Filtering would lose the glass: a smaller level, or a wall stretched smoothly to a power of two, maps each colour back to the nearest palette entry, and black comes back as 0. So the mips carry how much of each texel is glass in the alpha byte an 8-bit picture does not use, and a texel at least half glass is 255 (`mip.c`); `texture_smooth` keeps 255 where at least half the bilinear weight was. The nearest search never answers 255, so no other picture gains glass.
 
@@ -182,7 +187,7 @@ Per frame, outdoors:
 
 - The sky: 64 polygons, most cut away by the clip, and its fill: about half the screen looking level, a little over 3 ms at the Voodoo's 45 Mpixels a second. Two palette downloads.
 - The light: a 33-entry table, three dot products a model, one dot product a face, a constant colour write when the colour changes.
-- The visible window faces, added with two palette downloads. At night the pass for lamp decals within 3072 units also runs.
+- After dark, the visible window faces, added with two palette downloads; by day nothing (the glass is the palette's entry 255). At night the pass for lamp decals within 3072 units also runs.
 
 Measured on the Voodoo 1 and the 233 before the lamp changes, LEVELFALL at 640 × 480: the Daggerfall square at far 4096 ran 35 fps by day and 29 at night; a street at far 8192, 16 fps by day and 9 at night (16 with `lights off`). Sentinel at far 8192, 19 fps by day and 16 at night. After the merge, the fade and two passes, the same street at night runs 13 fps with the lamps and 14 without: the lamps went from about 50 ms to about 5.
 

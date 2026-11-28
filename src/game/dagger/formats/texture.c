@@ -1179,3 +1179,19 @@ void texture_drop_raw(Image *img)
     mem_release(img->index, (df_u32)img->width * (df_u32)img->height);
     img->index = 0;
 }
+
+void texture_no_glass(Image *img)
+{
+    df_u32 n;
+    df_u32 i;
+
+    if (!img || !img->pot || img->pot_w < 1 || img->pot_h < 1) {
+        return;
+    }
+    n = (df_u32)img->pot_w * (df_u32)img->pot_h;
+    for (i = 0; i < n; i++) {
+        if (img->pot[i] == MIP_GLASS) {
+            img->pot[i] = 0;
+        }
+    }
+}

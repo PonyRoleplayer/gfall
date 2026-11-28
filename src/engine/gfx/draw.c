@@ -3251,7 +3251,14 @@ void draw_hold(const char *text)
     glide_swap();
 }
 
-/* Exterior glass reflects muted blue daylight and turns warm with the lamps. */
+/*
+ * Exterior glass reflects muted blue daylight and turns warm with the
+ * lamps (docs/daylight.md, Windows). By day the colour is the level
+ * palette's glass entry (glide_glass), so the walls' own pass shows it and
+ * no pass of its own is drawn; after dark the glass pass adds the warm
+ * light, from when the lamps pass WINDOW_LAMPS_ON.
+ */
+#define WINDOW_LAMPS_ON 0.02f
 #define WINDOW_DAY_R 52.0f
 #define WINDOW_DAY_G 69.0f
 #define WINDOW_DAY_B 82.0f
@@ -3279,29 +3286,27 @@ static int mesh_has_glass(const Mesh *mesh, const df_u8 *glass, int nimages)
 }
 
 /*
- * The windows' glass pass, outdoors (docs/daylight.md): each visible face
+ * The windows' night pass, outdoors (docs/daylight.md): each visible face
  * whose picture is a window is drawn again, read through a palette that
  * is black but for the glass (glide_glow), added onto the frame. Black
- * adds nothing, so only the glass gets the tint, independent of the wall's
- * shade. The fog does not touch an added pass, so
- * each model is faded by hand toward the fog's far end instead.
+ * adds nothing, so only the glass lights, at full strength however dark
+ * the night has made the wall. The fog does not touch an added pass, so
+ * each model is faded by hand toward the fog's far end instead. By day it
+ * is not drawn: the glass's daylight colour is the palette's (glide_glass).
  */
 static void draw_windows(const Camera *cam, const Basis *basis, const Level *level,
                          const int *order, int norder, float lamps,
                          float fog_near, float fog_far)
 {
     df_u32 rgb;
-    float day;
     int oi;
     int on;
 
-    if (!level->glass) {
+    if (!level->glass || lamps <= WINDOW_LAMPS_ON) {
         return;
     }
-    day = 1.0f - lamps;
-    rgb = ((df_u32)df_iround(WINDOW_DAY_R * day + WINDOW_NIGHT_R * lamps) << 16)
-        | ((df_u32)df_iround(WINDOW_DAY_G * day + WINDOW_NIGHT_G * lamps) << 8)
-        | (df_u32)df_iround(WINDOW_DAY_B * day + WINDOW_NIGHT_B * lamps);
+    rgb = ((df_u32)df_iround(WINDOW_NIGHT_R * lamps) << 16) | ((df_u32)df_iround(WINDOW_NIGHT_G * lamps) << 8)
+        | (df_u32)df_iround(WINDOW_NIGHT_B * lamps);
     on = 0;
     for (oi = 0; oi < norder; oi++) {
         const Instance *in;
@@ -3731,6 +3736,15 @@ void draw_frame(const Camera *cam, const Level *level)
     } else if (outdoor) {
         light_set_lamps(0);
     }
+    /* The glass's daylight colour in the palette, fading as the lamps come on; black elsewhere. */
+    if (lit && level->glass) {
+        float day = 1.0f - dl.lamps;
+
+        glide_glass(((df_u32)df_iround(WINDOW_DAY_R * day) << 16) | ((df_u32)df_iround(WINDOW_DAY_G * day) << 8)
+                    | (df_u32)df_iround(WINDOW_DAY_B * day));
+    } else {
+        glide_glass(0);
+    }
     /*
      * The place's sound: its song, the weather's loops and thunder, its
      * emitters, heard from this camera; then the card is refilled. The
@@ -3885,7 +3899,7 @@ void draw_frame(const Camera *cam, const Level *level)
     prof_begin(PROF_DECALS);
     draw_lights(cam, &basis);
     prof_end(PROF_DECALS);
-    /* Exterior glass follows the daylight and lamp blend. */
+    /* The windows after dark; by day their glass is in the walls' own pass (glide_glass). */
     prof_begin(PROF_WINDOWS);
     if (lit) {
         draw_windows(cam, &basis, level, order, norder, dl.lamps, fog_near, fog_far);

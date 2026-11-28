@@ -1738,6 +1738,41 @@ static void check_lamp_colours(void)
 }
 
 /*
+ * The glass index (docs/daylight.md, Windows): by day the level palette's
+ * glass entry is the glass's colour, so only a window's glass may keep
+ * index MIP_GLASS; an opaque picture with none has its 255s turned to the
+ * same black at index 0 (texture_no_glass). stray: opaque pictures with no
+ * glass that keep it; glassy: window pictures that have it.
+ */
+static void glass_index_count(const Level *lv, int *stray, int *glassy)
+{
+    int i;
+
+    *stray = 0;
+    *glassy = 0;
+    for (i = 0; i < lv->nimages; i++) {
+        const Image *img = lv->images[i];
+        df_u32 n;
+        df_u32 k;
+        int has;
+
+        if (!img || !img->pot || (lv->cutout && lv->cutout[i])) {
+            continue;
+        }
+        n = (df_u32)img->pot_w * (df_u32)img->pot_h;
+        has = 0;
+        for (k = 0; k < n && !has; k++) {
+            has = img->pot[k] == MIP_GLASS;
+        }
+        if (lv->glass && lv->glass[i]) {
+            *glassy += has;
+        } else {
+            *stray += has;
+        }
+    }
+}
+
+/*
  * The seasons: the farm (woodland family) in summer is drawn on ground
  * 302 and the manor set 338; in winter on 303 and 339, their snowy sets,
  * and its window still marked. Back to summer after.
@@ -1762,6 +1797,15 @@ static void check_seasons(const Dungeon *ext)
                        : (uses_file(w, 302) && uses_file(w, 338) && !uses_file(w, 303) && !uses_file(w, 339)),
                      "a farm's ground and walls are not its season's");
         check_expect(world_glass_count(w) >= 1, "a farm's window is not marked to light at night");
+        {
+            Level lv;
+            int stray, glassy;
+
+            world_as_level(w, &lv);
+            glass_index_count(&lv, &stray, &glassy);
+            check_expect(stray == 0 && glassy >= 1,
+                         "a farm's picture with no glass keeps the glass index, or its window lost its glass");
+        }
     }
     clock_set_season(CLOCK_SUMMER);
 }
@@ -2672,6 +2716,14 @@ static void check_stream(void)
             }
             check_expect(lit > lamps / 2 && !far,
                          "the stream's lamps did not lay their pools, or laid them away from the lamp");
+            {
+                int stray, glassy;
+
+                glass_index_count(&level, &stray, &glassy);
+                printf("stream: %d window pictures with glass, %d pictures with no glass keeping its index\n", glassy, stray);
+                check_expect(stray == 0 && glassy > 0,
+                             "a streamed wall with no glass keeps the glass index, or no window has glass");
+            }
             /* Each chunk's far ground covers what its near ground does, in fewer quads. */
             {
                 double near_area;

@@ -169,6 +169,10 @@ static int decode_pic(int slot)
         if (img->span_w != img->width || img->span_h != img->height) {
             texture_smooth(img, g_pal->r, g_pal->g, g_pal->b);
         }
+        /* A wall that is no window: its 255s are plain black, kept out of the palette's glass entry. */
+        if (!g_glass[slot]) {
+            texture_no_glass(img);
+        }
     } else if (img) {
         /* A sprite: a sheet of its frames when it has them, else padded at its own size. */
         if (!texture_sheet(img, p->file, p->record)) {

@@ -155,6 +155,8 @@ static int g_sky_color_on;
 /* The level's palette, kept so the sky pass can put it back. */
 static FxU32 g_pal[256];
 static int g_have_pal;
+/* The level palette's glass entry (MIP_GLASS), glide_glass: black but outdoors by day. */
+static FxU32 g_glass_rgb;
 /*
  * Which palette TMU0 holds: PAL_LEVEL the level's, PAL_OTHER the sky's
  * or the glow's, or a picture palette's key (glide_pic_palette: a slot
@@ -1216,10 +1218,30 @@ int glide_palette(const df_u8 *r, const df_u8 *g, const df_u8 *b)
         pal[i] = ((FxU32)r[i] << 16) | ((FxU32)g[i] << 8) | (FxU32)b[i];
         g_pal[i] = pal[i];
     }
+    /* The glass's colour of the moment, over the palette's black (glide_glass). */
+    pal[MIP_GLASS] = g_pal[MIP_GLASS] = g_glass_rgb;
     g_have_pal = 1;
     glide.tex_table(GR_TMU0, GR_TEXTABLE_PALETTE, pal);
     g_pal_on = PAL_LEVEL;
     return 1;
+}
+
+void glide_glass(df_u32 rgb)
+{
+    SETTLE;
+    rgb &= 0xffffffu;
+    if ((FxU32)rgb == g_glass_rgb) {
+        return;
+    }
+    g_glass_rgb = (FxU32)rgb;
+    if (!g_opened || !g_have_pal) {
+        return;
+    }
+    g_pal[MIP_GLASS] = g_glass_rgb;
+    /* On the card now if the level's palette is; else with it, when it goes back (glide_level_palette). */
+    if (g_pal_on == PAL_LEVEL) {
+        glide.tex_table(GR_TMU0, GR_TEXTABLE_PALETTE, g_pal);
+    }
 }
 
 void glide_pic_palette(int id, const df_u32 *table)
