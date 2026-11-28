@@ -1125,6 +1125,8 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
     g_object_serial++;
     mem_zero(objects, sizeof(*objects));
     g_state = *snapshot;
+    /* A chase the save was made in is owed its guards. */
+    law_restored();
     place_seeds_install();
     /* The quests come back by reading their files again; bytes that cannot be read leave none running. */
     (void)quest_unpack(g_stage_quest, g_stage_quest ? g_state.quest_len : 0);

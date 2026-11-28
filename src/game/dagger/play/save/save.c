@@ -705,6 +705,8 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
 
     /* Wanted (schema 26): the watch is after the player until this minute. */
     if (w->version >= 26) { wire_u32(w, &s->law.wanted_until); }
+    /* The guards chasing the player (schema 28): made again after the load. */
+    if (w->version >= 28) { wire_int(w, &s->law.pursuers); }
 
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
     if (w->version >= 25) {

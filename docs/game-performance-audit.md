@@ -30,7 +30,7 @@ Bugs met on the way and fixed: a climb dropped under every eave narrower than th
 3. **Encounter kinds no placed creature shares are read whole at the door** (`prepare_encounter_art`: 31 pictures a kind, up to `ENCOUNTER_ART` 20 kinds). The same on-demand reading as the action sheets would take them, with the walk sheets read before a spawn is let in.
 4. **The item maker's rows and a worn item's enchantments** are looked up each frame for every equipped slot (`enchant_frame` through `item_enchantment`). Cheap now that an object is found at once; `itemmaker_row` still walks its own table.
 5. **`moonsky_frame`** works two moons' directions out with trigonometry every frame of the night. A few thousand cycles; it changes once a game minute and could be kept between.
-6. **The window glass is drawn by day as well as by night** since 2026-11-28 (`draw.c`, the glass pass no longer stops when the lamps are out). It is the engine's and the Voodoo's fill, not the game's: ENGINE should weigh it in a town by day.
+6. ~~The window glass drawn by day as well as by night.~~ Done by ENGINE (da0190d): by day the glass is the level palette's own entry and costs no pass; the added pass runs after dark only (`docs/daylight.md`, Windows).
 
 Memory at a place's door, place heap on the host (about 10 MB more is kept outside the place, and up to 2 MB of TEXTURE files in the cache's own heap): Castle Daggerfall 40.1 MB before, 11.8 now; Wayrest's palace 32.6, 11.0; Sentinel's 33.9, 10.9; Privateer's Hold 29.8, 9.5; the dungeon with the most creatures (region 1, index 223) 45.6, 8.9. The heap grows with the kinds met and falls only when the place closes.
 

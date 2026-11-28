@@ -634,6 +634,8 @@ static void folk_checks(void)
     law_state()->crime = 0;
 }
 
+/* Frames the pursuit check gives the loaded street to take its guards (PURSUIT_RESUME_SECONDS at a twentieth a frame). */
+#define PURSUIT_TEST_FRAMES 200
 static void street_checks(void)
 {
     static float citizen_position[PEOPLE_MAX][3];
@@ -776,6 +778,28 @@ static void street_checks(void)
     }
     guards_dismiss();
     check_expect(!dungeon_guards(), "street: the court did not send the watch away");
+    {
+        /* A save made in a chase (VM, 2026-11-28: the guards were gone after a load, outdoors): the street makes them again once it has filled. */
+        float x, y, z;
+        int frame, chasing;
+
+        law_note(CRIME_ASSAULT);
+        guards_summon(1);
+        guards_tick(0.05f);
+        chasing = dungeon_guards();
+        check_expect(chasing > 0 && law_state()->pursuers == chasing, "pursuit: the street's chase was not counted for the save");
+        move_camera(&g_camera);
+        state_pose(g_camera.x,g_camera.y,g_camera.z,move_yaw(),0); state_capture_motion();
+        check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1,0,&x,&y,&z) && seam_land(&g_camera,1,0),
+                     "pursuit: the save made in a chase did not load");
+        check_expect(!dungeon_guards() && law_wanted(), "pursuit: the loaded place did not start without its guards, wanted");
+        for (frame = 0; frame < PURSUIT_TEST_FRAMES && !dungeon_guards(); frame++) {
+            seam_world_step(&g_camera,0.05f); seam_creatures(&g_camera);
+            guards_tick(0.05f);
+        }
+        check_expect(dungeon_guards() > 0, "pursuit: the guards chasing at the save did not come back after the load");
+        guards_dismiss();
+    }
     law_state()->crime = 0;
 }
 

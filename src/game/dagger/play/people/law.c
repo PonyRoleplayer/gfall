@@ -22,7 +22,7 @@ int law_valid(const LawState *law)
             return 0;
         }
     }
-    return law->crime >= 0 && law->crime <= CRIMES;
+    return law->crime >= 0 && law->crime <= CRIMES && law->pursuers >= 0 && law->pursuers <= PURSUERS_MOST;
 }
 
 static int g_serving;
@@ -339,6 +339,15 @@ static float g_guard_timer = -1.0f;
 static int g_asked;
 /* The minute the player stops being wanted, 0 for not wanted (transient: a save does not keep it); the time since the last look; the crime's penalty already taken. */
 static float g_wanted_clock;
+/* The guards a loaded save owes the street (law_restored), and how long it has been owed them. */
+static int g_resume;
+static float g_resume_clock;
+
+void law_restored(void)
+{
+    g_resume = law_wanted() ? law_state()->pursuers : 0;
+    g_resume_clock = 0.0f;
+}
 
 int law_wanted(void)
 {
@@ -374,6 +383,8 @@ void guards_reset(void)
     g_guard_timer = -1.0f;
     g_asked = 0;
     law_state()->wanted_until = 0;
+    law_state()->pursuers = 0;
+    g_resume = 0;
     g_penalized = 0;
 }
 
@@ -427,8 +438,28 @@ int guards_summon(int now)
     return 0;
 }
 
+/* The chase a save was made in, put back: the guards are made near the player as a summons makes them, once the street can take them. */
+static void pursuit_resume(float seconds)
+{
+    int made, k;
+
+    if (guards_present() || !law_wanted() || law_is_serving() || (g_world.in_dungeon && g_world.in_dungeon())) { g_resume = 0; return; }
+    made = 0;
+    for (k = 0; k < g_resume; k++) { if (g_world.spawn && g_world.spawn()) { made++; } }
+    g_resume_clock += seconds;
+    if (made || g_resume_clock >= PURSUIT_RESUME_SECONDS) { g_resume = 0; }
+}
+
 void guards_tick(float seconds)
 {
+    if (g_resume > 0) {
+        pursuit_resume(seconds);
+    } else {
+        /* What a save would have to put back: how many are about (the hook's count, where guards_present says only whether). */
+        int present = g_world.present ? g_world.present() : 0;
+
+        law_state()->pursuers = present > PURSUERS_MOST ? PURSUERS_MOST : present;
+    }
     if (law_wanted() && !guards_present()) {
         /* Wanted and not pursued: a guard that sees the player sets on them, as a guard that sees a crime does. */
         g_wanted_clock += seconds;

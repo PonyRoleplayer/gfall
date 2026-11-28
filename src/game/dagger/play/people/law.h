@@ -86,9 +86,17 @@ typedef struct LawState {
     unsigned char punishment[REGIONS];
     /* The game minute the player stops being wanted, 0 for not wanted (law_wanted; saved from schema 26). */
     df_u32 wanted_until;
+    /* The guards on the player's heels (guards_present, kept each tick; saved from schema 28). A save made in a chase is loaded with them made again near the player (law_restored). */
+    int pursuers;
 } LawState;
-/* The bytes the save writes for it (schema 26). */
+/* The bytes the save writes for them (schemas 26 and 28). */
 #define WANTED_WIRE_BYTES 4
+#define PURSUERS_WIRE_BYTES 4
+/* The most guards a save puts back, and how long the street is given to take them after a load (it fills over its first frames) before the chase is let go. */
+#define PURSUERS_MOST 16
+#define PURSUIT_RESUME_SECONDS 10.0f
+/* A state was loaded: the guards it was saved with are owed to the street (guards_tick makes them). */
+void law_restored(void);
 
 LawState *law_state(void);
 int law_valid(const LawState *law);
@@ -177,6 +185,7 @@ void court_plead(Court *court, int streetwise, int skill, int personality, Court
  * Missing hooks are nothing: no guards, no witnesses, and nowhere to put one.
  */
 typedef struct GuardWorld {
+    /* How many guards are after the player now, 0 for none. */
     int (*present)(void);
     int (*count)(void);
     int (*spawn)(void);

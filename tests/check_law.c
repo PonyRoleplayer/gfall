@@ -370,6 +370,26 @@ void check_law_guards(void)
     g_bits = 0; g_present = 0;
     guards_reset();
 
+    /* A chase is kept (GFALL's): the guards about are counted each tick, a loaded state is owed them, and the street makes them once; none are owed once they are there, or after an arrest. */
+    law_note(CRIME_ASSAULT); g_bits = 2; g_converted = 0;
+    guards_summon(0);
+    g_present = 2;
+    guards_tick(0.1f);
+    check_expect(law_state()->pursuers == 2, "pursuit: the guards chasing were not counted");
+    g_present = 0; g_spawned = 0;
+    law_restored();
+    guards_tick(0.1f);
+    check_expect(g_spawned == 2 && law_state()->pursuers == 2, "pursuit: a loaded chase did not bring its guards back");
+    g_present = 2; g_spawned = 0;
+    guards_tick(0.1f);
+    check_expect(g_spawned == 0, "pursuit: the guards were made a second time");
+    g_present = 0;
+    law_restored(); guards_reset();
+    guards_tick(0.1f);
+    check_expect(g_spawned == 0 && law_state()->pursuers == 0, "pursuit: guards were owed after the chase was over");
+    g_bits = 0; g_present = 0;
+    guards_reset();
+
     /* Brought down or surrendered: below -20 and not surrendered is death; surrendered is the court. */
     set_legal(region, -50);
     check_expect(law_guards_or_court(0, region, &none, &court, &step) == ARREST_DEATH && character_state()->health == 1, "guards: -50 and no surrender was not death at health 1");
