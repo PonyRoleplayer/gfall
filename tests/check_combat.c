@@ -720,6 +720,8 @@ static void flight_stairwell(void)
     check_expect(bat.feet[1] >= -0.1f,"free flight also stops on the floor below");
 }
 
+/* Frames the pose check waits beside a creature for its sheets: each sheet is some steps (its file in pieces, then the picture), and a kind has about thirty. */
+#define POSE_READ_FRAMES 2000
 static void creature_poses(const Level *level)
 {
     static const int acts[4] = {ENTITY_ATTACK,ENTITY_HURT,ENTITY_CAST,ENTITY_SHOOT};
@@ -733,6 +735,22 @@ static void creature_poses(const Level *level)
         archive = seam_creature_archive(i);
         if (archive < 475 || archive > 491) { continue; }
         e = &level->scene.entities[i];
+        {
+            /* The action sheets are read when a creature of the kind comes near (apps/gfall/world/world.c, hold_action_art_step), a step a frame: stand on it until its own are all in. */
+            Camera beside;
+            int frame, lacking;
+
+            camera_set(&beside,e->x,e->y,e->z,0,0);
+            for (frame = 0; frame < POSE_READ_FRAMES; frame++) {
+                lacking = 0;
+                for (p = 0; p < 4; p++) {
+                    slot = e->pose[acts[p]].slot[0];
+                    if (slot != 0xffff && slot < level->nimages && !level->images[slot]) { lacking = 1; }
+                }
+                if (!lacking && e->live) { break; }
+                seam_creatures(&beside);
+            }
+        }
         for (p = 0; p < 4; p++) {
             slot = e->pose[acts[p]].slot[0];
             if (slot == 0xffff) { continue; }

@@ -22,6 +22,8 @@ const AutomapView *seam_automap_view(void);
 void seam_close_hold(void);
 int seam_capture_world(void);
 void seam_creatures(const Camera *cam);
+/* The action sheets of the place's creatures still to be read (apps/gfall/world/world.c, hold_action_art_step): a test asks. */
+int seam_action_art_pending(void);
 Level *seam_level(void);
 /* A person of a guild hall (their own faction and the hall's) met: promotion, then the menu or talk. For the game and its tests. */
 void seam_hall_enter(int person_faction, int hall_faction);

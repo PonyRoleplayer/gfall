@@ -399,6 +399,8 @@ static void check_castle_entry(void)
          * creatures past FOES stood as pictures nothing could hit (Sentinel's 166 against 128). */
         check_expect(seam_level()->nimages <= TEXCACHE_PICTURES, "GFALL's world suite: a castle's pictures within TEXCACHE_PICTURES");
         check_expect(seam_level()->scene.nentities <= FOES && dungeon_count() <= FOES, "GFALL's world suite: a castle's creatures within FOES");
+        /* The creatures' action sheets are not read at the door (every kind's at once were most of a castle's memory): they wait for a creature of the kind to come near. */
+        check_expect(seam_action_art_pending() > 0, "GFALL's world suite: a castle's action sheets wait at the door");
         door = passage(DOOR_EXIT);
         check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,

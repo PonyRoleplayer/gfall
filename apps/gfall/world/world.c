@@ -13,6 +13,7 @@
 #include "game/dagger/play/ui/words.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/items/ground.h"
+#include "engine/gfx/texcache.h"
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/quests/quest.h"
 #include "game/dagger/tables/itemdefs.h"
@@ -221,14 +222,41 @@ int gfall_creature_rate(int archive)
 
 int seam_creature_archive(int index) { return world_entity_archive(g_world,index); }
 
+/*
+ * A placed creature's action sheets (attack, hurt, cast and shoot in five views, and the corpse: up to HOLD_ACTION_SHEETS a kind) are not read at the door. Every kind's at once were most of a
+ * castle's memory: Castle Daggerfall had 343 of them, some 15 MB of its 40, and the whole TEXTURE files they came from besides. Their slots are reserved in the poses with no size, so the engine
+ * shows the walking or standing pose for an act until its sheet is there (entity_pose), and each slot's file and record wait in g_action_file and g_action_record (file 0: nothing waits).
+ * hold_action_art_step reads one a frame for the creature nearest the camera that lacks any, within HOLD_ART_RADIUS, the attack first and the corpse next. The picture goes on the card by
+ * distance (texcache_resident_add, as the world's own walk and idle sheets do) and its size into every entity that shows that slot. A sheet read stays until the place closes, so the place's
+ * memory follows the kinds met, not the kinds it holds.
+ */
+#define HOLD_ACTION_POSES 5
+#define HOLD_ACTION_SHEETS 21
+/* A creature's pictures are read when it is within this of the camera (the world's own walk and idle sheets by world_creatures_step, under its budget of milliseconds a frame). */
+#define HOLD_ART_RADIUS 2048.0f
+#define HOLD_ART_BUDGET_MS 2.0f
+/* The action poses in the order their sheets are read: what a fight shows first. */
+static const int g_action_pose[HOLD_ACTION_POSES] = { ENTITY_ATTACK, ENTITY_DEAD, ENTITY_HURT, ENTITY_CAST, ENTITY_SHOOT };
+static df_u16 *g_action_file, *g_action_record;
+static int g_action_pending;
+
+int seam_action_art_pending(void) { return g_action_pending; }
+
+/* The first record of each action pose in a creature's archive (the corpse's file and record are foe_corpse's). */
+static int action_first_record(int pose)
+{
+    return pose == ENTITY_ATTACK ? 5 : pose == ENTITY_HURT ? 10 : pose == ENTITY_CAST ? 20 : pose == ENTITY_SHOOT ? 25 : 0;
+}
+
+static void action_corpse_now(Image **images, const Entity *e);
+
 static void hold_creature_art(Image **images, df_u8 *cutout, int *slots)
 {
     Entity *e;
-    Image *image;
     EntityPose *pose;
     int i, j, p, previous, kind, archive, file, record, slot;
-    static const int acts[5] = {ENTITY_ATTACK,ENTITY_HURT,ENTITY_CAST,ENTITY_SHOOT,ENTITY_DEAD};
-    static const int records[5] = {5,10,20,25,0};
+
+    g_action_pending = 0;
     for (i = 0; i < g_level.scene.nentities; i++) {
         e = (Entity *)&g_level.scene.entities[i];
         kind = world_entity_kind(g_world,i,0);
@@ -238,24 +266,105 @@ static void hold_creature_art(Image **images, df_u8 *cutout, int *slots)
             if (world_entity_kind(g_world,j,0) == kind && world_entity_archive(g_world,j) == archive) { previous = j; break; }
         }
         if (previous >= 0) {
-            for (p = 0; p < 5; p++) { e->pose[acts[p]] = g_level.scene.entities[previous].pose[acts[p]]; }
+            for (p = 0; p < HOLD_ACTION_POSES; p++) { e->pose[g_action_pose[p]] = g_level.scene.entities[previous].pose[g_action_pose[p]]; }
             continue;
         }
-        for (p = 0; p < 5; p++) {
-            pose = &e->pose[acts[p]]; pose->rate = 10;
-            for (j = 0; j < (p == 4 ? 1 : 5); j++) {
-                file = archive; record = records[p]+j;
-                if (p == 4) { foe_corpse(kind,&file,&record); }
-                image = texture_load(file,record);
-                if (!image) { continue; }
-                if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
-                slot = (*slots)++; images[slot] = image; cutout[slot] = 1;
+        for (p = 0; p < HOLD_ACTION_POSES; p++) {
+            pose = &e->pose[g_action_pose[p]]; pose->rate = 10;
+            for (j = 0; j < (g_action_pose[p] == ENTITY_DEAD ? 1 : ENTITY_VIEWS); j++) {
+                file = archive; record = action_first_record(g_action_pose[p])+j;
+                if (g_action_pose[p] == ENTITY_DEAD) { foe_corpse(kind,&file,&record); }
+                /* A record the archive does not have gets no slot (a creature that neither casts nor shoots). */
+                if (record >= texture_record_count(file)) { continue; }
+                slot = (*slots)++; cutout[slot] = 1;
+                g_action_file[slot] = (df_u16)file; g_action_record[slot] = (df_u16)record; g_action_pending++;
                 pose->slot[j] = (df_u16)slot;
-                pose->w[j] = (df_u16)texture_extent(image->width,image->xscale);
-                pose->h[j] = (df_u16)texture_extent(image->height,image->yscale);
             }
         }
     }
+    for (i = 0; i < g_level.scene.nentities; i++) {
+        if (g_level.scene.entities[i].dead) { action_corpse_now(images,&g_level.scene.entities[i]); }
+    }
+}
+
+/* The slot of e's next action sheet still to read, in g_action_pose's order (a dead one's corpse before all); -1 when it lacks none. */
+static int action_slot_waiting(const Entity *e)
+{
+    int p, j, slot;
+
+    slot = e->pose[ENTITY_DEAD].slot[0];
+    if (e->dead && slot != SLOT_NONE && g_action_file[slot]) { return slot; }
+    for (p = 0; p < HOLD_ACTION_POSES; p++) {
+        for (j = 0; j < ENTITY_VIEWS; j++) {
+            slot = e->pose[g_action_pose[p]].slot[j];
+            if (slot != SLOT_NONE && g_action_file[slot]) { return slot; }
+        }
+    }
+    return -1;
+}
+
+/* A sheet's size into the poses of e that show slot. */
+static void action_size_put(Entity *e, int slot, int w, int h)
+{
+    int p, j;
+
+    for (p = 0; p < HOLD_ACTION_POSES; p++) {
+        for (j = 0; j < ENTITY_VIEWS; j++) {
+            if (e->pose[g_action_pose[p]].slot[j] == slot) { e->pose[g_action_pose[p]].w[j] = (df_u16)w; e->pose[g_action_pose[p]].h[j] = (df_u16)h; }
+        }
+    }
+}
+
+/* The sheet waiting in slot read, laid out and put in images, its size into every copy of the poses that show it; on the card by distance when the place is already prepared (on_card). */
+static void action_sheet_make(Image **images, int slot, int on_card)
+{
+    Image *image;
+    int i, file, record, w, h;
+
+    file = g_action_file[slot]; record = g_action_record[slot];
+    g_action_file[slot] = 0; g_action_pending--;
+    image = texture_load(file,record);
+    if (!image) { return; }
+    if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
+    images[slot] = image;
+    w = texture_extent(image->width,image->xscale); h = texture_extent(image->height,image->yscale);
+    if (on_card) { texcache_resident_add(slot,image,1,w > 0 ? (float)image->width/(float)w : 1.0f); }
+    /* Every copy of the poses: the world's entities and the game's, the encounters' models, and whatever was spawned from them. */
+    for (i = 0; i < world_entity_count(g_world); i++) { action_size_put((Entity *)world_entity(g_world,i),slot,w,h); }
+    for (i = 0; i < g_level.scene.nentities; i++) { action_size_put((Entity *)&g_level.scene.entities[i],slot,w,h); }
+    for (i = 0; i < g_encounter_art_count; i++) { action_size_put(&g_encounter_art[i].entity,slot,w,h); }
+    for (i = 0; i < dungeon_count(); i++) { action_size_put(dungeon_entity(i),slot,w,h); }
+}
+
+/* A corpse that is there when the place opens has its sheet read then: it must not stand as a living creature until the camera's turn comes. */
+static void action_corpse_now(Image **images, const Entity *e)
+{
+    int slot = e->pose[ENTITY_DEAD].slot[0];
+
+    if (g_action_file && slot != SLOT_NONE && g_action_file[slot]) { action_sheet_make(images,slot,0); }
+}
+
+/* One step of reading action sheets (above): a piece of the file, or one picture made and handed to the card and to the entities. */
+static void hold_action_art_step(const Camera *cam)
+{
+    Entity *e;
+    float dx, dz, d, best_d;
+    int i, slot, best;
+
+    if (!g_action_pending || !g_action_file || g_level.streamed) { return; }
+    best = -1; best_d = HOLD_ART_RADIUS*HOLD_ART_RADIUS;
+    for (i = 0; i < dungeon_count(); i++) {
+        e = dungeon_entity(i);
+        if (!e->live) { continue; }
+        dx = e->x-cam->x; dz = e->z-cam->z; d = dx*dx+dz*dz;
+        if (d >= best_d || action_slot_waiting(e) < 0) { continue; }
+        best = i; best_d = d;
+    }
+    if (best < 0) { return; }
+    slot = action_slot_waiting(dungeon_entity(best));
+    /* The file comes a piece a frame (texture_file_step), never the whole of it in one. */
+    if (!texture_file_step(g_action_file[slot])) { return; }
+    action_sheet_make((Image **)g_level.images,slot,1);
 }
 
 static int encounter_art(int kind, int archive, Entity *out, int *rate)
@@ -527,6 +636,8 @@ static int prepare_encounter_art(int kind, int archive, Image **images, df_u8 *c
         pose = &art->entity.pose[p]; pose->rate = p == ENTITY_IDLE ? 5 : 10;
         for (view = 0; view < (p == ENTITY_DEAD ? 1 : 5); view++) {
             if (pose->w[view]) { continue; }
+            /* An action sheet a placed creature of the kind already has a slot for is read with its (hold_action_art_step), not twice. */
+            if (p >= ENTITY_ATTACK && g_action_file && pose->slot[view] != SLOT_NONE && g_action_file[pose->slot[view]]) { continue; }
             file = archive; record = first[p]+view;
             if (p == ENTITY_DEAD) { foe_corpse(kind,&file,&record); }
             if (p == ENTITY_IDLE && archive == 483 && view == 1) { record = 11; }
@@ -595,8 +706,15 @@ static int hold_encounter_art(Image **images, df_u8 *cutout, int *slots)
         const Keep *row;
 
         row = keep_at(i);
-        if (row && row->made == 2 && row->key.place == state->place && (row->key.thing & 0x80000000u) &&
-            !prepare_encounter_art((int)(row->owner & 255u),(int)((row->owner >> 8) & 4095u),images,cutout,slots)) { return 0; }
+        if (row && row->made == 2 && row->key.place == state->place && (row->key.thing & 0x80000000u)) {
+            int kept_kind = (int)(row->owner & 255u), kept_archive = (int)((row->owner >> 8) & 4095u), k;
+
+            if (!prepare_encounter_art(kept_kind,kept_archive,images,cutout,slots)) { return 0; }
+            /* It may lie dead where it was left: its corpse is read with the place, as a placed creature's is. */
+            for (k = 0; k < g_encounter_art_count; k++) {
+                if (g_encounter_art[k].kind == kept_kind && g_encounter_art[k].archive == kept_archive) { action_corpse_now(images,&g_encounter_art[k].entity); }
+            }
+        }
     }
     if (where->kind == WHERE_INSIDE || where->kind == WHERE_DUNGEON) {
         index = gfall_quest_outside();
@@ -858,7 +976,11 @@ static int hold_treasures(void)
     images = (Image **)mem_alloc(images_max*sizeof(Image *));
     cutout = (df_u8 *)mem_alloc(images_max);
     glass = (df_u8 *)mem_alloc(images_max);
-    if (!g_hold_flats || !g_hold_usables || !images || !cutout || !glass) { return 0; }
+    g_action_file = (df_u16 *)mem_alloc(images_max*sizeof(df_u16));
+    g_action_record = (df_u16 *)mem_alloc(images_max*sizeof(df_u16));
+    if (!g_hold_flats || !g_hold_usables || !images || !cutout || !glass || !g_action_file || !g_action_record) { return 0; }
+    mem_zero(images,images_max*sizeof(Image *));
+    mem_zero(g_action_file,images_max*sizeof(df_u16)); mem_zero(g_action_record,images_max*sizeof(df_u16));
     count = g_level.scene.nsprites; uses = g_level.scene.nusables;
     mem_copy(g_hold_flats,g_level.scene.sprites,count*sizeof(Flat));
     mem_copy(g_hold_usables,g_level.scene.usables,uses*sizeof(Usable));
@@ -1161,6 +1283,7 @@ void seam_close_hold(void)
     magic_lighting(0);
     magic_close();
     encounter_close(); g_game_entities = 0; g_original_entities = g_encounter_art_count = 0;
+    g_action_file = g_action_record = 0; g_action_pending = 0;
     actions_close();
     /* No queued arrival may carry a position into a newly loaded place. */
     interact_teleport(&x,&y,&z,&yaw);
@@ -1199,7 +1322,8 @@ void seam_creatures(const Camera *cam)
     }
     hold_dropped_piles();
     magic_lighting((character_state()->conditions & 16) != 0);
-    world_creatures_step(g_world, cam, 2048.0f, 2.0f);
+    /* The world's walk and idle sheets first; a frame it reads none for, the action sheets get their step. */
+    if (!world_creatures_step(g_world, cam, HOLD_ART_RADIUS, HOLD_ART_BUDGET_MS)) { hold_action_art_step(cam); }
     {
         const Entity *loaded;
         Entity *game;
