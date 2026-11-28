@@ -540,6 +540,13 @@ void gfall_screen_blit_ix(int dx, int dy, const df_u8 *src, int sw, int sh, int 
     if (!src || sw < 1 || sh < 1) {
         return;
     }
+    /* An opaque picture wholly on the canvas goes a row at a time: the panels and the paper doll are most of a page's pixels. */
+    if (!key && g_buf && dx >= 0 && dy >= 0 && dx + sw <= CANVAS_W && dy + sh <= CANVAS_H) {
+        for (row = 0; row < sh; row++) {
+            mem_copy(g_buf + (dy + row) * CANVAS_W + dx, src + row * sw, (df_u32)sw);
+        }
+        return;
+    }
     for (row = 0; row < sh; row++) {
         for (col = 0; col < sw; col++) {
             int colour;

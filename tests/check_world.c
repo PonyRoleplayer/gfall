@@ -11,6 +11,7 @@
 #include "game/dagger/formats/worldmap.h"
 #include <dirent.h>
 #include "../apps/gfall/seam.h"
+#include "../apps/gfall/screen/internal.h"
 #include "../apps/gfall/sound.h"
 #include "../apps/gfall/buildings/buildings.h"
 #include "../apps/gfall/people/callbacks.h"
@@ -531,6 +532,43 @@ static void check_south_gate_arrival(void)
     check_expect(check_near((float)(wx - x0), mx, 0.1f) && check_near((float)(wz - z0), mz, 0.1f) && !move_yaw(),
                  "a southern departure selects Daggerfall's south gate and faces into the city");
 }
+/* A page's art is kept while the page is up (apps/gfall/screen/possessions.c): a repaint from what was kept gives the same picture as the first, the paper doll kept between repaints still
+ * follows what is worn, and the art is read again after another page took the screen. */
+#define PAGE_ART_REPAINTS 3
+static void check_page_art(void)
+{
+    static df_u8 first[CANVAS_BYTES], worn[CANVAS_BYTES];
+    extern Possessions possessions_view;
+    df_u32 item;
+    int k, slot;
+
+    if (!possessions_open(VIEW_INVENTORY,0)) { check_expect(0, "page art: the inventory did not open"); return; }
+    seam_present();
+    memcpy(first, gfall_screen_pixels(), CANVAS_BYTES);
+    for (k = 0; k < PAGE_ART_REPAINTS; k++) {
+        possessions_view.revision++; seam_present();
+        check_expect(!memcmp(first, gfall_screen_pixels(), CANVAS_BYTES), "page art: a repaint from the kept art differs from the first");
+    }
+    /* Something worn comes off: the doll must change, and come back when it is worn again. */
+    for (slot = EQUIP_SLOTS-1; slot >= 0 && !game_state()->equipped[slot]; slot--) { }
+    if (slot >= 0) {
+        item = game_state()->equipped[slot];
+        check_expect(state_equip(slot,0), "page art: the worn item did not come off");
+        possessions_view.revision++; seam_present();
+        memcpy(worn, gfall_screen_pixels(), CANVAS_BYTES);
+        check_expect(memcmp(first, worn, CANVAS_BYTES), "page art: the kept doll did not follow an item taken off");
+        check_expect(state_equip(slot,item), "page art: the item did not go back on");
+        possessions_view.revision++; seam_present();
+        check_expect(!memcmp(first, gfall_screen_pixels(), CANVAS_BYTES), "page art: the doll with the item back on differs from the first");
+    }
+    possessions_close(); seam_present();
+    if (possessions_open(VIEW_SHEET,0)) { seam_present(); possessions_close(); seam_present(); }
+    check_expect(possessions_open(VIEW_INVENTORY,0), "page art: the inventory did not open again");
+    seam_present();
+    check_expect(!memcmp(first, gfall_screen_pixels(), CANVAS_BYTES), "page art: the inventory read again after another page differs from the first");
+    possessions_close(); seam_present();
+}
+
 static void walk_across_origin(void)
 {
     MissileInfo *missile;
@@ -2163,6 +2201,7 @@ void check_world(const char *root)
         check_expect(tavern_tag >= 0 && tavern_map_name(region, index, tavern_tag, tavern_name, sizeof(tavern_name), 1),
                      "tavern: the outdoor automap shows the visited tavern's sign on hover");
     }
+    check_page_art();
     maps_and_trip();
     check_south_gate_arrival();
     /* Save a little past a rebase: reopening centres the stream on a

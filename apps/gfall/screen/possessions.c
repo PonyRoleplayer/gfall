@@ -56,7 +56,16 @@ static SmallFont g_book_font[5];
 static const df_u8 *g_spell_icons, *g_spell_masks;
 static CifSet g_container_icons;
 static df_u8 g_doll[110 * 184], g_doll_back[110 * 184];
-static int g_panel_files[64], g_panel_file_count;
+/* What the doll in g_doll was made from (paint_doll): an FNV-1a hash of the worn items, the objects' serial, the race, sex, face and form. */
+#define DOLL_KEY_SEED 2166136261u
+#define DOLL_KEY_PRIME 16777619u
+static df_u32 g_doll_key;
+static int g_doll_made;
+/* TEXTURE files read with no cap on the texture cache: those whose bytes sit in the page's heap (forgotten when it is dropped) and those read into one repaint's heap (forgotten at its end). */
+#define PAGE_TEXTURE_FILES 64
+#define REPAINT_FILES 64
+static int g_panel_files[PAGE_TEXTURE_FILES], g_panel_file_count;
+static int g_repaint_files[REPAINT_FILES], g_repaint_file_count;
 static int g_possession_page;
 static unsigned g_possession_revision;
 /* The controllers own input and records; this adapter paints original assets. */
@@ -81,13 +90,148 @@ void gfall_screen_load_possessions(void)
     potions_register();
 }
 
-/* Every decode for one changed screen dies after composition. A newly read
- * uncapped archive is forgotten before this heap goes, so the file cache can
- * never hold a pointer into freed UI storage. */
+/*
+ * A page's art, kept while the page is up. Every repaint of a page (each change of its revision: a click, a scroll, the pointer over another row) used to read its IMG and CIF files from disk
+ * again and decode each item's picture again, into a heap that died with the repaint: some 150 microseconds a repaint of the inventory on the host, files in the system's cache, so a
+ * frame or two of the 233 at every move of the pointer. The files and pictures are read once into g_page_heap now and found by name (a TEXTURE picture by file, record and frame). The heap
+ * goes when another page takes the screen or none is up (page_art_drop). A table that fills, or more than PAGE_ART_BYTES of pictures, stops the keeping: what is asked after that is read
+ * into the repaint's own heap as before, and the whole of it is dropped at the next repaint to start again.
+ */
+#define PAGE_NAME 16
+#define PAGE_IMAGES 48
+#define PAGE_SETS 8
+#define PAGE_FILES 4
+#define PAGE_TEXTURES 192
+#define PAGE_ART_BYTES (3u * 1024u * 1024u)
+typedef struct PageImage { char name[PAGE_NAME]; ImgPicture picture; int ok; } PageImage;
+typedef struct PageSet { char name[PAGE_NAME]; CifSet set; int ok; } PageSet;
+typedef struct PageFile { char name[PAGE_NAME]; const df_u8 *bytes; df_u32 size; } PageFile;
+typedef struct PageTexture { int file, record, frame; Image *image; } PageTexture;
+static MemHeap *g_page_heap;
+static PageImage g_page_image[PAGE_IMAGES];
+static PageSet g_page_set[PAGE_SETS];
+static PageFile g_page_file[PAGE_FILES];
+static PageTexture g_page_texture[PAGE_TEXTURES];
+static int g_page_images, g_page_sets, g_page_set_next, g_page_files, g_page_textures, g_page_full;
+static df_u32 g_page_bytes;
+
+/* The page's art given back: its CIF sets closed, the TEXTURE files it read uncapped forgotten before their bytes go, the heap deleted. */
+static void page_art_drop(void)
+{
+    int i;
+
+    for (i = 0; i < g_page_sets; i++) { if (g_page_set[i].ok) { cif_close(&g_page_set[i].set); } }
+    for (i = 0; i < g_panel_file_count; i++) { texture_forget(g_panel_files[i]); }
+    if (g_page_heap) { mem_heap_delete(g_page_heap); }
+    g_page_heap = 0;
+    g_page_images = g_page_sets = g_page_set_next = g_page_files = g_page_textures = g_page_full = g_panel_file_count = 0;
+    g_page_bytes = 0;
+}
+
+/* The page's heap made current, the one before returned; 0 and nothing changed when it cannot be had or the keeping has stopped. */
+static int page_heap_enter(MemHeap **was)
+{
+    if (g_page_full || g_page_bytes > PAGE_ART_BYTES) { g_page_full = 1; return 0; }
+    if (!g_page_heap) { g_page_heap = mem_heap_new(); }
+    if (!g_page_heap) { return 0; }
+    *was = mem_heap_use(g_page_heap);
+    return 1;
+}
+
+/* A name short enough for the tables. */
+static int page_name_fits(const char *name)
+{
+    int n;
+
+    for (n = 0; name[n] && n < PAGE_NAME; n++) { }
+    return n < PAGE_NAME;
+}
+
+/* img_load for a page: the picture of that name, read once while the page is up. */
+static int page_img(const char *name, ImgPicture *out)
+{
+    MemHeap *was;
+    PageImage *entry;
+    int i;
+
+    for (i = 0; i < g_page_images; i++) {
+        if (df_eq(g_page_image[i].name, name)) { *out = g_page_image[i].picture; return g_page_image[i].ok; }
+    }
+    if (g_page_images == PAGE_IMAGES || !page_name_fits(name) || !page_heap_enter(&was)) { g_page_full = 1; return img_load(name, out); }
+    entry = &g_page_image[g_page_images++];
+    df_copy(entry->name, name, PAGE_NAME);
+    entry->ok = img_load(name, &entry->picture);
+    mem_heap_use(was);
+    if (entry->ok) { g_page_bytes += (df_u32)(entry->picture.width * entry->picture.height); }
+    *out = entry->picture;
+    return entry->ok;
+}
+
+/* cif_open for a page: the set of that name, opened once and closed with the page (the caller does not close it). A full table takes over its oldest entry: no repaint uses so many. */
+static int page_cif(const char *name, CifSet *out)
+{
+    PageSet *entry;
+    int i;
+
+    for (i = 0; i < g_page_sets; i++) {
+        if (df_eq(g_page_set[i].name, name)) { *out = g_page_set[i].set; return g_page_set[i].ok; }
+    }
+    if (g_page_sets < PAGE_SETS) { entry = &g_page_set[g_page_sets++]; }
+    else {
+        entry = &g_page_set[g_page_set_next]; g_page_set_next = (g_page_set_next + 1) % PAGE_SETS;
+        if (entry->ok) { cif_close(&entry->set); }
+    }
+    df_copy(entry->name, name, PAGE_NAME);
+    entry->ok = page_name_fits(name) && cif_open(name, &entry->set);
+    *out = entry->set;
+    return entry->ok;
+}
+
+/* vfs_read for a page: a file's bytes, read once while the page is up. */
+static const df_u8 *page_file(const char *name, df_u32 *size)
+{
+    MemHeap *was;
+    PageFile *entry;
+    int i;
+
+    for (i = 0; i < g_page_files; i++) {
+        if (df_eq(g_page_file[i].name, name)) { *size = g_page_file[i].size; return g_page_file[i].bytes; }
+    }
+    if (g_page_files == PAGE_FILES || !page_name_fits(name) || !page_heap_enter(&was)) { g_page_full = 1; return vfs_read(name, size); }
+    entry = &g_page_file[g_page_files++];
+    df_copy(entry->name, name, PAGE_NAME);
+    entry->bytes = vfs_read(name, &entry->size);
+    mem_heap_use(was);
+    if (!entry->bytes) { entry->size = 0; }
+    g_page_bytes += entry->size;
+    *size = entry->size;
+    return entry->bytes;
+}
+
+/* A TEXTURE picture for a page (an item, a layer of the doll, a mark's frame): decoded once while the page is up. A file read with no cap on the texture cache is forgotten before the heap
+ * its bytes are in goes (page_art_drop, or the repaint's end for one read past the tables), so the file cache never holds a pointer into freed storage. */
 static Image *possession_texture_frame(int file, int record, int frame)
 {
-    if (!texture_cached(file) && g_panel_file_count < 64) { g_panel_files[g_panel_file_count++] = file; }
-    return texture_load_frame(file, record, frame);
+    MemHeap *was;
+    PageTexture *entry;
+    Image *image;
+    int i;
+
+    for (i = 0; i < g_page_textures; i++) {
+        if (g_page_texture[i].file == file && g_page_texture[i].record == record && g_page_texture[i].frame == frame) { return g_page_texture[i].image; }
+    }
+    if (g_page_textures == PAGE_TEXTURES || !page_heap_enter(&was)) {
+        g_page_full = 1;
+        if (!texture_cached(file) && g_repaint_file_count < REPAINT_FILES) { g_repaint_files[g_repaint_file_count++] = file; }
+        return texture_load_frame(file, record, frame);
+    }
+    if (!texture_cached(file) && g_panel_file_count < PAGE_TEXTURE_FILES) { g_panel_files[g_panel_file_count++] = file; }
+    image = texture_load_frame(file, record, frame);
+    mem_heap_use(was);
+    entry = &g_page_texture[g_page_textures++];
+    entry->file = file; entry->record = record; entry->frame = frame; entry->image = image;
+    if (image) { g_page_bytes += (df_u32)(image->width * image->height + image->pot_w * image->pot_h); }
+    return image;
 }
 
 static Image *possession_texture(int file, int record)
@@ -128,7 +272,7 @@ static void doll_layer(const df_u8 *pixels, int w, int h, int x, int y, int owne
 static void doll_img(const char *name)
 {
     ImgPicture picture;
-    if (img_load(name,&picture)) { doll_layer(picture.pixels,picture.width,picture.height,picture.x,picture.y,-1,-1,0); }
+    if (page_img(name,&picture)) { doll_layer(picture.pixels,picture.width,picture.height,picture.x,picture.y,-1,-1,0); }
 }
 
 static int doll_item_image(const ObjectInfo *item, int slot)
@@ -173,22 +317,37 @@ static void paint_doll(int x, int y)
     DollLayer layers[27];
     int i, n, slot, image_id, layer, cloak, px, py, have_faces, vampire;
     race = career_race(character_state()->race+1);
+    /* The doll is put together from a dozen pictures, pixel by pixel through each item's colours: kept until what it shows changes (what is worn, an object, the face, the form), so a
+     * repaint for the pointer's move only copies it. */
+    {
+        df_u32 key = DOLL_KEY_SEED;
+
+        for (i = 0; i < EQUIP_SLOTS; i++) { key = (key ^ game_state()->equipped[i]) * DOLL_KEY_PRIME; }
+        key = (key ^ object_serial()) * DOLL_KEY_PRIME;
+        key = (key ^ (df_u32)character_state()->race) * DOLL_KEY_PRIME;
+        key = (key ^ (df_u32)character_state()->female) * DOLL_KEY_PRIME;
+        key = (key ^ (df_u32)character_state()->face) * DOLL_KEY_PRIME;
+        key = (key ^ (df_u32)curse_form()) * DOLL_KEY_PRIME;
+        if (g_doll_made && key == g_doll_key) { gfall_screen_blit_ix(x,y,g_doll,110,184,0); return; }
+        g_doll_key = key; g_doll_made = 0;
+    }
     /* A beast has its own picture, background and body in one, and wears nothing (docs/curses.md 7.3). */
     if (curse_beast()) {
-        if (!img_load(curse_form() == 9 ? "WOLF00I0.IMG" : "BOAR00I0.IMG",&back) || back.width < 118 || back.height < 191) { return; }
+        if (!page_img(curse_form() == 9 ? "WOLF00I0.IMG" : "BOAR00I0.IMG",&back) || back.width < 118 || back.height < 191) { return; }
         for (i = 0; i < 184; i++) { mem_copy(g_doll+i*110,back.pixels+(i+7)*back.width+8,110); }
         gfall_screen_blit_ix(x,y,g_doll,110,184,0);
+        g_doll_made = 1;
         return;
     }
     /* A vampire is race 8: its own background (SCBG08I0), the birth race's body as it is, a VAMP00I0 head (the sex's eight, the birth race's) and the same worn items (paperdoll_draw, func_00058E15.c). */
     vampire = curse_form() == VAMPIRE_FORM;
-    if (!race || !img_load(vampire ? VAMPIRE_BACKGROUND : race->background,&back) || back.width < 118 || back.height < 191) { return; }
+    if (!race || !page_img(vampire ? VAMPIRE_BACKGROUND : race->background,&back) || back.width < 118 || back.height < 191) { return; }
     for (i = 0; i < 184; i++) { mem_copy(g_doll_back+i*110,back.pixels+(i+7)*back.width+8,110); }
     mem_copy(g_doll,g_doll_back,sizeof(g_doll));
     for (i = 0; i < (int)sizeof(g_doll); i++) { doll_owners()[i] = 255; }
     /* The body is drawn once, the race's first picture; what the player wears goes on it as layers (the second, "clothed" picture was drawn over it, so the worn clothes were painted twice). */
     doll_img(character_state()->female ? race->body_female : race->body_male);
-    have_faces = cif_open(vampire ? VAMPIRE_HEADS : character_state()->female ? race->heads_female : race->heads_male,&faces);
+    have_faces = page_cif(vampire ? VAMPIRE_HEADS : character_state()->female ? race->heads_female : race->heads_male,&faces);
     if (have_faces) {
         face = cif_frame(&faces,vampire ? (character_state()->female ? 0 : VAMPIRE_MALE_FRAMES)+character_state()->race : character_state()->face);
         if (face) { doll_layer(face->pixels,face->w,face->h,face->x,face->y,-1,-1,0); }
@@ -224,8 +383,8 @@ static void paint_doll(int x, int y)
         }
         doll_layer(image->index,image->width,image->height,px,py,slot,item->color,cover);
     }
-    if (have_faces) { cif_close(&faces); }
     gfall_screen_blit_ix(x,y,g_doll,110,184,0);
+    g_doll_made = 1;
 }
 
 static void copy_art_rect(const ImgPicture *art, int x, int y, int w, int h)
@@ -401,7 +560,7 @@ static void paint_bank(void)
     char line[80];
 
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("BANK00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
+    if (page_img("BANK00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
     account = &bank_state()->account[possessions_state()->bank_region];
     log_format(line,sizeof(line),"%d",account->balance); gfall_screen_text_at(197,19,line);
     log_format(line,sizeof(line),"%d",gold_total()); gfall_screen_text_at(203,29,line);
@@ -417,7 +576,7 @@ static void paint_bank(void)
         ImgPicture panel;
         int row;
 
-        if (img_load("BANK01I0.IMG",&panel)) { gfall_screen_blit_ix(panel.x,panel.y,panel.pixels,panel.width,panel.height,0); }
+        if (page_img("BANK01I0.IMG",&panel)) { gfall_screen_blit_ix(panel.x,panel.y,panel.pixels,panel.width,panel.height,0); }
         for (row = 0; row < possessions_state()->list_count; row++) {
             gfall_screen_text_at(52,38+7*row,possessions_state()->list[row]);
             if (row == possessions_state()->list_hover) { gfall_screen_outline(50,37+7*row,108,9,145); }
@@ -447,11 +606,11 @@ static void paint_inventory(void)
 
         (void)lit_top;
         log_format(file,sizeof(file),"INVE%02dI0.IMG",view->trade*2+6);
-        if (img_load(file,&column)) { gfall_screen_blit_ix(column.x,column.y,column.pixels,column.width,column.height,0); }
+        if (page_img(file,&column)) { gfall_screen_blit_ix(column.x,column.y,column.pixels,column.width,column.height,0); }
         log_format(file,sizeof(file),"INVE%02dI0.IMG",view->trade*2+7);
         /* Info is the second button of every column, Select the third (inv_mode_buttons). */
         act = view->action == ITEM_INFO ? 36 : 58;
-        if (img_load(file,&lit)) {
+        if (page_img(file,&lit)) {
             for (top = act; top <= act+13; top++) {
                 int col;
                 for (col = 226; col <= 256; col++) {
@@ -469,7 +628,7 @@ static void paint_inventory(void)
         ImgPicture cost;
         char total[16];
 
-        if (img_load("SHOP00I0.IMG",&cost)) { gfall_screen_blit_ix(cost.x,cost.y,cost.pixels,cost.width,cost.height,0); }
+        if (page_img("SHOP00I0.IMG",&cost)) { gfall_screen_blit_ix(cost.x,cost.y,cost.pixels,cost.width,cost.height,0); }
         log_format(total,sizeof(total),"%d",view->price);
         gfall_screen_text_at(77,15,total);
         log_format(total,sizeof(total),"%d",character_state()->gold);
@@ -574,7 +733,7 @@ static void paint_character_sheet(void)
     log_format(line,sizeof(line),"%d/%d",who->fatigue>>6,who->attribute[ATTR_STR]+who->attribute[ATTR_END]);
     gfall_screen_centered_text(77,54,line,145);
     log_format(line,sizeof(line),"%d/%d",who->health,who->max_health); gfall_screen_centered_text(72,64,line,145);
-    log_format(line,sizeof(line),"%d/%d",inventory_weight(game_state()->inventory_id)/4,inventory_capacity()); gfall_screen_text_at(91,74,line);
+    log_format(line,sizeof(line),"%d/%d",inventory_pack_weight()/4,inventory_capacity()); gfall_screen_text_at(91,74,line);
     for (i = 0; i < ATTRS; i++) { gfall_screen_number_at(155,17+i*24,who->attribute[i],1,0); }
     if (progress_state()->active) {
         i = possessions_state()->selected;
@@ -804,7 +963,7 @@ static void paint_logbook(void)
 
     view = possessions_state();
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("LGBK00I0.IMG",&picture)) { gfall_screen_blit_ix(picture.x,picture.y,picture.pixels,picture.width,picture.height,0); }
+    if (page_img("LGBK00I0.IMG",&picture)) { gfall_screen_blit_ix(picture.x,picture.y,picture.pixels,picture.width,picture.height,0); }
     face = &g_book_font[LOGBOOK_FONT];
     if (!face->bytes) { return; }
     height = face->height;
@@ -848,7 +1007,7 @@ static void paint_readable_book(void)
             ImgPicture picture;
             start = at;
             while (at < book->page_bytes && bytes[at]) { at++; }
-            if (at < book->page_bytes && at-start < 24 && img_load((const char *)bytes+start,&picture)) {
+            if (at < book->page_bytes && at-start < 24 && page_img((const char *)bytes+start,&picture)) {
                 gfall_screen_blit_ix(x,y,picture.pixels,picture.width,picture.height,1);
             }
             if (at < book->page_bytes) { at++; }
@@ -872,10 +1031,9 @@ static void paint_painting(int picture, const char *caption)
     gfall_screen_lay_paper(6,1,14,9);
     log_format(name,sizeof(name),"%cPAINT.CIF",'A'+picture/8);
     y = 145;
-    if (cif_open(name,&art)) {
+    if (page_cif(name,&art)) {
         frame = cif_frame(&art,picture%8);
         if (frame) { gfall_screen_blit_ix(160-frame->w/2,50,frame->pixels,frame->w,frame->h,0); y = 50+frame->h+7; }
-        cif_close(&art);
     }
     count = notice_lines(caption,0,lines,NOTICE_LINES);
     if (count > NOTICE_LINES) { count = NOTICE_LINES; }
@@ -898,21 +1056,21 @@ static void paint_talk(void)
 
     t = talkwin_state();
     gfall_screen_cover_screen(0, 0, 0);
-    if (img_load("TALK01I0.IMG", &base)) { gfall_screen_blit_ix(base.x, base.y, base.pixels, base.width, base.height, 0); }
+    if (page_img("TALK01I0.IMG", &base)) { gfall_screen_blit_ix(base.x, base.y, base.pixels, base.width, base.height, 0); }
     df_copy(name, g_talk_name, (int)sizeof(name));
     w = smallfont_width(gfall_screen_font(), name);
     smallfont_draw(gfall_screen_font(), gfall_screen_pixels(), CANVAS_W, CANVAS_H, 213 - w / 2, 53, 145, 156, name);
     if (g_talk_face_ok) { gfall_screen_blit_ix(119, 65, g_talk_face, FACE_W, FACE_H, 0); }
     b = talkwin_button(TB_POLITE + t->tone);
     gfall_screen_fill_box(b[0], b[1], b[2] - b[0] + 1, b[3] - b[1] + 1, 244);
-    if (img_load("TALK02I0.IMG", &grey)) { gfall_screen_blit_ix(4, 26, grey.pixels, grey.width, grey.height, 0); }
+    if (page_img("TALK02I0.IMG", &grey)) { gfall_screen_blit_ix(4, 26, grey.pixels, grey.width, grey.height, 0); }
     if (t->mode != 0 && base.width == 320) {
         b = talkwin_button(TB_PLACES + t->tab);
         for (y = b[1]; y <= b[3]; y++) {
             for (x = b[0]; x < b[0] + 107; x++) { gfall_screen_put_px(x, y, base.pixels[y * 320 + x]); }
         }
     }
-    if (img_load("TALK03I0.IMG", &lit)) {
+    if (page_img("TALK03I0.IMG", &lit)) {
         b = talkwin_button(t->mode);
         for (y = b[1]; y <= b[3]; y++) {
             for (x = 0; x < 107; x++) {
@@ -968,7 +1126,7 @@ static void paint_service(void)
 
     view = possessions_state();
     gfall_screen_cover_screen(0, 0, 0);
-    if (img_load(view->service == SERVICE_REPAIR ? "REPR01I0.IMG" : view->service == SERVICE_TAVERN ? "TVRN00I0.IMG" : view->service == SERVICE_COVEN ? "DAED00I0.IMG" : view->service == SERVICE_GUILD ? guild_picture(view->service_member) : "GNRC01I0.IMG", &panel)) {
+    if (page_img(view->service == SERVICE_REPAIR ? "REPR01I0.IMG" : view->service == SERVICE_TAVERN ? "TVRN00I0.IMG" : view->service == SERVICE_COVEN ? "DAED00I0.IMG" : view->service == SERVICE_GUILD ? guild_picture(view->service_member) : "GNRC01I0.IMG", &panel)) {
         gfall_screen_blit_ix(panel.x, panel.y, panel.pixels, panel.width, panel.height, 0);
     }
     if (view->service == SERVICE_GUILD) {
@@ -985,9 +1143,9 @@ static void paint_transport(void)
     int i, row_height;
 
     gfall_screen_cover_screen(0, 0, 0);
-    if (!img_load("MOVE00I0.IMG", &panel)) { return; }
+    if (!page_img("MOVE00I0.IMG", &panel)) { return; }
     gfall_screen_blit_ix(panel.x, panel.y, panel.pixels, panel.width, panel.height, 0);
-    if (!img_load("MOVE01I0.IMG", &disabled) || disabled.height % TRANSPORT_EXIT) { return; }
+    if (!page_img("MOVE01I0.IMG", &disabled) || disabled.height % TRANSPORT_EXIT) { return; }
     row_height = disabled.height / TRANSPORT_EXIT;
     for (i = 0; i < TRANSPORT_EXIT; i++) {
         const short *r = possessions_transport_rect(i);
@@ -1013,7 +1171,7 @@ static void paint_potion_maker(void)
 
     view = possessions_state();
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("MASK00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
+    if (page_img("MASK00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
     gfall_screen_text_at(31,185,potion_maker_name());
     log_format(line,sizeof(line),"%d",character_state()->gold); gfall_screen_text_at(235,185,line);
     count = ingredient_list(ids,512);
@@ -1053,7 +1211,7 @@ static void paint_maker(void)
 
     maker = maker_state();
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("INFO01I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
+    if (page_img("INFO01I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
     for (i = 0; i < 3; i++) {
         type = maker->spell[i*2]; sub = maker->spell[i*2+1];
         if (type == 255) { continue; }
@@ -1074,7 +1232,7 @@ static void paint_maker(void)
         k = maker->spell[72]; blit_stride(288,94,g_spell_icons+(k/20)*16*320+(k%20)*16,320,16,16);
     }
     if (!maker->kind) { return; }
-    if (img_load("MASK05I0.IMG",&panel)) { gfall_screen_blit_ix(panel.x,panel.y,panel.pixels,panel.width,panel.height,1); }
+    if (page_img("MASK05I0.IMG",&panel)) { gfall_screen_blit_ix(panel.x,panel.y,panel.pixels,panel.width,panel.height,1); }
     skill = character_state()->skill[effect_school(maker->spell[maker->slot*2])];
     shown = (110-skill)*(short)(maker->spell[8+maker->slot*2] | (maker->spell[9+maker->slot*2] << 8))/100;
     log_format(line,sizeof(line),"%d",shown); gfall_screen_text_at(275,119,line);
@@ -1105,8 +1263,8 @@ static void paint_item_maker(void)
     view = possessions_state();
     maker = itemmaker_state();
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("ITEM00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
-    tabs = vfs_read("ITEM01I0.IMG",&size);
+    if (page_img("ITEM00I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
+    tabs = page_file("ITEM01I0.IMG",&size);
     if (tabs && size >= 4u*729u && view->im_tab >= 0 && view->im_tab < 4) { blit_stride(175,view->im_tab*9+6,tabs+view->im_tab*729,81,81,9); }
     log_format(line,sizeof(line),"%d",character_state()->gold); gfall_screen_text_at(70,15,line);
     item = maker->item ? object_at(maker->item) : 0;
@@ -1142,7 +1300,7 @@ static void paint_spellshop(void)
 
     view = possessions_state();
     gfall_screen_cover_screen(0,0,0);
-    if (img_load("SPBK01I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
+    if (page_img("SPBK01I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
     for (i = 0; i < 14 && i+view->scroll[0] < view->shop_count; i++) {
         at = i+view->scroll[0];
         spell = spell_def(view->shop[at]);
@@ -1188,6 +1346,8 @@ int gfall_screen_present_possessions(void)
     char line[160];
     int i;
     view = possessions_state();
+    /* Another page, or none: the art of the one before goes. */
+    if (view->page != g_possession_page) { page_art_drop(); }
     if (!view->page) { g_possession_page = 0; return 0; }
     g_coin_now = view->page == VIEW_INVENTORY && view->trade == MARKET_BUY ? coin_frame_now() : -1;
     g_enchant_frame = view->page == VIEW_INVENTORY ? enchant_mark_frame() : 0;
@@ -1197,7 +1357,9 @@ int gfall_screen_present_possessions(void)
     if (!gfall_screen_prepare_pixels()) { return 1; }
     heap = mem_heap_new();
     if (!heap) { return 1; }
-    was = mem_heap_use(heap); g_panel_file_count = 0;
+    /* The keeping stopped during the last repaint (a table or the byte budget filled): start it again from nothing. */
+    if (g_page_full) { page_art_drop(); }
+    was = mem_heap_use(heap); g_repaint_file_count = 0;
     g_coin_visible = 0; g_coin_mark = 0;
     g_enchant_visible = 0; g_enchant_mark = 0; g_enchant_shown = g_enchant_frame;
     if (view->page == VIEW_INVENTORY) { paint_inventory(); }
@@ -1216,7 +1378,7 @@ int gfall_screen_present_possessions(void)
         /* cort01i0.img fills the screen once a court sits; the offer to surrender is over the world. */
         ImgPicture court;
         gfall_screen_cover_screen(0,0,0);
-        if (view->court.open && img_load("CORT01I0.IMG",&court)) { gfall_screen_blit_ix(court.x,court.y,court.pixels,court.width,court.height,0); }
+        if (view->court.open && page_img("CORT01I0.IMG",&court)) { gfall_screen_blit_ix(court.x,court.y,court.pixels,court.width,court.height,0); }
     }
     else if (view->page == VIEW_LOGBOOK) { paint_logbook(); }
     else { paint_readable_book(); }
@@ -1253,7 +1415,7 @@ int gfall_screen_present_possessions(void)
         ImgPicture frame;
         int k, shown, thumb, y;
 
-        if (img_load("PICK00I0.IMG",&frame)) { gfall_screen_blit_ix(frame.x,frame.y,frame.pixels,frame.width,frame.height,0); }
+        if (page_img("PICK00I0.IMG",&frame)) { gfall_screen_blit_ix(frame.x,frame.y,frame.pixels,frame.width,frame.height,0); }
         shown = view->list_count < LIST_SHOWN ? view->list_count : LIST_SHOWN;
         for (k = 0; k < shown; k++) {
             smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,POPUP_X+1,POPUP_Y+1+k*POPUP_ROW,view->list_top+k == view->list_hover ? POPUP_SELECTED_INK : POPUP_INK,156,view->list[view->list_top+k]);
@@ -1331,7 +1493,7 @@ int gfall_screen_present_possessions(void)
         log_format(line,sizeof(line),"%s_",view->input); gfall_screen_centered_text(160,gfall_screen_paper_ready() ? 84 : 96,line,145);
         if (!gfall_screen_paper_ready()) { gfall_screen_centered_text(117,121,"Accept",145); gfall_screen_centered_text(203,121,"Reject",145); }
     }
-    for (i = 0; i < g_panel_file_count; i++) { texture_forget(g_panel_files[i]); }
+    for (i = 0; i < g_repaint_file_count; i++) { texture_forget(g_repaint_files[i]); }
     mem_heap_use(was); mem_heap_delete(heap);
     gfall_screen_publish_surface(1,(view->page == VIEW_SPELLS && !view->underlay) || view->page == VIEW_MESSAGE || view->page == VIEW_TRANSPORT || view->page == VIEW_BANK || view->page == VIEW_TALK || view->page == VIEW_POTION || view->page == VIEW_SPELLSHOP || view->page == VIEW_MAKER || view->page == VIEW_ITEMMAKER || (view->page == VIEW_COURT && !view->court.open));
     return 1;
@@ -1347,4 +1509,4 @@ void gfall_screen_talk_face(int archive, int record)
     g_talk_face_ok = faces_read(faces_of_flat(archive, record), g_talk_face);
 }
 
-void gfall_screen_reset_possessions(void) { g_possession_page = 0; }
+void gfall_screen_reset_possessions(void) { g_possession_page = 0; page_art_drop(); }
