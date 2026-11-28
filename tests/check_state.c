@@ -381,6 +381,66 @@ static void check_dead_save(const df_u8 *current, df_u32 size)
                  "old dead saves are rejected without replacing the running character");
 }
 
+/* Every row is found by its id at its own row: the id index (objects.c) agrees with the rows. */
+static int object_index_agrees(void)
+{
+    int i;
+
+    for (i = 0; i < object_span(); i++) {
+        if (object_row(i)->id && object_at(object_row(i)->id) != object_row(i)) { return 0; }
+    }
+    return 1;
+}
+
+/* The id index through additions past its growth, removals from the middle of its probe chains, and a save's reload (rows written without it, then indexed at the first find). */
+#define INDEX_TEST_REMOVE_EVERY 3
+#define INDEX_TEST_MORE 300
+/* Gold added to the purse in the pack-weight check, in weight units. */
+#define PACK_TEST_GOLD_WEIGHT 4
+static void check_object_index(int first, int records)
+{
+    static df_u32 gone[1024];
+    df_u32 before, kept;
+    int i, removed;
+
+    check_expect(object_index_agrees(), "object index: a row was not found by its id after the store grew");
+    removed = 0; kept = 0;
+    for (i = first; i < records && removed < (int)(sizeof(gone)/sizeof(gone[0])); i += INDEX_TEST_REMOVE_EVERY) {
+        df_u32 id = object_row(i)->id;
+
+        if (!id || object_row(i)->type != RECORD_CONTAINER || inventory_rows(id, -1, 0, 0) || !object_delete(id)) { continue; }
+        gone[removed++] = id;
+    }
+    check_expect(removed > 100, "object index: the fixture's empty containers could not be removed");
+    for (i = 0; i < removed; i++) { if (object_at(gone[i])) { kept++; } }
+    check_expect(!kept && object_index_agrees(), "object index: a removed id is still found, or a kept row was lost with it");
+    for (i = 0; i < INDEX_TEST_MORE; i++) { if (!object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 2)) { break; } }
+    check_expect(i == INDEX_TEST_MORE && object_index_agrees(), "object index: rows added into freed slots are not all found");
+    before = object_serial();
+    (void)object_at(object_row(0)->id);
+    check_expect(object_serial() == before, "object serial: a read moved it");
+    (void)object_edit(object_row(0)->id);
+    check_expect(object_serial() != before, "object serial: handing a row out to be edited did not move it");
+    before = object_serial();
+    kept = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 2);
+    check_expect(kept && object_serial() != before, "object serial: a new row did not move it");
+    before = object_serial();
+    check_expect(object_delete(kept) && object_serial() != before && !object_at(kept), "object serial: a removal did not move it");
+    check_expect(save_write(3) && save_read(3) && object_index_agrees(), "object index: rows read from a save are not all found by id");
+    {
+        /* The frame's pack weight is kept between changes: it must follow a new item, the purse and a removal at once. */
+        df_u32 pack = game_state()->inventory_id, item;
+        int was = inventory_pack_weight(), gold = character_state()->gold;
+
+        item = item_create(pack, ITEM_GROUP_WEAPON, 5, 0);
+        check_expect(item && inventory_pack_weight() > was && inventory_pack_weight() == inventory_weight(pack), "pack weight: a new item was not weighed");
+        character_state()->gold += GOLD_PER_WEIGHT * PACK_TEST_GOLD_WEIGHT;
+        check_expect(inventory_pack_weight() == inventory_weight(pack) && inventory_pack_weight() > was + PACK_TEST_GOLD_WEIGHT - 1, "pack weight: the purse was not weighed");
+        character_state()->gold = gold;
+        check_expect(object_delete(item) && inventory_pack_weight() == was, "pack weight: a removed item is still weighed");
+    }
+}
+
 static void check_object_capacity(void)
 {
     const df_u32 place = 0x40004f7du, thing = 0x08003bd8u;
@@ -405,6 +465,7 @@ static void check_object_capacity(void)
                  object_at(added) && object_at(id) && object_at(id)->parent == added &&
                  loot_container_find(place, thing) == corpse && inventory_rows(corpse, -1, 0, 0) > 0,
                  "a save keeps legacy slots, new object ownership and corpse loot past the old limit");
+    check_object_index(used, records);
 }
 
 static void check_aimed_save(void)

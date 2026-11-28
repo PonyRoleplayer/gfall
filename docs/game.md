@@ -507,6 +507,16 @@ IDs under the inventory. Item statistics, equipping, books and loot now use
 these records; bank contents, quests and their consumers remain later work. An engine
 entity/usable slot or texture handle is never a saved game ID.
 
+A row is found by its id through a hash index inside the store (`objects.c`, 2026-11-28): `object_at` no
+longer walks the rows. The index is kept as rows are added and removed (`object_store_add`,
+`object_store_remove`) and made again at the first find after rows were written by hand
+(`object_store_grow`: a load, the tests). Never write a row's `id` any other way. `object_serial()`
+moves at every change to the live rows (a row added, removed or handed out by `object_edit`, a new
+game, a load): a sum over the rows that a frame needs is kept until it moves, as the pack's weight is
+(`inventory_pack_weight`). On the host, with 1,600 objects, `object_at` went from 78 ns (1,445 ns for
+an id not there) to 3 ns, and the pack's weight from 974 µs to 18 µs a sum, now made only on a change
+where it was made every eighth frame.
+
 `object_new_id` in `src/lifted/object.c` supplies the ID convention: a high
 16-bit group with low IDs 10000..62999, wrapping and skipping live IDs in both
 roots. Reparenting rejects missing owners and cycles; deletion rejects occupied

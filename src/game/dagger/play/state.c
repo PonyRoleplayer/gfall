@@ -18,6 +18,8 @@
 
 static GameState g_state;
 static ObjectStore g_objects;
+/* object_serial: bumped at every change to g_objects, the store's replacement included. */
+static df_u32 g_object_serial;
 WorldState *world_where(void) { return &g_state.world_state; }
 static void (*g_observer)(const QuestEvent *event);
 static const char *g_error = "";
@@ -207,6 +209,7 @@ void state_clear(void)
     mouse = g_state.mouse_mode;
     mem_zero(&g_state, sizeof(g_state));
     object_store_clear(&g_objects);
+    g_object_serial++;
     state_stage_drop();
     g_keep_reset = 1;
     g_state.version = STATE_VERSION;
@@ -434,8 +437,14 @@ const ObjectInfo *object_at(df_u32 id)
 
 ObjectInfo *object_edit(df_u32 id)
 {
-    return (ObjectInfo *)object_at(id);
+    ObjectInfo *object = (ObjectInfo *)object_at(id);
+
+    /* Whoever asks for a row to write may change it: what was summed over the rows is stale (object_serial). */
+    if (object) { g_object_serial++; }
+    return object;
 }
+
+df_u32 object_serial(void) { return g_object_serial; }
 
 int state_equip(int slot, df_u32 id)
 {
@@ -454,16 +463,13 @@ int state_equip(int slot, df_u32 id)
 static ObjectInfo *make_object(df_u32 id, int type, df_u32 parent, int index)
 {
     ObjectInfo *o;
-    int i;
 
-    for (i = 0; i < g_objects.span && object_row(i)->id; i++) { }
-    if (i == g_objects.span && !object_store_grow(&g_objects, i+1)) {
+    o = object_store_add(&g_objects, id);
+    if (!o) {
         g_error = "Not enough memory for another GFALL object";
         return 0;
     }
-    o = object_store_row(&g_objects, i);
-    mem_zero(o, sizeof(*o));
-    o->id = id;
+    g_object_serial++;
     o->type = type;
     o->parent = parent;
     o->index = index;
@@ -550,9 +556,8 @@ int object_delete(df_u32 id)
     }
     if (g_state.magic.ready == id) { g_state.magic.ready = 0; }
     if (g_state.magic.last == id) { g_state.magic.last = 0; g_state.magic.paid = 0; }
-    mem_zero(object, sizeof(*object));
-    object_store_trim(&g_objects);
-    return 1;
+    g_object_serial++;
+    return object_store_remove(&g_objects, id);
 }
 
 void state_observe(void (*fn)(const QuestEvent *event))
@@ -1117,6 +1122,7 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
     }
     object_store_clear(&g_objects);
     g_objects = *objects;
+    g_object_serial++;
     mem_zero(objects, sizeof(*objects));
     g_state = *snapshot;
     place_seeds_install();

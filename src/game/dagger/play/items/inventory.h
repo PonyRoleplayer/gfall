@@ -51,6 +51,8 @@ int inventory_transfer(df_u32 id, df_u32 parent);
 /* Give ownership of an unpaid shop item and combine any purchased arrows with carried arrows. */
 void inventory_claim(df_u32 id);
 int inventory_weight(df_u32 parent);
+/* The player's pack weight (inventory_weight of the pack), kept between changes to the objects and the gold (object_serial): what a frame asks. */
+int inventory_pack_weight(void);
 int inventory_capacity(void);
 void weight_text(int quarters, char *out, int capacity);
 int inventory_armor(int part);

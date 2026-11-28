@@ -131,11 +131,24 @@ typedef struct ObjectStore {
     struct MemHeap *heap;
     ObjectInfo **page;
     int pages, directory, span;
+    /*
+     * Finding a row by its id without walking the rows (objects.c): a hash table of slots in the store's heap, kept as rows are added and removed through object_store_add and
+     * object_store_remove, and made again at the next find after rows were written any other way (object_store_grow, which a load and the tests fill by hand). index_built says it holds
+     * every row; index_count how many; 2^index_bits its length. first_free: no row below it is free.
+     */
+    int *index;
+    int index_bits, index_count, index_built, first_free;
 } ObjectStore;
 
 void object_store_clear(ObjectStore *store);
 int object_store_grow(ObjectStore *store, int span);
 void object_store_trim(ObjectStore *store);
+/* A new row for id (zeroed but for the id), in a free slot or a grown one; 0 when id is 0 or memory is out. */
+ObjectInfo *object_store_add(ObjectStore *store, df_u32 id);
+/* The row of id emptied; 0 when there is none. Trailing empty rows leave the span. */
+int object_store_remove(ObjectStore *store, df_u32 id);
+/* The slot of id's row, -1 for none. */
+int object_store_slot(const ObjectStore *store, df_u32 id);
 static inline ObjectInfo *object_store_row(const ObjectStore *store, int slot)
 {
     return &store->page[slot / OBJECT_PAGE_ROWS][slot % OBJECT_PAGE_ROWS];
@@ -282,6 +295,9 @@ int random_range(int low, int high);
 const ObjectStore *state_objects(void);
 /* Scan slots in order. Empty slots inside the span have ID zero. */
 int object_span(void);
+/* Moves at every change to the live objects (a row added, removed or handed out to be edited, a new game, a load) and never comes back to a value it had: a caller keeps what it
+ * worked out from the rows (the pack's weight) until this moves. */
+df_u32 object_serial(void);
 const ObjectInfo *object_row(int slot);
 const ObjectInfo *object_store_find(const ObjectStore *store, df_u32 id);
 const ObjectInfo *object_at(df_u32 id);

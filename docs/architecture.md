@@ -91,7 +91,7 @@ global configuration and console cheats. Each folder owns a gameplay responsibil
 - `people/` owns dialogue, standing, entry rules, law, guilds and commerce.
 - `quests/` owns quest selection, binding, interpretation, events, text and persistence. [Quest machine layout](game-quests.md#implementation-layout) lists each module.
 - `save/` owns the save codec (streamed through a 64 KiB window, no row limits: `docs/game.md`, Saves, streamed) and slot selection.
-- `objects.c` allocates stable pages for the live object store and save staging. `state.c` owns live record identity and ownership.
+- `objects.c` allocates stable pages for the live object store and save staging, and keeps the store's id index (a row by its id without a walk). `state.c` owns live record identity and ownership, and `object_serial`, which tells a caller the rows may have changed.
 - `state.c` (the play root) also owns the place state: the world seed, the seeds a place's piles, creatures and shops derive from, the place rows of dungeons and the one sweep every three days (`docs/game.md`, Place state).
 - `travel/` owns passage actions, travel, journeys, map controllers and world state kept in saves.
 - `ui/` owns shared presentation primitives, notifications, HUD, options, text macros and the movie player (`movie.c`: a ring of frames decoded ahead so the sound leads, `docs/video.md`).

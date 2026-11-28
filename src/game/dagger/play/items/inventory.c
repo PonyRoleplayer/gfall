@@ -316,6 +316,19 @@ int inventory_weight(df_u32 parent)
     if (parent == game_state()->inventory_id) { weight += character_state()->gold / GOLD_PER_WEIGHT; }
     return weight;
 }
+int inventory_pack_weight(void)
+{
+    static df_u32 serial;
+    static int known, gold, weight;
+
+    /* Asked every frame for the walk's speed. The sum walks every object and each one's owners: made again only when an object may have changed or the purse did. */
+    if (!known || serial != object_serial() || gold != character_state()->gold) {
+        serial = object_serial(); gold = character_state()->gold; known = 1;
+        weight = inventory_weight(game_state()->inventory_id);
+    }
+    return weight;
+}
+
 int inventory_capacity(void)
 {
     int strength;
