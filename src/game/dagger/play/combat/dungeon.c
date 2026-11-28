@@ -49,6 +49,9 @@ typedef struct FoeState {
     int transformed;
     int team, target, marker_rolled;
     float retarget, attack_wait, hurt, knock, knock_yaw, think, voice_time, swing_clock;
+    /* Whether it saw its target when it last looked (FOE_SIGHT_PERIOD), whom that was, and the time until it looks again. */
+    int sees, sight_target;
+    float sight_wait;
 } FoeState;
 
 static FoeState g_foe[FOE_ACTORS];
@@ -1113,7 +1116,15 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
     dx = to[0]-from[0]; dz = to[2]-from[2];
     distance = df_sqrt(dx*dx+dz*dz);
     reach = f->target == TARGET_PLAYER ? FOE_REACH_PLAYER : FOE_REACH_FOE;
-    sight = visible(scene,from,to);
+    /* The sight ray gathers every triangle between the two: a creature awake looks FOE_THINK_HZ times a second, as the original's did at its frame rate, and remembers the answer between
+     * (each one's turn falls on a different frame, by its index). A sleeper's look is already timed by its think clock, and a new target is looked at at once. */
+    f->sight_wait -= dt;
+    if (!f->awake || f->sight_wait <= 0 || f->sight_target != f->target) {
+        f->sees = visible(scene,from,to); f->sight_target = f->target;
+        f->sight_wait += FOE_SIGHT_PERIOD;
+        if (f->sight_wait <= 0) { f->sight_wait = FOE_SIGHT_PERIOD+(float)(index & (FOE_RETARGET_SLOTS-1))*FOE_SIGHT_PERIOD/FOE_RETARGET_SLOTS; }
+    }
+    sight = f->sees;
     angle = df_iround(df_atan2(dx,dz)*(ANGLE_FULL/DF_TAU)) & ANGLE_MASK;
     facing = df_iround(e->yaw*(ANGLE_FULL/DF_TAU)) & ANGLE_MASK;
     if (!f->awake) {

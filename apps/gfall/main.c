@@ -315,7 +315,7 @@ static int gfall_main(void *instance)
     for (;;) {
         int want;
         int asked;
-        int was_paused;
+        int was_options;
         static df_u16 preview[THUMB_PIXELS];
 
         want = wants_pointer();
@@ -330,7 +330,7 @@ static int gfall_main(void *instance)
             break;
         }
         fill_in(&in, &keys, frame_secs());
-        was_paused = play_paused();
+        was_options = options_up();
         /* The game's own frame shows in the profile (docs/profile.md): rules, bodies, motors, the world's step. */
         prof_begin(PROF_PLAY);
         asked = console_open() ? FRAME_MENU
@@ -344,7 +344,9 @@ static int gfall_main(void *instance)
             seam_close_hold();
             seam_title(); have = 0;
         }
-        if (have && !was_paused && play_paused()) {
+        /* A save's snapshot is the last frame shown before the options went up (the only way to the Save screen): read from the card then. It used to be read whenever the game paused, 50 to
+         * 70 ms of the 233 at every message box, page and map. */
+        if (have && !was_options && options_up()) {
             state_preview(gfx_thumbnail(THUMB_W, THUMB_H, preview) ? preview : 0);
         }
         if ((asked == FRAME_ENTER || asked == FRAME_LOAD || asked == FRAME_TRAVEL) &&
