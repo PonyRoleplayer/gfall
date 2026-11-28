@@ -12,7 +12,8 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 ## 2. Code still to do
 
 - **Quest layer.** Magic numbers: ~270 literals left (`binding.c` 84, `journal.c` 57, `hooks.c` 41, `machine.c` 42, `resources.c` 34, `persist.c` 30, `quest.c` 23; `docs/magic-numbers-gap.md`, The quest layer). A site already in use by another quest is not redrawn; a town for a building type is drawn then checked (same towns as the original's by-service draw). `QOP_FACE_FIRST_FOE` shares the value 60 with `QOP_SOUND`.
-- **Small fidelity pieces: all done 2026-11-27** ("enemies nearby" stays a radius of ours, ENEMIES_NEAR: the original's any-creature-loaded rule made the streamed hold unrestable) (the guild heal's two boxes, a rest's refusals, the enchanted +60, any loaded creature refuses a rest or journey, the yes/no box, the wall click's real building). Kept: a recipe's index stays `message` 1..20 (the stack count also scales weight here).
+- **Small fidelity pieces: all done 2026-11-27** (the guild heal's two boxes, a rest's refusals, the enchanted +60, the yes/no box, the wall click's real building). Kept as ours: "enemies nearby" is a radius (`ENEMIES_NEAR`; the original's any-creature-loaded rule was tried and taken out the same day, it made the streamed hold unrestable), and a recipe's index stays `message` 1..20 (the stack count also scales weight here).
+- **A guild person with no service (open, small).** FALL.EXE (`guild_service_dispatch`, hand/run_0006DC35.c 203..217; DOCUMENTER 2026-11-28): the promotion, demotion or expulsion box shows first, then `npc_talk` opens the talk window at once, with no guild menu. Ours shows the box alone and the person has to be clicked again to talk (`gfall_hall_enter`, `apps/gfall/people/services.c`). With a service ours is already the original's: the box, then the menu.
 - **Wanted: done.** Saved from schema 26 (`LawState.wanted_until`); a loaded game is still pursued. One game day (`WANTED_MINUTES`).
 - **People.** Rider's second swing (records 10..14), riders 493..495 and the armoured looks 45/47/49/55 are not in the street; no flee. Dungeon residents with many-frame pictures used to stand on their first frame; `entbuild_animate` now sets their rate (done).
 - **Where is: nothing open.** The quests' houses are in the "Quest Sites" category and the knows roll is seeded per NPC (`talk_knows`); the older note was stale.
@@ -33,5 +34,5 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 ## 4. Rules to ask DOCUMENTER or ENGINE
 
-- DOCUMENTER: what the original's yes/no box rectangles are (`msgbox_yes_no_rsc`); the guild menu's promotion order for a person with no service.
+- DOCUMENTER: nothing open. Answered: the yes/no box (2026-11-27: no fixed rectangle, sized to its text and centred at 160,100 in 22 x 22 SPOP.RCI tiles, YES at x 112 and NO at x 176 four pixels under the text; built) and the promotion order for a person with no service (2026-11-28: section 2, not built yet).
 - ENGINE: a measured cost for `gfx_model_view`.
