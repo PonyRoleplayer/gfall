@@ -669,13 +669,67 @@ static void treasure_usable(Usable *out, const Flat *flat, int sprite, df_u32 ke
     out->label = "Treasure";
 }
 
+/*
+ * This place's loot containers and how many items each holds, gathered in two walks of the objects (hold_boxes_collect) when the piles are refreshed. Each treasure, each corpse and each dropped
+ * pile then asks "is its container there, is it empty" of this table; asking the object table each time walked every object twice a question, some hundred questions a refresh, which is a
+ * hitch at every kill and every game minute once a save holds a few thousand objects. More containers than HOLD_BOXES in one place and the table is not used (the old walks answer).
+ */
+#define HOLD_BOXES 512
+typedef struct HoldBox {
+    df_u32 id, thing;
+    int items;
+} HoldBox;
+static HoldBox g_hold_box[HOLD_BOXES];
+static int g_hold_boxes, g_hold_boxes_whole;
+
+static void hold_boxes_collect(void)
+{
+    const ObjectInfo *object, *owner;
+    df_u32 place = object_at(WORLD_ROOT)->place_key;
+    int i, k, end = object_span();
+
+    g_hold_boxes = 0; g_hold_boxes_whole = 1;
+    for (i = 0; i < end; i++) {
+        object = object_row(i);
+        if (!object->id || object->type != RECORD_CONTAINER || object->parent != WORLD_ROOT || object->place_key != place) { continue; }
+        if (g_hold_boxes == HOLD_BOXES) { g_hold_boxes_whole = 0; return; }
+        g_hold_box[g_hold_boxes].id = object->id; g_hold_box[g_hold_boxes].thing = object->thing_key; g_hold_box[g_hold_boxes].items = 0;
+        g_hold_boxes++;
+    }
+    for (i = 0; g_hold_boxes && i < end; i++) {
+        object = object_row(i);
+        if (!object->id || object->type != RECORD_ITEM) { continue; }
+        owner = object_at(object->parent);
+        if (!owner || owner->type != RECORD_CONTAINER || owner->parent != WORLD_ROOT || owner->place_key != place) { continue; }
+        for (k = 0; k < g_hold_boxes && g_hold_box[k].id != object->parent; k++) { }
+        if (k < g_hold_boxes) { g_hold_box[k].items++; }
+    }
+}
+
 /* An emptied container stays in the state with no rows; a pile or corpse whose container is that is gone from the view and from the use key. */
 static int container_emptied(df_u32 thing)
 {
-    df_u32 id = loot_container_find(object_at(WORLD_ROOT)->place_key, thing);
+    df_u32 id;
+    int k;
 
+    if (!thing) { return 0; }
+    if (g_hold_boxes_whole) {
+        /* The first of that key, as loot_container_find takes it. */
+        for (k = 0; k < g_hold_boxes && g_hold_box[k].thing != thing; k++) { }
+        return k < g_hold_boxes && !g_hold_box[k].items;
+    }
+    id = loot_container_find(object_at(WORLD_ROOT)->place_key, thing);
     return id && !inventory_rows(id,-1,0,0);
 }
+
+/* A corpse's usable stands HOLD_CORPSE_RISE over where the creature fell, HOLD_CORPSE_W by HOLD_CORPSE_H; a dropped pile is TEXTURE.HOLD_PILE_ARCHIVE's first picture, HOLD_PILE_SIDE a side. */
+#define HOLD_CORPSE_RISE 12
+#define HOLD_CORPSE_W 64
+#define HOLD_CORPSE_H 32
+#define HOLD_PILE_ARCHIVE 216
+#define HOLD_PILE_SIDE 24
+/* The treasure usables are USE_TREASURE and the next HOLD_TREASURE_KINDS - 1 (one for each picture of the treasure archive). */
+#define HOLD_TREASURE_KINDS 22
 
 static int hold_pile_reserve(int flats, int uses)
 {
@@ -706,19 +760,36 @@ static int hold_pile_reserve(int flats, int uses)
     return 1;
 }
 
+/* One dropped pile's flat and usable, the n-th flat: 1 when it differs from what the scene showed. */
+static int hold_pile_put(int n, int uses, df_u32 thing, float x, float y, float z)
+{
+    Flat *flat = &g_hold_flats[n];
+    int changed;
+
+    changed = n >= g_level.scene.nsprites || flat->x != x || flat->y != y || flat->z != z || (df_u32)g_hold_usables[uses].tag != thing;
+    mem_zero(flat,sizeof(*flat));
+    flat->x = x; flat->y = y; flat->z = z;
+    flat->w = flat->h = HOLD_PILE_SIDE; flat->file = HOLD_PILE_ARCHIVE; flat->image = 0;
+    flat->slot = (df_u16)g_hold_pile_slot;
+    treasure_usable(&g_hold_usables[uses],flat,n,thing,-1);
+    return changed;
+}
+
+/* The piles of a place loaded whole, made again when the game's events moved (a kill, a drop, a minute): the treasures whose containers were emptied go, each corpse that still holds
+ * something gets its usable, and each dropped pile its flat. */
 static void hold_dropped_piles(void)
 {
     const ObjectInfo *container;
-    Flat *flat;
     int i, n, uses, changed;
     if (!g_world || !g_hold_flats || g_hold_pile_serial == game_state()->event_serial) { return; }
     g_hold_pile_serial = game_state()->event_serial;
+    hold_boxes_collect();
     n = g_hold_flat_base; uses = g_hold_use_base; changed = 0;
     for (i = 0; i < g_hold_use_base; i++) {
         Usable *u;
 
         u = &g_hold_usables[i];
-        if (u->kind != USE_OTHER || u->what < USE_TREASURE || u->what >= USE_TREASURE+22 || u->sprite < 0 || u->sprite >= g_hold_flat_base) { continue; }
+        if (u->kind != USE_OTHER || u->what < USE_TREASURE || u->what >= USE_TREASURE+HOLD_TREASURE_KINDS || u->sprite < 0 || u->sprite >= g_hold_flat_base) { continue; }
         if (g_hold_flats[u->sprite].w > 0 && container_emptied((df_u32)u->tag)) {
             g_hold_flats[u->sprite].w = g_hold_flats[u->sprite].h = 0;
             u->reach = 0; u->hw = u->hh = u->hd = 0;
@@ -731,26 +802,30 @@ static void hold_dropped_piles(void)
         e = dungeon_entity(i);
         if (!e->dead || !e->live || container_emptied(e->key.thing)) { continue; }
         mem_zero(&corpse,sizeof(corpse));
-        corpse.x = e->x; corpse.y = e->y+12; corpse.z = e->z;
-        corpse.w = 64; corpse.h = 32;
+        corpse.x = e->x; corpse.y = e->y+HOLD_CORPSE_RISE; corpse.z = e->z;
+        corpse.w = HOLD_CORPSE_W; corpse.h = HOLD_CORPSE_H;
         treasure_usable(&g_hold_usables[uses],&corpse,-1,e->key.thing,dungeon_loot_list(i));
         g_hold_usables[uses++].label = "Corpse";
     }
-    for (i = 0; i < object_span() && g_hold_pile_slot >= 0; i++) {
-        container = object_row(i);
-        if (!container->id || container->type != RECORD_CONTAINER || container->parent != WORLD_ROOT ||
-            container->place_key != object_at(WORLD_ROOT)->place_key || !(container->thing_key & 0x80000000u) ||
-            !inventory_rows(container->id,-1,0,0)) { continue; }
-        if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
-        flat = &g_hold_flats[n];
-        if (n >= g_level.scene.nsprites || flat->x != container->x || flat->y != container->y ||
-            flat->z != container->z || (df_u32)g_hold_usables[uses].tag != container->thing_key) { changed = 1; }
-        mem_zero(flat,sizeof(*flat));
-        flat->x = container->x; flat->y = container->y; flat->z = container->z;
-        flat->w = flat->h = 24; flat->file = 216; flat->image = 0;
-        flat->slot = (df_u16)g_hold_pile_slot;
-        treasure_usable(&g_hold_usables[uses++],flat,n,container->thing_key,-1);
-        n++;
+    if (g_hold_pile_slot >= 0 && g_hold_boxes_whole) {
+        /* The table is in the objects' order, so the piles keep the order the walk below gave them. */
+        for (i = 0; i < g_hold_boxes; i++) {
+            if (!(g_hold_box[i].thing & GROUND_KEY_BIT) || !g_hold_box[i].items) { continue; }
+            if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
+            container = object_at(g_hold_box[i].id);
+            changed |= hold_pile_put(n,uses++,container->thing_key,container->x,container->y,container->z);
+            n++;
+        }
+    } else {
+        for (i = 0; i < object_span() && g_hold_pile_slot >= 0; i++) {
+            container = object_row(i);
+            if (!container->id || container->type != RECORD_CONTAINER || container->parent != WORLD_ROOT ||
+                container->place_key != object_at(WORLD_ROOT)->place_key || !(container->thing_key & GROUND_KEY_BIT) ||
+                !inventory_rows(container->id,-1,0,0)) { continue; }
+            if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
+            changed |= hold_pile_put(n,uses++,container->thing_key,container->x,container->y,container->z);
+            n++;
+        }
     }
     if (changed || n != g_level.scene.nsprites || uses != g_level.scene.nusables) { g_level.scene.version++; }
     g_level.scene.nsprites = n; g_level.scene.nusables = uses;
@@ -793,7 +868,7 @@ static int hold_treasures(void)
     if (g_level.glass) { mem_copy(glass,g_level.glass,g_level.nimages); }
     g_hold_pile_slot = -1;
     for (i = 0; i < count; i++) {
-        if (g_hold_flats[i].file != 216) { continue; }
+        if (g_hold_flats[i].file != HOLD_PILE_ARCHIVE) { continue; }
         treasure_usable(&g_hold_usables[uses++],&g_hold_flats[i],i,0x100000u+i,g_hold_loot_table);
         if (g_hold_flats[i].image == 0) { g_hold_pile_slot = g_hold_flats[i].slot; }
     }
@@ -804,7 +879,7 @@ static int hold_treasures(void)
     if (!hold_encounter_art(images,cutout,&slot) || !hold_magic_art(images,cutout,&slot)) { return 0; }
     hold_arrow_model(images,cutout,&slot);
     if (g_hold_pile_slot < 0) {
-        image = texture_load(216,0);
+        image = texture_load(HOLD_PILE_ARCHIVE,0);
         if (image) { texture_pad(image); images[slot] = image; cutout[slot] = 1; g_hold_pile_slot = slot++; }
     }
     {
@@ -828,7 +903,7 @@ static int hold_treasures(void)
             flat = &g_hold_flats[count]; mem_zero(flat,sizeof(*flat));
             flat->x = marks[i].x + hold.block[b].x*TILE;
             flat->y = marks[i].y; flat->z = marks[i].z + hold.block[b].z*TILE;
-            flat->file = 216; flat->image = 0; flat->slot = g_hold_pile_slot;
+            flat->file = HOLD_PILE_ARCHIVE; flat->image = 0; flat->slot = g_hold_pile_slot;
             image = images[g_hold_pile_slot];
             flat->w = (float)texture_extent(image->width,image->xscale);
             flat->h = (float)texture_extent(image->height,image->yscale);
@@ -1208,10 +1283,10 @@ static int seam_world_art(void)
     if (slot < 0 || !wres_acquire(slot)) { return 0; }
     image = wres_image(slot);
     magic_light_sprite(slot,texture_extent(image->width,image->xscale),texture_extent(image->height,image->yscale));
-    slot = wres_slot(216,0,WRES_SPRITE);
+    slot = wres_slot(HOLD_PILE_ARCHIVE,0,WRES_SPRITE);
     if (slot < 0 || !wres_acquire(slot)) { return 0; }
     ground_open(&g_level.scene,slot);
-    object_edit(WORLD_ROOT)->place_key = 0x80000000u;
+    object_edit(WORLD_ROOT)->place_key = GROUND_KEY_BIT;
     gfall_street_open();
     dungeon_open_street(&g_level.scene); dungeon_blood(-1,-1);
     encounter_open_outdoors(&g_level.scene,&outdoors);

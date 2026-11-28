@@ -12,18 +12,23 @@
 /* A world map pixel is GROUND_PIXEL_CHUNKS chunks wide; a pile's row is keyed by GROUND_KEY_BIT, the pixel and a GROUND_CELL-unit cell (ours: the original keeps a
  * dropped item as a child of the place's record). Shown within GROUND_SHOW_RANGE as a GROUND_SPRITE-unit sprite, picked within GROUND_PICK_RADIUS. */
 #define GROUND_PIXEL_CHUNKS 8
-#define GROUND_KEY_BIT 0x80000000u
 #define GROUND_CELL 64
 #define GROUND_CELL_BITS 15
 #define GROUND_CELL_MASK 32767u
 #define GROUND_SHOW_RANGE 320
 #define GROUND_SPRITE 24
 #define GROUND_PICK_RADIUS 12
+/* The camera's move after which the piles to show are chosen again: a tenth of the range they show in, so a pile comes into view no more than that late. */
+#define GROUND_RESCAN_MOVE 32
 #define PIXEL_UNITS (GROUND_PIXEL_CHUNKS*STREAM_CHUNK)
 static const Scene *g_scene;
 static int g_slot;
 static SpawnId g_picture[GROUND_VISIBLE];
 static df_u32 g_container[GROUND_VISIBLE];
+/* When the piles shown were last chosen (ground_stale): the objects' serial and the camera's place then. */
+static df_u32 g_chosen_serial;
+static float g_chosen_at[3];
+static int g_chosen_known;
 
 df_u32 ground_pile(float x, float y, float z, int table)
 {
@@ -67,21 +72,20 @@ void ground_close(void)
     int i;
     for (i = 0; i < GROUND_VISIBLE; i++) { if (g_picture[i]) { spawn_remove(g_picture[i]); } }
     mem_zero(g_picture,sizeof(g_picture)); mem_zero(g_container,sizeof(g_container));
-    g_scene = 0; g_slot = -1;
+    g_scene = 0; g_slot = -1; g_chosen_known = 0;
 }
 void ground_open(const Scene *scene, int sprite_slot)
 {
     ground_close(); g_scene = scene; g_slot = sprite_slot;
 }
-void ground_frame(const Camera *camera)
+/* The piles nearest the camera that hold something, GROUND_VISIBLE at most, nearest first: a walk of every object, and of every object again for each pile in range (its rows). */
+static void ground_choose(const Camera *camera, df_u32 chosen[GROUND_VISIBLE])
 {
     const ObjectInfo *item;
-    Entity entity, *live;
-    int i, j, k;
     float x, y, z, dx, dy, dz, distance, nearest[GROUND_VISIBLE];
-    df_u32 chosen[GROUND_VISIBLE];
-    if (!g_scene || g_slot < 0) { return; }
-    mem_zero(chosen,sizeof(chosen));
+    int i, j, k;
+
+    mem_zero(chosen,GROUND_VISIBLE*sizeof(chosen[0]));
     for (i = 0; i < GROUND_VISIBLE; i++) { nearest[i] = GROUND_SHOW_RANGE*GROUND_SHOW_RANGE; }
     for (i = 0; i < object_span(); i++) {
         item = object_row(i);
@@ -92,6 +96,34 @@ void ground_frame(const Camera *camera)
         for (k = GROUND_VISIBLE-1; k > j; k--) { nearest[k] = nearest[k-1]; chosen[k] = chosen[k-1]; }
         nearest[j] = distance; chosen[j] = item->id;
     }
+}
+
+/* 1 when the piles shown must be chosen again: an object may have changed (object_serial), the camera has gone GROUND_RESCAN_MOVE from where they were chosen (the stream's origin moving
+ * takes it a chunk at once, and the piles' positions with it), or the engine took one of their sprites back. On every other frame nothing is walked. */
+static int ground_stale(const Camera *camera)
+{
+    float dx, dy, dz;
+    int i;
+
+    if (!g_chosen_known || g_chosen_serial != object_serial()) { return 1; }
+    dx = camera->x-g_chosen_at[0]; dy = camera->y-g_chosen_at[1]; dz = camera->z-g_chosen_at[2];
+    if (dx*dx+dy*dy+dz*dz > GROUND_RESCAN_MOVE*GROUND_RESCAN_MOVE) { return 1; }
+    for (i = 0; i < GROUND_VISIBLE; i++) { if (g_container[i] && !spawn_get(g_picture[i])) { return 1; } }
+    return 0;
+}
+
+void ground_frame(const Camera *camera)
+{
+    const ObjectInfo *item;
+    Entity entity, *live;
+    float x, y, z;
+    df_u32 chosen[GROUND_VISIBLE];
+    int i;
+
+    if (!g_scene || g_slot < 0 || !ground_stale(camera)) { return; }
+    ground_choose(camera,chosen);
+    g_chosen_known = 1; g_chosen_serial = object_serial();
+    g_chosen_at[0] = camera->x; g_chosen_at[1] = camera->y; g_chosen_at[2] = camera->z;
     for (i = 0; i < GROUND_VISIBLE; i++) {
         live = spawn_get(g_picture[i]); g_container[i] = chosen[i];
         if (!chosen[i]) { if (live) { spawn_remove(g_picture[i]); } g_picture[i] = 0; continue; }
