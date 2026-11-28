@@ -260,6 +260,7 @@ void gfall_building_room_lines(const PlaceWhere *where)
 }
 
 static df_u32 g_in_building;
+static int g_building_type, g_building_faction;
 /* The draw taken at each entry that picks the visit's sneaking song (maplogic.c 395). */
 static unsigned g_sneak_pick;
 static int g_trespassing;
@@ -275,7 +276,8 @@ void gfall_building_entered(const PlaceWhere *where, int restoring)
     /* The bashed doors and the picks tried last as long as the town stays loaded (building_try_enter's flags, support.c). */
     if (where->region != town_region || where->index != town_index) { entry_reset(); town_region = where->region; town_index = where->index; }
     g_in_building = town_building_key(where->region, where->index, where->block, where->record);
-    items_set_building(town_building(where->region, where->index, where->block, where->record) ? town_building(where->region, where->index, where->block, where->record)->quality : -1);
+    g_building_type = t->type; g_building_faction = t->faction;
+    items_set_building(t->quality);
     seed = game_state()->random;
     g_sneak_pick = (unsigned)random_range(0, RAND_MAX_WATCOM);
     if (restoring) { random_seed(seed); }
@@ -301,7 +303,7 @@ void gfall_building_frame(void)
     if (!g_in_building) { return; }
     where = &world_where()->where;
     now = game_state()->minutes;
-    access = entry_access(g_in_building, now);
+    access = entry_inside_access(g_in_building, g_building_type, g_building_faction, now);
     quest_access = quest_building_access(where->region, where->index, where->block, where->record, now);
     if (quest_access > access) { access = quest_access; }
     restriction = world_restriction_at(travel_whole_world(), move_body()->feet);

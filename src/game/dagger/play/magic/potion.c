@@ -251,10 +251,10 @@ int ingredient_list(df_u32 *ids, int cap)
     int i, n, k, in;
 
     n = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (!o->id || o->type != RECORD_ITEM || !ingredient_at(o->id)) {
             continue;
         }
@@ -264,7 +264,7 @@ int ingredient_list(df_u32 *ids, int cap)
             int depth, mine;
 
             mine = 0;
-            for (up = o, depth = 0; up && depth < OBJECTS; depth++) {
+            for (up = o, depth = 0; up && depth < object_span(); depth++) {
                 if (up->parent == game_state()->inventory_id) { mine = 1; break; }
                 up = object_at(up->parent);
             }
@@ -565,10 +565,10 @@ int recipes_known(df_u32 *ids, int cap)
 {
     int i, n;
 
-    for (i = n = 0; i < OBJECTS; i++) {
+    for (i = n = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->parent == game_state()->inventory_id && recipe_of(o->id) >= 0) {
             if (n < cap) { ids[n] = o->id; }
             n++;

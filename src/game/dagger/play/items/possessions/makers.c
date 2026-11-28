@@ -116,7 +116,7 @@ static int owned_by_player(const ObjectInfo *item)
 {
     int depth;
 
-    for (depth = 0; item && depth < OBJECTS; depth++) {
+    for (depth = 0; item && depth < object_span(); depth++) {
         if (item->parent == game_state()->entity_id) { return 1; }
         item = object_at(item->parent);
     }
@@ -130,8 +130,8 @@ static int im_souls(int *ids, int cap)
     const ObjectInfo *soul;
 
     n = 0;
-    for (i = 0; i < OBJECTS && n < cap; i++) {
-        soul = &game_state()->object[i];
+    for (i = 0; i < object_span() && n < cap; i++) {
+        soul = object_row(i);
         if (soul->id && soul->type == RECORD_SOUL && owned_by_player(soul)) { ids[n++] = soul->index; }
     }
     return n;
@@ -143,8 +143,8 @@ static void im_consume(int creature)
     int i;
     const ObjectInfo *soul;
 
-    for (i = 0; i < OBJECTS; i++) {
-        soul = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        soul = object_row(i);
         if (soul->id && soul->type == RECORD_SOUL && soul->index == creature && owned_by_player(soul)) {
             df_u32 gem;
             int def;
@@ -159,21 +159,28 @@ static void im_consume(int creature)
 }
 
 /* inv_list_left_item while the maker is open: what has no enchantment and some points, but not the item in the maker, arrows, soul traps and carts or ships. */
-int possessions_im_list(df_u32 *ids, int cap)
+int possessions_im_range(int first, df_u32 *ids, int cap)
 {
     int i, n;
     const ObjectInfo *item;
 
     n = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM || item->parent != game_state()->inventory_id || item_tab(item) != possessions_view.im_tab) { continue; }
         if (item->id == itemmaker_state()->item || item->group == ITEM_GROUP_TRANSPORT || (item->group == ITEM_GROUP_MISC && item->index == MISC_SOUL_TRAP)) { continue; }
         if (item->group == ITEM_GROUP_WEAPON && item->index == 17) { continue; }
         if (!itemmaker_capacity(item->id) || itemmaker_row(item->id) || magic_item_def(item->id) >= 0) { continue; }
-        if (n < cap) { ids[n] = item->id; }
+        if (n >= first && n-first < cap) { ids[n-first] = item->id; }
         n++;
     }
+    return n;
+}
+
+int possessions_im_list(df_u32 *ids, int cap)
+{
+    int n = possessions_im_range(0, ids, cap);
+
     return n < cap ? n : cap;
 }
 
@@ -259,16 +266,16 @@ static void im_add(int side)
 
 static void im_pick(int row)
 {
-    df_u32 ids[OBJECTS];
+    df_u32 id;
     int n, at, said, k;
 
-    n = possessions_im_list(ids, OBJECTS);
     at = possessions_view.im_scroll + row;
+    n = possessions_im_range(at, &id, 1);
     if (at >= n) { return; }
-    said = itemmaker_pick(ids[at]);
+    said = itemmaker_pick(id);
     if (said) { im_say(said); return; }
     /* The item comes off: nothing it wore is undone, for it holds no enchantment. */
-    for (k = 0; k < 1; k++) { if (item_equipped(ids[at]) >= 0) { inventory_unequip(ids[at]); } }
+    for (k = 0; k < 1; k++) { if (item_equipped(id) >= 0) { inventory_unequip(id); } }
 }
 
 static void itemmaker_click(int x, int y)
@@ -276,7 +283,6 @@ static void itemmaker_click(int x, int y)
     static const int tabs[4][4] = {{175,6,255,14},{175,15,255,23},{175,24,255,32},{175,33,255,41}};
     static const int rowtop[4] = {50, 87, 124, 161};
     ImRow rows[40];
-    df_u32 ids[OBJECTS];
     int k, side, r, n, count;
 
     possessions_view.revision++;
@@ -308,7 +314,7 @@ static void itemmaker_click(int x, int y)
         if (possessions_hit(x,y,264,rowtop[k],311,rowtop[k]+34)) { im_pick(k); return; }
         if (possessions_hit(x,y,tabs[k][0],tabs[k][1],tabs[k][2],tabs[k][3])) { possessions_view.im_tab = k; possessions_view.im_scroll = 0; return; }
     }
-    count = possessions_im_list(ids, OBJECTS);
+    count = possessions_im_range(0, 0, 0);
     if (possessions_hit(x,y,253,49,261,122)) { if (possessions_view.im_scroll) { possessions_view.im_scroll--; } return; }
     if (possessions_hit(x,y,253,123,261,196)) { if (count - 4 > possessions_view.im_scroll) { possessions_view.im_scroll++; } return; }
 }

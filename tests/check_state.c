@@ -23,11 +23,15 @@
 #include "engine/core/mem.h"
 #include "engine/platform/fs.h"
 #include "engine/scene/clock.h"
+#include "engine/scene/walker.h"
+#include "game/dagger/play/config.h"
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/shelf.h"
 #include "game/dagger/play/items/inventory.h"
+#include "game/dagger/play/input/move.h"
+#include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/magic/spellbook.h"
 #include "engine/scene/keep.h"
 #include "engine/scene/automap.h"
@@ -35,9 +39,54 @@
 #include <signal.h>
 #include <sys/resource.h>
 
-static GameState g_initial;
-static GameState g_saved;
-static GameState g_bad;
+static int copy_objects(ObjectStore *destination, const ObjectStore *source)
+{
+    int i;
+
+    object_store_clear(destination);
+    if (!object_store_grow(destination, source->span)) { return 0; }
+    for (i = 0; i < source->span; i++) {
+        *object_store_row(destination, i) = *object_store_row(source, i);
+    }
+    return 1;
+}
+
+void check_capture(TestSnapshot *snapshot)
+{
+    snapshot->state = *game_state();
+    check_expect(copy_objects(&snapshot->objects, state_objects()), "capture independent object fixture");
+}
+
+void check_copy(TestSnapshot *snapshot, const TestSnapshot *source)
+{
+    snapshot->state = source->state;
+    check_expect(copy_objects(&snapshot->objects, &source->objects), "copy independent object fixture");
+}
+
+int check_restore(const TestSnapshot *snapshot)
+{
+    ObjectStore objects = {0};
+    int ok = copy_objects(&objects, &snapshot->objects) && state_restore(&snapshot->state, &objects);
+
+    object_store_clear(&objects);
+    return ok;
+}
+
+int check_matches(const TestSnapshot *snapshot)
+{
+    int i;
+
+    if (memcmp(&snapshot->state, game_state(), sizeof(GameState)) ||
+        snapshot->objects.span != object_span()) { return 0; }
+    for (i = 0; i < object_span(); i++) {
+        if (memcmp(object_store_row(&snapshot->objects, i), object_row(i), sizeof(ObjectInfo))) { return 0; }
+    }
+    return 1;
+}
+
+static TestSnapshot g_initial;
+static TestSnapshot g_saved;
+static TestSnapshot g_bad;
 static int g_minutes_seen;
 static int g_minute_order;
 static df_u32 g_previous_minute;
@@ -65,19 +114,20 @@ static void check_random(void)
     }
     random_seed(0);
     check_expect(random_range(0, 32767) == 0, "Watcom srand accepts zero");
-    g_saved = *game_state();
+    check_capture(&g_saved);
     i = random_range(-5, 5);
-    check_expect(state_restore(&g_saved), "restore the random stream");
+    check_expect(check_restore(&g_saved), "restore the random stream");
     check_expect(random_range(-5, 5) == i, "restoring state replays the next random draw");
-    state_restore(&g_initial);
+    check_restore(&g_initial);
 }
 
 static void check_objects(void)
 {
     df_u32 a, b, id;
     int n;
+    const ObjectInfo *held;
 
-    check_expect(state_valid(game_state()), "chargen builds a valid session");
+    check_expect(state_valid(game_state(), state_objects()), "chargen builds a valid session");
     check_expect(object_at(game_state()->eye_id)->parent == game_state()->move_id,
                  "the eye belongs to the movement record");
     a = object_new(51, game_state()->inventory_id, 9, 100);
@@ -90,50 +140,50 @@ static void check_objects(void)
     check_expect(object_reparent(b, WORLD_ROOT), "an item can leave the player's container");
     check_expect(object_delete(a), "an empty container can be deleted");
     check_expect(object_at(b)->parent == WORLD_ROOT, "moving ownership preserves the item's identity");
-    g_saved = *game_state();
-    g_saved.next_low = 62999;
-    check_expect(state_restore(&g_saved), "restore an ID counter at the wrap boundary");
+    check_capture(&g_saved);
+    g_saved.state.next_low = 62999;
+    check_expect(check_restore(&g_saved), "restore an ID counter at the wrap boundary");
     id = object_new(2, WORLD_ROOT, 0, 100);
     check_expect((id & 65535u) == 62999u, "last original low ID is 62999");
     id = object_new(2, PLAYER_ROOT, 0, 100);
     check_expect((id & 65535u) >= 10000u && id != game_state()->move_id && id != b,
                  "wrapped IDs avoid existing IDs in both roots");
-    n = 0;
-    while (object_new(2, WORLD_ROOT, 0, 101)) {
-        n++;
+    held = object_at(b);
+    for (n = 0; n < 300; n++) {
+        if (!object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 101)) { break; }
     }
-    check_expect(n > 0 && n < OBJECTS, "the object pool has a bounded capacity");
-    check_expect(object_at(b) != 0, "pool exhaustion does not overwrite an existing object");
-    state_restore(&g_initial);
+    check_expect(n == 300 && object_at(b) == held && held->parent == WORLD_ROOT,
+                 "growing several pages preserves existing object addresses and contents");
+    check_restore(&g_initial);
 }
 
 static void rejects_snapshot(const char *reason)
 {
-    g_saved = *game_state();
-    check_expect(!state_restore(&g_bad), reason);
-    check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+    check_capture(&g_saved);
+    check_expect(!check_restore(&g_bad), reason);
+    check_expect(check_matches(&g_saved),
                  "an invalid snapshot leaves the live session untouched");
 }
 
 static void check_validation(void)
 {
-    g_bad = g_initial;
-    g_bad.version++;
+    check_copy(&g_bad, &g_initial);
+    g_bad.state.version++;
     rejects_snapshot("unknown snapshot version refused");
-    g_bad = g_initial;
-    g_bad.object[1].id = g_bad.object[0].id;
+    check_copy(&g_bad, &g_initial);
+    object_store_row(&g_bad.objects, 1)->id = object_store_row(&g_bad.objects, 0)->id;
     rejects_snapshot("duplicate object ID refused");
-    g_bad = g_initial;
-    g_bad.object[2].parent = 0x12345678u;
+    check_copy(&g_bad, &g_initial);
+    object_store_row(&g_bad.objects, 2)->parent = 0x12345678u;
     rejects_snapshot("missing parent refused");
-    g_bad = g_initial;
-    g_bad.object[2].parent = g_bad.object[3].id;
+    check_copy(&g_bad, &g_initial);
+    object_store_row(&g_bad.objects, 2)->parent = object_store_row(&g_bad.objects, 3)->id;
     rejects_snapshot("cyclic ownership refused");
-    g_bad = g_initial;
-    g_bad.inventory_id = g_bad.eye_id;
+    check_copy(&g_bad, &g_initial);
+    g_bad.state.inventory_id = g_bad.state.eye_id;
     rejects_snapshot("an inventory ID cannot name an eye");
-    g_bad = g_initial;
-    g_bad.depth = MODES + 1;
+    check_copy(&g_bad, &g_initial);
+    g_bad.state.depth = MODES + 1;
     rejects_snapshot("an oversized modal stack is refused");
 }
 
@@ -155,10 +205,10 @@ static void check_time(void)
     options_open();
     check_expect(game_state()->mode == GAME_OPTIONS && game_state()->depth == 1,
                  "opening one panel twice owns only one modal frame");
-    g_saved = *game_state();
+    check_capture(&g_saved);
     state_frame(0.1f);
     state_advance_ms(60000);
-    check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+    check_expect(check_matches(&g_saved),
                  "menus pause minutes and their fractional tick remainder");
     options_close();
     check_expect(game_state()->mode == GAME_WORLD && !game_state()->depth,
@@ -208,16 +258,16 @@ static void check_time(void)
         check_expect(slow >= 11u && slow <= 13u && fast >= slow*10u-2u && fast <= slow*10u+2u && none == 0u, "the console's timescale does not set the game's pace");
         clock_set_scale(scale);
     }
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     state_advance_ms(10000);
-    g_saved = *game_state();
-    state_restore(&g_initial);
+    check_capture(&g_saved);
+    check_restore(&g_initial);
     for (i = 0; i < 1000; i++) {
         state_advance_ms(10);
     }
-    check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+    check_expect(check_matches(&g_saved),
                  "timer outcome is independent of frame partitioning");
-    state_restore(&g_initial);
+    check_restore(&g_initial);
 }
 
 /* Independent old-wire fixtures: a 1272-byte prefix, then 256 records.
@@ -254,12 +304,16 @@ static void check_legacy_save(const df_u8 *current, df_u32 size)
     static df_u8 legacy[131072];
     df_u32 from, to, hash, i;
     int row, spell_count, version, record_bytes;
-    df_u32 spells[OBJECTS];
+    df_u32 spells[SPELLBOOK_MOST];
     /* Standing, from schema 8, sits between the magic rows and the world: ready, a count, a pair a faction and a pair a region. */
     static df_u8 quest_buf[TEST_QUEST_BUFFER];
     int quest_bytes = quest_pack(quest_buf, TEST_QUEST_BUFFER);
     const df_u32 mount_bytes = 4u;
     df_u32 stand = 8u + (game_state()->standing.ready ? (df_u32)faction_total()*8u + REGIONS*8u : 0u) + (REGIONS*16u + 16u) + (ROOMS_MOST*12u + 4u) + (4u + REGIONS*4u) + (MEMBERSHIPS*24u + 16u + 4u + 4u + 20u) + CUSTOM_SPELLS*(4u + 89u) + ENCHANTED_ITEMS*(4u + 4u + 80u) + 4u + 4u + (df_u32)quest_bytes + CURSE_WIRE_BYTES + ENTRY_WIRE_BYTES + WANTED_WIRE_BYTES + BIO_WIRE_BYTES + 2u*BANK_PLACE_NAME + SHIP_WIRE_BYTES + (4u + (game_state()->standing.ready ? (df_u32)faction_total()*FACTION_LINKS*8u : 0u) + 4u + REGIONS*29u + REGIONS*14u + REGIONS*4u + FACTIONS_MAX + FACTIONS_MAX*4u + RUMOURS_MOST*(4u+4u+4u+3u+4u+RUMOUR_TEXT)) + 4u + 4u + 4u + (df_u32)game_state()->places * 16u + (df_u32)game_state()->world_count * 18u;
+    /* This fixture needs only the original object slots, so the new suffix is an empty count. */
+    check_expect(size >= 4u && !df_ru32(current+size-4u), "legacy fixture has no extra object rows");
+    if (size < 4u || df_ru32(current+size-4u)) { return; }
+    size -= 4u;
     check_expect(size > 24u+1272u+256u*124u && df_ru32(current+24+1272) == WORLD_ROOT,
                  "fixture locates the documented original object section");
     if (size <= 24u+1272u+256u*124u) { return; }
@@ -287,10 +341,10 @@ static void check_legacy_save(const df_u8 *current, df_u32 size)
         fs_finish();
         check_expect(save_read(3) && game_state()->version == STATE_VERSION && character_state()->gold == 731,
                      "the previous GFALL schema upgrades without losing the character");
-        spell_count = spell_rows(inventory_book(),spells,OBJECTS);
+        spell_count = spell_rows(inventory_book(),spells,SPELLBOOK_MOST);
         check_expect(game_state()->equipped[17] && spell_count > 0,
                      "upgrading materialises equipment and starting spells once");
-        check_expect(save_write(3) && save_read(3) && spell_rows(inventory_book(),spells,OBJECTS) == spell_count,
+        check_expect(save_write(3) && save_read(3) && spell_rows(inventory_book(),spells,SPELLBOOK_MOST) == spell_count,
                      "resaving an upgraded session does not duplicate spells");
         check_expect(object_at(spells[0])->name[0] && object_at(spells[0])->spell_icon >= 0 && object_at(spells[0])->spell_icon < 69,
                      "older owned spell records acquire their standard editable name and icon");
@@ -314,6 +368,63 @@ static void check_dead_save(const df_u8 *current, df_u32 size)
     health = character_state()->health;
     check_expect(!save_read(3) && strstr(save_error(),"dead") && character_state()->health == health,
                  "old dead saves are rejected without replacing the running character");
+}
+
+static void check_object_capacity(void)
+{
+    const df_u32 place = 0x40004f7du, thing = 0x08003bd8u;
+    const int records = 2300;
+    df_u32 corpse, original, added, id;
+    int i, used;
+
+    used = 0;
+    for (i = 0; i < object_span(); i++) { if (object_row(i)->id) { used++; } }
+    for (i = used; i < records; i++) {
+        if (!object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1)) { break; }
+    }
+    check_expect(i == records, "the object store grows past the former 2,048-slot limit");
+    if (i != records) { return; }
+    original = object_row(255)->id;
+    added = object_row(records-1)->id;
+    corpse = loot_container(place, thing, 0, 0, 0, 6);
+    check_expect(corpse && inventory_rows(corpse, -1, 0, 0) > 0,
+                 "a new corpse gets loot with thousands of objects already present");
+    id = item_create(added, ITEM_GROUP_WEAPON, 5, 0);
+    check_expect(save_write(3) && save_read(3) && object_at(original) &&
+                 object_at(added) && object_at(id) && object_at(id)->parent == added &&
+                 loot_container_find(place, thing) == corpse && inventory_rows(corpse, -1, 0, 0) > 0,
+                 "a save keeps legacy slots, new object ownership and corpse loot past the old limit");
+}
+
+static void check_aimed_save(void)
+{
+    MoveIn input = {0};
+    MotionState before;
+    int sign;
+
+    move_capture(&before);
+    move_place(0, WALK_EYE, 0, 0);
+    input.view_mode = 1;
+    input.region = STEER_CENTRE;
+    input.dt = 1.0f/60.0f;
+    for (sign = -1; sign <= 1; sign += 2) {
+        input.mouse_dy = sign * (game_config()->reverse_y ? 2 : -2) * PITCH_LIMIT;
+        move_frame(0, &input);
+        state_capture_motion();
+        check_expect(game_state()->pitch == sign * PITCH_LIMIT &&
+                     game_state()->motion.pitch == sign * PITCH_LIMIT,
+                     "mouselook and the captured motion reach the current pitch limit");
+        magic_state()->recall.valid = 1;
+        magic_state()->recall.place = 0x40004f7du;
+        magic_state()->recall.pitch = -sign * PITCH_LIMIT;
+        check_expect(save_write(3) && save_read(3) &&
+                     game_state()->pitch == sign * PITCH_LIMIT &&
+                     game_state()->motion.pitch == sign * PITCH_LIMIT &&
+                     magic_state()->recall.pitch == -sign * PITCH_LIMIT,
+                     "steep aim and a steep Recall anchor survive saving and loading");
+    }
+    check_expect(save_read(1), "restore the save before testing object capacity");
+    move_restore(&before);
 }
 
 static void check_disk(const char *root)
@@ -351,15 +462,15 @@ static void check_disk(const char *root)
     world_where()->ship.valid = 1; world_where()->ship.where.region = 17; world_where()->ship.where.index = 3; world_where()->ship.x = 12.5f; world_where()->ship.yaw = 700;
     /* The capture a save follows: the counts of the keep's and the automap's rows (the rows stay where they are and are written from there). */
     state_capture_world(); world_where()->map_count = automap_count();
-    g_saved = *game_state();
-    { static df_u8 quest_bytes[TEST_QUEST_BUFFER]; g_saved.quest_len = quest_pack(quest_bytes, TEST_QUEST_BUFFER); }
+    check_capture(&g_saved);
+    { static df_u8 quest_bytes[TEST_QUEST_BUFFER]; g_saved.state.quest_len = quest_pack(quest_bytes, TEST_QUEST_BUFFER); }
     check_expect(save_write(1), "write an GFALL session");
     check_expect(fs_exists("gfall\\saves\\S0001.SAV"), "saves live in gfall/saves");
     check_expect(!fs_exists("saves\\S0001.SAV"), "GFALL does not use GFALL's saves folder");
     roll = random_range(0, 999);
     state_clear();
     check_expect(save_read(1), "load after clearing the live session");
-    check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+    check_expect(check_matches(&g_saved),
                  "every serialized field survives a disk round trip");
     check_expect(guild_find_faction(41) && guild_find_faction(41)->rank == 3 && guilds_state()->thieves_count == 5 && guilds_state()->brotherhood_invite == 99999u,
                  "guilds: a membership and the counts survive a save");
@@ -400,7 +511,7 @@ static void check_disk(const char *root)
     check_expect(class_at(18) && class_at(18)->forbidden_materials == 0x246 &&
                  game_state()->career.resistance == 0x55, "custom restrictions survive loading");
     check_expect(save_read(1), "reload the first character independently");
-    check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+    check_expect(check_matches(&g_saved),
                  "a second character has not changed the first save");
 
     file = fs_open_beside("gfall\\saves\\S0001.SAV");
@@ -413,7 +524,7 @@ static void check_disk(const char *root)
         check_expect(fs_create("gfall\\saves\\S0003.SAV") && fs_append(data, size), "write damaged fixture");
         fs_finish();
         check_expect(!save_read(3), "checksum detects payload corruption");
-        check_expect(memcmp(&g_saved, game_state(), sizeof(g_saved)) == 0,
+        check_expect(check_matches(&g_saved),
                      "damaged file cannot partly replace the live session");
         data[size - 1] ^= 1;
         data[8] = STATE_VERSION + 1;
@@ -428,6 +539,8 @@ static void check_disk(const char *root)
     check_expect(fs_move("gfall\\saves\\S0001.SAV", "gfall\\saves\\S0001.SAV.OLD"), "stage interrupted replacement");
     check_expect(save_read(1), "Win98 interrupted replacement recovers the previous save");
     check_expect(save_write(1), "replace a save with a verified new file");
+    check_aimed_save();
+    check_object_capacity();
     fs_delete("gfall\\saves\\S0001.SAV");
     fs_delete("gfall\\saves\\S0001.SAV.OLD");
     fs_delete("gfall\\saves\\S0002.SAV");
@@ -436,8 +549,8 @@ static void check_disk(const char *root)
     fs_remove_dir("gfall");
     fs_set_root(root);
     /* Standard tables were intentionally removed above; restore only the used row. */
-    class_set(g_initial.who.klass, &g_initial.career);
-    state_restore(&g_initial);
+    class_set(g_initial.state.who.klass, &g_initial.state.career);
+    check_restore(&g_initial);
 }
 
 /* A long campaign (docs/game.md, Saves): far more keep rows than the old 512 and automap rows than the old 8192 go through a save and a load, and what the quests pack takes the room it needs. */
@@ -518,8 +631,8 @@ static df_u32 pile_sum(df_u32 container)
     df_u32 sum = 0u;
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *o = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *o = object_row(i);
 
         if (o->id && o->parent == container) {
             sum = seed_mix(sum, (df_u32)(o->group * 1000 + o->index));
@@ -534,8 +647,8 @@ static void pile_drop(df_u32 container)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        if (game_state()->object[i].id && game_state()->object[i].parent == container) { object_delete(game_state()->object[i].id); }
+    for (i = 0; i < object_span(); i++) {
+        if (object_row(i)->id && object_row(i)->parent == container) { object_delete(object_row(i)->id); }
     }
     object_delete(container);
 }
@@ -550,7 +663,7 @@ static void check_place_seeds(void)
     df_u32 first, again, other_thing, other_place, other_epoch, same_later, id;
     int i;
 
-    state_restore(&g_initial); character_state()->level = 6;
+    check_restore(&g_initial); character_state()->level = 6;
     id = loot_container(PILE_PLACE, PILE_THING, 0, 0, 0, PILE_TABLE);
     check_expect(id != 0, "place seeds: a pile could not be made");
     first = pile_sum(id);
@@ -582,7 +695,7 @@ static int place_has_things(df_u32 place)
     int i, found = 0;
 
     for (i = 0; i < keep_count(); i++) { if (keep_at(i)->key.place == place) { found = 1; } }
-    for (i = 0; i < OBJECTS; i++) { if (game_state()->object[i].id && game_state()->object[i].place_key == place) { found = 1; } }
+    for (i = 0; i < object_span(); i++) { if (object_row(i)->id && object_row(i)->place_key == place) { found = 1; } }
     return found;
 }
 static void place_dirty(df_u32 place)
@@ -600,7 +713,7 @@ static void check_place_sweep(void)
     df_u32 day = MINUTES_PER_DAY * PLACE_EPOCH_DAYS;
     int i, base;
 
-    state_restore(&g_initial); keep_clear(); character_state()->level = 4;
+    check_restore(&g_initial); keep_clear(); character_state()->level = 4;
     /* Other suites may have left rows; the counts below are against what is there. */
     state_pass_minutes(day * 20u);
     base = game_state()->places;
@@ -669,7 +782,7 @@ static void check_vendor_seeds(void)
     df_u32 first, again, later;
     int i;
 
-    state_restore(&g_initial); character_state()->level = 6;
+    check_restore(&g_initial); character_state()->level = 6;
     first = shelf_once(1u);
     for (i = 0; i < PILE_STREAM_SPENT; i++) { random_range(0, 1000); }
     again = shelf_once(1u);
@@ -682,29 +795,29 @@ static void check_vendor_seeds(void)
 
 void check_state(const char *root)
 {
-    g_initial = *game_state();
+    check_capture(&g_initial);
     check_random();
     check_objects();
     check_validation();
     check_time();
     check_shelf();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_market();
     check_market_screen();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_bank();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_bank_screen();
     check_bank_loans();
     check_bank_property();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_lodging();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_law();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_law_guards();
     check_law_time_pass_hook();
-    state_restore(&g_initial);
+    check_restore(&g_initial);
     check_talk();
     check_steal();
     check_names();
@@ -715,8 +828,8 @@ void check_state(const char *root)
     check_quest();
     check_entry();
     check_talkwin();
-    state_restore(&g_initial);
-    state_restore(&g_initial);
+    check_restore(&g_initial);
+    check_restore(&g_initial);
     check_disk(root);
     check_long_campaign();
     check_full_disk();

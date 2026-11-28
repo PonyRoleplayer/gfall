@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include <string.h>
 #include "check_magicitem.h"
 #include "check_util.h"
@@ -20,10 +21,10 @@ static int count_in(df_u32 container, int group, int index)
 {
     int i, n;
 
-    for (i = n = 0; i < OBJECTS; i++) {
+    for (i = n = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->parent == container && o->type == RECORD_ITEM && (group < 0 || (o->group == group && o->index == index))) { n++; }
     }
     return n;
@@ -62,7 +63,7 @@ static int find_item(int group, const char *name)
 /* The item maker's rules (docs/item-making-math.md sections 4 and 6, and the bugs docs/game-itemmaker.md fixes). */
 static void itemmaker_checks(void)
 {
-    static GameState saved;
+    static TestSnapshot saved;
     df_u32 sword, dagger, daedric, ring, pack;
     int longsword, dag, rg, k, n, list[16], text;
     char said[300];
@@ -119,8 +120,8 @@ static void itemmaker_checks(void)
         magic = magic_item_create(pack, -1);
         check_expect(magic == 0 || (item_enchanted(magic) && item_powers_text(magic, said, sizeof(said)) > 0), "itemmaker: a guild's magic item has no powers text");
     }
-    saved = *game_state();
-    check_expect(state_restore(&saved) && itemmaker_row(sword) && itemmaker_value(sword) == 1700, "itemmaker: the enchantments were not kept through the state");
+    check_capture(&saved);
+    check_expect(check_restore(&saved) && itemmaker_row(sword) && itemmaker_value(sword) == 1700, "itemmaker: the enchantments were not kept through the state");
     /* Capacity and gold refused. */
     itemmaker_reset();
     check_expect(itemmaker_pick(dagger) == 0, "itemmaker: the iron dagger was not taken");

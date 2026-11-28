@@ -2187,6 +2187,59 @@ static void check_gate_pavement(void)
     bsa_close(arch);
 }
 
+static void check_gate_hours(void)
+{
+    static const int minutes[] = {359, 360, 1079, 1080, 0, 360};
+    static const int meshes[] = {447, 446, 446, 447, 447, 446};
+    const int pixel = STREAM_CHUNK * WORLDMAP_BLOCKS;
+    Level level;
+    Camera cam;
+    float old_minute = clock_minute();
+    float mx, mz, x, y, z, best = 0.0f;
+    int px, py, gate = -1, i;
+
+    if (!worldmap_pixel_of(17, 1231, &px, &py) || !town_release_marker(17, 1231, 0, &mx, &mz)) {
+        check_expect(0, "city gates: Daggerfall's south gate marker did not load");
+        return;
+    }
+    texture_cache_clear();
+    mem_temp_begin();
+    clock_set_minute((float)minutes[0]);
+    if (wild_open_at((double)px*pixel+mx, (double)(WORLDMAP_H-1-py)*pixel+mz, 1, &level, &x, &y, &z)) {
+        camera_set(&cam, x, y, z, 0.0f, 0.0f);
+        wild_fill(&cam);
+        for (i = 0; i < level.scene.nmodels; i++) {
+            const Instance *in = &level.scene.models[i];
+            float dx = in->x - cam.x, dz = in->z - cam.z;
+            float distance = dx*dx + dz*dz;
+
+            if (in->mesh && (in->mesh->id == 446 || in->mesh->id == 447) && (gate < 0 || distance < best)) {
+                gate = i;
+                best = distance;
+            }
+        }
+        check_expect(gate >= 0 && best < 1024.0f*1024.0f, "city gates: load the model by Daggerfall's south marker");
+        if (gate >= 0) {
+            for (i = 0; i < (int)(sizeof(minutes)/sizeof(minutes[0])); i++) {
+                const Instance *in = &level.scene.models[gate];
+                float from[3], to[3];
+
+                clock_set_minute((float)minutes[i]);
+                if (i) { wild_update(&cam, 0.0f); }
+                check_expect(in->mesh && (int)in->mesh->id == meshes[i], "city gates: use the right mesh at dawn, dusk and midnight");
+                /* The passage runs along the model's local Z, between the pillars at x=-314 and x=67. */
+                instance_point(in, -106.0f, 95.0f, -235.0f, &from[0], &from[1], &from[2]);
+                instance_point(in, -106.0f, 95.0f, 235.0f, &to[0], &to[1], &to[2]);
+                check_expect(scene_line_blocked(&level.scene, from, to, 0.0f) == (meshes[i] == 447),
+                             "city gates: the closed leaves should block the passage until reopening");
+            }
+        }
+        wild_close();
+    } else { check_expect(0, "city gates: open the stream at night"); }
+    mem_temp_end();
+    clock_set_minute(old_minute);
+}
+
 /*
  * The world map and the stream (docs/streaming.md): Daggerfall's pixel
  * holds Daggerfall; a stream opened there fills its ring, and a walk of
@@ -4525,6 +4578,7 @@ int check_dagger(const char *root_in)
     check_land();
     check_gate_pavement();
     check_stream();
+    check_gate_hours();
     check_dungeon_lights();
     check_dungeon_movers();
     check_dungeon_automap();

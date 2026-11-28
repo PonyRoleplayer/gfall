@@ -28,21 +28,26 @@
 #include "game/dagger/play/play.h"
 
 #include "buildings.h"
-/*
- * A door from the street into a building (building_try_enter): its hours, a guild's own door, a house by day, a lock picked in Steal mode (and the crime of it), else how hard
- * the lock is. Anything else, a dungeon's door, the way out of a building, goes straight to travel_use.
- */
-const char *gfall_building_passage(const Usable *u);
+
+/* Only an ordinary building entrance carries a block and record in its tag. */
+static const TownBuilding *street_building(const Usable *u, int *region, int *index)
+{
+    Usable local;
+
+    if (u->kind != USE_PASSAGE || u->what != DOOR_ENTER ||
+        !travel_door_in_town(u, &local, region, index)) { return 0; }
+    return town_building(*region, *index, u->tag >> 8, u->tag & 0xff);
+}
 
 /* A building's street door struck: 9 % it gives (flag 16) and the player goes in if the building lets them; else, if a roll is over Stealth and no guard is about, crime 0 and the watch. */
 int gfall_building_bash(const Usable *u)
 {
     const TownBuilding *t;
-    Usable in;
     int region, index;
     const char *refusal;
 
-    if (u->kind != USE_PASSAGE || !travel_door_in_town(u, &in, &region, &index) || !(t = town_building(region, index, u->tag >> 8, u->tag & 0xff))) { return 0; }
+    t = street_building(u, &region, &index);
+    if (!t) { return 0; }
     play_sound(SND_BASH);
     if (random_range(1, PERCENT) < BASH_OPEN_UNDER) {
         entry_set_bashed(gfall_building_id(t));
@@ -61,7 +66,6 @@ int gfall_building_bash(const Usable *u)
 const char *gfall_building_passage(const Usable *u)
 {
     const TownBuilding *t;
-    Usable in;
     EntryBuilding b;
     EntryPlayer p;
     Entry e;
@@ -71,7 +75,9 @@ const char *gfall_building_passage(const Usable *u)
     if (u->kind == USE_PASSAGE && (u->what == DOOR_ENTER || u->what == DOOR_DUNGEON) && move_mounted()) {
         return "Dismount before entering.";
     }
-    if (u->kind == USE_PASSAGE && travel_door_in_town(u, &in, &region, &index) && (t = town_building(region, index, u->tag >> 8, u->tag & 0xff)) != 0) {
+    /* click_world_face sends dungeon entrances straight to dungeon_load. */
+    t = street_building(u, &region, &index);
+    if (t) {
         mem_zero(&b, sizeof(b));
         b.id = gfall_building_id(t);
         b.type = t->type; b.faction = t->faction; b.name_seed = t->name_seed;

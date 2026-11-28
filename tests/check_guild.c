@@ -191,10 +191,10 @@ void check_guild(void)
         knight->rank = 3;
         ok2 = knight_armor(knight, &text);
         plates = 0;
-        for (i2 = 0; i2 < OBJECTS; i2++) {
+        for (i2 = 0; i2 < object_span(); i2++) {
             const ObjectInfo *o;
 
-            o = &game_state()->object[i2];
+            o = object_row(i2);
             if (o->id && o->type == RECORD_ITEM && o->parent == game_state()->inventory_id && o->group == 2 && o->armor_type == 2 && o->material == 1) { plates++; }
         }
         id = 0;

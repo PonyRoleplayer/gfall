@@ -199,6 +199,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/tables/traveldefs.c \
 	src/game/dagger/places/place.c \
 	src/game/dagger/play/state.c \
+	src/game/dagger/play/objects.c \
 	src/game/dagger/play/people/standing.c \
 	src/game/dagger/play/people/trade.c \
 	src/game/dagger/play/people/shelf.c \

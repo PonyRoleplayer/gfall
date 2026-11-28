@@ -37,12 +37,17 @@ static void court_words(int text, char *out, int cap)
     df_copy(out, words_state(text), cap);
 }
 
-static void court_question(int stage, int text, const char *yes, const char *no)
+/* BUTTONS.RCI has adjacent frames for each pair. The original message box uses one-based IDs. */
+enum { COURT_BUTTON_SURRENDER = 3, COURT_BUTTON_GUILT = 15, COURT_BUTTON_PLEA = 17 };
+
+static void court_question(int stage, int text, int button, const char *left, const char *right)
 {
     possessions_view.court_stage = stage;
+    possessions_view.court_button = button;
+    possessions_view.offer_page = 0;
     court_words(text, possessions_view.offer, (int)sizeof(possessions_view.offer));
-    df_copy(possessions_view.yes, yes, sizeof(possessions_view.yes));
-    df_copy(possessions_view.no, no, sizeof(possessions_view.no));
+    df_copy(possessions_view.yes, left, sizeof(possessions_view.yes));
+    df_copy(possessions_view.no, right, sizeof(possessions_view.no));
     possessions_view.prompt = PROMPT_ASK;
     possessions_view.revision++;
 }
@@ -94,7 +99,7 @@ static void court_next(void)
         return;
     }
     if (g_step.done || !possessions_view.court.open) { court_finish(&g_step); return; }
-    if (possessions_view.court.open) { court_question(CS_ASK, TEXT_COURT_ASK, "Guilty", "Not guilty"); }
+    if (possessions_view.court.open) { court_question(CS_ASK, TEXT_COURT_ASK, COURT_BUTTON_GUILT, "Guilty", "Not guilty"); }
 }
 
 /* An answer of the court's questions: 1 the first button, 0 the second. */
@@ -116,7 +121,7 @@ void possessions_court_answer(int yes)
         break;
     case CS_ASK:
         if (yes) { court_accept(&possessions_view.court, &step); court_show(&step); court_next(); }
-        else { court_question(CS_PLEA, TEXT_COURT_PLEA, "Polite", "Blunt"); }
+        else { court_question(CS_PLEA, TEXT_COURT_PLEA, COURT_BUTTON_PLEA, "Debate", "Lie"); }
         break;
     case CS_PLEA:
         /* The first button argues with Etiquette (skill 1), the second with Streetwise (skill 2): one use of it, then the roll. */
@@ -132,7 +137,7 @@ int possessions_surrender(void)
 {
     if (possessions_view.page || !possessions_open(VIEW_COURT, 0)) { return 0; }
     mem_zero(&possessions_view.court, sizeof(possessions_view.court));
-    court_question(CS_SURRENDER, 15, "Yes", "No");
+    court_question(CS_SURRENDER, 15, COURT_BUTTON_SURRENDER, "Yes", "No");
     return 1;
 }
 

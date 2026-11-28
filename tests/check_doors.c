@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_doors.h"
 #include "check_actions.h"
 #include "check_progress.h"
@@ -20,7 +21,7 @@
 #include "engine/scene/interact.h"
 #include <string.h>
 
-static GameState g_before;
+static TestSnapshot g_before;
 static Scene g_scene;
 static Mover g_door;
 static Usable g_use;
@@ -206,7 +207,7 @@ static void magical_locks(void)
 
 void check_doors(const char *root)
 {
-    state_capture_world(); g_before = *game_state();
+    state_capture_world(); check_capture(&g_before);
     check_magic_prepare();
     fs_set_root("build/ARENA2");
     check_expect(fs_make_dirs("gfall-door-data"),"create an isolated door-save fixture");
@@ -216,7 +217,7 @@ void check_doors(const char *root)
     fs_delete("gfall\\saves\\S0006.SAV");
     fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");
     fs_set_root("build/ARENA2"); fs_remove_dir("gfall-door-data"); fs_set_root(root);
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
 }
 
 /* These two checks surround the existing fresh-process Hold combat save.

@@ -83,8 +83,8 @@ void ground_frame(const Camera *camera)
     if (!g_scene || g_slot < 0) { return; }
     mem_zero(chosen,sizeof(chosen));
     for (i = 0; i < GROUND_VISIBLE; i++) { nearest[i] = GROUND_SHOW_RANGE*GROUND_SHOW_RANGE; }
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         if (!item->id || !ground_position(item,&x,&y,&z)) { continue; }
         dx = x-camera->x; dy = y-camera->y; dz = z-camera->z; distance = dx*dx+dy*dy+dz*dz;
         if (distance >= nearest[GROUND_VISIBLE-1] || !inventory_rows(item->id,-1,0,0)) { continue; }

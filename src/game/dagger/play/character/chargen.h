@@ -35,7 +35,8 @@
  * (112 and 176). The Y is msgbox_render's, from the line count.
  */
 
-/* The y of the Yes/No button row of a msgbox_render box of this many text lines (a box is sized to its text and centred on the screen). */
+/* A parchment sized to its text and two buttons, and the button row's y when centred. */
+int box_ask_height(int lines);
 int box_button_y(int lines);
 /* Two buttons under the parchment. X is msgbox_draw_buttons. Y is box_button_y. */
 #define CHOICE_X0 112

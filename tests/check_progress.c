@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_progress.h"
 #include <string.h>
 #include "game/dagger/formats/textrsc.h"
@@ -7,7 +8,7 @@
 #include "game/dagger/play/save/save.h"
 #include "engine/core/mem.h"
 
-static GameState g_before;
+static TestSnapshot g_before;
 
 /* TEXT 4020 as the game has it, with its two macros. */
 static int mastered_words(int id, char *dst, int cap)
@@ -27,7 +28,7 @@ void check_progress(void)
     PlayIn input;
     int skill, i, value, points, health;
 
-    g_before = *game_state();
+    check_capture(&g_before);
     for (skill = 0; skill < SKILLS; skill++) {
         character_state()->skill[skill] = 25; state_clear_skill_uses(skill);
         for (i = 0; i < 2000; i++) { skill_use(skill); }
@@ -78,5 +79,5 @@ void check_progress(void)
         possessions_close();
         set_words(textrsc_read); set_word_variants(textrsc_variant);
     }
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
 }

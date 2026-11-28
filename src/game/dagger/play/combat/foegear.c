@@ -58,8 +58,8 @@ void foe_equipment(int kind, df_u32 container, df_u32 *slots, FighterInfo *fight
         if (tier == FOE_TIER_LIGHT) {
             make(container,ITEM_GROUP_ARMOR,FOE_SHIELD_FIRST,FOE_SHIELD_LAST,-1,FOE_SHIELD_CHANCE,EQUIP_LEFT_HAND);
             equipped = 0;
-            for (i = 0; i < OBJECTS; i++) {
-                item = &game_state()->object[i];
+            for (i = 0; i < object_span(); i++) {
+                item = object_row(i);
                 if (item->id && item->parent == container && (item->flags & FOE_SLOT) &&
                     ((item->flags >> 8) & 31) == EQUIP_LEFT_HAND) { equipped = 1; }
             }
@@ -74,8 +74,8 @@ void foe_equipment(int kind, df_u32 container, df_u32 *slots, FighterInfo *fight
             if (ENEMY_IS_CLASS(kind)) { chance = kind == ENEMY_ASSASSIN ? POISON_WEAPON_ASSASSIN : POISON_WEAPON_OTHER; }
             else if (kind == ENEMY_ORC || kind == ENEMY_CENTAUR || kind == ENEMY_ORC_SERGEANT) { chance = POISON_WEAPON_OTHER; }
             if (chance && random_range(1,100) < chance) {
-                for (i = 0; i < OBJECTS; i++) {
-                    ObjectInfo *weapon = object_edit(game_state()->object[i].id);
+                for (i = 0; i < object_span(); i++) {
+                    ObjectInfo *weapon = object_edit(object_row(i)->id);
 
                     if (weapon && weapon->parent == container && (weapon->flags & FOE_SLOT) && ((weapon->flags >> 8) & 31) == EQUIP_RIGHT_HAND) {
                         weapon->flags |= WEAPON_POISONED | ((df_u32)random_range(0,POISON_WEAPON_KINDS-1) << WEAPON_POISON_SHIFT);
@@ -87,8 +87,8 @@ void foe_equipment(int kind, df_u32 container, df_u32 *slots, FighterInfo *fight
         pack->flags |= 2;
     }
     for (i = 0; i < EQUIP_SLOTS; i++) { slots[i] = 0; }
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         if (item->id && item->parent == container && (item->flags & FOE_SLOT) && item->condition > 0) {
             part = (item->flags >> 8) & 31;
             if (part < EQUIP_SLOTS) { slots[part] = item->id; }

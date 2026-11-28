@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_magic.h"
 #include "check_util.h"
 #include "game/dagger/tables/magic.h"
@@ -25,7 +26,7 @@
 
 void seam_present(void);
 const df_u8 *seam_cast_screen(const df_u8 **palette);
-static GameState g_before, g_fixture, g_bad;
+static TestSnapshot g_before, g_fixture, g_bad;
 static Scene g_scene;
 static Entity g_enemy;
 static Instance g_model[2];
@@ -54,7 +55,7 @@ static void fixture(int wall)
     };
     int i, k, kind, passive, rate;
     magic_close(); dungeon_close(); spawn_clear(); keep_clear();
-    check_expect(state_restore(&g_fixture),"restore isolated magic fixture");
+    check_expect(check_restore(&g_fixture),"restore isolated magic fixture");
     mem_zero(&g_scene,sizeof(g_scene)); mem_zero(g_model,sizeof(g_model));
     mem_zero(g_mesh,sizeof(g_mesh)); mem_zero(g_tri,sizeof(g_tri));
     for (i = 0; i < 4; i++) {
@@ -305,8 +306,8 @@ static void souls_and_rest(void)
     mem_zero(&strike,sizeof(strike)); strike.hand = 0; god_set(1);
     for (i = 0; i < 40 && !g_enemy.dead; i++) { dungeon_strike(&g_scene,&g_camera,&strike); }
     god_set(0); soul = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        if (game_state()->object[i].id && game_state()->object[i].parent == gem && game_state()->object[i].type == RECORD_SOUL) { soul++; }
+    for (i = 0; i < object_span(); i++) {
+        if (object_row(i)->id && object_row(i)->parent == gem && object_row(i)->type == RECORD_SOUL) { soul++; }
     }
     set_word_variants(0); set_words(magic_words); item_info(gem,text,sizeof(text));
 
@@ -342,14 +343,14 @@ void check_magic(void)
 {
     MotionState motion;
     int i;
-    g_before = *game_state(); move_capture(&motion); g_fixture = g_before;
-    mem_zero(&g_fixture.magic,sizeof(g_fixture.magic));
-    g_fixture.who.level = 10; g_fixture.who.health = g_fixture.who.max_health = 500;
-    g_fixture.who.magicka = g_fixture.who.max_magicka = 1000; g_fixture.who.spell_points_bonus = 0;
-    g_fixture.who.conditions = 0; g_fixture.who.fatigue = 6400;
-    g_fixture.career.immunity = g_fixture.career.resistance = g_fixture.career.tolerance = g_fixture.career.weakness = 0;
-    for (i = 0; i < ATTRS; i++) { g_fixture.who.attribute[i] = g_fixture.base_attribute[i] = 50; }
-    for (i = 0; i < SKILLS; i++) { g_fixture.who.skill[i] = 50; }
+    check_capture(&g_before); move_capture(&motion); check_copy(&g_fixture, &g_before);
+    mem_zero(&g_fixture.state.magic,sizeof(g_fixture.state.magic));
+    g_fixture.state.who.level = 10; g_fixture.state.who.health = g_fixture.state.who.max_health = 500;
+    g_fixture.state.who.magicka = g_fixture.state.who.max_magicka = 1000; g_fixture.state.who.spell_points_bonus = 0;
+    g_fixture.state.who.conditions = 0; g_fixture.state.who.fatigue = 6400;
+    g_fixture.state.career.immunity = g_fixture.state.career.resistance = g_fixture.state.career.tolerance = g_fixture.state.career.weakness = 0;
+    for (i = 0; i < ATTRS; i++) { g_fixture.state.who.attribute[i] = g_fixture.state.base_attribute[i] = 50; }
+    for (i = 0; i < SKILLS; i++) { g_fixture.state.who.skill[i] = 50; }
     costs_and_durations(); missiles_and_art(); defenses_and_recall(); souls_and_rest(); creature_casting(); poison_variants(); infections();
     /* The Identify spell: cast on the player it leaves its chance for the items and gives its cost back. */
     {
@@ -376,13 +377,13 @@ void check_magic(void)
         fixture(0); again = dungeon_max_health(0);
         check_expect(first > 0 && first == again, "a creature's health was not the same on entering its place again");
     }
-    g_bad = *game_state(); g_bad.magic.ready = 0x12345678u;
-    check_expect(!state_valid(&g_bad),"save validation rejects a ready spell with no owned record");
-    g_bad = *game_state(); g_bad.magic.ailment[0].active = 1; g_bad.magic.ailment[0].id = 127;
-    check_expect(!state_valid(&g_bad),"save validation rejects an unknown ailment identity");
+    check_capture(&g_bad); g_bad.state.magic.ready = 0x12345678u;
+    check_expect(!state_valid(&g_bad.state, &g_bad.objects),"save validation rejects a ready spell with no owned record");
+    check_capture(&g_bad); g_bad.state.magic.ailment[0].active = 1; g_bad.state.magic.ailment[0].id = 127;
+    check_expect(!state_valid(&g_bad.state, &g_bad.objects),"save validation rejects an unknown ailment identity");
     magic_close(); dungeon_close(); spawn_clear(); god_set(0);
     set_words(textrsc_read);
-    state_restore(&g_before); state_restore_world(); move_restore(&motion);
+    check_restore(&g_before); state_restore_world(); move_restore(&motion);
 }
 
 void check_magic_hold(void)

@@ -11,8 +11,8 @@ static df_u32 find(int definition)
     df_u32 book;
     int i;
     book = inventory_book();
-    for (i = 0; i < OBJECTS; i++) {
-        spell = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        spell = object_row(i);
         if (spell->id && spell->type == RECORD_SPELL && spell->parent == book && spell->index == definition) { return spell->id; }
     }
     return 0;

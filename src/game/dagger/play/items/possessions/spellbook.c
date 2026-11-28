@@ -50,9 +50,9 @@ int possessions_cast(void)
 
 static void spell_click(int x, int y, int right)
 {
-    df_u32 ids[OBJECTS];
+    df_u32 ids[SPELLBOOK_MOST];
     int count, at;
-    count = spell_rows(possessions_view.book, ids, OBJECTS);
+    count = spell_rows(possessions_view.book, ids, SPELLBOOK_MOST);
     if (!count) { possessions_close(); return; }
     if (possessions_view.selected >= count) { possessions_view.selected = count-1; }
     if (possessions_hit(x,y,242,170,278,179)) { possessions_close(); }
@@ -86,9 +86,9 @@ static void spell_click(int x, int y, int right)
 
 void spell_scrollbar(int *top, int *height)
 {
-    df_u32 ids[OBJECTS];
+    df_u32 ids[SPELLBOOK_MOST];
     int count;
-    count = spell_rows(possessions_view.book,ids,OBJECTS);
+    count = spell_rows(possessions_view.book,ids,SPELLBOOK_MOST);
     *height = count > 14 ? 104*14/count : 104;
     if (*height < 6) { *height = 6; }
     *top = 45 + (count > 14 ? possessions_view.scroll[0]*(104-*height)/(count-14) : 0);
@@ -96,10 +96,10 @@ void spell_scrollbar(int *top, int *height)
 
 static void spell_scroll(const PlayIn *in)
 {
-    df_u32 ids[OBJECTS];
+    df_u32 ids[SPELLBOOK_MOST];
     int count, limit, top, height, old, step;
     if (!in->key && !(in->mouse_pressed & 3) && !(in->mouse_held & 3) && !possessions_view.drag && !possessions_view.repeat_step) { return; }
-    count = spell_rows(possessions_view.book,ids,OBJECTS);
+    count = spell_rows(possessions_view.book,ids,SPELLBOOK_MOST);
     limit = count > 14 ? count-14 : 0;
     old = possessions_view.scroll[0]; step = 0;
     spell_scrollbar(&top,&height);
@@ -128,10 +128,10 @@ static void spell_scroll(const PlayIn *in)
 
 void possessions_spellbook_name(void)
 {
-    df_u32 rows[OBJECTS];
+    df_u32 rows[SPELLBOOK_MOST];
     int count;
 
-    count = spell_rows(possessions_view.book, rows, OBJECTS);
+    count = spell_rows(possessions_view.book, rows, SPELLBOOK_MOST);
     if (possessions_view.selected < count) { spell_rename(rows[possessions_view.selected], possessions_view.input); }
 }
 
@@ -154,9 +154,9 @@ void possessions_spellshop_frame(const PlayIn *in, int click)
 int possessions_spellbook_frame(const PlayIn *in, int click)
 {
     if (possessions_view.casting && in->ch == 13) {
-        df_u32 ids[OBJECTS];
+        df_u32 ids[SPELLBOOK_MOST];
         int count;
-        count = spell_rows(possessions_view.book,ids,OBJECTS);
+        count = spell_rows(possessions_view.book,ids,SPELLBOOK_MOST);
         if (possessions_view.selected < count) {
             df_u32 id;
             id = ids[possessions_view.selected]; possessions_close(); magic_ready(id);

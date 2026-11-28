@@ -27,9 +27,9 @@ A season that turns while a town is shown (a `date`, a `season`, or a fast `time
 
 ## Windows
 
-After dark a town's windows are lit, as in Daggerfall: the glass of a window picture is palette index 255 (`MIP_GLASS`), black in `ART_PAL.COL`, as index 0 is. Which pictures are windows is Daggerfall Unity's `IsExteriorWindow` (`swap_window`): record 3 of the general sets, the gables 75 to 77, records 0 and 2 of the city specials 79 and 80, record 0 of 82 and 83, and a few named ones. 98 of the 308 such pictures have glass; the gables in many climates have none, and do not light. A house's inside is not lit (Daggerfall Unity leaves them).
+Exterior window glass is palette index 255 (`MIP_GLASS`), black in `ART_PAL.COL`, as index 0 is. Which pictures are windows is Daggerfall Unity's `IsExteriorWindow` (`swap_window`): record 3 of the general sets, the gables 75 to 77, records 0 and 2 of the city specials 79 and 80, record 0 of 82 and 83, and a few named ones. 98 of the 308 such pictures have glass. The gables in many climates have none. The pass runs outdoors.
 
-197 other pictures use index 255 too, as black, so changing that palette entry would light them as well. Instead `draw_windows` (`draw.c`) draws, after the walls and the lamps' decals, every visible face whose picture is a window again, through a palette that is black but for 255 (`glide_glow`), added onto the frame, with the depth test passing on equal so the face lands on itself. Black adds nothing; the glass gets Daggerfall Unity's night window colour, 255 182 56 at 0.8, times how lit the lamps are, so the windows come on with the street lamps at dusk. An added pass is not fogged, so each model's glass fades by hand from the fog's start to its end. A mesh with no window picture is skipped by its slot keys. One palette download on and one off a frame, only while the lamps are lit.
+197 other pictures use index 255 as black. `draw_windows` (`draw.c`) redraws the visible window faces after the walls and the lamp decals, using a palette with colour only at entry 255 (`glide_glow`). The depth test passes on equal, and the pass adds the glass colour to the frame. A muted blue-grey by day (52, 69, 82) blends to Daggerfall Unity's warm window colour at dusk (204, 146, 45) with the street lamps. Each model's glass fades from the fog's start to its end. Meshes without window pictures skip the pass by their slot keys. The pass downloads and restores the palette once per frame with visible windows.
 
 Filtering would lose the glass: a smaller level, or a wall stretched smoothly to a power of two, maps each colour back to the nearest palette entry, and black comes back as 0. So the mips carry how much of each texel is glass in the alpha byte an 8-bit picture does not use, and a texel at least half glass is 255 (`mip.c`); `texture_smooth` keeps 255 where at least half the bilinear weight was. The nearest search never answers 255, so no other picture gains glass.
 
@@ -182,7 +182,7 @@ Per frame, outdoors:
 
 - The sky: 64 polygons, most cut away by the clip, and its fill: about half the screen looking level, a little over 3 ms at the Voodoo's 45 Mpixels a second. Two palette downloads.
 - The light: a 33-entry table, three dot products a model, one dot product a face, a constant colour write when the colour changes.
-- At night, the decals of the lamps within 3072 units, sent twice; and the window faces again, added, with two palette downloads.
+- The visible window faces, added with two palette downloads. At night the pass for lamp decals within 3072 units also runs.
 
 Measured on the Voodoo 1 and the 233 before the lamp changes, LEVELFALL at 640 × 480: the Daggerfall square at far 4096 ran 35 fps by day and 29 at night; a street at far 8192, 16 fps by day and 9 at night (16 with `lights off`). Sentinel at far 8192, 19 fps by day and 16 at night. After the merge, the fade and two passes, the same street at night runs 13 fps with the lamps and 14 without: the lamps went from about 50 ms to about 5.
 

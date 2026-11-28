@@ -265,17 +265,15 @@ static void paint_item_icon(const ObjectInfo *item, int x, int y, int width, int
     }
 }
 
-/* The coins that turn behind what is for sale (DFU's coinsAnimTextureName: TEXTURE.434 record 6, 0.08 s a frame): the frame showing, and the one the screen was last painted with. */
-static int g_coin_now = -1, g_coin_shown = -1;
+/* Classic's eight coin frames (TEXTURE.380 record 6), used behind unpaid goods. */
+static int g_coin_now, g_coin_shown = -1, g_coin_visible;
+static const Image *g_coin_mark;
+
 static int coin_frame_now(void)
 {
-    int n, mhz;
+    int mhz = prof_mhz();
 
-    if (!possession_texture(434,6)) { return -1; }
-    n = texture_frame_count(434,6);
-    n = n > 16 ? 16 : n;
-    mhz = prof_mhz();
-    return n > 1 && mhz > 0 ? (int)((prof_now() / ((df_u32)mhz * 80000u)) % (df_u32)n) : 0;
+    return mhz > 0 ? (int)((prof_now() / ((df_u32)mhz * 80000u)) % 8u) : 0;
 }
 
 static void paint_coins(int x, int y)
@@ -283,8 +281,11 @@ static void paint_coins(int x, int y)
     const Image *frame;
     int row, col, color, left, top;
 
-    if (g_coin_now < 0) { return; }
-    frame = texture_load_frame(434,6,g_coin_now);
+    if (!g_coin_visible) {
+        g_coin_visible = 1;
+        g_coin_mark = possession_texture_frame(380,6,g_coin_now);
+    }
+    frame = g_coin_mark;
     if (!frame || frame->width > 50 || frame->height > 37) { return; }
     left = x+(50-frame->width)/2; top = y+(37-frame->height)/2;
     for (row = 0; row < frame->height; row++) {
@@ -339,11 +340,11 @@ static void paint_enchant_mark(int x, int y, int w, int h, int scale)
     }
 }
 
-static void paint_item_cell(const ObjectInfo *item, int x, int y)
+static void paint_item_cell(const ObjectInfo *item, int x, int y, int for_sale)
 {
     char line[32];
-    if (possessions_state()->trade == MARKET_BUY) { paint_coins(x,y); }
     if (item_enchanted(item->id)) { paint_enchant_mark(x,y,50,37,0); }
+    if (for_sale) { paint_coins(x,y); }
     paint_item_icon(item,x+2,y+2,46,33);
     if (item_equipped(item->id) >= 0) { gfall_screen_outline(x,y,50,37,145); }
     if (item->count > 1 || item->group == 28) {
@@ -427,13 +428,13 @@ static void paint_bank(void)
 static void paint_inventory(void)
 {
     const Possessions *view;
-    const ObjectInfo *item;
+    const ObjectInfo *item, *container;
     const CifFrame *icon;
-    df_u32 rows[OBJECTS];
+    df_u32 rows[4];
     static const int tab_x[4] = {0,93,163,255}, tab_w[4] = {92,69,91,65};
     static const int action_y[4] = {36,58,80,103};
     char line[64];
-    int side, n, i, at, x;
+    int side, n, i, x;
     view = possessions_state();
     gfall_screen_cover_screen(g_possession_art[0].pixels,g_possession_art[0].width,g_possession_art[0].height);
     copy_art_rect(&g_possession_art[1],tab_x[view->tab],0,tab_w[view->tab],10);
@@ -489,33 +490,36 @@ static void paint_inventory(void)
         static const int armor_y[7] = {24,50,50,70,100,120,180};
         for (i = 0; i < 7; i++) { gfall_screen_number_at(armor_x[i],armor_y[i],inventory_armor(i),0,0); }
     }
+    /* The right header is the original slot 32, x 261..319 and y 10..47. Reserve its lower strip for weight. */
+    container = object_at(view->remote);
+    icon = cif_frame(&g_container_icons,container && !(container->thing_key & 0x80000000u) ? 5 : 2);
+    if (icon) {
+        int w = icon->w, h = icon->h;
+
+        size_fit(&w,&h,55,24);
+        for (i = 0; i < h; i++) {
+            int col;
+
+            for (col = 0; col < w; col++) {
+                int color = icon->pixels[(i*icon->h/h)*icon->w+col*icon->w/w];
+
+                if (color && color != 255) { gfall_screen_put_px(261+(59-w)/2+col,11+(24-h)/2+i,color); }
+            }
+        }
+    }
     for (side = 0; side < 2; side++) {
         x = side ? 270 : 172;
-        n = inventory_list(side ? view->remote : game_state()->inventory_id,view->tab,rows,OBJECTS);
-        for (i = 0; i < 4; i++) {
-            at = view->scroll[side]+i;
-            if (at >= n || at >= OBJECTS) { break; }
-            item = object_at(rows[at]);
-            paint_item_cell(item,x,48+i*38);
+        n = possessions_inventory_rows(side,view->scroll[side],rows,4);
+        for (i = 0; i < 4 && view->scroll[side]+i < n; i++) {
+            item = object_at(rows[i]);
+            paint_item_cell(item,x,48+i*38,view->trade == MARKET_BUY && (side || (item->flags & ITEM_UNPAID)));
         }
         {
             char weight[24];
             weight_text(inventory_weight(side ? view->remote : game_state()->inventory_id),weight,sizeof(weight));
             log_format(line,sizeof(line),"%s kg",weight);
         }
-        gfall_screen_centered_text(x+22,36,line,145);
-    }
-    icon = cif_frame(&g_container_icons,view->remote && !(object_at(view->remote)->thing_key & 0x80000000u) ? 5 : 2);
-    if (icon) {
-        int w, h, row, col, color;
-        w = icon->w; h = icon->h;
-        size_fit(&w,&h,46,29);
-        if (w > 0 && h > 0) {
-            for (row = 0; row < h; row++) { for (col = 0; col < w; col++) {
-                color = icon->pixels[(row*icon->h/h)*icon->w+col*icon->w/w];
-                if (color && color != 255) { gfall_screen_put_px(272+(46-w)/2+col,12+(29-h)/2+row,color); }
-            } }
-        }
+        gfall_screen_centered_text(side ? 290 : x+22,36,line,145);
     }
     if (!view->trade) {
         log_format(line,sizeof(line),"%d",character_state()->gold);
@@ -592,7 +596,7 @@ static void paint_spellbook(void)
     const Possessions *view;
     const SpellDef *spell;
     const ObjectInfo *owned;
-    df_u32 ids[OBJECTS];
+    df_u32 ids[SPELLBOOK_MOST];
     int count, i, selected, x, y, at, top, height, length;
     char line[48];
     view = possessions_state();
@@ -600,7 +604,7 @@ static void paint_spellbook(void)
     else if (view->underlay == VIEW_SHEET) { paint_character_sheet(); }
     else { gfall_screen_cover_screen(0,0,0); }
     gfall_screen_blit_ix(g_possession_art[4].x,g_possession_art[4].y,g_possession_art[4].pixels,g_possession_art[4].width,g_possession_art[4].height,0);
-    count = spell_rows(view->book,ids,OBJECTS);
+    count = spell_rows(view->book,ids,SPELLBOOK_MOST);
     selected = view->selected < count ? view->selected : count-1;
     for (i = 0; i < 14 && i+view->scroll[0] < count; i++) {
         at = i+view->scroll[0];
@@ -1093,7 +1097,7 @@ static void paint_item_maker(void)
     const ObjectInfo *item;
     ImgPicture window;
     const df_u8 *tabs;
-    df_u32 size, ids[OBJECTS];
+    df_u32 size, ids[4];
     ImRow rows[40];
     char line[48];
     int i, k, side, n, count;
@@ -1112,11 +1116,11 @@ static void paint_item_maker(void)
         log_format(line,sizeof(line),"%d/%d",itemmaker_points_used(),itemmaker_capacity(item->id)); gfall_screen_text_at(96,39,line);
         paint_item_icon(item,203,69,46,34);
     }
-    count = possessions_im_list(ids,OBJECTS);
+    count = possessions_im_range(view->im_scroll,ids,4);
     for (i = 0; i < 4 && view->im_scroll+i < count; i++) {
         static const int rowtop[4] = {50, 87, 124, 161};
 
-        item = object_at(ids[view->im_scroll+i]);
+        item = object_at(ids[i]);
         if (item) { paint_item_icon(item,265,rowtop[i]+1,46,33); }
     }
     for (side = 0; side < 2; side++) {
@@ -1187,13 +1191,14 @@ int gfall_screen_present_possessions(void)
     if (!view->page) { g_possession_page = 0; return 0; }
     g_coin_now = view->page == VIEW_INVENTORY && view->trade == MARKET_BUY ? coin_frame_now() : -1;
     g_enchant_frame = view->page == VIEW_INVENTORY ? enchant_mark_frame() : 0;
-    if (g_possession_page == view->page && g_possession_revision == view->revision && g_coin_shown == g_coin_now &&
+    if (g_possession_page == view->page && g_possession_revision == view->revision && (!g_coin_visible || g_coin_shown == g_coin_now) &&
         (!g_enchant_visible || g_enchant_shown == g_enchant_frame) && play_pic(PIC_SCREEN)) { return 1; }
     g_possession_page = view->page; g_possession_revision = view->revision; g_coin_shown = g_coin_now;
     if (!gfall_screen_prepare_pixels()) { return 1; }
     heap = mem_heap_new();
     if (!heap) { return 1; }
     was = mem_heap_use(heap); g_panel_file_count = 0;
+    g_coin_visible = 0; g_coin_mark = 0;
     g_enchant_visible = 0; g_enchant_mark = 0; g_enchant_shown = g_enchant_frame;
     if (view->page == VIEW_INVENTORY) { paint_inventory(); }
     else if (view->page == VIEW_SHEET) { paint_character_sheet(); }
@@ -1258,51 +1263,50 @@ int gfall_screen_present_possessions(void)
             y = POPUP_BAR_Y+(POPUP_BAR_H-thumb)*view->list_top/(view->list_count-shown);
             gfall_screen_fill_box(POPUP_ARROW_X,y,POPUP_BAR_W,thumb,114); gfall_screen_outline(POPUP_ARROW_X,y,POPUP_BAR_W,thumb,123);
         }
-    } else if (view->prompt == PROMPT_ASK && view->page == VIEW_MESSAGE) {
+    } else if (possessions_parchment_ask()) {
         char lines[ASK_LINES][96];
         int first = view->offer_page * ASK_LINES;
         int count = notice_lines(view->offer, first, lines, ASK_LINES);
         int shown = count - first;
         int more = shown > ASK_LINES;
-        int x, y, cols, rows, ty, by;
+        int x, y, cols, rows, ty, by, offset, button;
 
         if (more) { shown = ASK_LINES; }
+        if (shown < 1) { lines[0][0] = 0; shown = 1; }
         gfall_screen_paper_box(lines, shown, 1, &x, &y, &cols, &rows, &ty);
+        offset = possessions_ask_offset(shown);
+        y += offset; ty += offset;
         /* msgbox_render: the box is the text's size and centred (at least two tiles each way), the buttons four below the text. */
         if (gfall_screen_paper_ready()) { gfall_screen_lay_paper(x,y,cols,rows); }
         else { gfall_screen_fill_box(x,y,cols*22,rows*22,45); gfall_screen_outline(x,y,cols*22,rows*22,145); }
         gfall_screen_paint_lines(lines,shown,1,x,ty,146);
-        by = box_button_y(shown);
+        by = box_button_y(shown) + offset;
         if (count > ASK_LINES) {
             log_format(line,sizeof(line),"Page %d/%d  PgUp/PgDn",view->offer_page+1,(count+ASK_LINES-1)/ASK_LINES);
-            gfall_screen_centered_text(160,107,line,146);
+            gfall_screen_centered_text(160,by+CHOICE_H+1,line,146);
         }
-        if (!more && gfall_screen_paper_ready()) {
-            gfall_screen_lay_button(3,CHOICE_X0,by); gfall_screen_lay_button(4,CHOICE_X1,by);
-        } else {
+        button = view->page == VIEW_COURT ? view->court_button : 3;
+        if (more || !gfall_screen_lay_button(button,CHOICE_X0,by)) {
             gfall_screen_centered_text(CHOICE_X0+CHOICE_W/2,by+4,more ? "Next" : view->yes,145);
-            if (!more || view->offer_page) {
-                gfall_screen_centered_text(CHOICE_X1+CHOICE_W/2,by+4,more ? "Back" : view->no,145);
-            }
+        }
+        if (more ? view->offer_page != 0 : !gfall_screen_lay_button(button+1,CHOICE_X1,by)) {
+            gfall_screen_centered_text(CHOICE_X1+CHOICE_W/2,by+4,more ? "Back" : view->no,145);
         }
     } else if (view->prompt == PROMPT_OFFER || view->prompt == PROMPT_ASK) {
         /* msgbox_yes_no_rsc: the shopkeeper's words over a box, Accept and Reject under them. */
         char wrapped[10][96];
-        int rows, k, court;
+        int rows, k;
 
-        /* The court's questions are long: a taller, wider box that still leaves the buttons at 116..134 free. */
-        court = view->page == VIEW_COURT;
-        rows = wrap_words(view->offer,wrapped,court ? 10 : 6,court ? 208 : 176);
-        if (court) { gfall_screen_fill_box(48,8,224,126,45); gfall_screen_outline(48,8,224,126,145); }
-        else if (gfall_screen_paper_ready()) {
+        rows = wrap_words(view->offer,wrapped,6,176);
+        if (gfall_screen_paper_ready()) {
             /* msgbox_show_string: the words on SPOP's parchment, the Yes and No pictures of BUTTONS.RCI under them (the pointer's regions are the buttons' own). */
             gfall_screen_lay_paper(61,34,9,5);
             gfall_screen_lay_button(3,112,117); gfall_screen_lay_button(4,176,117);
         } else { gfall_screen_fill_box(68,40,184,96,45); gfall_screen_outline(68,40,184,96,145); }
-        for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,(court ? 14 : 44)+k*10,wrapped[k],145); }
-        if (court || !gfall_screen_paper_ready()) {
-            gfall_screen_centered_text(117,121,(view->page == VIEW_COURT || view->page == VIEW_MESSAGE) ? view->yes : "Accept",145);
-            gfall_screen_centered_text(203,121,(view->page == VIEW_COURT || view->page == VIEW_MESSAGE) ? view->no : "Reject",145);
+        for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,44+k*10,wrapped[k],145); }
+        if (!gfall_screen_paper_ready()) {
+            gfall_screen_centered_text(117,121,"Accept",145);
+            gfall_screen_centered_text(203,121,"Reject",145);
         }
     } else if (view->prompt && view->prompt != PROMPT_AMOUNT && view->prompt != PROMPT_LIST) {
         const char *prompt;

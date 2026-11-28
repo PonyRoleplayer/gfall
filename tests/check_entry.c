@@ -1,9 +1,11 @@
 #include <string.h>
 #include "check_entry.h"
 #include "check_util.h"
+#include "game/dagger/formats/factionfile.h"
 #include "game/dagger/play/people/entry.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/state.h"
+#include "game/dagger/tables/buildingtypes.h"
 
 void check_entry(void)
 {
@@ -92,6 +94,18 @@ void check_entry(void)
         check_expect(entry_access(house, day) == 0 && entry_access(tavern, day) == ACCESS_FULL, "access: leaving did not end the grant of that building alone");
         check_expect(entry_trespass(5, ACCESS_VISITOR, 0) == 0 && entry_trespass(10, ACCESS_VISITOR, 0) == CRIME_TRESPASS && entry_trespass(10, ACCESS_VISITOR, 1) == CRIME_BREAKING &&
                      entry_trespass(45, ACCESS_FULL, 0) == 0 && entry_trespass(5, 0, 0) == CRIME_TRESPASS, "access: a point over the grant is not crime 2, then 3");
+        check_expect(entry_inside_access(shop, BUILDING_ALCHEMIST, 0, day + noon) == ACCESS_FULL &&
+                     entry_inside_access(shop, BUILDING_ALCHEMIST, 0, day + 23u * 60u) == 0,
+                     "access: an open shop should let visitors walk through high restriction points");
+        {
+            GuildStep joined;
+
+            guild_join(GUILD_FIGHTERS, FACTION_FIGHTERS_GUILD, noon, &joined);
+            check_expect(entry_inside_access(705u, BUILDING_GUILD_HALL, FACTION_FIGHTERS_GUILD, night) == ACCESS_FULL &&
+                         entry_inside_access(706u, BUILDING_GUILD_HALL, FACTION_MAGES_GUILD, night) == 0,
+                         "access: a guild member should have full access only in their own hall after closing");
+            guilds_clear();
+        }
         entry_reset();
         check_expect(entry_access(tavern, day) == 0, "access: a town reload kept a grant");
     }

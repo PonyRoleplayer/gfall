@@ -135,14 +135,14 @@ static void repair_first(int amount)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         ObjectInfo *item;
         int depth;
         const ObjectInfo *owner;
 
-        item = object_edit(game_state()->object[i].id);
+        item = object_edit(object_row(i)->id);
         if (!item || item->type != RECORD_ITEM || (item->group == ITEM_GROUP_WEAPON && item->index == WEAPON_ARROW) || item_enchanted(item->id)) { continue; }
-        for (owner = item, depth = 0; owner && depth < OBJECTS && owner->parent != game_state()->entity_id; depth++) { owner = object_at(owner->parent); }
+        for (owner = item, depth = 0; owner && depth < object_span() && owner->parent != game_state()->entity_id; depth++) { owner = object_at(owner->parent); }
         if (!owner || item->condition >= item->max_condition) { continue; }
         item->condition += amount;
         if (item->condition > item->max_condition) { item->condition = item->max_condition; }
@@ -407,10 +407,10 @@ int enchant_reaction(int social)
     const ObjectInfo *item, *owner;
 
     mod = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM) { continue; }
-        for (owner = item, depth = 0; owner && depth < OBJECTS && owner->parent != game_state()->entity_id; depth++) { owner = object_at(owner->parent); }
+        for (owner = item, depth = 0; owner && depth < object_span() && owner->parent != game_state()->entity_id; depth++) { owner = object_at(owner->parent); }
         if (!owner) { continue; }
         for (k = 0; item_enchantment(item->id, k, &type, &param); k++) {
             if (type == ENCHANT_GOOD_REP_WITH && (param == SOCIAL_GROUP_ALL || param == social)) { mod += ENCHANT_REACTION; }

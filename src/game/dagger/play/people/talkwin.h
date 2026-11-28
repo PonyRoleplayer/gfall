@@ -34,6 +34,7 @@ typedef struct TalkWinSay {
     /* What is asked about (%key) and the place named (%loc), the tone, and the hint already said (%hnt). */
     const char *key, *loc, *hint;
     int tone;
+    int faction;
     /* The building a where-is is about (0 for a regional question), so the seam can say which way it lies. */
     unsigned building;
 } TalkWinSay;

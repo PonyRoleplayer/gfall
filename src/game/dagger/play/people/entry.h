@@ -87,6 +87,7 @@ void entry_reset(void);
  * The access grant and trespass (building_enter and building_exit, maplogic.c 389..441; building_grant_access and building_access_level, run_0007E815.c; player_frame_update,
  * func_00010585.c 69..86). The player holds ACCESS_VISITOR until the building closes (a temple until 01:00 the next day), or until leaving a house that admitted them.
  * An owned house or a tavern grants ACCESS_FULL until the player leaves. Resting in a tavern still requires a room.
+ * While a public building is open it permits unrestricted access. A guild member also has full access in their own hall or temple.
  * Each frame the nearest restriction point of the interior (rmb_restrictions) less the grant is the trespass: any over 0 is crime CRIME_TRESPASS the first frame and
  * CRIME_BREAKING after, and the watch is called. GFALL's tavern grant accommodates the higher restriction values at some entrances and beds.
  */
@@ -99,6 +100,7 @@ void entry_reset(void);
 void entry_grant(df_u32 building, int type, int level, df_u32 now);
 void entry_leave(df_u32 building);
 int entry_access(df_u32 building, df_u32 now);
+int entry_inside_access(df_u32 building, int type, int faction, df_u32 now);
 /* The trespass of standing where the restriction is: 0 for none, else the crime to note; was is whether the last frame was one. */
 int entry_trespass(int restriction, int access, int was);
 void entry_set_bashed(df_u32 building);

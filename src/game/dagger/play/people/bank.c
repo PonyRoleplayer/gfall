@@ -86,8 +86,8 @@ int bank_withdraw(int region, int amount, int confirmed, int *text)
 int bank_deposit_letters(int region, int confirmed, int *text)
 {
     BankAccount *a;
-    df_u32 ids[OBJECTS];
-    int n, i, taken;
+    int i;
+    df_u32 pack = game_state()->inventory_id;
 
     *text = 0;
     a = account(region);
@@ -99,16 +99,12 @@ int bank_deposit_letters(int region, int confirmed, int *text)
         return BANK_ASK;
     }
     /* object_foreach over the player's children: every letter (group 27, index 2) carried. */
-    n = inventory_rows(game_state()->inventory_id, -1, ids, OBJECTS);
-    taken = 0;
-    for (i = 0; i < n && i < OBJECTS; i++) {
-        const ObjectInfo *item;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
 
-        item = object_at(ids[i]);
-        if (item && item->group == ITEM_GROUP_MISC && item->index == MISC_LETTER_OF_CREDIT) {
+        if (item->id && item->parent == pack && item->type == RECORD_ITEM && item->group == ITEM_GROUP_MISC && item->index == MISC_LETTER_OF_CREDIT) {
             a->balance += item->value;
-            object_delete(ids[i]);
-            taken++;
+            object_delete(item->id);
         }
     }
     return BANK_DONE;
@@ -278,8 +274,8 @@ static void disown_house(void)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *o = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *o = object_row(i);
 
         if (o->id && o->type == RECORD_ITEM && o->group == ITEM_GROUP_MISC && o->index == MISC_HOUSE_DEED) { object_delete(o->id); }
     }
@@ -363,12 +359,12 @@ static void empty_place(df_u32 place)
 {
     int i, j;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *box = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *box = object_row(i);
 
         if (!box->id || box->type != RECORD_CONTAINER || box->place_key != place || box->parent != WORLD_ROOT) { continue; }
-        for (j = 0; j < OBJECTS; j++) {
-            if (game_state()->object[j].id && game_state()->object[j].parent == box->id) { object_delete(game_state()->object[j].id); }
+        for (j = 0; j < object_span(); j++) {
+            if (object_row(j)->id && object_row(j)->parent == box->id) { object_delete(object_row(j)->id); }
         }
         object_delete(box->id);
     }
@@ -406,16 +402,14 @@ int bank_sell_ship(int region, int confirmed, int *text)
 
 int gold_total(void)
 {
-    df_u32 ids[OBJECTS];
-    int n, i, total;
+    int i, total;
+    df_u32 pack = game_state()->inventory_id;
 
     total = character_state()->gold;
-    n = inventory_rows(game_state()->inventory_id, -1, ids, OBJECTS);
-    for (i = 0; i < n && i < OBJECTS; i++) {
-        const ObjectInfo *item;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
 
-        item = object_at(ids[i]);
-        if (item && item->group == ITEM_GROUP_MISC && item->index == MISC_LETTER_OF_CREDIT) {
+        if (item->id && item->parent == pack && item->type == RECORD_ITEM && item->group == ITEM_GROUP_MISC && item->index == MISC_LETTER_OF_CREDIT) {
             total += item->value;
         }
     }

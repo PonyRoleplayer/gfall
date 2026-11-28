@@ -139,14 +139,14 @@ static df_u32 find_key(const Mover *door)
     int i, depth;
     df_u32 location;
     location = door->key.place & 65535u;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         /* door_key_match_cb compares both fields with the location ID.
          * Its lock-level argument is unused; 27/3 is an unshipped item slot. */
         if (!item->id || item->type != RECORD_ITEM || item->group != ITEM_GROUP_MISC || item->index != MISC_KEY ||
             item->value != (int)location || (df_u16)item->message != location) { continue; }
         owner = item;
-        for (depth = 0; owner && depth < OBJECTS; depth++) {
+        for (depth = 0; owner && depth < object_span(); depth++) {
             if (owner->parent == game_state()->entity_id) { return item->id; }
             owner = object_at(owner->parent);
         }

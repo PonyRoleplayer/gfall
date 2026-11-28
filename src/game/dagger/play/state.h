@@ -32,14 +32,13 @@
 #define MINUTES_PER_WEEK 10080u
 #define MONTHS 12
 
-#define STATE_VERSION 26
+#define STATE_VERSION 27
 #define STATE5_WIRE_BYTES 348
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
 #define THUMB_W 80
 #define THUMB_H 50
 #define THUMB_PIXELS (THUMB_W * THUMB_H)
-#define OBJECTS 256
 #define MODES 8
 #define WORLD_ROOT 1u
 #define PLAYER_ROOT 700u
@@ -116,6 +115,24 @@ typedef struct ObjectInfo {
     int spell_icon;
 } ObjectInfo;
 
+/* The live game and a staged save own separate stores. Pages never move
+ * when the directory grows, so object pointers survive other allocations. */
+#define OBJECT_PAGE_ROWS 64
+struct MemHeap;
+typedef struct ObjectStore {
+    struct MemHeap *heap;
+    ObjectInfo **page;
+    int pages, directory, span;
+} ObjectStore;
+
+void object_store_clear(ObjectStore *store);
+int object_store_grow(ObjectStore *store, int span);
+void object_store_trim(ObjectStore *store);
+static inline ObjectInfo *object_store_row(const ObjectStore *store, int slot)
+{
+    return &store->page[slot / OBJECT_PAGE_ROWS][slot % OBJECT_PAGE_ROWS];
+}
+
 typedef struct QuestEvent {
     int kind;
     df_u32 subject, other;
@@ -158,7 +175,6 @@ typedef struct GameState {
     float x, eye_y, z;
     int yaw, pitch;
     df_u32 move_id, eye_id, entity_id, inventory_id;
-    ObjectInfo object[OBJECTS];
     int motion_valid;
     MotionState motion;
     /* How many keep rows the world holds (docs/game.md, Saves): the rows themselves live in the engine's keep and are streamed to and from a save, never copied here, so a long campaign has no row limit. */
@@ -255,6 +271,11 @@ void seed_stream_end(void);
 /* Gives the dungeons' creature tables the place seed (state_begin and state_restore do it). */
 void place_seeds_install(void);
 int random_range(int low, int high);
+const ObjectStore *state_objects(void);
+/* Scan slots in order. Empty slots inside the span have ID zero. */
+int object_span(void);
+const ObjectInfo *object_row(int slot);
+const ObjectInfo *object_store_find(const ObjectStore *store, df_u32 id);
 const ObjectInfo *object_at(df_u32 id);
 /* Editing fields never changes record identity, type or ownership. */
 ObjectInfo *object_edit(df_u32 id);
@@ -286,8 +307,9 @@ void skill_add_uses(int skill, int n);
 void state_stealth_checked(void);
 void state_clear_skill_uses(int skill);
 void state_base_attribute(int attribute, int value);
-int state_valid(const GameState *snapshot);
-int state_restore(const GameState *snapshot);
+int state_valid(const GameState *snapshot, const ObjectStore *objects);
+/* Takes the staged object store on success. Failure leaves both stores intact. */
+int state_restore(const GameState *snapshot, ObjectStore *objects);
 /* Capture the engine's keyed changes only at a save boundary: the count of keep rows (the rows stay in the keep and are written from it). */
 int state_capture_world(void);
 /* The keep takes the rows a read save staged, or is emptied after a new game or a clear; with neither it is left as it is. */

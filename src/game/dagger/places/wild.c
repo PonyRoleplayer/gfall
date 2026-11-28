@@ -60,6 +60,11 @@
 #define CAP_MOVERS 8
 /* Models a block names at most (167 in the largest, ground included). */
 #define CHUNK_MESHES 192
+/* The town's two authored gate poses, with daylight from 06:00 to 18:00. */
+#define GATE_OPEN_MESH 446u
+#define GATE_CLOSED_MESH 447u
+#define GATE_OPEN_MINUTE (6 * 60)
+#define GATE_CLOSE_MINUTE (18 * 60)
 /* Towns whose ground eases into one chunk at most: its pixel's and its neighbours'. */
 #define CHUNK_FLATS 9
 /*
@@ -127,6 +132,7 @@ typedef struct Chunk {
     df_u32 ids[CHUNK_MESHES];
     int nids;
     int at;
+    Mesh *gate[2]; /* Closed, open. Both poses' pictures stay held by this chunk. */
     /* The block's ground baked for the far ground (a dynamic picture), and its slot; -1 for none. */
     int far_slot;
     /* The towns whose ground eases into the chunk, and the chunk's land under them. */
@@ -162,6 +168,7 @@ static Sky g_sky;
 static Soundscape g_scape;
 static int g_winter;
 static int g_season;
+static int g_gates_open;
 /* The climate whose sky and weather odds are on: the camera's pixel's, the last that had a family. */
 static int g_climate;
 static Bsa *g_blocks;
@@ -778,11 +785,24 @@ static void make_nav(Chunk *c, const df_u8 *bytes, df_u32 size)
     }
 }
 
+static int gate_mesh_id(df_u32 id)
+{
+    return id == GATE_OPEN_MESH || id == GATE_CLOSED_MESH;
+}
+
+static int gates_open(void)
+{
+    float minute = clock_minute();
+
+    return minute >= GATE_OPEN_MINUTE && minute < GATE_CLOSE_MINUTE;
+}
+
 /* Step: which meshes the block names, and where its townspeople may walk. */
 static int list_meshes(Chunk *c)
 {
     df_u8 *bytes;
     df_u32 size;
+    int i, open = 0, closed = 0;
 
     bytes = block_bytes(c, &size);
     if (!bytes) {
@@ -790,6 +810,13 @@ static int list_meshes(Chunk *c)
     }
     make_nav(c, bytes, size);
     c->nids = rmb_model_ids(bytes, size, c->ids, CHUNK_MESHES);
+    for (i = 0; i < c->nids; i++) {
+        open |= c->ids[i] == GATE_OPEN_MESH;
+        closed |= c->ids[i] == GATE_CLOSED_MESH;
+    }
+    if (open != closed && c->nids < CHUNK_MESHES) {
+        c->ids[c->nids++] = open ? GATE_CLOSED_MESH : GATE_OPEN_MESH;
+    }
     c->at = 0;
     return 1;
 }
@@ -812,10 +839,13 @@ static int next_mesh(Chunk *c)
     while (c->at < c->nids) {
         MemHeap *was;
         int before;
+        df_u32 id = c->ids[c->at++];
+        Mesh *mesh;
 
         before = *ncache;
         was = mem_heap_use(wres_mesh_heap());
-        arch_cached(cache, ncache, g_arch, c->ids[c->at++]);
+        mesh = arch_cached(cache, ncache, g_arch, id);
+        if (gate_mesh_id(id)) { c->gate[id == GATE_OPEN_MESH] = mesh; }
         if (*ncache > before) {
             wres_paint(cache[*ncache - 1].mesh, c->family, g_winter);
             mem_heap_use(was);
@@ -953,6 +983,13 @@ static void place_rest(Chunk *c, StreamOut *out)
         for (k = 0; k < in->mesh->nslot_keys; k++) {
             hold(c, (int)in->mesh->slot_keys[k]);
         }
+    }
+    /* The other pose can have its own pictures. Warm both under the chunk's usual budget. */
+    for (i = 0; i < 2; i++) {
+        Mesh *mesh = c->gate[i];
+        int k;
+
+        for (k = 0; mesh && k < mesh->nslot_keys; k++) { hold(c, (int)mesh->slot_keys[k]); }
     }
 }
 
@@ -1415,6 +1452,14 @@ static int fill(void *user, int cx, int cz, StreamOut *out)
         return 0;
     default:
         place_doors(c, out);
+        /* A chunk may have started loading before the hour changed. Commit its current pose. */
+        if (c->gate[g_gates_open]) {
+            int i;
+
+            for (i = c->rest; i < out->models_n; i++) {
+                if (gate_mesh_id(out->models[i].mesh->id)) { out->models[i].mesh = c->gate[g_gates_open]; }
+            }
+        }
         return 1;
     }
 }
@@ -1533,6 +1578,7 @@ int wild_open_at(double wx, double wz, int radius, Level *level, float *x, float
     }
     g_season = clock_season();
     g_winter = g_season == CLOCK_WINTER;
+    g_gates_open = gates_open();
     level->palette = &g_pal;
     level->streamed = 1;
     climate = worldmap_climate(px, py);
@@ -1596,6 +1642,31 @@ void wild_close(void)
     g_level = 0;
 }
 
+static void update_gates(void)
+{
+    int open = gates_open();
+    int s;
+
+    if (open == g_gates_open) { return; }
+    g_gates_open = open;
+    for (s = 0; s < stream_slots(); s++) {
+        int cx, cz, first, near, far, rest, i, changed_gate = 0;
+        const Chunk *c;
+
+        if (!stream_slot_chunk(s, &cx, &cz)) { continue; }
+        c = stream_chunk_data(cx, cz);
+        if (!c || !c->gate[open]) { continue; }
+        stream_slot_models(s, &first, &near, &far, &rest);
+        first += near + far;
+        for (i = first; i < first + rest; i++) {
+            const Mesh *mesh = g_level->scene.models[i].mesh;
+
+            if (mesh && gate_mesh_id(mesh->id)) { changed_gate |= stream_replace_prop_mesh(i, c->gate[open]); }
+        }
+        if (changed_gate) { light_stream_changed(s, 1); }
+    }
+}
+
 void wild_update(Camera *cam, float budget_ms)
 {
     if (g_open) {
@@ -1612,6 +1683,7 @@ void wild_update(Camera *cam, float budget_ms)
             set_climate(climate);
         }
         start = prof_now();
+        update_gates();
         stream_update(cam, budget_ms);
         /*
          * The lamps' pools the chunks asked for, in what the budget has
@@ -1627,6 +1699,7 @@ void wild_fill(Camera *cam)
 {
     int k;
 
+    if (g_open) { update_gates(); }
     for (k = 0; g_open && k < 4000 && (k == 0 || stream_missing(STREAM_RADIUS_MAX) > 0
                                        || light_stream_pending() > 0); k++) {
         stream_update(cam, 50.0f);

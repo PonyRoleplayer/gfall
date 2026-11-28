@@ -31,6 +31,7 @@
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/textrsc.h"
+#include "game/dagger/formats/worldmap.h"
 #include "game/dagger/places/world.h"
 #include "game/dagger/places/travel.h"
 #include "game/dagger/play/travel/travelmap.h"
@@ -158,6 +159,28 @@ static int quest_inside(int region, int index, int block, int record)
 
     return where->kind == WHERE_INSIDE && where->region == region && where->index == index &&
            where->block == block && where->record == record;
+}
+
+/* qcond_op43_pc_at_place compares the location or building that contains the player. */
+static int quest_fixed_here(int number, int px, int py)
+{
+    static int last_region = -1, last_index = -1, last_number;
+    const PlaceWhere *where = &world_where()->where;
+    int region, index;
+
+    if (where->kind == WHERE_DUNGEON) {
+        const Dungeon *dungeon = travel_place_data();
+
+        return dungeon && dungeon->location_id == number;
+    }
+    if (where->kind != WHERE_WORLD || !worldmap_location(px, py, &region, &index)) { return 0; }
+    if (region != last_region || index != last_index) {
+        Dungeon town;
+
+        if (!exterior_load_at(region, index, &town)) { return 0; }
+        last_region = region; last_index = index; last_number = town.location_id;
+    }
+    return last_number == number;
 }
 
 static int quest_building_name(int slot, int i, int form, char *out, int cap)
@@ -509,7 +532,7 @@ void gfall_quests_install_text(void)
         travel_count, travel_location, quest_here, quest_region_name, quest_journey, travel_discover,
         quest_spawn_foe, teleport, quest_place_item, quest_find_number, quest_marker_at,
         quest_spawn_foe_at, quest_place_item_at, quest_pick_building, quest_pick_site, quest_person_name, quest_outdoors, quest_creatures,
-        quest_inside
+        quest_inside, quest_fixed_here
     };
     static const QuestNames names = { 0, quest_building_name, 0 };
     static const CurseWorld curse = { curse_haunt, curse_clan, curse_region, curse_in_town };

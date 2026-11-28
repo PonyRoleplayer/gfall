@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_survival.h"
 #include "check_util.h"
 #include "game/dagger/play/character/survival.h"
@@ -9,7 +10,7 @@
 #include "engine/core/mem.h"
 #include "engine/scene/walker.h"
 
-static GameState g_before;
+static TestSnapshot g_before;
 static Scene g_scene;
 static Instance g_model[3];
 static Mesh g_mesh[3];
@@ -145,7 +146,7 @@ static void fatigue(void)
 void check_survival(void)
 {
     MotionState before;
-    g_before = *game_state(); move_capture(&before);
+    check_capture(&g_before); move_capture(&before);
     fixture(); movement(); breath(); fatigue();
-    god_set(0); state_restore(&g_before); state_restore_world(); move_restore(&before);
+    god_set(0); check_restore(&g_before); state_restore_world(); move_restore(&before);
 }

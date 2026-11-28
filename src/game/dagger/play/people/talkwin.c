@@ -79,6 +79,7 @@ static void context(TalkWinSay *ctx)
     mem_zero(ctx, sizeof(*ctx));
     ctx->key = g_key;
     ctx->tone = g.tone;
+    ctx->faction = g.talk.faction;
 }
 
 /* ---- Lines: talk_wrap_text. Words and single spaces are the units; a line holds while its width stays under the box's. ---- */
@@ -397,8 +398,7 @@ int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, in
     n = g_world.buildings ? g_world.buildings(g.building, TALK_TOPICS) : 0;
     g.building_count = n;
     g.topic_count = talk_topics(g.topic, TALK_TOPICS, g.building, n);
-    mem_zero(&ctx, sizeof(ctx));
-    ctx.tone = g.tone;
+    context(&ctx);
     /* The person who gave a quest greets with the rumour of it, when there is one. */
     if (g_world.rumour_for && g_world.rumour_for(who->npc, greeting, (int)sizeof(greeting)) && greeting[0]) { say_lines(greeting); refresh(); return 1; }
     say(*text, &ctx, greeting, (int)sizeof(greeting));

@@ -34,7 +34,11 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
 
     out[0] = 0;
     q = &quest_runtime.slots[slot];
-    for (i = 0; i < q->qbn.n_item; i++) { if (q->qbn.item[i].symbol == hash) { return g_names && g_names->item && g_names->item(slot, i, form, out, cap); } }
+    for (i = 0; i < q->qbn.n_item; i++) {
+        if (q->qbn.item[i].symbol != hash) { continue; }
+        if (q->item[i].gold) { return log_format(out, cap, "%d", q->item[i].amount) > 0; }
+        return g_names && g_names->item && g_names->item(slot, i, form, out, cap);
+    }
     for (i = 0; i < q->qbn.n_place; i++) {
         if (q->qbn.place[i].symbol != hash) { continue; }
         /* A building says its sign (0), the surrounding town (16, 32) or the region (48). */

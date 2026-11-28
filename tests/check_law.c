@@ -1,11 +1,15 @@
 #include "check_law.h"
 #include "check_util.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/play/character/chargen.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/combat/combat.h"
+#include "game/dagger/formats/img.h"
+#include "engine/assets/vfs.h"
+#include "engine/scene/clock.h"
 #include "engine/core/mem.h"
 #include "../apps/gfall/seam.h"
 #include <stdio.h>
@@ -229,6 +233,40 @@ static void click(int cx, int cy)
     possessions_frame(&in);
 }
 
+static int court_button_y(void)
+{
+    int lines = possessions_ask_lines();
+
+    return box_button_y(lines) + possessions_ask_offset(lines);
+}
+
+static void check_court_buttons(int first_frame)
+{
+    const df_u8 *pixels = seam_screen(0);
+    const df_u8 *art;
+    df_u32 size;
+    ImgPicture court;
+    int y = court_button_y();
+    int row, side, match = 1;
+
+    art = vfs_read("BUTTONS.RCI", &size);
+    if (!pixels || !art || size < (df_u32)(first_frame+2)*CHOICE_W*CHOICE_H ||
+        !img_load("CORT01I0.IMG", &court) || y < 134 || y+CHOICE_H > 194) {
+        check_expect(0, "court: themed buttons, background or layout are unavailable");
+        return;
+    }
+    for (side = 0; side < 2; side++) {
+        int x = side ? CHOICE_X1 : CHOICE_X0;
+        const df_u8 *button = art + (first_frame+side)*CHOICE_W*CHOICE_H;
+
+        for (row = 0; row < CHOICE_H; row++) {
+            match &= !memcmp(pixels + (y+row)*320+x, button+row*CHOICE_W, CHOICE_W);
+        }
+    }
+    check_expect(match && !memcmp(pixels+court.y*320+court.x, court.pixels, court.width),
+                 "court: the original buttons should appear on the parchment over the courtroom");
+}
+
 /* The watch's roll for a pass of time: only a region under -10 or banished rolls, at 4 % and 9 %, and a hit is Criminal Conspiracy. */
 void check_law_time_pass_hook(void)
 {
@@ -260,7 +298,9 @@ void check_law_guards(void)
     CourtStep step;
     CourtGuilds none;
     const int region = 17;
-    int made, i, minutes, gold, steps;
+    int made, i, gold, steps;
+    int season, scale;
+    df_u32 minutes;
 
     none.brotherhood_rank = none.thieves_rank = -1;
     guards_set_world(&world);
@@ -352,12 +392,29 @@ void check_law_guards(void)
     damage_player(5, -1);
     check_expect(view->page == VIEW_COURT && view->prompt == PROMPT_ASK && character_state()->health == 30 && view->offer[0], "court: the first blow did not ask to surrender, holding the blow back");
     shot("court-surrender");
-    click(117, 125);
+    {
+        const df_u8 *pixels = seam_screen(0);
+        int y = court_button_y();
+
+        check_expect(pixels && !pixels[10*320+50] && pixels[(y+3)*320+CHOICE_X0+3],
+                     "court: the surrender question should use parchment and the themed button over the world");
+        click(CHOICE_X0 + CHOICE_W/2, y + CHOICE_H/2);
+    }
     check_expect(view->court.open && view->prompt == PROMPT_ASK, "court: surrendering did not put the question of guilt");
     shot("court-ask");
+    check_court_buttons(15);
+    /* A 33-day sentence starting on the last day of winter. */
+    ((GameState *)game_state())->minutes = 59u * MINUTES_PER_DAY + 720u;
+    state_calendar();
+    season = clock_season();
+    ((Possessions *)view)->court.severity = 2;
+    ((Possessions *)view)->court.fine = 80;
+    ((Possessions *)view)->court.days = 66;
     gold = character_state()->gold;
-    minutes = (int)game_state()->minutes;
+    minutes = game_state()->minutes;
     click(117, 125);
+    check_expect(view->court.open && view->prompt == PROMPT_ASK, "court: clicking the old button position should leave the accusation up");
+    click(CHOICE_X0 + CHOICE_W/2, court_button_y() + CHOICE_H/2);
     /* Messages follow: a click goes on through each; the court ends by setting the player free and the page closed. */
     for (steps = 0; steps < 8 && view->page == VIEW_COURT; steps++) {
         if (steps == 0) { shot("court-sentence"); }
@@ -365,11 +422,34 @@ void check_law_guards(void)
     }
     check_expect(view->page == VIEW_NONE && g_released == RELEASE_STREET, "court: the sentence did not end with the player set free in the street");
     check_expect(character_state()->gold < gold && character_state()->health == character_state()->max_health, "court: the fine was not taken, or vitals not restored");
-    check_expect((int)game_state()->minutes >= minutes + 240, "court: no time passed (the court's 240 minutes at least)");
+    check_expect(game_state()->minutes == minutes + 33 * MINUTES_PER_DAY + COURT_CLOSE_MINUTES &&
+                 clock_season() != season && !law_is_serving(), "court: a 33-day term should finish in the next season");
+    check_expect(law_grace(), "court: no grace after the sentence");
+    law_grace_end();
+
+    law_note(CRIME_ASSAULT);
+    set_legal(region, 0);
+    check_expect(possessions_surrender(), "court: the second case should offer surrender");
+    click(CHOICE_X0 + CHOICE_W/2, court_button_y() + CHOICE_H/2);
+    click(CHOICE_X1 + CHOICE_W/2, court_button_y() + CHOICE_H/2);
+    shot("court-plea");
+    check_court_buttons(17);
+    random_seed(0);
+    click(CHOICE_X0 + CHOICE_W/2, court_button_y() + CHOICE_H/2);
+    minutes = game_state()->minutes;
+    click(160, 100);
+    check_expect(view->page == VIEW_NONE && g_released == RELEASE_ACQUITTED &&
+                 game_state()->minutes == minutes + COURT_CLOSE_MINUTES,
+                 "court: the next case should acquit and return the player to the world");
+    minutes = game_state()->minutes;
+    scale = clock_scale();
+    clock_set_scale(CLOCK_SCALE_MAX);
+    state_frame(0.1f);
+    clock_set_scale(scale);
+    check_expect(game_state()->mode == GAME_WORLD && !game_state()->depth &&
+                 game_state()->minutes > minutes, "court: live time should run again after prison and acquittal");
     guards_set_world(0);
     guards_reset();
     possessions_set_court(0, 0);
-    /* The court left its grace on (no damage until a melee swing); later suites hurt the player. */
-    check_expect(law_grace(), "court: no grace after the sentence");
     law_grace_end();
 }

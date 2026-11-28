@@ -21,7 +21,7 @@ void check_bank(void)
 {
     BankState *b;
     int text, r, gold, letters;
-    df_u32 ids[OBJECTS];
+    df_u32 ids[64];
     const int region = 17;
 
     b = bank_state();
@@ -45,7 +45,7 @@ void check_bank(void)
     check_expect(bank_letter(region, 50, &text) == BANK_REFUSED && text == BANK_TEXT_LETTER_MIN, "bank: a letter under 100 was not refused with 293");
     check_expect(bank_letter(region, 1000, &text) == BANK_REFUSED && text == BANK_TEXT_FEE, "bank: a letter the fee could not be paid on was not refused with 292");
     check_expect(bank_letter(region, 500, &text) == BANK_DONE && b->account[region].balance == 1000 - 500 - 6, "bank: a letter of 500 did not cost 500 and a fee of 6");
-    letters = inventory_rows(game_state()->inventory_id, -1, ids, OBJECTS);
+    letters = inventory_rows(game_state()->inventory_id, -1, ids, 64);
     check_expect(letters > 0, "bank: no letter was made");
     {
         int i, found;
@@ -96,13 +96,13 @@ void check_bank(void)
         bank_set_names(deed_names);
         b->house = 0; b->account[region].balance = 5000;
         check_expect(bank_buy_house(region, 124u, 1000, &t2) == BANK_DONE && !strcmp(b->house_town, "Test Town") && !strcmp(b->house_region, "Test Province"), "bank: a bought house did not keep its names");
-        for (k = 0; k < OBJECTS; k++) { const ObjectInfo *o = &game_state()->object[k]; if (o->id && o->group == ITEM_GROUP_MISC && o->index == MISC_HOUSE_DEED) { deeds++; deed = o->id; } }
+        for (k = 0; k < object_span(); k++) { const ObjectInfo *o = object_row(k); if (o->id && o->group == ITEM_GROUP_MISC && o->index == MISC_HOUSE_DEED) { deeds++; deed = o->id; } }
         check_expect(deeds == 1, "bank: a bought house did not bring one deed");
         if (deed) { item_info(deed, info, sizeof(info)); check_expect(strstr(info, "Test Town") && strstr(info, "Test Province"), "bank: the deed (1073) does not name the house's region and town"); }
         bank_set_names(0);
         b->account[region].balance = 0;
         check_expect(bank_sell_house(region, 1, &t2) == BANK_DONE, "bank: the bought house did not sell");
-        for (k = 0, deeds = 0; k < OBJECTS; k++) { const ObjectInfo *o = &game_state()->object[k]; deeds += o->id && o->group == ITEM_GROUP_MISC && o->index == MISC_HOUSE_DEED; }
+        for (k = 0, deeds = 0; k < object_span(); k++) { const ObjectInfo *o = object_row(k); deeds += o->id && o->group == ITEM_GROUP_MISC && o->index == MISC_HOUSE_DEED; }
         check_expect(deeds == 0, "bank: a sold house left its deed");
     }
     b->house = 123;

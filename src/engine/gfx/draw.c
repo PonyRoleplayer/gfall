@@ -3251,14 +3251,13 @@ void draw_hold(const char *text)
     glide_swap();
 }
 
-/*
- * Windows after dark: Daggerfall Unity's night window colour, (255, 182,
- * 56) at 0.8, times how lit the lamps are (the hour's), so they come on
- * with the street lamps at dusk.
- */
-#define WINDOW_R 204.0f
-#define WINDOW_G 146.0f
-#define WINDOW_B 45.0f
+/* Exterior glass reflects muted blue daylight and turns warm with the lamps. */
+#define WINDOW_DAY_R 52.0f
+#define WINDOW_DAY_G 69.0f
+#define WINDOW_DAY_B 82.0f
+#define WINDOW_NIGHT_R 204.0f
+#define WINDOW_NIGHT_G 146.0f
+#define WINDOW_NIGHT_B 45.0f
 
 /* 1 when the mesh has a face whose picture has glass (its slot keys, from paint). */
 static int mesh_has_glass(const Mesh *mesh, const df_u8 *glass, int nimages)
@@ -3280,11 +3279,11 @@ static int mesh_has_glass(const Mesh *mesh, const df_u8 *glass, int nimages)
 }
 
 /*
- * The windows' night pass, outdoors (docs/daylight.md): each visible face
+ * The windows' glass pass, outdoors (docs/daylight.md): each visible face
  * whose picture is a window is drawn again, read through a palette that
  * is black but for the glass (glide_glow), added onto the frame. Black
- * adds nothing, so only the glass lights, at full strength however dark
- * the night has made the wall. The fog does not touch an added pass, so
+ * adds nothing, so only the glass gets the tint, independent of the wall's
+ * shade. The fog does not touch an added pass, so
  * each model is faded by hand toward the fog's far end instead.
  */
 static void draw_windows(const Camera *cam, const Basis *basis, const Level *level,
@@ -3292,14 +3291,17 @@ static void draw_windows(const Camera *cam, const Basis *basis, const Level *lev
                          float fog_near, float fog_far)
 {
     df_u32 rgb;
+    float day;
     int oi;
     int on;
 
-    if (!level->glass || lamps <= 0.02f) {
+    if (!level->glass) {
         return;
     }
-    rgb = ((df_u32)df_iround(WINDOW_R * lamps) << 16) | ((df_u32)df_iround(WINDOW_G * lamps) << 8)
-        | (df_u32)df_iround(WINDOW_B * lamps);
+    day = 1.0f - lamps;
+    rgb = ((df_u32)df_iround(WINDOW_DAY_R * day + WINDOW_NIGHT_R * lamps) << 16)
+        | ((df_u32)df_iround(WINDOW_DAY_G * day + WINDOW_NIGHT_G * lamps) << 8)
+        | (df_u32)df_iround(WINDOW_DAY_B * day + WINDOW_NIGHT_B * lamps);
     on = 0;
     for (oi = 0; oi < norder; oi++) {
         const Instance *in;
@@ -3883,7 +3885,7 @@ void draw_frame(const Camera *cam, const Level *level)
     prof_begin(PROF_DECALS);
     draw_lights(cam, &basis);
     prof_end(PROF_DECALS);
-    /* Lit windows: the town's glass, with the lamps. */
+    /* Exterior glass follows the daylight and lamp blend. */
     prof_begin(PROF_WINDOWS);
     if (lit) {
         draw_windows(cam, &basis, level, order, norder, dl.lamps, fog_near, fog_far);

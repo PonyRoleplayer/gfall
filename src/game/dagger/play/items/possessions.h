@@ -62,9 +62,9 @@ typedef struct Possessions {
     int service, service_member;
     char service_label[40];
     unsigned transport_enabled;
-    /* The court over the world: the case, which question is up (COURT_*), the records waiting to be shown, and the answers' words. */
+    /* The court's case, question, first button frame and pending records. The two answer labels are also used when button art is missing. */
     Court court;
-    int court_stage, court_texts[3], court_text_at;
+    int court_stage, court_button, court_texts[3], court_text_at;
     char yes[16], no[16];
     /* A list to choose from (list_popup_open_strings): its rows. */
     char list[LIST_MOST][LIST_NAME];
@@ -101,6 +101,7 @@ int possessions_magic_items(void);
 /* The item maker (ITEM00I0.IMG, itemmaker.h) over the world; 0 when refused. */
 int possessions_itemmaker(void);
 /* The enchantable items of the tab the item maker shows, and the rows of one column of its slots (power 0, side effect 1): their words and the slot a click on them takes out (-1 for a gap). */
+int possessions_im_range(int first, df_u32 *ids, int capacity);
 int possessions_im_list(df_u32 *ids, int cap);
 typedef struct ImRow { char text[48]; int slot, soul; } ImRow;
 int possessions_im_rows(int side, ImRow *rows, int cap);
@@ -153,6 +154,8 @@ int possessions_potion(void);
  */
 int possessions_spellshop(const int *ids, int count, void (*buy)(int id));
 int possessions_trade(int mode, const ShopState *shop, df_u32 shelves);
+/* The rows on one side of the inventory, with the category applied only to the pack. */
+int possessions_inventory_rows(int remote, int first, df_u32 *ids, int capacity);
 /*
  * The offer box's words are one variant of a TEXT.RSC record (text_rsc_load picks one at random) with
  * its macros filled in: %a the price, %cpn the shop, %cn the town. The seam knows the town and the
@@ -166,6 +169,9 @@ void possessions_close(void);
 /* A parchment over the world. An optional answer callback receives up to 16
  * typed characters, or NULL on cancellation; no callback is serialized. */
 int possessions_message(const char *text, void (*answer)(const char *));
+int possessions_parchment_ask(void);
+/* Offset from a centred box for the courtroom's bottom-anchored questions. */
+int possessions_ask_offset(int lines);
 /* The text lines of the open question's page, for the box under it (the button row's y is box_button_y of this). */
 int possessions_ask_lines(void);
 /* A message and, once it is taken away, a yes/no question over the same page (the guild heal's TEXT 350 then 403). 0 when the message could not be shown. */

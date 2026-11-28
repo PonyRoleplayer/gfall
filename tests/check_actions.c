@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_actions.h"
 #include "check_util.h"
 #include "game/dagger/play/travel/actions.h"
@@ -10,7 +11,7 @@
 #include "engine/scene/walker.h"
 #include "engine/core/mem.h"
 
-static GameState g_before;
+static TestSnapshot g_before;
 static Scene g_scene;
 static Mover g_mover[3];
 static Instance g_model[3];
@@ -80,7 +81,7 @@ void check_actions(void)
     df_u32 random;
     PlayIn input;
 
-    g_before = *game_state(); actions_close(); keep_clear();
+    check_capture(&g_before); actions_close(); keep_clear();
     fixture();
     for (event = 1; event <= 9; event++) {
         check_expect(actions_accepts(8,event) == (event == 2 || event == 3 || event == 5 || event == 6),
@@ -151,5 +152,5 @@ void check_actions(void)
                  possessions_state()->page == VIEW_MESSAGE,"a dungeon message opens a world parchment");
     mem_zero(&input,sizeof(input)); input.ch = 13; possessions_frame(&input);
     check_expect(!possessions_state()->page,"closing a world parchment returns directly to play");
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
 }

@@ -196,10 +196,10 @@ static void take_spells(void)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->type == RECORD_SPELL && o->message == CURSE_SPELL_MARK) { object_delete(o->id); }
     }
 }

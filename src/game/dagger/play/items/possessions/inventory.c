@@ -38,8 +38,8 @@ int possessions_magic_items(void)
 
     if (possessions_view.page) { return 0; }
     n = 0;
-    for (i = 0; i < OBJECTS && n < LIST_MOST; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span() && n < LIST_MOST; i++) {
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM || item->parent != game_state()->inventory_id) { continue; }
         for (k = 0; item_enchantment(item->id, k, &type, &param); k++) {
             if (type == 0 || (k == 0 && type == 26 && (param == 3 || param == 4 || param == 8))) { g_magic_items[n] = item->id; item_name(item, names[n], LIST_NAME); n++; break; }
@@ -249,14 +249,16 @@ int possessions_use(df_u32 id)
     if (artifact == 9) {
         int i;
 
-        for (i = 0; i < OBJECTS; i++) {
+        for (i = 0; i < object_span(); i++) {
             const ObjectInfo *soul;
 
-            soul = &game_state()->object[i];
+            soul = object_row(i);
             if (soul->id && soul->type == RECORD_SOUL && soul->parent == id) { break; }
         }
-        if (i < OBJECTS) { object_delete(game_state()->object[i].id); }
-        possessions_message(words_state(i < OBJECTS ? 32 : 20),0);
+        if (i < object_span()) {
+            object_delete(object_row(i)->id);
+            possessions_message(words_state(32),0);
+        } else { possessions_message(words_state(20),0); }
         return 1;
     }
     /* An item used is marked (item flag 512), which a quest's op 57 looks for. */
@@ -362,14 +364,21 @@ static void select_item(df_u32 id, int remote)
     possessions_view.revision++;
 }
 
+int possessions_inventory_rows(int remote, int first, df_u32 *ids, int capacity)
+{
+    df_u32 pack = remote ? possessions_view.remote : game_state()->inventory_id;
+
+    return inventory_list_range(pack, remote ? -1 : possessions_view.tab, first, ids, capacity);
+}
+
 static void inventory_click(int x, int y)
 {
     static const int button_y[4] = {36,58,80,103};
-    df_u32 ids[OBJECTS];
+    df_u32 id;
     int i, side, count, at, owner;
     if (y < 10) {
         possessions_view.tab = x < 93 ? 0 : x < 163 ? 1 : x < 255 ? 2 : 3;
-        possessions_view.scroll[0] = possessions_view.scroll[1] = 0;
+        possessions_view.scroll[0] = 0;
         return;
     }
     /* A shop re-uses the column for its own buttons (inv_mode_buttons[mode]). */
@@ -400,8 +409,8 @@ static void inventory_click(int x, int y)
     }
     side = x >= 261 ? 1 : x >= 163 && x < 222 ? 0 : -1;
     if (side < 0 || y < 48) { return; }
-    count = inventory_list(side ? possessions_view.remote : game_state()->inventory_id, possessions_view.tab, ids, OBJECTS);
     if (x < (side ? 270 : 172)) {
+        count = possessions_inventory_rows(side, 0, 0, 0);
         if (y < 64) { possessions_view.scroll[side]--; }
         else if (y > 183) { possessions_view.scroll[side]++; }
         if (possessions_view.scroll[side] > count-4) { possessions_view.scroll[side] = count-4; }
@@ -409,8 +418,9 @@ static void inventory_click(int x, int y)
         return;
     }
     at = possessions_view.scroll[side] + (y-48)/38;
-    if (at < count) { select_item(ids[at], side); }
-    count = inventory_list(side ? possessions_view.remote : game_state()->inventory_id,possessions_view.tab,ids,OBJECTS);
+    count = possessions_inventory_rows(side, at, &id, 1);
+    if (at < count) { select_item(id, side); }
+    count = possessions_inventory_rows(side, 0, 0, 0);
     if (possessions_view.scroll[side] > count-4) { possessions_view.scroll[side] = count > 4 ? count-4 : 0; }
 }
 

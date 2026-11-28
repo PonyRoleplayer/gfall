@@ -773,9 +773,9 @@ static void recover_to(df_u32 container)
     df_u32 arrow;
     int i;
     if (!container) { return; }
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->parent == container && o->type == RECORD_ITEM && o->group == ITEM_GROUP_WEAPON && o->index == WEAPON_ARROW) {
             if (o->count < 199) { object_edit(o->id)->count++; }
             return;

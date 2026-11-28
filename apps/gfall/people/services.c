@@ -575,8 +575,8 @@ static void hall_identify(void)
     const ObjectInfo *item;
     int i, n;
 
-    for (i = n = 0; i < OBJECTS && n < LIST_MOST; i++) {
-        item = &game_state()->object[i];
+    for (i = n = 0; i < object_span() && n < LIST_MOST; i++) {
+        item = object_row(i);
         if (!item->id || item->parent != game_state()->inventory_id || !magic_item_unknown(item->id)) { continue; }
         g_identify_items[n] = item->id;
         item_name(item,names[n++],LIST_NAME);
@@ -617,8 +617,8 @@ void gfall_spell_identify(int chance)
     int i, n;
 
     g_spell_identify_chance = chance; g_spell_identify_cost = magic_identify_cost();
-    for (i = n = 0; i < OBJECTS && n < LIST_MOST; i++) {
-        item = &game_state()->object[i];
+    for (i = n = 0; i < object_span() && n < LIST_MOST; i++) {
+        item = object_row(i);
         if (!item->id || item->parent != game_state()->inventory_id || !magic_item_unknown(item->id)) { continue; }
         g_identify_items[n] = item->id;
         item_name(item,names[n++],LIST_NAME);

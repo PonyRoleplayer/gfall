@@ -60,6 +60,17 @@ int entry_access(df_u32 building, df_u32 now)
     return 0;
 }
 
+int entry_inside_access(df_u32 building, int type, int faction, df_u32 now)
+{
+    if (type == BUILDING_ALWAYS_OPEN || building_minutes_to_close(type, now) > 0) { return ACCESS_FULL; }
+    if (type == BUILDING_GUILD_HALL || type == BUILDING_TEMPLE) {
+        int kind = guild_kind_of_faction(faction);
+
+        if (kind >= 0 && guild_find_kind(kind)) { return ACCESS_FULL; }
+    }
+    return entry_access(building, now);
+}
+
 int entry_trespass(int restriction, int access, int was)
 {
     if (restriction - access <= 0) { return 0; }

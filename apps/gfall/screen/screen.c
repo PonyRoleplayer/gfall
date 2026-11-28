@@ -54,6 +54,7 @@ static SmallFont g_font;
 static CifSet g_overlay;
 static const df_u8 *g_spop;
 static const df_u8 *g_buttons;
+static int g_button_count;
 static df_u8 g_map_rgb[768];
 static df_u8 g_art_rgb[768];
 static df_u8 g_chgn_rgb[768];
@@ -351,6 +352,7 @@ static void load_choice_buttons(void)
 
     b = vfs_read("BUTTONS.RCI", &n);
     g_buttons = b;
+    g_button_count = b ? (int)(n / (32 * 16)) : 0;
     if (!b || !img_art_palette(rgb)) {
         log_print(LOG_WARN, "gfall: BUTTONS.RCI did not load");
         return;
@@ -595,12 +597,13 @@ void gfall_screen_lay_paper(int x0, int y0, int cols, int rows)
     }
 }
 
-void gfall_screen_lay_button(int frame, int x, int y)
+int gfall_screen_lay_button(int frame, int x, int y)
 {
-    if (!g_buttons || frame < 0) {
-        return;
+    if (frame < 0 || frame >= g_button_count) {
+        return 0;
     }
     gfall_screen_blit_ix(x, y, g_buttons + frame * 32 * 16, 32, 16, 0);
+    return 1;
 }
 
 static int take_lines(const char *text, char lines[][96], int cap)

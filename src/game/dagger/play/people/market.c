@@ -87,15 +87,13 @@ int market_return(df_u32 id)
 /* Every item in the pack or on the counter, as the original's object_foreach does. */
 static int lines(void)
 {
-    const GameState *s;
     int i, sum;
 
-    s = game_state();
     sum = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *item;
 
-        item = &s->object[i];
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM) {
             continue;
         }
@@ -151,8 +149,8 @@ static void claim_basket(void)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
 
         if (item->id && item->type == RECORD_ITEM && in_pack(item) && (item->flags & ITEM_UNPAID)) {
             inventory_claim(item->id);
@@ -186,10 +184,10 @@ int market_confirm(int yes)
         character_state()->gold += q.price;
         /* object_free_children of the counter: what was sold is gone from the player. The shop keeps it, to be bought back (market.h, Kept); with no room for it, it is gone as in the original. */
         ledger = g_shop.place ? loot_container(g_shop.place, SHOP_SOLD_THING, 0.0f, 0.0f, 0.0f, -1) : 0;
-        for (i = 0; i < OBJECTS; i++) {
+        for (i = 0; i < object_span(); i++) {
             const ObjectInfo *item;
 
-            item = &game_state()->object[i];
+            item = object_row(i);
             if (item->id && item->type == RECORD_ITEM && item->parent == g_shelves) {
                 if (!ledger || !inventory_transfer(item->id, ledger)) { object_delete(item->id); }
             }
@@ -236,18 +234,16 @@ int market_refusal(void)
 
 void market_clear(void)
 {
-    const GameState *s;
     int i;
 
     if (!g_mode) {
         return;
     }
-    s = game_state();
     g_offered = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *item;
 
-        item = &s->object[i];
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM) {
             continue;
         }

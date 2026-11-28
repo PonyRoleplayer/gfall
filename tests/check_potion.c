@@ -44,10 +44,10 @@ void check_potion(void)
     container = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
     potion_stock(container, 5);
     count = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->parent == container && potion_of(o->id) >= 0) { count++; }
     }
     check_expect(count == 6, "potion: a quality 5 shelf did not hold six bottles");
@@ -61,17 +61,17 @@ void check_potion(void)
     {
         int with_soul = 0, priced = 1;
 
-        for (i = 0; i < OBJECTS; i++) {
+        for (i = 0; i < object_span(); i++) {
             const ObjectInfo *o;
 
-            o = &game_state()->object[i];
+            o = object_row(i);
             if (o->id && o->parent == container && o->type == RECORD_ITEM && o->group == 27 && o->index == 1) {
                 int j, soul;
 
                 count++;
                 soul = -1;
-                for (j = 0; j < OBJECTS; j++) {
-                    if (game_state()->object[j].id && game_state()->object[j].parent == o->id && game_state()->object[j].type == RECORD_SOUL) { soul = game_state()->object[j].index; }
+                for (j = 0; j < object_span(); j++) {
+                    if (object_row(j)->id && object_row(j)->parent == o->id && object_row(j)->type == RECORD_SOUL) { soul = object_row(j)->index; }
                 }
                 if (soul >= 0) { with_soul++; priced = priced && soul_value(soul) > 0 && o->value == soul_value(soul) + 5000; }
                 else { priced = priced && o->value == 5000; }

@@ -165,6 +165,7 @@ void quest_op_done(QuestState *q, QbnOp *op)
 /* ---- The ops of this step ---- */
 
 static int g_minute;                  /* set while a passing minute runs the quests (op 79) */
+static int g_realtime_minute;
 static int g_prompt_slot = -1, g_prompt_op = -1;   /* op 29's box open: the quest and the op that waits for the answer */
 
 /* op 29's answer: the yes state or the no state is set, and the op is done. */
@@ -754,7 +755,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         if (quest_arg_state(q, op, 0) && g_minute && op->arg[2].literal && op->arg[3].literal && op->arg[2].value > 0 &&
             game_state()->minutes % (df_u32)op->arg[2].value == 0 && game_state()->minutes != op->last_minutes && random_range(1, 100) <= op->arg[3].value) {
             op->last_minutes = game_state()->minutes;
-            play_sound(op->arg[1].value);
+            if (g_realtime_minute) { play_sound(op->arg[1].value); }
             quest_op_done(q, op);
         }
         break;
@@ -772,12 +773,16 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
 static unsigned g_minute_runs;
 unsigned quest_minute_runs(void) { return g_minute_runs; }
 
-void quest_run_minute(void)
+void quest_run_minute(int realtime)
 {
+    int was_minute = g_minute, was_realtime = g_realtime_minute;
+
     g_minute_runs++;
     g_minute = 1;
+    g_realtime_minute = realtime;
     quest_run();
-    g_minute = 0;
+    g_minute = was_minute;
+    g_realtime_minute = was_realtime;
 }
 
 void quest_start_initial_later(void) { g_initial_pending = 1; }

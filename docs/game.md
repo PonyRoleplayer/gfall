@@ -166,7 +166,7 @@ Regions, matching `intrface_key_region` and `docs/state.md`:
 
 The grid is the 3D view, three by three (`intrface_set_regions`: width/3, height/3, plus the view's origin). The bar is not part of the grid. `hud_update` returning 1 skips the rest of `player_movement_update`, so the mouse does not also steer.
 
-View mode uses `input_set_pointer(0)` while the cursor is inactive, so the mouse recentres and `mouse_dx` / `mouse_dy` keep coming. The game uses them for yaw and pitch, with pitch limited to ±256 of a 2048-step circle. Forward/Reverse and Slide Left/Right combine independently. Turn Left/Right still turn, and holding the Slide modifier makes them strafe. Forward/Reverse default to Up/Down, Slide Left/Right to comma and period, and the Slide modifier to Ctrl. Rebind them on the Controls screen. Enter frees the HUD pointer and suspends mouse look while keyboard movement continues with the same controls.
+View mode uses `input_set_pointer(0)` while the cursor is inactive, so the mouse recentres and `mouse_dx` / `mouse_dy` keep coming. The game uses them for yaw and pitch, with pitch limited to ±80 degrees (`PITCH_LIMIT`). Save validation uses the same limit for the view, captured movement and Recall anchors. Forward/Reverse and Slide Left/Right combine independently. Turn Left/Right still turn, and holding the Slide modifier makes them strafe. Forward/Reverse default to Up/Down, Slide Left/Right to comma and period, and the Slide modifier to Ctrl. Rebind them on the Controls screen. Enter frees the HUD pointer and suspends mouse look while keyboard movement continues with the same controls.
 
 Cursor mode stays on `input_set_pointer(1)` for the whole dungeon. The game draws the arrow. The engine must not also look.
 
@@ -483,7 +483,7 @@ for Cursor-mode mouse steering. Hovering is now passive. Held steering uses
 the within-cell weights; keyboard regions retain full weight. View mode's UI
 pointer cannot steer. Regions 2/5 turn right, independently of 0/3 turning
 left. Downward-positive input is subtracted from upward-positive pitch; Home
-centers it and the classic +/-256 limit remains. Native floor-scene checks
+centers it and `PITCH_LIMIT` bounds the view. Native floor-scene checks
 exercise all nine regions at four headings, mirrored forward turns, vertical
 look, limits and Home. Input reset cancels captured scrollbar input and skips
 the discontinuity frame. The app skips gameplay while the console owns input;
@@ -498,7 +498,8 @@ settings, RNG, game time, modal stack, place identity and player pose. Summary
 OK starts this session after granting the kit. The Hold adapter supplies its
 actual region/location index, and movement updates the session pose.
 
-The first bounded object pool has 256 rows. Its original record-kind numbers
+The object store adds 64-record pages as needed. It reuses emptied slots and
+leaves existing records at their original addresses as it grows. Its original record-kind numbers
 and parent relationships follow `init_player_records` in `src/lifted/init.c`:
 local-world and nonworld roots, movement, eye, player entity, inventory/storage
 containers and quest/options/logbook/bank roots. Starting gifts receive item
@@ -509,8 +510,8 @@ entity/usable slot or texture handle is never a saved game ID.
 `object_new_id` in `src/lifted/object.c` supplies the ID convention: a high
 16-bit group with low IDs 10000..62999, wrapping and skipping live IDs in both
 roots. Reparenting rejects missing owners and cycles; deletion rejects occupied
-containers, equipped items and mandatory session records. Exhaustion returns
-failure without replacing a live row. Loading validates the complete ownership
+containers, equipped items and mandatory session records. An allocation failure
+leaves existing rows intact. Loading validates the complete ownership
 graph and all required references before replacing the session.
 
 The random stream now matches the Watcom routine at code VA 0x0009DC25,
@@ -551,6 +552,8 @@ The weapon and casting hands are tinted by the light around the player (ours: FA
 
 ### Saves, streamed (2026-11-20)
 The wire layout of schema 22 is unchanged; what changed is how it moves. `save.c` keeps a 64 KiB window (`Wire`): writing is two passes over the same state, the first only counting (the header holds the size and the checksum, which come before the bytes), the second filling the window and appending it to a temporary file; reading checks the header and the checksum over the file a window at a time, then parses through the window. No buffer holds the file, so nothing caps its size.
+
+Schema 27 stores slots past the original 256 after the existing save data. The reader checks that the count fits the remaining file and stages those pages before replacing the live store. Saves through schema 26 load their original 256 slots. Enemy gear shares the table with the player's items and world loot. A visit to Edworyan Laboratory filled the old table before the player could open an unsearched corpse. Lookups scan only through the last occupied slot, and the inventory displays request only the visible rows.
 
 The keep rows (`world_count`) and the automap rows (`map_count`) are not copied into `GameState`: `GameState` holds the counts, `save_write` sets them from the live keep and automap and writes the rows from there, and a read stages them in a heap of its own (`state_stage_keep`, `state_stage_map`, with the quests' bytes in `state_stage_quest`), judged (`state_keep_row_valid`, `world_map_row_valid`) before anything is taken. `state_restore` unpacks the quests, `state_restore_world` and `world_restore` fill the keep and the automap, and the heap goes when all three are consumed. A place change no longer copies the keep out and back; a new game or a clear empties it. The quests' bytes are packed into a buffer doubled until they fit (`pack_quests`).
 
@@ -926,7 +929,9 @@ seed, giving stable art/captions without reseeding the live world simulation.
 
 The original group-to-tab table places books, gold, jewellery and ordinary
 miscellaneous items under Clothing & Misc; gems and ingredients use their
-original Ingredients tab. `inventory_rows` still queries all ownership;
+original Ingredients tab. The tabs select the pack category. The right-hand
+container keeps its full list and scroll position, as in `inv_select_tab` and
+`inv_list_right_item`. `inventory_rows` still queries all ownership;
 `inventory_list` hides worn items from the player's list while preserving
 their weight and ownership. The doll/accessory slots remain their access path.
 Info/Equip/Remove/Use follow `inven_000945C0.c` and `inven_000946D4.c` on either
@@ -934,6 +939,7 @@ column: Equip on loot takes and equips it, Remove takes it, and Use reads a
 ground book or changes a clothing style without taking it. Book contents remain
 available only while the spellbook is carried. The small inventory arrows use
 their actual 48..63 / 184..199 button rows; the stone between is inert.
+The right header centres the container icon above its weight readout.
 
 `inv_merge_arrows` has no general quantity prompt. Dropping moves the complete
 stack; taking merges into one carried stack and clamps it to **199**, deleting
@@ -1045,8 +1051,11 @@ Health is rolled once using each monster's original dice and bonus. Skill,
 material, proficiency, race, body-part armor, backstab, critical-strike and swing
 terms feed the damage path. Hit chance is clamped to 3..97; deliberately retain
 the original attacker's-Dodging term. Mundane armor protects its body parts,
-shields cover their listed parts, and successful hits wear weapons and struck
-armor. Broken player gear is unequipped. Creatures react to hits, become
+and shields add defense to their listed parts. A hit that deals health damage
+wears the struck armor piece by a tenth of the damage, rounded to the nearest
+point. When that rounds to zero, rolls 1 through 19 out of 100 wear it by one.
+An iron cuirass starts at 4,096 condition, and Info still says “New” at 92%
+condition or above. Broken player gear is unequipped. Creatures react to hits, become
 hostile, can pursue and strike, show hurt/blood and leave nonsolid lootable
 corpses. Player damage updates live health bars and a red hit flash. Death stops
 play and offers Load, return to title, or Quit. Cancelling Load returns to those
@@ -1635,8 +1644,8 @@ the codec's bounded buffer is 512 KiB. Schemas 2–6 upgrade to empty world/map
 state and the original Hold default. Saves remain `gfall/saves`; no DOS
 compatibility is required. (Superseded 2026-11-20: the codec's buffer, the 8192
 map rows and the 512 keep rows are gone; saves stream and the rows live in the
-engine's keep and automap. See Saves, streamed. The object table's 256 slots
-remain.)
+engine's keep and automap. See Saves, streamed. The object store grows on
+demand and saves its extra slots from schema 27.)
 
 ### Verification and remaining scope
 
@@ -1812,6 +1821,8 @@ Source: `inventory_draw` (`src/hand/func_00092ED8.c`), `inventory_load_images` a
   inventory key) leaves and returns everything unpaid. The Small Cart uses the wagon frame from
   `INVE16I0.CIF`, as in `inv_draw_item_cell`. Horses and carts bypass the carry limit and
   add no pack weight. Shop arrow stacks stay separate from owned arrows until they are claimed.
+- **The coin mark** uses `TEXTURE.380` record 6 behind merchandise and unpaid selections. It clears
+  from the pack item when the purchase is paid.
 - **The offer's words** are TEXT.RSC 260..265, one variant picked at random, its macros filled in by the
   dagger reader: `%a` the price, `%cn` the town. `%cpn` (the shop's name, `building_name` in the
   decomp's names.c) is not built, so a shop is "This shop". The original draws its variant with one
@@ -1937,7 +1948,7 @@ noted and each region's punishment flags). The crime table is read out of FALL.E
 
 People and law, slice 5, the play. `play/people/law.c` (guards and arrest), the court as a page of the possessions
 controller (`possessions_surrender`, `possessions_arrested`), painted by the seam, tested in
-`check_law_guards` (it writes `build/gfall-court-surrender.ppm`, `-ask.ppm`, `-sentence.ppm`). Source:
+`check_law_guards` (it writes `build/gfall-court-surrender.ppm`, `-ask.ppm`, `-plea.ppm`, `-sentence.ppm`). Source:
 `guards_summon` (`src/hand/func_00040C87.c`), `guards_timer_tick`, `guards_are_present` (`src/lifted/text.c`
 758..826), `damage_apply` (`src/lifted/qkey.c` 527..589), `crime_guards_or_court`
 (`src/hand/func_00040FC1.c`), `court_open` and `court_frame`; the court's words are TEXT.RSC 15 and 8050..8064.
@@ -1945,16 +1956,17 @@ controller (`possessions_surrender`, `possessions_arrested`), painted by the sea
 - **Summoning:** immediate makes two to five guards near the player (`rand_range(2, 5)`); deferred lets a guard who
   saw it call the watch at once, and anyone else who saw it start a timer of five to ten seconds. Nothing in a
   dungeon, and nothing once there are more than ten creatures. Vagrancy and trespass at rest call it.
-- **The blow:** with guards about, the first blow at the player takes the crime's loss off the standing and is the
-  offer to surrender (record 15, Yes or No); it is asked once until the guards are gone. A blow that brings the
+- **The blow:** with guards about, the first blow at the player takes the crime's loss off the standing and shows the offer
+  to surrender (record 15) on parchment with Yes and No buttons over the world.
+  It is asked once until the guards are gone. A blow that brings the
   player to nothing among the guards is `crime_guards_or_court(0)`: below -20 it is death, between -20 and 0 a coin's
   toss, else the court. Yes to the offer is the court with `surrendered` (no death).
-- **The screen:** the court sits over `CORT01I0.IMG`. The accusation (8050) asks Guilty or Not guilty; Guilty is the
+- **The screen:** the court sits over `CORT01I0.IMG`. The accusation (8050) and plea (8064) use parchment
+  anchored at y=194 with the original `BUTTONS.RCI` pictures (one-based IDs 16–19). The accusation asks Guilty or Not guilty. Guilty is the
   sentence (half the fine and days, the purse spent), Not guilty the plea (8064): the first button argues with
   Etiquette, the second with Streetwise (one use of the skill, then the roll). The records follow, a click at a time
   (8052, 8055, 8060, 8062, 8063 or a guild's 550 and 551), then the days pass one at a time (the standing does not
   drift while they do), 240 minutes more as `court_close` does with the fatigue kept, and the player is put out.
-  The buttons' labels (the original's are pictures 16..19 of BUTTONS.RCI, with keys g, n, l and d) are ours.
 - **Adaptations and limits:** no guard is made in a town yet: the streets' creature art and AI are the engine's
   dungeon ones and are not prepared for the watch, so the spawn hook says none and a summons makes nobody (the
   rules, the timer and the court are all tested with a fake world). A guard seen by a person is not
@@ -2124,6 +2136,7 @@ rank each guild and the steps come from FALL.EXE (`tables/guilddata.h`).
   (`guild_invitation`; delivering the letter is not built).
 - Memberships feed the rest: the talk rules get the factions the player belongs to and a local temple's rank, the court the ranks that free a Brotherhood or Thieves member from a crime,
   a local knight rests free in an order's rooms, and the standing rules find the player's temple (`standing_set_membership`).
+- Conversations fill `%fnpc` from the faction the NPC speaks for. Open public buildings allow visitors through their interior restriction points. Members can move freely inside their own halls and temples, including after closing. Street doors still use the regular opening hours and guild rank rules.
 
 The hall (`hall_enter` in the seam): npc_click_service sends the Thieves' and the Brotherhood's people to their guild when the player is a member (a Brotherhood stranger only
 talks) and every person of a guild hall (type 11) or temple (14) to the menu. The menu is `GILD00I0.IMG` for a stranger and `GILD01I0.IMG` for a member, with Join (shut to a member), Talk,
@@ -2165,7 +2178,7 @@ trainer driven by clicks to a lesson in `tests/check_world.c`. Cure and blessing
 - **Knights' gifts** (`knight_armor`, `knight_house_allowed`): one piece of plate a rank, a random one of seven, in the metal the rank names (rank 0 wraps the byte and gets 2),
   records 461 and 463. The house waits until the towns' houses are GFALL's own (their price is five times the largest model's radius, which the model layer holds).
 - **Opening hours** (`play/people/hours.c`, from `building_is_open`): a type opens and shuts by FALL.EXE's table; a guild's own members enter their hall at any hour (the Fighters and Mages from
-  rank 6). A shop's shelves now sell when it is open and open as a plain container, the goods free to take, when it is shut (`shelf_open_stock`). The doors do not ask yet.
+  rank 6). A shop's shelves sell when it is open and open as a plain container, the goods free to take, when it is shut (`shelf_open_stock`). Ordinary palace buildings open from 10:00 to 16:00. The entrances to the castle dungeons in Daggerfall, Wayrest and Sentinel load the dungeon directly at any hour, as in FALL.EXE's `click_world_face`.
 
 ### Potions and soul traps
 
@@ -2394,6 +2407,8 @@ Step 9 is a long tail; it lands in slices. This one:
 From DOCUMENTER's `daggerfall-decomp/docs/quest-places-and-start.md`.
 - **Fixed places** (scope 0): `p1` is the location's number (an outside's, its dungeon's one more: MAPS' `LOC_ID`), `p2`'s low word the object in it (1 the location, 0xFA01.. its quest markers). `bind_place` asks the world (`QuestWorld.find_number`, the seam reading each region's outside list and then the dungeon list once and keeping the answer) for the outside's region and index, and binds the travel list's location of it; the place keeps `marker`. Low word 2 names no object in the original (bug 7.1: `_TUTOR__`'s step on Daggerfall could never run); it is read as 1, the location itself, as Daggerfall Unity does. Ops 43, 17, 83 and the foes use the location; no marker has a position yet (which marker is which in a dungeon waits for the RDB counters of the document's 1).
 - **The player's place** (`quest_outside`): the index of the outside the player is in or under. A dungeon's index in `where` is its own record's, which the places (the travel list's) never matched: quests placed in a dungeon other than the Hold were never loaded; `quest_here` and the location-loaded call use the outside's now.
+- **Lysandus's cry** (`S0000977`) runs on Daggerfall's streets at night. Fixed place checks use the actual exterior or dungeon location number. Timed quest sounds play during the live clock. Waiting and other time skips still advance the quest without playing the sounds from skipped minutes.
+- **Gold in quest text** comes from the reward amount rolled when the quest starts. The offer and the payment use the same value.
 - **Persons**: any kind but 21 and -8 is bound with an id of its own and no body: a kind -1 person of a faction (no 0x100) is the named individual of that faction, and an event matches by faction; the others (Brisienna: kind -1, 0x101) stand nowhere until op 30 puts them in a place. The high nibble of a person's flags is cleared at the start.
 - **The new game** (`quest_start_initial_later`, called when creation ends; run at the first frame in the world): `_BRISIEN` then `_TUTOR__`, no offer. `_BRISIEN`'s ops 6 and 7 start the main story's `S0000977` and `S0000999` while its state 5 is *clear*: op 43 sets state 5 while the player is in the Hold, so they start when the player leaves it (the document says "at once"; the ops' negated gate says otherwise, and the test checks it). `S0000999` starts `S0000001` on the first talk with a person of faction 382 at level 5 and reputation 0 (event 78 reads the faction of whoever the talk window opens on).
 - Not yet (the two global-state actions are hooked since step 14): the markers' positions (ops 0, 22, 30, 83 stand things where the player is), a person's body in a town (the towns' people are not made from the quests), the tavern of Brisienna, the letters of op 76 as items read in the game.

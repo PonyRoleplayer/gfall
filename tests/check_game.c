@@ -293,9 +293,9 @@ static void check_title_and_chargen(void)
     chargen_click(283, 183, 0);
     check_expect(chargen_mode() == UI_WORLD, "the summary enters the hold");
     {
-        df_u32 items[OBJECTS];
+        df_u32 items[SPELLBOOK_MOST];
         int count, found;
-        count = inventory_rows(game_state()->inventory_id,-1,items,OBJECTS);
+        count = inventory_rows(game_state()->inventory_id,-1,items,SPELLBOOK_MOST);
         found = 0;
         for (i = 0; i < count; i++) {
             if (object_at(items[i])->group == 3 && object_at(items[i])->index == 6) { found = 1; }
@@ -1600,7 +1600,7 @@ int check_game_resume(const char *root, int slot)
     check_expect(slot == 5 || opened > 0, "cold load restores the changed door");
     if (slot == 5) { check_combat_loaded(); }
     if (slot == 6) {
-        df_u32 spells[OBJECTS];
+        df_u32 spells[SPELLBOOK_MOST];
         const ObjectInfo *item;
         int dagger;
         dagger = 0;
@@ -1608,7 +1608,7 @@ int check_game_resume(const char *root, int slot)
             item = object_at(game_state()->equipped[i]);
             dagger += item && item->group == 3 && item->index == 0 && item->material == 1;
         }
-        check_expect(dagger && spell_rows(inventory_book(),spells,OBJECTS),
+        check_expect(dagger && spell_rows(inventory_book(),spells,SPELLBOOK_MOST),
                      "cold load restores actual equipment and spells owned by the book");
         check_expect(possessions_open(VIEW_INVENTORY,0), "cold-loaded inventory opens on restored item records");
         seam_present(); play_draw(); possessions_close();
@@ -1617,8 +1617,8 @@ int check_game_resume(const char *root, int slot)
         const ObjectInfo *item;
         int edited, arrows;
         edited = arrows = 0;
-        for (i = 0; i < OBJECTS; i++) {
-            item = &game_state()->object[i];
+        for (i = 0; i < object_span(); i++) {
+            item = object_row(i);
             if (!item->id) { continue; }
             if (item->type == RECORD_SPELL && item->parent == inventory_book() && item->index == 5) {
                 edited += !strcmp(item->name,"My Lantern") && item->spell_icon == spell_def(5)->icon;

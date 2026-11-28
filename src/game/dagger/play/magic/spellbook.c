@@ -87,13 +87,13 @@ df_u32 spell_create(df_u32 book, int definition)
     const SpellDef *def;
     const ObjectInfo *parent;
     ObjectInfo *spell;
-    df_u32 rows[OBJECTS], id;
+    df_u32 rows[SPELLBOOK_MOST], id;
     int count, i;
     def = spell_def(definition);
     parent = object_at(book);
     if (!def || !parent || parent->type != RECORD_ITEM || parent->group != ITEM_GROUP_MISC || parent->index != MISC_SPELLBOOK) { return 0; }
-    count = spell_rows(book,rows,OBJECTS);
-    if (count >= 128) { return 0; }
+    count = spell_rows(book,rows,SPELLBOOK_MOST);
+    if (count >= SPELLBOOK_MOST) { return 0; }
     id = object_new(RECORD_SPELL,book,definition,100);
     spell = object_edit(id);
     if (!spell) { return 0; }
@@ -121,13 +121,13 @@ int spell_cycle_icon(df_u32 id, int step)
     spell->spell_icon = (spell->spell_icon + (step < 0 ? 68 : 1)) % 69;
     return 1;
 }
-void spell_upgrade(GameState *state)
+void spell_upgrade(ObjectStore *objects)
 {
     int i;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < objects->span; i++) {
         ObjectInfo *spell;
         const SpellDef *def;
-        spell = &state->object[i];
+        spell = object_store_row(objects, i);
         if (!spell->id || spell->type != RECORD_SPELL) { continue; }
         def = spell_def(spell->index);
         if (!def) { continue; }
@@ -140,8 +140,8 @@ int spell_rows(df_u32 book, df_u32 *ids, int capacity)
     int i, count, at, j;
     const ObjectInfo *spell;
     count = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        spell = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        spell = object_row(i);
         if (!spell->id || spell->type != RECORD_SPELL || spell->parent != book) { continue; }
         if (count >= capacity) { break; }
         at = count++;
@@ -154,12 +154,12 @@ int spell_rows(df_u32 book, df_u32 *ids, int capacity)
 }
 int spell_move(df_u32 id, int by)
 {
-    df_u32 rows[OBJECTS];
+    df_u32 rows[SPELLBOOK_MOST];
     ObjectInfo *spell;
     int count, i, other;
     spell = object_edit(id);
     if (!spell || spell->type != RECORD_SPELL) { return 0; }
-    count = spell_rows(spell->parent, rows, OBJECTS);
+    count = spell_rows(spell->parent, rows, SPELLBOOK_MOST);
     for (i = 0; i < count && rows[i] != id; i++) { }
     other = i + by;
     if (i == count || other < 0 || other >= count) { return 0; }

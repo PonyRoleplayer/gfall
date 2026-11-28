@@ -14,7 +14,7 @@ void gfall_screen_put_px(int x, int y, int colour);
 void gfall_screen_blit_ix(int dx, int dy, const df_u8 *src, int sw, int sh, int key);
 void gfall_screen_cover_screen(const df_u8 *src, int w, int h);
 void gfall_screen_lay_paper(int x0, int y0, int cols, int rows);
-void gfall_screen_lay_button(int frame, int x, int y);
+int gfall_screen_lay_button(int frame, int x, int y);
 void gfall_screen_paper_box(char lines[][96], int n, int buttons, int *x0, int *y0, int *cols, int *rows, int *text_y);
 void gfall_screen_paint_lines(char lines[][96], int n, int centered, int x0, int text_y, int ink);
 void gfall_screen_text_at(int x, int y, const char *text);

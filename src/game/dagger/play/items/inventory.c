@@ -168,13 +168,11 @@ int item_tab(const ObjectInfo *item)
 
 int inventory_rows(df_u32 parent, int tab, df_u32 *ids, int capacity)
 {
-    const GameState *s;
-    int i, count;
-    s = game_state();
+    int i, count, end;
     count = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0, end = object_span(); i < end; i++) {
         const ObjectInfo *item;
-        item = &s->object[i];
+        item = object_row(i);
         if (!item->id || item->parent != parent || item->type != RECORD_ITEM ||
             (tab >= 0 && item_tab(item) != tab)) { continue; }
         if (count < capacity) { ids[count] = item->id; }
@@ -190,20 +188,25 @@ int item_equipped(df_u32 id)
     return -1;
 }
 
-int inventory_list(df_u32 parent, int tab, df_u32 *ids, int capacity)
+int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int capacity)
 {
     const ObjectInfo *item;
-    int i, count;
+    int i, count, end;
     count = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0, end = object_span(); i < end; i++) {
+        item = object_row(i);
         if (!item->id || item->parent != parent || item->type != RECORD_ITEM ||
             (tab >= 0 && item_tab(item) != tab)) { continue; }
         if (parent == game_state()->inventory_id && item->group != ITEM_GROUP_USELESS && item_equipped(item->id) >= 0) { continue; }
-        if (count < capacity) { ids[count] = item->id; }
+        if (count >= first && count-first < capacity) { ids[count-first] = item->id; }
         count++;
     }
     return count;
+}
+
+int inventory_list(df_u32 parent, int tab, df_u32 *ids, int capacity)
+{
+    return inventory_list_range(parent, tab, 0, ids, capacity);
 }
 
 int item_two_handed(const ObjectInfo *item)
@@ -290,7 +293,7 @@ static int belongs_to(df_u32 id, df_u32 parent)
 {
     const ObjectInfo *object;
     int depth;
-    for (depth = 0; id && depth < OBJECTS; depth++) {
+    for (depth = 0; id && depth < object_span(); depth++) {
         if (id == parent) { return 1; }
         object = object_at(id);
         if (!object) { return 0; }
@@ -302,10 +305,10 @@ static int belongs_to(df_u32 id, df_u32 parent)
 int inventory_weight(df_u32 parent)
 {
     const ObjectInfo *item;
-    int i, weight;
+    int i, weight, end;
     weight = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0, end = object_span(); i < end; i++) {
+        item = object_row(i);
         if (!item->id || item->type != RECORD_ITEM || item->group == ITEM_GROUP_TRANSPORT || !belongs_to(item->parent, parent)) { continue; }
         if (item->group == ITEM_GROUP_CURRENCY) { weight += item->value / GOLD_PER_WEIGHT; }
         else { weight += enchant_weight(item->id, item->weight) * item->count; }
@@ -349,8 +352,8 @@ df_u32 inventory_book(void)
 {
     int i;
     const ObjectInfo *item;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        item = object_row(i);
         if (item->id && item->type == RECORD_ITEM && item->group == ITEM_GROUP_MISC && item->index == MISC_SPELLBOOK &&
             item->parent == game_state()->inventory_id) { return item->id; }
     }
@@ -382,8 +385,8 @@ static ObjectInfo *carried_arrow_stack(df_u32 except)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *item = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
 
         if (item->id && item->id != except && item->parent == game_state()->inventory_id && item->type == RECORD_ITEM &&
             item->group == ITEM_GROUP_WEAPON && item->index == WEAPON_ARROW && !(item->flags & ITEM_UNPAID)) {
@@ -497,11 +500,11 @@ static void roll_loot(df_u32 container, int index)
 df_u32 loot_container_find(df_u32 place, df_u32 thing)
 {
     const ObjectInfo *object;
-    int i;
+    int i, end;
 
     if (!place || !thing) { return 0; }
-    for (i = 0; i < OBJECTS; i++) {
-        object = &game_state()->object[i];
+    for (i = 0, end = object_span(); i < end; i++) {
+        object = object_row(i);
         if (object->id && object->type == RECORD_CONTAINER && object->parent == WORLD_ROOT &&
             object->place_key == place && object->thing_key == thing) { return object->id; }
     }
@@ -533,19 +536,17 @@ df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int
     return id;
 }
 
-int inventory_valid(const GameState *state)
+int inventory_valid(const GameState *state, const ObjectStore *objects)
 {
     int i, j;
-    const ObjectInfo *item;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &state->object[i];
+    const ObjectInfo *item, *equipped;
+    for (i = 0; i < objects->span; i++) {
+        item = object_store_row(objects, i);
         if (!item->id) { continue; }
         if (item->type == RECORD_SPELL) {
-            const ObjectInfo *parent;
-            parent = 0;
-            for (j = 0; j < OBJECTS; j++) { if (state->object[j].id == item->parent) { parent = &state->object[j]; break; } }
+            const ObjectInfo *parent = object_store_find(objects, item->parent);
             if (!parent || parent->type != RECORD_ITEM || parent->group != ITEM_GROUP_MISC || parent->index != MISC_SPELLBOOK ||
-                !spell_def(item->index) || item->flags < 0 || item->flags >= OBJECTS ||
+                !spell_def(item->index) || item->flags < 0 || item->flags >= SPELLBOOK_MOST ||
                 !item->name[0] || item->name[24] || item->spell_icon < 0 || item->spell_icon >= 69) { return 0; }
         }
         if (item->type != RECORD_ITEM) { continue; }
@@ -559,20 +560,20 @@ int inventory_valid(const GameState *state)
     }
     for (i = 0; i < EQUIP_SLOTS; i++) {
         if (!state->equipped[i]) { continue; }
-        for (j = 0; j < OBJECTS && state->object[j].id != state->equipped[i]; j++) { }
-        if (j == OBJECTS || state->object[j].parent != state->inventory_id) { return 0; }
+        equipped = object_store_find(objects, state->equipped[i]);
+        if (!equipped || equipped->parent != state->inventory_id) { return 0; }
         for (j = i + 1; j < EQUIP_SLOTS; j++) { if (state->equipped[j] == state->equipped[i]) { return 0; } }
     }
     return 1;
 }
 
-int inventory_upgrade(GameState *state)
+int inventory_upgrade(GameState *state, ObjectStore *objects)
 {
     int i;
     ObjectInfo *item;
     const ItemDef *def;
-    for (i = 0; i < OBJECTS; i++) {
-        item = &state->object[i];
+    for (i = 0; i < objects->span; i++) {
+        item = object_store_row(objects, i);
         if (!item->id || item->type != RECORD_ITEM) { continue; }
         if (item->group == ITEM_GROUP_WEAPON && item->index == 17 && item->count > 1) { item->index = 18; }
         def = item_def(item->group, item->index);

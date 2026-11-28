@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_world.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/tables/careers.h"
@@ -7,8 +8,10 @@
 #include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/formats/img.h"
+#include "game/dagger/formats/worldmap.h"
 #include <dirent.h>
 #include "../apps/gfall/seam.h"
+#include "../apps/gfall/sound.h"
 #include "../apps/gfall/buildings/buildings.h"
 #include "../apps/gfall/people/callbacks.h"
 #include "../apps/gfall/people/interaction.h"
@@ -70,7 +73,7 @@
 #include <sys/wait.h>
 #include "game/dagger/play/character/chargen.h"
 
-static GameState g_before;
+static TestSnapshot g_before;
 static MotionState g_motion;
 static Camera g_camera;
 static int g_drawn[16384];
@@ -155,11 +158,31 @@ static void check_guild_rank_dialogues(void)
                  "Fighters Guild welcome names the player's new rank");
     possessions_close();
     if (member) {
+        Usable guild_npc = {0};
+        df_u32 seed = game_state()->random;
+        int tries, named = 0;
+
         member->rank_time = game_state()->minutes - RANK_MONTH - 1;
         gfall_hall_enter(851,41);
         check_expect(member->rank == 3 && strstr(possessions_state()->notice,"Protector"),
                      "Fighters Guild promotion names the updated rank");
         possessions_close();
+        guild_npc.what = 851;
+        gfall_talk_used(&guild_npc, MODE_INFO, 0.0f, &g_camera);
+        for (tries = 0; tries < 24 && !named; tries++) {
+            const TalkWin *talk;
+            const FactionDef *guild = faction_def(faction_index(41));
+            int row;
+
+            gfall_start_talk();
+            talk = talkwin_state();
+            for (row = 0; guild && row < talk->answer_count; row++) {
+                if (strstr(talk->answer[row], guild->name)) { named = 1; break; }
+            }
+            possessions_close();
+        }
+        check_expect(named, "Fighters Guild member greeting names the guild");
+        random_seed(seed);
     }
     *guilds_state() = guilds;
     faction_add_reputation(41, reputation - faction_rep(41));
@@ -321,6 +344,63 @@ static const Usable *passage(int what)
     }
     return 0;
 }
+
+static void check_castle_entry(void)
+{
+    /* Main dungeon doors measured in their exterior town's frame. */
+    static const struct { int region, outside, castle, hour; float x, z; } cases[] = {
+        {17, 50026, 50027, 12, 21504, 26535},
+        {23, 50028, 50029,  0, 18215, 21376},
+        {20, 50032, 50033,  0, 18368, 17408}
+    };
+    int i;
+
+    for (i = 0; i < (int)(sizeof(cases)/sizeof(cases[0])); i++) {
+        int town, px, py, region, index, ox, oz;
+        double wx, wz, x0, z0;
+        const int pixel = STREAM_CHUNK * WORLDMAP_BLOCKS;
+        const Scene *scene;
+        const Usable *door;
+        Camera aim;
+        UseHit hit;
+        df_u32 minute;
+
+        town = dungeon_outside(cases[i].region, cases[i].outside);
+        if (town < 0 || !travel_go_to_town(cases[i].region,town) || !change() ||
+            !worldmap_pixel_of(cases[i].region,town,&px,&py) ||
+            !wild_location_at((px+0.5)*pixel,(WORLDMAP_H-py-0.5)*pixel,&region,&index,&x0,&z0) ||
+            region != cases[i].region || index != town) {
+            check_expect(0,"castle: open its real exterior city");
+            continue;
+        }
+        wx = x0+cases[i].x; wz = z0+cases[i].z;
+        stream_origin(&ox,&oz);
+        move_place((float)(wx-ox*STREAM_CHUNK),wild_ground(wx,wz)+WALK_EYE,(float)(wz-oz*STREAM_CHUNK),0);
+        move_camera(&g_camera);
+        seam_world_step(&g_camera,0);
+        scene = &seam_level()->scene;
+        door = travel_nearest_passage(scene,DOOR_DUNGEON,g_camera.x,g_camera.z);
+        if (!door) {
+            check_expect(0,"castle: the streamed entrance is present");
+            continue;
+        }
+        camera_set(&aim,door->cx+48*door->nx,door->cy,door->cz+48*door->nz,
+                   df_atan2(-door->nx,-door->nz),0);
+        check_expect(interact_aim(scene,&aim,&hit) && hit.usable >= 0 && &scene->usables[hit.usable] == door,
+                     "castle: the front door is within use reach");
+        minute = (df_u32)cases[i].hour * 60u;
+        state_pass_minutes((minute+MINUTES_PER_DAY-game_state()->minutes%MINUTES_PER_DAY)%MINUTES_PER_DAY);
+        check_expect(!gfall_building_bash(door),"castle entrances do not use street building locks");
+        check_expect(travel_passage(door) && play_travel_asked() && change() &&
+                     world_where()->where.kind == WHERE_DUNGEON && travel_place_data()->location_id == cases[i].castle,
+                     "castle: using the front door enters its dungeon regardless of the hour");
+        door = passage(DOOR_EXIT);
+        check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
+                     world_where()->where.kind == WHERE_WORLD,
+                     "castle: the exit returns to the city");
+    }
+}
+
 static void map_key(int key)
 {
     PlayIn input;
@@ -1199,6 +1279,8 @@ static int check_shop_music(void)
     unsigned size;
     const Level *level = seam_level();
     Weather weather = {0};
+    GameState *state = (GameState *)game_state();
+    df_u32 minutes = state->minutes;
     int i, n, low = -1, high = -1, sneak = 0;
     float dx, dz;
 
@@ -1227,24 +1309,76 @@ static int check_shop_music(void)
     move_camera(&g_camera);
     seam_world_step(&g_camera, 0.0f);
     ambience_frame(level, &g_camera, &weather, 0, 0, 0);
-    for (i = 0; i < 7; i++) { sneak |= !strcmp(music_name(), sounds_sneak(i)); }
-    check_expect(law_state()->crime == CRIME_TRESPASS && sneak, "shop music: a restricted point did not trigger trespass music");
-    move_place(points[low].x + dx, points[low].y + WALK_EYE, points[low].z + dz, 0);
-    move_camera(&g_camera);
+    check_expect(law_state()->crime == 0 && !strcmp(music_name(), level->sound->song(level->sound, -1, 0)),
+                 "shop music: a restricted point triggered trespass during opening hours");
+    state->minutes = minutes - minutes % 1440u + 22u * 60u;
     seam_world_step(&g_camera, 0.0f);
     ambience_frame(level, &g_camera, &weather, 0, 0, 0);
-    check_expect(!strcmp(music_name(), level->sound->song(level->sound, -1, 0)), "shop music: returning to public space did not restore the shop song");
-    /* Walk out while the override is active, before another update runs outdoors. */
-    move_place(points[high].x + dx, points[high].y + WALK_EYE, points[high].z + dz, 0);
-    move_camera(&g_camera);
+    for (i = 0; i < 7; i++) { sneak |= !strcmp(music_name(), sounds_sneak(i)); }
+    check_expect(law_state()->crime == CRIME_TRESPASS && sneak, "shop music: a restricted point did not trigger trespass music after closing");
+    state->minutes = minutes;
     seam_world_step(&g_camera, 0.0f);
+    ambience_frame(level, &g_camera, &weather, 0, 0, 0);
+    check_expect(!strcmp(music_name(), level->sound->song(level->sound, -1, 0)), "shop music: opening hours did not restore the shop song");
+    /* Walk out while the override is active, before another update runs outdoors. */
+    state->minutes = minutes - minutes % 1440u + 22u * 60u;
+    seam_world_step(&g_camera, 0.0f);
+    state->minutes = minutes;
     law_state()->crime = 0;
     return 1;
 }
 
+static int haunting_cries;
+static void count_haunting(int id) { if (id == 386) { haunting_cries++; } }
+
+static void check_haunting(int indoors)
+{
+    GameState *state = (GameState *)game_state();
+    df_u32 minutes = state->minutes, seed = state->random;
+    df_u32 ticks = state->ticks, fraction = state->tick_fraction;
+    int slot = quest_start("S0000977", 0);
+    QbnOp *sound = 0;
+    QuestState *q;
+    int i;
+
+    check_expect(slot >= 0, "haunting: could not start the shipped quest");
+    if (slot < 0) { return; }
+    q = &quest_runtime.slots[slot];
+    for (i = 0; i < q->qbn.n_op; i++) {
+        if (q->qbn.op[i].opcode == 84) { sound = &q->qbn.op[i]; }
+        if (q->qbn.op[i].opcode == 9) { q->qbn.op[i].arg[3].value = -1; }
+    }
+    check_expect(sound != 0, "haunting: the shipped quest lacks its timed sound");
+    if (sound) {
+        /* Force its chance roll so the location and clocks are the only variables. */
+        sound->arg[3].value = 100;
+        state->minutes = minutes - minutes % 1440u + 1204u;
+        state->ticks = state->tick_fraction = 0;
+        haunting_cries = 0;
+        set_sound(count_haunting);
+        state_advance_ms(5000);
+        check_expect(haunting_cries == !indoors,
+                     indoors ? "haunting: the cry played inside a building" : "haunting: the live night on Daggerfall's streets did not play the cry");
+        haunting_cries = 0;
+        state_pass_minutes(60u);
+        check_expect(haunting_cries == 0 && (indoors || sound->last_minutes == state->minutes),
+                     "haunting: waiting played the cry or skipped the quest's minute updates");
+        if (!indoors) {
+            state->minutes = minutes - minutes % 1440u + 724u;
+            state->ticks = state->tick_fraction = 0;
+            state_advance_ms(5000);
+            check_expect(haunting_cries == 0, "haunting: the cry played during the day");
+        }
+        set_sound(gfall_play_sound);
+    }
+    quest_end(slot);
+    state->minutes = minutes; state->ticks = ticks; state->tick_fraction = fraction;
+    random_seed(seed);
+}
+
 static void check_daggerfall_shop(void)
 {
-    static df_u32 items[OBJECTS];
+    static df_u32 items[SPELLBOOK_MOST];
     const TownBuilding *rows, *nearest = 0;
     const Scene *scene;
     const Usable *door = 0;
@@ -1291,8 +1425,8 @@ static void check_daggerfall_shop(void)
 
         if (u->kind != USE_OTHER || u->what != OTHER_SHELF || !gfall_shelf_used(i, u->tag)) { continue; }
         if (possessions_state()->trade == MARKET_BUY) {
-            count = inventory_list(possessions_state()->remote, 0, items, OBJECTS);
-            for (j = 0; j < count && j < OBJECTS; j++) {
+            count = inventory_list(possessions_state()->remote, 0, items, SPELLBOOK_MOST);
+            for (j = 0; j < count && j < (int)(sizeof(items)/sizeof(items[0])); j++) {
                 const ObjectInfo *item = object_at(items[j]);
 
                 if (item && item->group == ITEM_GROUP_WEAPON && item->index == WEAPON_ARROW) { arrows += item->count; }
@@ -1301,6 +1435,7 @@ static void check_daggerfall_shop(void)
         possessions_close();
     }
     check_expect(arrows > 0, "shop: the Daggerfall weaponsmith had no arrows for sale on its shelves");
+    check_haunting(1);
     music_tested = check_shop_music();
     {
         GameState *state = (GameState *)game_state();
@@ -1332,6 +1467,7 @@ static void check_daggerfall_shop(void)
         ambience_frame(level, &g_camera, &weather, 0, 0, 0);
         check_expect(level->sound && !strcmp(music_name(), level->sound->song(level->sound, weather.kind, 0)),
                      "shop music: the first street frame kept the indoor override");
+        check_haunting(0);
     }
 }
 
@@ -1434,7 +1570,7 @@ void check_world(const char *root)
     const char *test_root = "build/gfall-world-data/ARENA2";
     check_expect(seam_land(&g_camera,0,0), "world: land in the initial place");
     status_check();
-    state_capture_motion(); seam_capture_world(); g_before = *game_state(); move_capture(&g_motion); move_camera(&g_camera);
+    state_capture_motion(); seam_capture_world(); check_capture(&g_before); move_capture(&g_motion); move_camera(&g_camera);
     fs_set_root("build/ARENA2"); fs_make_dirs("gfall-world-data");
     check_expect(realpath(root,resolved) != 0,"resolve world test assets"); unlink(test_root);
     check_expect(symlink(resolved,test_root) == 0,"isolate world save writes from game data"); vfs_mount(test_root);
@@ -1456,7 +1592,7 @@ void check_world(const char *root)
     recall("recall");
     check_expect(play_travel_asked() && !magic_state()->recall.valid && change() &&
                  world_where()->where.kind == WHERE_DUNGEON &&
-                 check_near(g_camera.x,g_before.x,0.1f) && check_near(g_camera.z,g_before.z,0.1f),
+                 check_near(g_camera.x,g_before.state.x,0.1f) && check_near(g_camera.z,g_before.state.z,0.1f),
                  "Recall crosses from the exterior back to the exact saved dungeon anchor");
     door = passage(4);
     check_expect(door && travel_passage(door) && change(),"the recalled dungeon can be left again");
@@ -1661,7 +1797,7 @@ void check_world(const char *root)
                 talk_shot("potion1");
                 click_at(190, 48);
                 bottles = 0;
-                for (k2 = 0; k2 < OBJECTS; k2++) { if (game_state()->object[k2].id && potion_of(game_state()->object[k2].id) == 2) { bottles++; } }
+                for (k2 = 0; k2 < object_span(); k2++) { if (object_row(k2)->id && potion_of(object_row(k2)->id) == 2) { bottles++; } }
                 check_expect(bottles >= 1 && possessions_state()->notice[0] != 0, "people: Mix did not make a bottle of Healing and say so");
                 click_at(160, 100);
                 click_at(298, 190);
@@ -1686,11 +1822,11 @@ void check_world(const char *root)
             {
                 static const int left[11] = {64, 104, 160, 64, 104, 160, 64, 104, 144, 184, 240};
                 static const int top[11] = {94, 94, 94, 114, 114, 114, 134, 134, 134, 134, 134};
-                df_u32 book2, rows2[OBJECTS];
+                df_u32 book2, rows2[SPELLBOOK_MOST];
                 int row, k2, before2, up, value;
 
                 book2 = inventory_book();
-                before2 = book2 ? spell_rows(book2, rows2, OBJECTS) : 0;
+                before2 = book2 ? spell_rows(book2, rows2, SPELLBOOK_MOST) : 0;
                 check_expect(possessions_spellmaker() && possessions_state()->page == VIEW_MAKER, "maker: the spell maker did not open");
                 talk_shot("maker0");
                 click_at(255, 125);
@@ -1725,7 +1861,7 @@ void check_world(const char *root)
                     character_state()->gold = 100000;
                     talk_shot("maker2");
                     click_at(256, 155);
-                    check_expect(possessions_state()->notice[0] != 0 && spell_rows(book2, rows2, OBJECTS) == before2 + 1, "maker: Buy did not add the spell to the book and say so");
+                    check_expect(possessions_state()->notice[0] != 0 && spell_rows(book2, rows2, SPELLBOOK_MOST) == before2 + 1, "maker: Buy did not add the spell to the book and say so");
                     click_at(160, 100);
                 }
                 click_at(256, 187);
@@ -1733,7 +1869,7 @@ void check_world(const char *root)
             }
             /* The item maker: an item taken from the list, a power with its parameter added by clicks, a side effect, ENCHANT, and the item gone from the list. */
             {
-                df_u32 gem2, pack2, ids2[OBJECTS];
+                df_u32 gem2, pack2, ids2[SPELLBOOK_MOST];
                 int idx, listed, before_gold, row2;
 
                 pack2 = game_state()->inventory_id;
@@ -1743,7 +1879,7 @@ void check_world(const char *root)
                 character_state()->gold = 1000000;
                 check_expect(possessions_itemmaker() && possessions_state()->page == VIEW_ITEMMAKER, "itemmaker: the item maker did not open");
                 talk_shot("itemmaker0");
-                listed = possessions_im_list(ids2, OBJECTS);
+                listed = possessions_im_list(ids2, SPELLBOOK_MOST);
                 check_expect(listed > 0, "itemmaker: the list shows nothing to enchant");
                 row2 = -1;
                 {
@@ -1816,6 +1952,20 @@ void check_world(const char *root)
                     started = 0;
                     for (q3 = 0; q3 < quest_count(); q3++) { if (quest_at(q3) && quest_at(q3)->qbn.name[0] == 'M' && quest_at(q3)->qbn.name[2] == 'B') { started++; } }
                     check_expect(started == 1, "quest: Get Quest did not start one quest of the Fighters Guild");
+                    possessions_close();
+                    quest_reset();
+
+                    quest_set_questor((int)gfall_people_id(), 851, "Theodore Gaering", "Daggerfall");
+                    q3 = quest_begin("M0B00Y06", 41);
+                    check_expect(q3 >= 0 && possessions_state()->prompt == PROMPT_ASK, "quest reward: the wild-animal offer did not open");
+                    if (q3 >= 0) {
+                        char reward[40];
+                        const QuestState *q = quest_at(q3);
+
+                        snprintf(reward, sizeof(reward), "will pay %d gold", q->item[0].amount);
+                        check_expect(q->item[0].gold && strstr(possessions_state()->offer, reward),
+                                     "quest reward: the wild-animal offer did not name the actual gold amount");
+                    }
                     possessions_close();
                     quest_reset();
 
@@ -2031,8 +2181,9 @@ void check_world(const char *root)
                      "a revisited outdoor pile is visible and pickable at its saved world position");
     }
     folk_checks();
+    check_castle_entry();
 restore:
-    seam_close_hold(); state_restore(&g_before); state_restore_world(); world_restore();
+    seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");
     fs_set_root("build/ARENA2"); unlink(test_root); fs_remove_dir("gfall-world-data"); vfs_mount(root);
     check_expect(seam_open_place(1,0,&x,&y,&z),"restore the original game after world travel tests");

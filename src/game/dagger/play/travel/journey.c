@@ -71,9 +71,9 @@ int journey_transport(void)
 {
     int i, transport;
     transport = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *item;
-        item = &game_state()->object[i];
+        item = object_row(i);
         if (item->id && item->type == RECORD_ITEM && item->parent == game_state()->inventory_id && item->group == ITEM_GROUP_TRANSPORT) {
             if (item->index == 1) { transport = TRANSPORT_HORSE; } else if (item->index == 0) { transport = TRANSPORT_CART; }
         }

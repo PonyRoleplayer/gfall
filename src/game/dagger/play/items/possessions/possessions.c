@@ -57,9 +57,9 @@ int possessions_open(int page, df_u32 remote)
     /* inventory_open: a beast has no pack to open (docs/curses.md 7.3). */
     if (page == VIEW_INVENTORY && curse_beast()) { msg_set("You cannot access the inventory while shapechanged..."); return 0; }
     if (page == VIEW_SPELLS) {
-        df_u32 ids[OBJECTS];
+        df_u32 ids[SPELLBOOK_MOST];
         possessions_view.book = inventory_book();
-        if (!possessions_view.book || !spell_rows(possessions_view.book, ids, OBJECTS)) {
+        if (!possessions_view.book || !spell_rows(possessions_view.book, ids, SPELLBOOK_MOST)) {
             if (possessions_view.page) { df_copy(possessions_view.notice, "Your spellbook contains no spells.", sizeof(possessions_view.notice)); possessions_view.revision++; }
             else { msg_set("Your spellbook contains no spells."); }
             return 0;

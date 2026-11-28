@@ -316,7 +316,7 @@ static df_u32 quest_root(void)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) { if (game_state()->object[i].id && game_state()->object[i].type == RECORD_QUESTS) { return game_state()->object[i].id; } }
+    for (i = 0; i < object_span(); i++) { if (object_row(i)->id && object_row(i)->type == RECORD_QUESTS) { return object_row(i)->id; } }
     return 0;
 }
 
@@ -370,7 +370,11 @@ int quest_in_place(const QuestState *q, int n)
 
     if (n < 0 || n >= q->qbn.n_place || !q->place[n].bound || !quest_world || !quest_world->here) { return 0; }
     quest_world->here(&region, &here, &px, &py);
-    return matches_place(&q->place[n], region, here);
+    if (!matches_place(&q->place[n], region, here)) { return 0; }
+    if (q->qbn.place[n].scope == 0 && quest_world->fixed_here) {
+        return quest_world->fixed_here(q->qbn.place[n].p1, px, py);
+    }
+    return 1;
 }
 
 /* An item set down in the world at the player's feet: the pile the game makes, the item moved into it. */

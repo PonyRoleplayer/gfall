@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include <string.h>
 #include "check_spellshop.h"
 #include "check_util.h"
@@ -12,10 +13,10 @@
 /* The spell maker: the empty spell, the effect list by target, a Damage spell's numbers clamped and paired, the stored cost and price by hand, the buying and its refusals, and the spell kept through a restore. */
 static void maker_checks(void)
 {
-    static GameState saved;
+    static TestSnapshot saved;
     int type, k, list[51], n, cost, stored, factor, points, skill, before, gold, made;
     const df_u8 *spell;
-    df_u32 book, rows[OBJECTS];
+    df_u32 book, rows[SPELLBOOK_MOST];
     const SpellDef *def;
 
     maker_new();
@@ -66,18 +67,18 @@ static void maker_checks(void)
     check_expect(maker_buy() == 1702, "maker: a spell was bought with no gold");
     book = inventory_book();
     if (!book) { return; }
-    before = spell_rows(book, rows, OBJECTS);
+    before = spell_rows(book, rows, SPELLBOOK_MOST);
     cost = maker_price(); k = spell[7];
     character_state()->gold = cost + 1000; gold = character_state()->gold;
     made = maker_buy();
-    check_expect(made == 1705 && character_state()->gold == gold - cost && spell_rows(book, rows, OBJECTS) == before + 1, "maker: the bought spell was not paid for and added to the book");
+    check_expect(made == 1705 && character_state()->gold == gold - cost && spell_rows(book, rows, SPELLBOOK_MOST) == before + 1, "maker: the bought spell was not paid for and added to the book");
     def = spell_def(CUSTOM_SPELL_ID);
     check_expect(def && !strcmp(def->name, "Test Bolt") && def->group[0] == type && def->target == k && maker_state()->spell[0] == 255, "maker: the bought spell is not registered, or the maker did not begin again");
     cost = def ? spell_cost(def, character_state()) : 0;
-    saved = *game_state();
+    check_capture(&saved);
     spells_sync_custom(0);
     check_expect(spell_def(CUSTOM_SPELL_ID) == 0, "maker: the registry kept a spell of another game");
-    check_expect(state_restore(&saved), "maker: the state with a made spell was refused");
+    check_expect(check_restore(&saved), "maker: the state with a made spell was refused");
     check_expect(spell_def(CUSTOM_SPELL_ID) != 0, "maker: the made spell was not registered again by the restore");
     check_expect(spell_def(CUSTOM_SPELL_ID) && spell_cost(spell_def(CUSTOM_SPELL_ID), character_state()) == cost, "maker: the made spell cost another number after the restore");
 }
@@ -111,10 +112,10 @@ void check_spellshop(void)
     s = spell_def(b[0]);
     check_expect(spellshop_price(s, 0) == spell_cost(s, character_state()) * 4 && spellshop_price(s, 43) == spellshop_price(s, 0) / 2, "spellshop: the price is not four times the cost, half on the holiday 43");
     {
-        df_u32 rows[OBJECTS];
+        df_u32 rows[SPELLBOOK_MOST];
 
-        before = spell_rows(book, rows, OBJECTS);
-        check_expect(spellshop_add(b[0]) && spell_rows(book, rows, OBJECTS) == before + 1, "spellshop: a bought spell is not in the book");
+        before = spell_rows(book, rows, SPELLBOOK_MOST);
+        check_expect(spellshop_add(b[0]) && spell_rows(book, rows, SPELLBOOK_MOST) == before + 1, "spellshop: a bought spell is not in the book");
     }
     maker_checks();
 }

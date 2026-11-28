@@ -189,11 +189,17 @@ static int lines_for(int id)
  * tile is SPOP.RCI's 22. Kind 5 adds 20 for the buttons (text_format_flags
  * bit 2). The early -20 on the cursor is overwritten by the tile layout.
  */
+int box_ask_height(int lines)
+{
+    int rows;
+
+    rows = ((lines < 1 ? 1 : lines) * 7 + 40 + 21) / 22;
+    return (rows < 2 ? 2 : rows) * 22;
+}
+
 int box_button_y(int lines)
 {
-    int mh;
     int hh;
-    int rows;
     int boxh;
     int y0;
     int y;
@@ -201,13 +207,8 @@ int box_button_y(int lines)
     if (lines < 1) {
         lines = 1;
     }
-    mh = lines * 7 + 10 + 20;
-    hh = mh + 10;
-    rows = (hh + 21) / 22;
-    if (rows < 2) {
-        rows = 2;
-    }
-    boxh = rows * 22;
+    hh = lines * 7 + 40;
+    boxh = box_ask_height(lines);
     y0 = 100 - (boxh >> 1);
     y = y0 + 5 + ((boxh - hh + 10) >> 1);
     y += lines * 7;

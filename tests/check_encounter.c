@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_encounter.h"
 #include "check_util.h"
 #include "game/dagger/play/combat/encounter.h"
@@ -11,7 +12,7 @@
 #include "engine/scene/spawn.h"
 #include "engine/scene/walker.h"
 
-static GameState g_before, g_bad;
+static TestSnapshot g_before, g_bad;
 static Scene g_scene;
 static Mesh g_mesh;
 static Instance g_model;
@@ -123,7 +124,7 @@ void check_encounter(void)
     float x, z;
     int i;
 
-    g_before = *game_state(); move_capture(&motion); floor_fixture();
+    check_capture(&g_before); move_capture(&motion); floor_fixture();
     encounter_close(); spawn_clear(); keep_clear();
     mem_zero(encounter_state(),sizeof(EncounterState));
     encounter_prepare(0x40000001u,0);
@@ -167,8 +168,8 @@ void check_encounter(void)
                      entity->x == x && entity->z == z && !dungeon_health(0) && random == game_state()->random,
                      "a restored encounter keeps its corpse and position without rolling new health");
     }
-    g_bad = *game_state(); g_bad.encounters.choices[0] = 127;
-    check_expect(!state_valid(&g_bad),"save validation refuses an invalid encounter kind");
+    check_capture(&g_bad); g_bad.state.encounters.choices[0] = 127;
+    check_expect(!state_valid(&g_bad.state, &g_bad.objects),"save validation refuses an invalid encounter kind");
     /* A kept creature's row (the actor table's successor) is judged: its archive must be its kind's, and the same key twice is refused. */
     {
         int r, kept;
@@ -208,5 +209,5 @@ void check_encounter(void)
     encounter_close(); dungeon_close(); spawn_clear();
     check_outdoor_encounters();
     dungeon_close(); spawn_clear();
-    state_restore(&g_before); state_restore_world(); move_restore(&motion);
+    check_restore(&g_before); state_restore_world(); move_restore(&motion);
 }

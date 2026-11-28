@@ -131,10 +131,10 @@ static int expand_macro(const char *src, const Description *d, char *out, int ca
     case 11: df_copy(out,d->author,cap); break;
     case 12:
         df_copy(out,"Nothing",cap);
-        for (i = 0; i < OBJECTS; i++) {
+        for (i = 0; i < object_span(); i++) {
             const ObjectInfo *soul;
             const FoeDef *kind;
-            soul = &game_state()->object[i];
+            soul = object_row(i);
             if (!soul->id || soul->type != RECORD_SOUL || soul->parent != item->id) { continue; }
             kind = foe_def(soul->index); if (kind) { df_copy(out,kind->name,cap); }
             break;

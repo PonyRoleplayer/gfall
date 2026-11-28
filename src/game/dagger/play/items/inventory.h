@@ -56,6 +56,8 @@ void weight_text(int quarters, char *out, int capacity);
 int inventory_armor(int part);
 int inventory_rows(df_u32 parent, int tab, df_u32 *ids, int capacity);
 /* The pack list excludes worn items; ownership queries above include them. */
+/* Returns the total count and fills up to capacity IDs starting at first. */
+int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int capacity);
 int inventory_list(df_u32 parent, int tab, df_u32 *ids, int capacity);
 void inventory_start_spells(df_u32 book);
 df_u32 inventory_book(void);
@@ -64,7 +66,7 @@ const char *inventory_error(void);
  * table is the original 0..20 loot table; -1 makes an empty dropped pile. */
 df_u32 loot_container_find(df_u32 place, df_u32 thing);
 df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int table);
-int inventory_valid(const GameState *state);
+int inventory_valid(const GameState *state, const ObjectStore *objects);
 /* Fill the additional fields when reading a version 2 save. */
-int inventory_upgrade(GameState *state);
+int inventory_upgrade(GameState *state, ObjectStore *objects);
 #endif

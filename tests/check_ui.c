@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_ui.h"
 #include "check_util.h"
 #include "engine/core/mem.h"
@@ -12,6 +13,7 @@
 #include "engine/ui/pic.h"
 #include "game/dagger/formats/sndfile.h"
 #include "game/dagger/formats/cif.h"
+#include "game/dagger/formats/smallfont.h"
 #include "game/dagger/formats/texture.h"
 #include "game/dagger/play/character/chargen.h"
 #include "game/dagger/play/config.h"
@@ -49,7 +51,7 @@ Level *seam_level(void);
 const df_u8 *seam_screen(const df_u8 **palette);
 void seam_title(void);
 void seam_enchant_test_frame(int frame);
-static GameState g_before, g_saved;
+static TestSnapshot g_before, g_saved;
 static Camera g_camera;
 void check_game_draw_reset(void);
 int check_game_draw_count(void);
@@ -168,14 +170,14 @@ static void weapon_mask(df_u8 *mask, int file, int record, int slot)
 
 static void check_weapon_hands(void)
 {
-    static GameState saved, unrestricted;
+    static TestSnapshot saved, unrestricted;
     static df_u8 expected[110*184];
     df_u32 right, left, third, claymore, shield;
     int i, female, count[2], images[2];
-    saved = *game_state();
-    unrestricted = saved;
-    unrestricted.career.forbidden_equipment = unrestricted.career.forbidden_materials = 0;
-    check_expect(state_restore(&unrestricted), "prepare unrestricted hand equipment for the rendering audit");
+    check_capture(&saved);
+    check_copy(&unrestricted, &saved);
+    unrestricted.state.career.forbidden_equipment = unrestricted.state.career.forbidden_materials = 0;
+    check_expect(check_restore(&unrestricted), "prepare unrestricted hand equipment for the rendering audit");
     for (i = 0; i < 27; i++) { state_equip(i,0); }
     right = item_create(game_state()->inventory_id,3,7,1);
     left = item_create(game_state()->inventory_id,3,7,0);
@@ -214,20 +216,20 @@ static void check_weapon_hands(void)
                  "a two-handed weapon clears the left hand");
     check_expect(inventory_equip(shield) && item_equipped(shield) == 21 && !game_state()->equipped[19],
                  "a shield removes a conflicting two-handed weapon");
-    check_expect(state_restore(&saved), "restore the surrounding session after the hand audit");
+    check_expect(check_restore(&saved), "restore the surrounding session after the hand audit");
     possessions_reset();
 }
 
 static void check_suit_head(void)
 {
-    static GameState saved, unrestricted;
+    static TestSnapshot saved, unrestricted;
     static CifSet faces;
     int female, i;
 
-    saved = *game_state();
-    unrestricted = saved;
-    unrestricted.career.forbidden_equipment = unrestricted.career.forbidden_materials = 0;
-    check_expect(state_restore(&unrestricted), "prepare unrestricted equipment for the suit test");
+    check_capture(&saved);
+    check_copy(&unrestricted, &saved);
+    unrestricted.state.career.forbidden_equipment = unrestricted.state.career.forbidden_materials = 0;
+    check_expect(check_restore(&unrestricted), "prepare unrestricted equipment for the suit test");
     for (female = 0; female <= 1; female++) {
         const CareerRace *race = career_race(female ? RACE_ARGONIAN : RACE_KHAJIIT);
         int group = female ? ITEM_GROUP_WOMENS_CLOTHING : ITEM_GROUP_MENS_CLOTHING;
@@ -293,7 +295,7 @@ static void check_suit_head(void)
         possessions_close();
         cif_close(&faces);
     }
-    check_expect(state_restore(&saved), "restore the surrounding session after the suit test");
+    check_expect(check_restore(&saved), "restore the surrounding session after the suit test");
     possessions_reset();
 }
 
@@ -454,10 +456,10 @@ static void check_options_and_controls(void)
     input.cx = 190; input.cy = 105; input.on_picture = 1;
     input.mouse_held = input.mouse_pressed = 1;
     frame(&input);
-    g_saved = *game_state();
+    check_capture(&g_saved);
     input.mouse_pressed = 0; input.cx = 315; input.cy = 5; input.dt = 0.1f;
     frame(&input);
-    check_expect(!memcmp(&g_saved, game_state(), sizeof(g_saved)), "holding Continue's click cannot leak into world steering");
+    check_expect(check_matches(&g_saved), "holding Continue's click cannot leak into world steering");
     input.mouse_held = 0; frame(&input);
     check_expect(!options_up(), "Continue resumes play");
     config = *game_config();
@@ -573,7 +575,7 @@ static void check_save_load(const char *root, const char *test_root)
     check_expect(!options_up() && fs_exists("gfall\\saves\\S0001.SAV"), "saving returns to play and creates the required file");
     check_expect(save_info(1, &info) == 1 && info.preview_valid &&
                  !strcmp(info.label, "Host round trip"), "save browser metadata and preview are stored with the session");
-    g_saved = *game_state();
+    check_capture(&g_saved);
     for (i = 2; i <= 6; i++) { check_expect(save_write(i), "populate all six save previews"); }
     character_state()->gold = 1;
     move_place(100, 200, 300, 1000);
@@ -588,9 +590,9 @@ static void check_save_load(const char *root, const char *test_root)
     fs_set_root(root);
     check_expect(seam_open_hold(&x, &y, &z), "a saved Hold rebuilds after its previous heap closes");
     move_restore(&game_state()->motion);
-    check_expect(check_near(move_body()->feet[0], g_saved.motion.feet[0], 0.001f) &&
-                 check_near(move_body()->feet[2], g_saved.motion.feet[2], 0.001f) &&
-                 move_yaw() == g_saved.motion.yaw, "the saved player body and heading return");
+    check_expect(check_near(move_body()->feet[0], g_saved.state.motion.feet[0], 0.001f) &&
+                 check_near(move_body()->feet[2], g_saved.state.motion.feet[2], 0.001f) &&
+                 move_yaw() == g_saved.state.motion.yaw, "the saved player body and heading return");
     scene = &seam_level()->scene;
     for (i = 0; i < scene->nmovers; i++) {
         if (scene->movers[i].key.place == door_key.place && scene->movers[i].key.thing == door_key.thing) { break; }
@@ -612,9 +614,9 @@ static void check_save_load(const char *root, const char *test_root)
     input.reset = 1;
     input.dt = 0.1f;
     input.held[FORWARD] = 1;
-    g_saved = *game_state();
+    check_capture(&g_saved);
     frame(&input);
-    check_expect(!memcmp(&g_saved, game_state(), sizeof(g_saved)), "focus reset does not move or advance the session");
+    check_expect(check_matches(&g_saved), "focus reset does not move or advance the session");
 }
 
 static void check_enchant_mark(df_u32 sword, df_u32 loot)
@@ -659,23 +661,78 @@ static void check_enchant_mark(df_u32 sword, df_u32 loot)
     mem_zero(enchant,sizeof(*enchant));
 }
 
+static void check_container_header(df_u32 box)
+{
+    const df_u8 *pixels;
+    df_u8 text_pixels[59*8] = {0};
+    char weight[24], label[28];
+    SmallFont font;
+    int row, col, ink = 0, unreadable = 0;
+
+    if (!smallfont_load(&font, "FONT0003.FNT")) {
+        check_expect(0, "loot: load the font for the weight label");
+        return;
+    }
+    weight_text(inventory_weight(box), weight, sizeof(weight));
+    snprintf(label, sizeof(label), "%s kg", weight);
+    smallfont_draw(&font, text_pixels, 59, 8, 29-smallfont_width(&font, label)/2, 0, 145, -1, label);
+    seam_present();
+    pixels = seam_screen(0);
+    if (!pixels) { check_expect(0, "loot: render the container header"); return; }
+    for (row = 0; row < 8; row++) {
+        for (col = 0; col < 59; col++) {
+            if (!text_pixels[row*59+col]) { continue; }
+            ink++;
+            unreadable += pixels[(36+row)*320+261+col] != 145;
+        }
+    }
+    check_expect(ink && !unreadable, "loot: every weight glyph should remain readable under the ground pile icon");
+}
+
+static void check_unfiltered_loot(void)
+{
+    df_u32 box, gold, rows[5];
+    int amount = character_state()->gold;
+
+    box = loot_container(object_at(WORLD_ROOT)->place_key,0x80007112u,0,0,0,-1);
+    item_create(box,ITEM_GROUP_WEAPON,0,0);
+    item_create(box,ITEM_GROUP_ARMOR,0,0);
+    item_create(box,ITEM_GROUP_MENS_CLOTHING,0,0);
+    item_create(box,ITEM_GROUP_TRANSPORT,0,0);
+    gold = item_create(box,ITEM_GROUP_CURRENCY,0,0);
+    object_edit(gold)->value = 100;
+    possessions_open(VIEW_INVENTORY,box);
+    check_container_header(box);
+    check_expect(possessions_inventory_rows(1,0,rows,5) == 5 && rows[4] == gold,
+                 "loot: a single container should list every category, including gold");
+    click(265,191);
+    click(290,4);
+    check_expect(possessions_state()->scroll[1] == 1 && possessions_inventory_rows(1,4,rows,1) == 5 && rows[0] == gold,
+                 "loot: switching to Ingredients should preserve the container's rows and scroll position");
+    click(290,166);
+    check_expect(!object_at(gold) && character_state()->gold == amount + 100,
+                 "loot: the visible gold row should transfer on a different tab");
+    possessions_close();
+    object_purge(box);
+}
+
 static void check_inventory_completion(const char *test_root)
 {
-    static GameState saved, fixture, disk;
-    df_u32 stash, loot, book, sword, arrows, incoming, spell, rows[OBJECTS];
+    static TestSnapshot saved, fixture, disk;
+    df_u32 stash, loot, book, sword, arrows, incoming, excess_arrows, spell, rows[SPELLBOOK_MOST];
     const ObjectInfo *item;
     char text[2048], title[65], author[65];
     PlayIn in;
-    int i, n, icon, old_gold, status;
+    int i, n, icon, status;
     pid_t child;
 
-    saved = fixture = *game_state();
-    fixture.career.forbidden_equipment = fixture.career.forbidden_materials = 0;
-    fixture.who.attribute[ATTR_STR] = 100;
-    check_expect(state_restore(&fixture), "prepare a strong unrestricted inventory test character");
+    check_capture(&saved); check_copy(&fixture, &saved);
+    fixture.state.career.forbidden_equipment = fixture.state.career.forbidden_materials = 0;
+    fixture.state.who.attribute[ATTR_STR] = 100;
+    check_expect(check_restore(&fixture), "prepare a strong unrestricted inventory test character");
     stash = loot_container(object_at(WORLD_ROOT)->place_key,0x7110,0,0,0,-1);
     loot = loot_container(object_at(WORLD_ROOT)->place_key,0x7111,0,0,0,-1);
-    n = inventory_rows(game_state()->inventory_id,-1,rows,OBJECTS);
+    n = inventory_rows(game_state()->inventory_id,-1,rows,SPELLBOOK_MOST);
     for (i = 0; i < n; i++) { check_expect(inventory_transfer(rows[i],stash), "isolate the carried pack for original inventory scenarios"); }
     sword = item_create(loot,3,0,1);
     check_enchant_mark(sword,loot);
@@ -683,8 +740,8 @@ static void check_inventory_completion(const char *test_root)
     click(290,60);
     check_expect(object_at(sword)->parent == game_state()->inventory_id && item_equipped(sword) == 19,
                  "Equip on the right-hand loot column takes and equips the selected weapon");
-    check_expect(!inventory_list(game_state()->inventory_id,0,rows,OBJECTS) &&
-                 inventory_rows(game_state()->inventory_id,0,rows,OBJECTS) == 1,
+    check_expect(!inventory_list(game_state()->inventory_id,0,rows,SPELLBOOK_MOST) &&
+                 inventory_rows(game_state()->inventory_id,0,rows,SPELLBOOK_MOST) == 1,
                  "worn weapons leave the pack list but retain ownership and weight");
     item_info(sword,text,sizeof(text));
     check_expect(strstr(text,"Steel Dagger") && strstr(text,"points of damage") && strstr(text,"Condition: New") &&
@@ -695,7 +752,7 @@ static void check_inventory_completion(const char *test_root)
     check_expect(strstr(text,"Condition: Worn") != 0, "condition wording follows the original nonuniform thresholds");
     possessions_close();
     inventory_unequip(sword);
-    check_expect(inventory_list(game_state()->inventory_id,0,rows,OBJECTS) == 1,
+    check_expect(inventory_list(game_state()->inventory_id,0,rows,SPELLBOOK_MOST) == 1,
                  "unequipping returns the same item to the pack list");
 
     incoming = item_create(loot,13,0,0);
@@ -727,35 +784,26 @@ static void check_inventory_completion(const char *test_root)
     check_expect(inventory_transfer(incoming,game_state()->inventory_id) && object_at(arrows)->count == 199 && object_at(incoming) && object_at(incoming)->count == 11 &&
                  object_at(incoming)->parent == loot,
                  "arrows over the carried stack's 199 were not left where they were");
-    {
-        df_u32 full[OBJECTS], record;
-        int filled;
-        incoming = item_create(loot,3,18,0); object_edit(incoming)->count = 1;
-        for (filled = 0; filled < OBJECTS; filled++) {
-            record = object_new(RECORD_CONTAINER,WORLD_ROOT,0,1);
-            if (!record) { break; }
-            full[filled] = record;
-        }
-        check_expect(!inventory_transfer(incoming,game_state()->inventory_id) && object_at(incoming) && object_at(arrows)->count == 199,
-                     "a full arrow stack took more arrows");
-        object_delete(incoming);
-        incoming = item_create(loot,3,18,0); object_edit(incoming)->count = 1; object_edit(arrows)->count = 198;
-        check_expect(inventory_transfer(incoming,game_state()->inventory_id) && !object_at(incoming) && object_at(arrows)->count == 199,
-                     "merging an existing arrow stack succeeds even with every object slot occupied");
-        for (i = 0; i < filled; i++) { object_delete(full[i]); }
-    }
+    excess_arrows = incoming;
+    incoming = item_create(loot,3,18,0); object_edit(incoming)->count = 1;
+    check_expect(!inventory_transfer(incoming,game_state()->inventory_id) && object_at(incoming) && object_at(arrows)->count == 199,
+                 "a full arrow stack took more arrows");
+    object_edit(arrows)->count = 198;
+    check_expect(inventory_transfer(incoming,game_state()->inventory_id) && !object_at(incoming) && object_at(arrows)->count == 199,
+                 "merging arrows at the stack limit consumes the source");
     item_info(arrows,text,sizeof(text));
     check_expect(strstr(text,"Arrow") && !strstr(text,"Condition:") && strstr(text,"49.75"),
                  "arrow information uses its own record and the whole stack's weight");
     inventory_transfer(arrows,loot);
     check_expect(inventory_transfer(arrows,game_state()->inventory_id) && object_at(arrows)->count == 199,
                  "a whole arrow stack can be dropped and recovered without changing its count");
+    object_delete(excess_arrows);
 
     book = item_create(game_state()->inventory_id,27,0,0);
     spell = spell_create(book,5);
     for (i = 1; i <= 24; i++) { if (i != 5) { spell_create(book,i); } }
     possessions_open(VIEW_SPELLS,0);
-    n = spell_rows(book,rows,OBJECTS);
+    n = spell_rows(book,rows,SPELLBOOK_MOST);
     check_expect(n > 14, "the scrollbar scenario has more than one page of real spell definitions");
     click(190,22);
     check_expect(possessions_state()->prompt == PROMPT_SPELL_NAME, "the original name strip edits the owned spell");
@@ -785,15 +833,15 @@ static void check_inventory_completion(const char *test_root)
     i = possessions_state()->selected;
     incoming = rows[i];
     click(170,175);
-    spell_rows(book,rows,OBJECTS);
+    spell_rows(book,rows,SPELLBOOK_MOST);
     check_expect(rows[i+1] == incoming && !possessions_state()->selected && !possessions_state()->scroll[0],
                  "Down swaps neighbouring owned spells and rebuilds the list from the first row like the original");
     click(30,48); incoming = rows[2];
     click(40,175);
-    check_expect(!object_at(incoming) && !possessions_state()->prompt && spell_rows(book,rows,OBJECTS) == n-1,
+    check_expect(!object_at(incoming) && !possessions_state()->prompt && spell_rows(book,rows,SPELLBOOK_MOST) == n-1,
                  "the original Delete button removes the selected spell immediately and rebuilds the list");
     spell_create(book,50); /* Paralysis has a long original help record. */
-    i = spell_rows(book,rows,OBJECTS);
+    i = spell_rows(book,rows,SPELLBOOK_MOST);
     key(0,KEY_NEXT);
     click(30,32+(i-1-possessions_state()->scroll[0])*9);
     click(220,65);
@@ -826,12 +874,9 @@ static void check_inventory_completion(const char *test_root)
         check_expect(n < book_count() && book_rarity(n) <= 0, "a common book uses its original rarity tier, independent of player level");
         object_delete(incoming);
     }
-    old_gold = character_state()->gold;
-    incoming = item_create(loot,28,0,0); object_edit(incoming)->value = 100;
-    check_expect(inventory_transfer(incoming,game_state()->inventory_id) && character_state()->gold == old_gold+100,
-                 "gold still credits exactly once through the transfer path");
-    disk = *game_state();
-    check_expect(save_write(4) && save_read(4) && !memcmp(&disk,game_state(),sizeof(disk)) &&
+    check_unfiltered_loot();
+    check_capture(&disk);
+    check_expect(save_write(4) && save_read(4) && check_matches(&disk) &&
                  !strcmp(object_at(spell)->name,"My Lantern") && object_at(spell)->spell_icon == icon,
                  "owned spell names, icons and merged stacks survive an exact disk round trip");
     child = fork();
@@ -844,7 +889,7 @@ static void check_inventory_completion(const char *test_root)
         check_expect(WIFEXITED(status) && WEXITSTATUS(status) == 0,
                      "a fresh process restores edited spell instances and merged arrows through the real Load screen");
     } else { check_expect(0,"start an independent inventory-completion resume process"); }
-    check_expect(state_restore(&saved), "restore the surrounding playtest after inventory completion checks");
+    check_expect(check_restore(&saved), "restore the surrounding playtest after inventory completion checks");
     possessions_reset();
 }
 
@@ -908,11 +953,11 @@ static void check_visible_pile_click(void)
 
 static void check_possessions(const char *test_root)
 {
-    static GameState before, saved;
+    static TestSnapshot before, saved;
     static BookInfo book_file;
     const ObjectInfo *item;
     const Usable *treasure;
-    df_u32 rows[OBJECTS], spells[OBJECTS], id, book, container, gold, pile;
+    df_u32 rows[SPELLBOOK_MOST], spells[SPELLBOOK_MOST], id, book, container, gold, pile;
     PlayIn in;
     Camera camera;
     int i, n, count, old_gold, remaining, slot, status;
@@ -920,17 +965,17 @@ static void check_possessions(const char *test_root)
     char name[80];
     df_u32 seed, main_bytes, temp_bytes, main_after, temp_after;
 
-    before = *game_state();
+    check_capture(&before);
     {
         CharacterState archer;
         int bows, arrows;
-        archer = before.who;
+        archer = before.state.who;
         archer.klass = 13; archer.gifts = archer.arrows = 0;
         kit_give(&archer);
         { int gifts = archer.gifts; kit_give(&archer); check_expect(archer.gifts == gifts && archer.arrows == KIT_ARROWS, "a kit made twice for one character gave its gifts and arrows twice"); }
         *character_state() = archer;
         check_expect(state_begin(), "Archer starting records build from the original class kit");
-        count = inventory_rows(game_state()->inventory_id,-1,rows,OBJECTS);
+        count = inventory_rows(game_state()->inventory_id,-1,rows,SPELLBOOK_MOST);
         bows = arrows = 0;
         for (i = 0; i < count; i++) {
             item = object_at(rows[i]);
@@ -939,7 +984,7 @@ static void check_possessions(const char *test_root)
         }
         check_expect(bows == 1 && arrows == 24 && !game_state()->equipped[19],
                      "Archer receives one long bow and 24 arrows, with weapons initially in the pack");
-        check_expect(state_restore(&before), "restore the character after the Archer-kit check");
+        check_expect(check_restore(&before), "restore the character after the Archer-kit check");
     }
     check_weapon_hands();
     check_suit_head();
@@ -951,7 +996,7 @@ static void check_possessions(const char *test_root)
     seam_present(); play_draw(); screenshot("inventory");
     check_expect(play_paused() && wants_pointer() && game_state()->mode == GAME_INVENTORY,
                  "inventory pauses simulation and owns the pointer");
-    count = inventory_rows(game_state()->inventory_id,-1,rows,OBJECTS);
+    count = inventory_rows(game_state()->inventory_id,-1,rows,SPELLBOOK_MOST);
     check_expect(count >= 3, "starting gifts are actual inventory records");
     check_expect(play_pic(PIC_SCREEN) != 0, "the inventory fits on the card alongside the real HUD");
     mem_stats(&main_bytes,&temp_bytes);
@@ -1005,7 +1050,7 @@ static void check_possessions(const char *test_root)
 
     book = inventory_book();
     if (!book) { book = item_create(game_state()->inventory_id,27,0,0); }
-    n = spell_rows(book,spells,OBJECTS);
+    n = spell_rows(book,spells,SPELLBOOK_MOST);
     if (!n) {
         id = spell_create(book,8);
         check_expect(id && spell_def(8), "the known test spell is an original SPELLS.STD record");
@@ -1025,7 +1070,7 @@ static void check_possessions(const char *test_root)
     check_expect(possessions_state()->page == VIEW_INVENTORY, "closing the spellbook returns to inventory");
     key(27,27);
     check_expect(inventory_transfer(book,container) && !inventory_book(), "the spellbook can be stored with its spells");
-    n = spell_rows(book,spells,OBJECTS);
+    n = spell_rows(book,spells,SPELLBOOK_MOST);
     check_expect(n && object_at(spells[0])->parent == book && !possessions_open(VIEW_SPELLS,0),
                  "a stored spellbook retains its children but cannot be used from the player");
     check_expect(inventory_transfer(book,game_state()->inventory_id), "taking the spellbook restores access");
@@ -1062,12 +1107,12 @@ static void check_possessions(const char *test_root)
                      "activating treasure opens the inventory's right container");
         container = possessions_state()->remote;
         seed = game_state()->random;
-        remaining = inventory_rows(container,-1,rows,OBJECTS);
+        remaining = inventory_rows(container,-1,rows,SPELLBOOK_MOST);
         check_expect(remaining > 0, "the source loot table generates actual dungeon items");
         seam_present(); screenshot("dungeon-loot");
         possessions_close();
         check_expect(loot_container(object_at(WORLD_ROOT)->place_key,treasure->tag,0,0,0,treasure->what-USE_TREASURE-1) == container &&
-                     game_state()->random == seed && inventory_rows(container,-1,rows,OBJECTS) == remaining,
+                     game_state()->random == seed && inventory_rows(container,-1,rows,SPELLBOOK_MOST) == remaining,
                      "reopening a dungeon pile neither rerolls nor duplicates its contents");
     }
     /* Exercise the visible Gold prompt and the actual dropped-pile geometry. */
@@ -1085,7 +1130,7 @@ static void check_possessions(const char *test_root)
     }
     check_expect(n == 1, "dropped coins create one visible, usable pile in the real Hold");
     possessions_open(VIEW_INVENTORY,pile); click(200,4); click(290,60);
-    check_expect(character_state()->gold == old_gold && !inventory_rows(pile,-1,rows,OBJECTS), "taking the dropped coins restores gold exactly once");
+    check_expect(character_state()->gold == old_gold && !inventory_rows(pile,-1,rows,SPELLBOOK_MOST), "taking the dropped coins restores gold exactly once");
     key(27,27); seam_creatures(&g_camera);
     n = 0;
     for (i = 0; i < seam_level()->scene.nusables; i++) {
@@ -1094,10 +1139,10 @@ static void check_possessions(const char *test_root)
         n += u->kind == USE_OTHER && u->what == USE_TREASURE && (df_u32)u->tag == object_at(pile)->thing_key;
     }
     check_expect(!n, "an emptied dropped pile leaves no phantom use target");
-    saved = *game_state();
+    check_capture(&saved);
     check_expect(save_write(6), "inventory, equipment and owned spell records save");
     state_clear();
-    check_expect(save_read(6) && !memcmp(&saved,game_state(),sizeof(saved)), "all item fields, containers and equipment survive disk loading");
+    check_expect(save_read(6) && check_matches(&saved), "all item fields, containers and equipment survive disk loading");
     child = fork();
     if (child == 0) {
         execl("/proc/self/exe","gfall-test","--gfall-resume-items",test_root,(char *)0);
@@ -1108,7 +1153,7 @@ static void check_possessions(const char *test_root)
         check_expect(WIFEXITED(status) && WEXITSTATUS(status) == 0,
                      "a second process resumes the equipped, looted inventory through the real Load menu");
     } else { check_expect(0,"start an independent inventory resume process"); }
-    check_expect(state_restore(&before), "restore the surrounding UI test session");
+    check_expect(check_restore(&before), "restore the surrounding UI test session");
     possessions_reset();
 }
 
@@ -1215,7 +1260,7 @@ static void check_rest(void)
     PlayIn in;
     df_u32 minutes;
     int i, health, fatigue, magicka;
-    g_saved = *game_state();
+    check_capture(&g_saved);
     dungeon_open(0,0,0,0);
     move_body()->grounded = 1;
     character_state()->max_health = 100; character_state()->health = 50;
@@ -1247,7 +1292,7 @@ static void check_rest(void)
                  "rest until healed stops when all recoverable vitals are full");
     move_body()->grounded = 1; rest_open(&seam_level()->scene,&g_camera); key(27,27);
     check_expect(!rest_state()->open && !play_paused(),"Escape cancels Rest and returns to the dungeon");
-    check_expect(state_restore(&g_saved),"restore the surrounding session after the Rest test");
+    check_expect(check_restore(&g_saved),"restore the surrounding session after the Rest test");
 }
 
 static void check_spatial_sound(void)
@@ -1347,7 +1392,7 @@ void check_ui(const char *root)
 
     check_feed();
     preferences = *game_config();
-    g_before = *game_state();
+    check_capture(&g_before);
     move_camera(&g_camera);
     fs_set_root("build/ARENA2");
     check_expect(fs_make_dirs("gfall-ui-data"), "create an isolated UI test directory");
@@ -1380,7 +1425,7 @@ void check_ui(const char *root)
     unlink(test_root);
     fs_remove_dir("gfall-ui-data");
     fs_set_root(root);
-    state_restore(&g_before);
+    check_restore(&g_before);
     config_set(&preferences);
     chargen_resume(); state_restore_world();
     {

@@ -258,6 +258,11 @@ The city gate pavement in ARCH3D models 446 and 447 sits two units above the
 town tiles. This separates the two surfaces in the depth buffer while keeping
 the threshold walkable. [Daggerfall Unity's model notes](https://github.com/Interkarma/daggerfall-unity/blob/master/Assets/Scripts/API/Arch3dPatch.cs)
 
+Streamed city gates use model 446 from 06:00 to 18:00 and model 447 overnight.
+A gate's chunk prepares both meshes and their pictures. At opening and closing
+time, the gate's mesh and its culling and collision bounds update in place.
+The current hour also selects the pose when a chunk first appears.
+
 ### The land's tiles
 
 At each tile corner a kind, as DFU's `DefaultTerrainTexturing`: water at the sea floor; dirt up to the beach (scaled 40, ± 1.5 by a hash of the corner); else a three-octave noise (0.05 a tile, amplitudes 0.9, 0.36, 0.144) under 0.5 is dirt, over 0.95 stone, else grass. Each tile then takes DFU's marching table: the four corners' kinds make a shape (bit 0 of each: dirt and stone 1) and a ring (their mean), and those pick the archive's transition record, turned (0x40) and flipped (0x80). The tiles are kept as an RMB block keeps its own (row 0 north), so the near mesh, the far bake and `rmb.c` read them alike; a map of them shows the transitions join (checked by eye, edges continuous). The archive is the pixel's climate family's ground (the sea's swamp's), in winter its snowy one.

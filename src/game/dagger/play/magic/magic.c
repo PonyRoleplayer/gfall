@@ -9,6 +9,7 @@
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/combat/combat.h"
+#include "game/dagger/play/input/move.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/tables/magicdefs.h"
@@ -418,8 +419,8 @@ static int soul_trap_empty(df_u32 id)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        if (game_state()->object[i].id && game_state()->object[i].parent == id) { return 0; }
+    for (i = 0; i < object_span(); i++) {
+        if (object_row(i)->id && object_row(i)->parent == id) { return 0; }
     }
     return 1;
 }
@@ -444,13 +445,13 @@ void magic_soul_capture(int index)
         e = &magic_state()->effect[i];
         if (!e->active || e->group != GROUP_SOUL_TRAP || !same(e->target,magic_key(index))) { continue; }
         gem = 0;
-        for (j = 0; j < OBJECTS; j++) {
-            item = &game_state()->object[j];
+        for (j = 0; j < object_span(); j++) {
+            item = object_row(j);
             if (!item->id || item->type != RECORD_ITEM ||
                 !((item->group == ITEM_GROUP_MISC && item->index == MISC_SOUL_TRAP) || magic_artifact_power(item->id) == ARTIFACT_AZURAS_STAR) ||
                 !soul_trap_empty(item->id)) { continue; }
             owner = item;
-            for (depth = 0; owner && depth < OBJECTS; depth++) {
+            for (depth = 0; owner && depth < object_span(); depth++) {
                 if (owner->parent == game_state()->entity_id) { gem = item->id; break; }
                 owner = object_at(owner->parent);
             }
@@ -627,7 +628,8 @@ int magic_valid(const MagicState *state)
          !(state->recall.x >= -100000000 && state->recall.x <= 100000000) ||
          !(state->recall.y >= -100000000 && state->recall.y <= 100000000) ||
          !(state->recall.z >= -100000000 && state->recall.z <= 100000000) ||
-         state->recall.yaw < 0 || state->recall.yaw >= 2048 || state->recall.pitch < -256 || state->recall.pitch > 256))) { return 0; }
+         state->recall.yaw < 0 || state->recall.yaw >= 2048 ||
+         state->recall.pitch < -PITCH_LIMIT || state->recall.pitch > PITCH_LIMIT))) { return 0; }
     for (i = 0; i < MAGIC_ACTORS; i++) {
         const MagicActor *a;
         a = &state->actor[i]; if (!a->active) { continue; }

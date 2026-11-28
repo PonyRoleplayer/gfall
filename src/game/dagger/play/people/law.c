@@ -62,42 +62,36 @@ int gold_can_afford(int amount)
 void gold_spend(int amount)
 {
     CharacterState *c;
-    df_u32 ids[OBJECTS];
-    int n, i, left;
+    int i, left;
+    df_u32 pack = game_state()->inventory_id;
 
     c = character_state();
     if (c->gold >= amount) {
         c->gold -= amount;
         return;
     }
-    n = inventory_rows(game_state()->inventory_id, -1, ids, OBJECTS);
-    if (n > OBJECTS) {
-        n = OBJECTS;
-    }
     /* A letter that covers it all is made less by it. */
-    for (i = 0; i < n; i++) {
-        ObjectInfo *it;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *it = object_row(i);
 
-        it = object_edit(ids[i]);
-        if (it && it->group == ITEM_GROUP_MISC && it->index == MISC_LETTER_OF_CREDIT && it->value >= amount) {
-            it->value -= amount;
+        if (it->id && it->parent == pack && it->type == RECORD_ITEM && it->group == ITEM_GROUP_MISC && it->index == MISC_LETTER_OF_CREDIT && it->value >= amount) {
+            object_edit(it->id)->value -= amount;
             return;
         }
     }
     /* Else the letters in order: one worth no more than what is left is used up, a bigger one is lessened and ends it. */
     left = amount;
-    for (i = 0; i < n && left; i++) {
-        ObjectInfo *it;
+    for (i = 0; i < object_span() && left; i++) {
+        const ObjectInfo *it = object_row(i);
 
-        it = object_edit(ids[i]);
-        if (!it || it->group != ITEM_GROUP_MISC || it->index != MISC_LETTER_OF_CREDIT) {
+        if (!it->id || it->parent != pack || it->type != RECORD_ITEM || it->group != ITEM_GROUP_MISC || it->index != MISC_LETTER_OF_CREDIT) {
             continue;
         }
         if (it->value <= left) {
             left -= it->value;
-            object_delete(ids[i]);
+            object_delete(it->id);
         } else {
-            it->value -= left;
+            object_edit(it->id)->value -= left;
             left = 0;
         }
     }
@@ -109,17 +103,15 @@ void gold_spend(int amount)
 
 static void gold_remove_all(void)
 {
-    df_u32 ids[OBJECTS];
-    int n, i;
+    int i;
+    df_u32 pack = game_state()->inventory_id;
 
     character_state()->gold = 0;
-    n = inventory_rows(game_state()->inventory_id, -1, ids, OBJECTS);
-    for (i = 0; i < n && i < OBJECTS; i++) {
-        const ObjectInfo *it;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *it = object_row(i);
 
-        it = object_at(ids[i]);
-        if (it && it->group == ITEM_GROUP_MISC && it->index == MISC_LETTER_OF_CREDIT) {
-            object_delete(ids[i]);
+        if (it->id && it->parent == pack && it->type == RECORD_ITEM && it->group == ITEM_GROUP_MISC && it->index == MISC_LETTER_OF_CREDIT) {
+            object_delete(it->id);
         }
     }
 }

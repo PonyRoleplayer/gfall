@@ -140,7 +140,8 @@ static Image *const *g_world_images;
 static int g_world_image_count;
 static Flat *g_hold_flats;
 static Usable *g_hold_usables;
-static int g_hold_flat_base, g_hold_use_base, g_hold_capacity;
+static MemHeap *g_hold_pile_heap;
+static int g_hold_flat_base, g_hold_use_base, g_hold_flat_limit, g_hold_use_limit, g_hold_pile_capacity;
 static int g_hold_loot_table, g_hold_pile_slot;
 static df_u32 g_hold_pile_serial;
 /* The arrow's mesh (ARCH3D 99800) and the scene's own models for the arrows in flight: placed every frame from dungeon_arrow(i), in any place (Scene.extra_models, docs/culling.md). */
@@ -429,8 +430,8 @@ void gfall_transport(void)
     aboard = world_where()->ship.valid && here->located && here->region == SHIP_REGION;
     if (!aboard) { enabled |= 1u << TRANSPORT_ON_FOOT; }
     if (aboard || bank_state()->ship) { enabled |= 1u << TRANSPORT_BOARD_SHIP; }
-    for (i = 0; !aboard && i < OBJECTS; i++) {
-        const ObjectInfo *item = &game_state()->object[i];
+    for (i = 0; !aboard && i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
 
         if (item->id && item->type == RECORD_ITEM && item->parent == game_state()->inventory_id &&
             item->group == ITEM_GROUP_TRANSPORT && !(item->flags & ITEM_UNPAID)) {
@@ -552,8 +553,8 @@ static void prepare_soul_art(Image **images, df_u8 *cutout, int *slots)
 
     skull = 0;
 
-    for (i = 0; i < OBJECTS && g_encounter_art_count < ENCOUNTER_ART; i++) {
-        item = &game_state()->object[i];
+    for (i = 0; i < object_span() && g_encounter_art_count < ENCOUNTER_ART; i++) {
+        item = object_row(i);
         if (!item->id) { continue; }
         if (item->parent == game_state()->inventory_id) {
             if (magic_artifact_power(item->id) == 4) { prepare_encounter_art(27,282,images,cutout,slots); }
@@ -671,17 +672,38 @@ static void treasure_usable(Usable *out, const Flat *flat, int sprite, df_u32 ke
 /* An emptied container stays in the state with no rows; a pile or corpse whose container is that is gone from the view and from the use key. */
 static int container_emptied(df_u32 thing)
 {
-    const ObjectInfo *o;
-    int i;
+    df_u32 id = loot_container_find(object_at(WORLD_ROOT)->place_key, thing);
 
-    for (i = 0; i < OBJECTS; i++) {
-        o = &game_state()->object[i];
-        if (o->id && o->type == RECORD_CONTAINER && o->parent == WORLD_ROOT &&
-            o->place_key == object_at(WORLD_ROOT)->place_key && o->thing_key == thing) {
-            return !inventory_rows(o->id,-1,0,0);
-        }
+    return id && !inventory_rows(id,-1,0,0);
+}
+
+static int hold_pile_reserve(int flats, int uses)
+{
+    Flat *new_flats;
+    Usable *new_usables;
+    MemHeap *before;
+    int capacity = g_hold_pile_capacity ? 2*g_hold_pile_capacity : 16;
+
+    before = mem_heap_use(g_hold_pile_heap);
+    new_flats = (Flat *)mem_alloc((g_hold_flat_limit+capacity)*sizeof(*new_flats));
+    new_usables = (Usable *)mem_alloc((g_hold_use_limit+capacity)*sizeof(*new_usables));
+    mem_heap_use(before);
+    if (!new_flats || !new_usables) {
+        if (new_flats) { mem_heap_free(g_hold_pile_heap,new_flats); }
+        if (new_usables) { mem_heap_free(g_hold_pile_heap,new_usables); }
+        return 0;
     }
-    return 0;
+    if (g_hold_flats) {
+        mem_copy(new_flats,g_hold_flats,flats*sizeof(*new_flats));
+        mem_copy(new_usables,g_hold_usables,uses*sizeof(*new_usables));
+        g_level.scene.sprites = new_flats;
+        g_level.scene.usables = new_usables;
+        mem_heap_free(g_hold_pile_heap,g_hold_flats);
+        mem_heap_free(g_hold_pile_heap,g_hold_usables);
+    }
+    g_hold_flats = new_flats; g_hold_usables = new_usables;
+    g_hold_pile_capacity = capacity;
+    return 1;
 }
 
 static void hold_dropped_piles(void)
@@ -714,11 +736,12 @@ static void hold_dropped_piles(void)
         treasure_usable(&g_hold_usables[uses],&corpse,-1,e->key.thing,dungeon_loot_list(i));
         g_hold_usables[uses++].label = "Corpse";
     }
-    for (i = 0; i < OBJECTS && n < g_hold_capacity && g_hold_pile_slot >= 0; i++) {
-        container = &game_state()->object[i];
+    for (i = 0; i < object_span() && g_hold_pile_slot >= 0; i++) {
+        container = object_row(i);
         if (!container->id || container->type != RECORD_CONTAINER || container->parent != WORLD_ROOT ||
             container->place_key != object_at(WORLD_ROOT)->place_key || !(container->thing_key & 0x80000000u) ||
             !inventory_rows(container->id,-1,0,0)) { continue; }
+        if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
         flat = &g_hold_flats[n];
         if (n >= g_level.scene.nsprites || flat->x != container->x || flat->y != container->y ||
             flat->z != container->z || (df_u32)g_hold_usables[uses].tag != container->thing_key) { changed = 1; }
@@ -752,9 +775,10 @@ static int hold_treasures(void)
         encounter_state()->place = object_at(WORLD_ROOT)->place_key;
     }
     g_hold_loot_table = dungeon_loot_kind(hold.dungeon_type);
-    g_hold_capacity = g_level.scene.nsprites + HOLD_TREASURES + OBJECTS;
-    g_hold_flats = (Flat *)mem_alloc(g_hold_capacity * sizeof(Flat));
-    g_hold_usables = (Usable *)mem_alloc((g_level.scene.nusables+g_hold_capacity)*sizeof(Usable));
+    g_hold_flat_limit = g_level.scene.nsprites + HOLD_TREASURES;
+    g_hold_use_limit = g_level.scene.nusables + g_hold_flat_limit + FOES;
+    g_hold_pile_heap = mem_heap_new();
+    if (!g_hold_pile_heap || !hold_pile_reserve(0,0)) { return 0; }
     images_max = g_level.nimages + g_level.scene.nentities*21 + HOLD_EXTRA_IMAGES;
     images = (Image **)mem_alloc(images_max*sizeof(Image *));
     cutout = (df_u8 *)mem_alloc(images_max);
@@ -794,11 +818,11 @@ static int hold_treasures(void)
     blocks = bsa_open("BLOCKS.BSA");
     if (!blocks) { return 0; }
     collide_use(&g_level.scene);
-    for (b = 0; world_where()->where.kind == WHERE_DUNGEON && b < hold.nblocks && count < g_hold_capacity-OBJECTS; b++) {
+    for (b = 0; world_where()->where.kind == WHERE_DUNGEON && b < hold.nblocks && count < g_hold_flat_limit; b++) {
         rec = bsa_find_name(blocks,hold.block[b].name);
         bytes = rec ? bsa_read_scratch(blocks,rec,BSA_SCRATCH_BLOCK) : 0;
         k = bytes ? rdb_markers(bytes,rec->size,marks,128) : 0;
-        for (i = 0; i < k && count < g_hold_capacity-OBJECTS; i++) {
+        for (i = 0; i < k && count < g_hold_flat_limit; i++) {
             Flat *flat;
             if (marks[i].record != RDB_MARKER_TREASURE || g_hold_pile_slot < 0) { continue; }
             flat = &g_hold_flats[count]; mem_zero(flat,sizeof(*flat));
@@ -1074,6 +1098,8 @@ void seam_close_hold(void)
     texture_cache_clear();
     g_world = 0; g_place_open = 0;
     g_hold_flats = 0; g_hold_usables = 0;
+    if (g_hold_pile_heap) { mem_heap_delete(g_hold_pile_heap); g_hold_pile_heap = 0; }
+    g_hold_pile_capacity = 0;
     travel_drop();
     mem_zero(&g_level, sizeof(g_level));
 }

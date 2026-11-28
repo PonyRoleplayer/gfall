@@ -16,6 +16,7 @@
 #include "game/dagger/play/people/lodging.h"
 
 static GameState g_state;
+static ObjectStore g_objects;
 WorldState *world_where(void) { return &g_state.world_state; }
 static void (*g_observer)(const QuestEvent *event);
 static const char *g_error = "";
@@ -204,6 +205,7 @@ void state_clear(void)
     flags = g_state.settings_flags;
     mouse = g_state.mouse_mode;
     mem_zero(&g_state, sizeof(g_state));
+    object_store_clear(&g_objects);
     state_stage_drop();
     g_keep_reset = 1;
     g_state.version = STATE_VERSION;
@@ -306,8 +308,10 @@ void object_purge(df_u32 id)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        if (g_state.object[i].id && g_state.object[i].parent == id) { object_purge(g_state.object[i].id); }
+    for (i = 0; i < g_objects.span; i++) {
+        const ObjectInfo *child = object_row(i);
+
+        if (child->id && child->parent == id) { object_purge(child->id); }
     }
     object_delete(id);
 }
@@ -322,8 +326,8 @@ static void place_purge(df_u32 place)
 
         if (row && row->key.place == place) { keep_forget(row->key); }
     }
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *o = &g_state.object[i];
+    for (i = 0; i < g_objects.span; i++) {
+        const ObjectInfo *o = object_row(i);
 
         if (o->id && o->type == RECORD_CONTAINER && o->parent == WORLD_ROOT && o->place_key == place) { object_purge(o->id); }
     }
@@ -347,8 +351,8 @@ static void place_sweep_containers(df_u32 epoch)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        const ObjectInfo *o = &g_state.object[i];
+    for (i = 0; i < g_objects.span; i++) {
+        const ObjectInfo *o = object_row(i);
         df_u32 kind;
 
         if (!o->id || o->type != RECORD_CONTAINER || o->parent != WORLD_ROOT || !o->place_key || !o->thing_key) { continue; }
@@ -418,33 +422,18 @@ int random_range(int low, int high)
     return low + (int)(watcom_next(&g_state.random) % ((df_u32)high - (df_u32)low + 1u));
 }
 
-static int object_slot(const GameState *s, df_u32 id)
-{
-    int i;
-
-    if (!id) {
-        return -1;
-    }
-    for (i = 0; i < OBJECTS; i++) {
-        if (s->object[i].id == id) {
-            return i;
-        }
-    }
-    return -1;
-}
+const ObjectStore *state_objects(void) { return &g_objects; }
+int object_span(void) { return g_objects.span; }
+const ObjectInfo *object_row(int slot) { return object_store_row(&g_objects, slot); }
 
 const ObjectInfo *object_at(df_u32 id)
 {
-    int i;
-    i = object_slot(&g_state, id);
-    return i < 0 ? 0 : &g_state.object[i];
+    return object_store_find(&g_objects, id);
 }
 
 ObjectInfo *object_edit(df_u32 id)
 {
-    int slot;
-    slot = object_slot(&g_state, id);
-    return slot < 0 ? 0 : &g_state.object[slot];
+    return (ObjectInfo *)object_at(id);
 }
 
 int state_equip(int slot, df_u32 id)
@@ -463,23 +452,22 @@ int state_equip(int slot, df_u32 id)
 
 static ObjectInfo *make_object(df_u32 id, int type, df_u32 parent, int index)
 {
+    ObjectInfo *o;
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        if (!g_state.object[i].id) {
-            ObjectInfo *o;
-            o = &g_state.object[i];
-            mem_zero(o, sizeof(*o));
-            o->id = id;
-            o->type = type;
-            o->parent = parent;
-            o->index = index;
-            o->count = 1;
-            return o;
-        }
+    for (i = 0; i < g_objects.span && object_row(i)->id; i++) { }
+    if (i == g_objects.span && !object_store_grow(&g_objects, i+1)) {
+        g_error = "Not enough memory for another GFALL object";
+        return 0;
     }
-    g_error = "GFALL object capacity reached";
-    return 0;
+    o = object_store_row(&g_objects, i);
+    mem_zero(o, sizeof(*o));
+    o->id = id;
+    o->type = type;
+    o->parent = parent;
+    o->index = index;
+    o->count = 1;
+    return o;
 }
 
 df_u32 object_new(int type, df_u32 parent, int index, unsigned high)
@@ -519,15 +507,16 @@ static int protected_id(df_u32 id)
 
 int object_reparent(df_u32 id, df_u32 parent)
 {
-    int slot, i;
+    ObjectInfo *object;
+    int i;
     df_u32 p;
-    slot = object_slot(&g_state, id);
-    if (slot < 0 || !object_at(parent) || protected_id(id)) {
+    object = object_edit(id);
+    if (!object || !object_at(parent) || protected_id(id)) {
         return 0;
     }
     for (i = 0; i < EQUIP_SLOTS; i++) { if (g_state.equipped[i] == id) { return 0; } }
     p = parent;
-    for (i = 0; p && i < OBJECTS; i++) {
+    for (i = 0; p && i < g_objects.span; i++) {
         if (p == id) {
             return 0;
         }
@@ -536,19 +525,20 @@ int object_reparent(df_u32 id, df_u32 parent)
     if (p) {
         return 0;
     }
-    g_state.object[slot].parent = parent;
+    object->parent = parent;
     return 1;
 }
 
 int object_delete(df_u32 id)
 {
-    int i, slot;
-    slot = object_slot(&g_state, id);
-    if (slot < 0 || protected_id(id)) {
+    ObjectInfo *object;
+    int i;
+    object = object_edit(id);
+    if (!object || protected_id(id)) {
         return 0;
     }
-    for (i = 0; i < OBJECTS; i++) {
-        if (g_state.object[i].id && g_state.object[i].parent == id) {
+    for (i = 0; i < g_objects.span; i++) {
+        if (object_row(i)->id && object_row(i)->parent == id) {
             return 0;
         }
     }
@@ -559,7 +549,8 @@ int object_delete(df_u32 id)
     }
     if (g_state.magic.ready == id) { g_state.magic.ready = 0; }
     if (g_state.magic.last == id) { g_state.magic.last = 0; g_state.magic.paid = 0; }
-    mem_zero(&g_state.object[slot], sizeof(ObjectInfo));
+    mem_zero(object, sizeof(*object));
+    object_store_trim(&g_objects);
     return 1;
 }
 
@@ -608,8 +599,8 @@ int state_begin(void)
         g_state.base_attribute[i] = who.attribute[i];
     }
     /* init_player_records, original type numbers; no engine slot identities. */
-    make_object(WORLD_ROOT, RECORD_WORLD, 0, 0);
-    make_object(PLAYER_ROOT, RECORD_NONWORLD, 0, 0);
+    if (!make_object(WORLD_ROOT, RECORD_WORLD, 0, 0) ||
+        !make_object(PLAYER_ROOT, RECORD_NONWORLD, 0, 0)) { return 0; }
     g_state.move_id = object_new(RECORD_MOVE, PLAYER_ROOT, 0, 100);
     g_state.eye_id = object_new(RECORD_EYE, g_state.move_id, 0, 100);
     g_state.entity_id = object_new(RECORD_ENTITY, g_state.move_id, 0, 100);
@@ -742,7 +733,7 @@ void state_calendar(void)
 }
 
 /* The quests for the minutes of a pass (quest.h, QUEST_PASS_RUNS): g_state.minutes is each minute in turn, then the pass's end. */
-static void quests_for_pass(df_u32 start, df_u32 minutes)
+static void quests_for_pass(df_u32 start, df_u32 minutes, int realtime)
 {
     df_u32 stride, at, end;
 
@@ -750,13 +741,13 @@ static void quests_for_pass(df_u32 start, df_u32 minutes)
     end = start+minutes;
     for (at = start+stride; at < end; at += stride) {
         g_state.minutes = at;
-        quest_run_minute();
+        quest_run_minute(realtime);
     }
     g_state.minutes = end;
-    quest_run_minute();
+    quest_run_minute(realtime);
 }
 
-void state_pass_minutes(df_u32 minutes)
+static void pass_minutes(df_u32 minutes, int realtime)
 {
     df_u32 i, start;
     if (!g_state.ready) {
@@ -774,7 +765,7 @@ void state_pass_minutes(df_u32 minutes)
     magic_minutes(start,minutes);
     enchant_minutes();
     /* quests_run_all for each passing minute, unless a sentence is being served. */
-    if (!law_is_serving()) { quests_for_pass(start, minutes); }
+    if (!law_is_serving()) { quests_for_pass(start, minutes, realtime); }
     for (i = 0; i < minutes; i++) {
         state_event(EVENT_MINUTE, 0, 0, (int)(start + i + 1));
         /* time_pass: each 161280 minutes the standings drift one point toward nothing (reputation_decay). */
@@ -795,6 +786,11 @@ void state_pass_minutes(df_u32 minutes)
     curse_schedule(start, minutes);
 }
 
+void state_pass_minutes(df_u32 minutes)
+{
+    pass_minutes(minutes, 0);
+}
+
 void state_advance_ms(df_u32 milliseconds)
 {
     df_u32 step, fraction, ticks;
@@ -811,7 +807,7 @@ void state_advance_ms(df_u32 milliseconds)
         g_state.tick_fraction = fraction % 65536000u;
         g_state.ticks = ticks % 90u;
         if (ticks >= 90u) {
-            state_pass_minutes(ticks / 90u);
+            pass_minutes(ticks / 90u, 1);
         }
     }
 }
@@ -876,31 +872,30 @@ static int character_valid(const GameState *state)
     return 1;
 }
 
-static int record_matches(const GameState *state, df_u32 id, int type, df_u32 parent)
+static int record_matches(const ObjectStore *objects, df_u32 id, int type, df_u32 parent)
 {
-    int slot;
+    const ObjectInfo *object = object_store_find(objects, id);
 
-    slot = object_slot(state, id);
-    return slot >= 0 && state->object[slot].type == type &&
-        state->object[slot].parent == parent;
+    return object && object->type == type && object->parent == parent;
 }
 
-static int objects_valid(const GameState *state)
+static int objects_valid(const GameState *state, const ObjectStore *objects)
 {
-    const ObjectInfo *object;
+    const ObjectInfo *object, *owner;
     df_u32 parent;
-    int i, j, slot, depth;
+    int i, j, depth, end;
 
-    if (!record_matches(state, WORLD_ROOT, RECORD_WORLD, 0) ||
-        !record_matches(state, PLAYER_ROOT, RECORD_NONWORLD, 0) ||
-        !record_matches(state, state->move_id, RECORD_MOVE, PLAYER_ROOT) ||
-        !record_matches(state, state->eye_id, RECORD_EYE, state->move_id) ||
-        !record_matches(state, state->entity_id, RECORD_ENTITY, state->move_id) ||
-        !record_matches(state, state->inventory_id, RECORD_CONTAINER, state->entity_id)) {
+    if (!record_matches(objects, WORLD_ROOT, RECORD_WORLD, 0) ||
+        !record_matches(objects, PLAYER_ROOT, RECORD_NONWORLD, 0) ||
+        !record_matches(objects, state->move_id, RECORD_MOVE, PLAYER_ROOT) ||
+        !record_matches(objects, state->eye_id, RECORD_EYE, state->move_id) ||
+        !record_matches(objects, state->entity_id, RECORD_ENTITY, state->move_id) ||
+        !record_matches(objects, state->inventory_id, RECORD_CONTAINER, state->entity_id)) {
         return 0;
     }
-    for (i = 0; i < OBJECTS; i++) {
-        object = &state->object[i];
+    end = objects->span;
+    for (i = 0; i < end; i++) {
+        object = object_store_row(objects, i);
         if (!object->id) {
             continue;
         }
@@ -910,8 +905,8 @@ static int objects_valid(const GameState *state)
             !(object->z >= -100000000 && object->z <= 100000000)) {
             return 0;
         }
-        for (j = i + 1; j < OBJECTS; j++) {
-            if (state->object[j].id == object->id) {
+        for (j = i + 1; j < end; j++) {
+            if (object_store_row(objects, j)->id == object->id) {
                 return 0;
             }
         }
@@ -919,20 +914,20 @@ static int objects_valid(const GameState *state)
             return 0;
         }
         parent = object->parent;
-        for (depth = 0; parent && depth < OBJECTS; depth++) {
-            slot = object_slot(state, parent);
-            if (parent == object->id || slot < 0) {
+        for (depth = 0; parent && depth < end; depth++) {
+            owner = object_store_find(objects, parent);
+            if (parent == object->id || !owner) {
                 return 0;
             }
-            parent = state->object[slot].parent;
+            parent = owner->parent;
         }
         if (parent) {
             return 0;
         }
     }
     for (i = 0; i < EQUIP_SLOTS; i++) {
-        slot = object_slot(state, state->equipped[i]);
-        if (state->equipped[i] && (slot < 0 || state->object[slot].type != RECORD_ITEM)) {
+        object = object_store_find(objects, state->equipped[i]);
+        if (state->equipped[i] && (!object || object->type != RECORD_ITEM)) {
             return 0;
         }
     }
@@ -962,7 +957,7 @@ static int clock_and_view_valid(const GameState *state)
         state->settings_flags < 0 || state->settings_flags > 3 ||
         state->mouse_mode < 0 || state->mouse_mode > 1 ||
         state->depth < 0 || state->depth > MODES || state->mode < 0 || state->mode > 19 ||
-        state->yaw < 0 || state->yaw >= 2048 || state->pitch < -256 || state->pitch > 256 ||
+        state->yaw < 0 || state->yaw >= 2048 || state->pitch < -PITCH_LIMIT || state->pitch > PITCH_LIMIT ||
         !(state->x >= -100000000 && state->x <= 100000000) ||
         !(state->eye_y >= -100000000 && state->eye_y <= 100000000) ||
         !(state->z >= -100000000 && state->z <= 100000000)) {
@@ -1032,7 +1027,7 @@ int state_keep_row_valid(const Keep *row)
         position_valid(row->z) && row->yaw >= 0 && row->yaw < DF_TAU;
 }
 
-static int saved_world_valid(const GameState *state)
+static int saved_world_valid(const GameState *state, const ObjectStore *objects)
 {
     const MotionState *motion;
     int i;
@@ -1046,14 +1041,13 @@ static int saved_world_valid(const GameState *state)
     motion = &state->motion;
     if (state->motion_valid) {
         if (motion->mount) {
-            int slot = object_slot(state, motion->mount);
-            const ObjectInfo *item = slot >= 0 ? &state->object[slot] : 0;
+            const ObjectInfo *item = object_store_find(objects, motion->mount);
 
             if (!item || state->world_state.where.kind != WHERE_WORLD || motion->crouched || item->type != RECORD_ITEM ||
                 item->group != ITEM_GROUP_TRANSPORT || item->index < 0 || item->index > 1 ||
                 item->parent != state->inventory_id || (item->flags & ITEM_UNPAID)) { return 0; }
         }
-        if (motion->yaw < 0 || motion->yaw >= 2048 || motion->pitch < -256 || motion->pitch > 256 ||
+        if (motion->yaw < 0 || motion->yaw >= 2048 || motion->pitch < -PITCH_LIMIT || motion->pitch > PITCH_LIMIT ||
             !(motion->eye > 0 && motion->eye <= (motion->mount ? WALK_EYE + RIDE_EYE_ADD : 100.0f)) ||
             !(motion->bob_ms >= 0 && motion->bob_ms < 1000) ||
             !(motion->vy >= -4000 && motion->vy <= 4000) ||
@@ -1072,42 +1066,45 @@ static int saved_world_valid(const GameState *state)
     return 1;
 }
 
-static int magic_references_valid(const GameState *state)
+static int magic_references_valid(const GameState *state, const ObjectStore *objects)
 {
     const ObjectInfo *spell, *book;
     df_u32 ids[2];
-    int i, slot;
+    int i;
     ids[0] = state->magic.ready; ids[1] = state->magic.last;
     for (i = 0; i < 2; i++) {
         if (!ids[i]) { continue; }
-        slot = object_slot(state,ids[i]); if (slot < 0) { return 0; }
-        spell = &state->object[slot];
-        slot = object_slot(state,spell->parent); if (slot < 0) { return 0; }
-        book = &state->object[slot];
+        spell = object_store_find(objects, ids[i]);
+        if (!spell) { return 0; }
+        book = object_store_find(objects, spell->parent);
+        if (!book) { return 0; }
         if (spell->type != RECORD_SPELL || book->type != RECORD_ITEM ||
             book->group != ITEM_GROUP_MISC || book->index != MISC_SPELLBOOK) { return 0; }
     }
     return 1;
 }
 
-int state_valid(const GameState *snapshot)
+int state_valid(const GameState *snapshot, const ObjectStore *objects)
 {
     return snapshot && snapshot->version == STATE_VERSION && snapshot->ready == 1 &&
-        character_valid(snapshot) && clock_and_view_valid(snapshot) && objects_valid(snapshot) &&
-        saved_world_valid(snapshot) && encounters_valid(&snapshot->encounters) &&
-        magic_valid(&snapshot->magic) && world_valid(&snapshot->world_state) && magic_references_valid(snapshot) && inventory_valid(snapshot) &&
+        character_valid(snapshot) && clock_and_view_valid(snapshot) && objects_valid(snapshot, objects) &&
+        saved_world_valid(snapshot, objects) && encounters_valid(&snapshot->encounters) &&
+        magic_valid(&snapshot->magic) && world_valid(&snapshot->world_state) && magic_references_valid(snapshot, objects) && inventory_valid(snapshot, objects) &&
         (!snapshot->standing.ready || standing_valid(&snapshot->standing)) && bank_valid(&snapshot->bank) && lodging_valid(&snapshot->lodging) && law_valid(&snapshot->law) && guilds_valid(&snapshot->guilds) && politics_valid(&snapshot->politics) && curse_valid(&snapshot->curse);
 }
 
-int state_restore(const GameState *snapshot)
+int state_restore(const GameState *snapshot, ObjectStore *objects)
 {
     /* A spell the player made is a spell object's definition: the registry holds it before the state is judged. */
     spells_sync_custom(snapshot);
-    if (!state_valid(snapshot)) {
+    if (!state_valid(snapshot, objects)) {
         spells_sync_custom(&g_state);
         g_error = "Invalid GFALL session";
         return 0;
     }
+    object_store_clear(&g_objects);
+    g_objects = *objects;
+    mem_zero(objects, sizeof(*objects));
     g_state = *snapshot;
     place_seeds_install();
     /* The quests come back by reading their files again; bytes that cannot be read leave none running. */

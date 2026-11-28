@@ -725,6 +725,45 @@ static void set_span(Span *sp, const Bound *b)
     sp->ez = b->ez > 0.0f ? b->ez : 0.0f;
 }
 
+static void update_rest_box(int s)
+{
+    Slot *sl = &g_slot[s];
+    Span *rest = &g_spans[2 * s + 1];
+    int i;
+
+    sl->box_rest = box_of(rest->first, rest->count);
+    for (i = 0; i < sl->sprites; i++) {
+        const Flat *fl = &g_sprites[s * g_cap.sprites + i];
+
+        if (fl->w > 0.0f) {
+            grow(&sl->box_rest, fl->x, fl->y, fl->z, (fl->w > fl->h ? fl->w : fl->h) * 0.5f);
+        }
+    }
+    set_span(rest, &sl->box_rest);
+}
+
+int stream_replace_prop_mesh(int model, Mesh *mesh)
+{
+    int s;
+    const Span *rest;
+    Instance in;
+    Bound box;
+
+    if (!g_open || model < 0 || model >= g_scene->nmodels || !mesh) { return 0; }
+    s = model / g_cap.models;
+    rest = &g_spans[2 * s + 1];
+    if (!g_slot[s].done || model < rest->first || model >= rest->first + rest->count ||
+        g_models[model].mesh == mesh) { return 0; }
+    in = g_models[model];
+    in.mesh = mesh;
+    if (!instance_world_box(&in, &box)) { return 0; }
+    g_models[model].mesh = mesh;
+    g_bounds[model] = box;
+    update_rest_box(s);
+    g_scene->version++;
+    return 1;
+}
+
 /* The ground span shows the near models within STREAM_NEAR rings, else the far ones (if any). */
 static void choose_ground(int s, int ccx, int ccz)
 {
@@ -873,15 +912,6 @@ static void finish(int s)
     }
     sl->box_near = box_of(base, sl->near);
     sl->box_far = box_of(base + sl->near, sl->far);
-    sl->box_rest = box_of(base + sl->near + sl->far, sl->models - sl->near - sl->far);
-    for (i = 0; i < sl->sprites; i++) {
-        const Flat *fl;
-
-        fl = &g_sprites[s * g_cap.sprites + i];
-        if (fl->w > 0.0f) {
-            grow(&sl->box_rest, fl->x, fl->y, fl->z, (fl->w > fl->h ? fl->w : fl->h) * 0.5f);
-        }
-    }
     rest = &g_spans[2 * s + 1];
     rest->first = base + sl->near + sl->far;
     rest->count = sl->models - sl->near - sl->far;
@@ -889,7 +919,7 @@ static void finish(int s)
     rest->scount = sl->sprites;
     rest->efirst = s * g_cap.emitters;
     rest->ecount = sl->emitters;
-    set_span(rest, &sl->box_rest);
+    update_rest_box(s);
     sl->done = 1;
     choose_ground(s, g_ccx, g_ccz);
     g_scene->version++;

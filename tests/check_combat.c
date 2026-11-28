@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_combat.h"
 #include "check_doors.h"
 #include "check_magic.h"
@@ -55,7 +56,7 @@ const df_u8 *seam_weapon_screen(const df_u8 **palette);
 void check_game_draw_reset(void);
 int check_game_draw_count(void);
 
-static GameState g_before;
+static TestSnapshot g_before;
 static Scene g_scene;
 static Entity g_entity[2];
 static Instance g_model[2];
@@ -160,7 +161,7 @@ static void rules(void)
 
 static void ai_rules(void)
 {
-    static GameState before;
+    static TestSnapshot before;
     MotionState motion, before_motion;
     Mind mind;
     Body body;
@@ -169,7 +170,7 @@ static void ai_rules(void)
     df_u32 uses, random;
     int i, blocked;
 
-    before = *game_state(); move_capture(&before_motion); motion = before_motion;
+    check_capture(&before); move_capture(&before_motion); motion = before_motion;
     character_state()->skill[16] = 100;
     uses = game_state()->skill_uses[16];
     check_expect(!ai_stealth(0,1024,0) && game_state()->skill_uses[16] == uses+1,
@@ -205,7 +206,7 @@ static void ai_rules(void)
     check_expect(blocked,"wall-following never moves a creature through the blocking wall");
     check_expect(mind.direction == 2 || mind.direction == 4 || mind.direction == 8,
                  "a blocked creature retains a valid original navigation direction");
-    state_restore(&before); state_restore_world(); move_restore(&before_motion);
+    check_restore(&before); state_restore_world(); move_restore(&before_motion);
 }
 
 static void swings(df_u32 sword)
@@ -583,6 +584,54 @@ static void injuries(void)
     check_expect(dungeon_health(0) == before,"combat stops after player death");
 }
 
+static void armor_wear(void)
+{
+    static const int kinds[2] = {ENEMY_ORC, ENEMY_RAT};
+    static TestSnapshot before;
+    MotionState motion;
+    CharacterState *who = character_state();
+    df_u32 cuirass, helm;
+    int condition, helm_condition, i;
+    char info[300];
+
+    check_capture(&before);
+    move_capture(&motion);
+    arena(0);
+    dungeon_open(&g_scene,kinds,g_passive,g_rate);
+    dungeon_loaded(0);
+    dungeon_set_pacified(0,0); dungeon_wake(0);
+    who->health = who->max_health = 2000;
+    cuirass = item_create(game_state()->inventory_id,ITEM_GROUP_ARMOR,ARMOR_CUIRASS,0);
+    helm = item_create(game_state()->inventory_id,ITEM_GROUP_ARMOR,ARMOR_HELM,0);
+    if (!cuirass || !helm || !state_equip(EQUIP_CUIRASS,cuirass) || !state_equip(EQUIP_HEAD,helm)) {
+        check_expect(0,"armor wear: equip an iron cuirass and helm");
+    } else {
+        condition = object_at(cuirass)->condition;
+        helm_condition = object_at(helm)->condition;
+        damage_player(15,3);
+        check_expect(who->health == 1985 && object_at(cuirass)->condition == condition-2 &&
+                     object_at(helm)->condition == helm_condition,
+                     "a 15-damage chest hit takes two condition from the cuirass alone");
+        item_info(cuirass,info,sizeof(info));
+        check_expect(strstr(info,"Condition: New") != 0,
+                     "item Info still says New after the first points of armor wear");
+
+        seed_stream_begin(1);
+        for (i = 0; i < 2400 && object_at(cuirass)->condition == condition-2; i++) { dungeon_step(&g_scene,&g_cam,0.05f); }
+        check_expect(object_at(cuirass)->condition < condition-2,
+                     "an orc's animated attacks wear the player's cuirass during combat");
+        object_edit(cuirass)->condition = 2;
+        for (i = 0; i < 2400 && game_state()->equipped[EQUIP_CUIRASS]; i++) { dungeon_step(&g_scene,&g_cam,0.05f); }
+        seed_stream_end();
+        item_info(cuirass,info,sizeof(info));
+        check_expect(object_at(cuirass)->condition == 0 && !game_state()->equipped[EQUIP_CUIRASS] &&
+                     !inventory_armor(3) && strstr(info,"Condition: Broken"),
+                     "repeated enemy hits break an ordinary cuirass, remove its protection and show Broken in Info");
+    }
+    dungeon_close();
+    check_restore(&before); state_restore_world(); move_restore(&motion);
+}
+
 static void god_swing(df_u32 sword)
 {
     StrikeInfo strike;
@@ -756,7 +805,7 @@ static void hold_round_trip(const char *root)
     int i, j, killed, status, original, spawned;
     char resolved[4096];
     pid_t child;
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
     check_expect(realpath(root,resolved) != 0,"resolve original assets for an isolated combat save");
     fs_set_root("build/ARENA2"); fs_make_dirs("gfall-combat-data");
     unlink(test_root); check_expect(!symlink(resolved,test_root),"mount read-only assets beside the combat fixtures");
@@ -827,7 +876,7 @@ static void hold_round_trip(const char *root)
     seam_close_hold();
     fs_delete("gfall\\saves\\S0005.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");
     fs_set_root("build/ARENA2"); unlink(test_root); fs_remove_dir("gfall-combat-data"); vfs_mount(root);
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
     check_expect(seam_open_hold(&x,&y,&z),"restore the original test session after combat");
 }
 
@@ -836,8 +885,8 @@ static void drop_bag(df_u32 bag)
 {
     int i;
 
-    for (i = 0; i < OBJECTS; i++) {
-        if (game_state()->object[i].id && game_state()->object[i].parent == bag) { object_delete(game_state()->object[i].id); }
+    for (i = 0; i < object_span(); i++) {
+        if (object_row(i)->id && object_row(i)->parent == bag) { object_delete(object_row(i)->id); }
     }
     object_delete(bag);
 }
@@ -942,7 +991,7 @@ void check_combat(const char *root)
 {
     df_u32 sword;
     int i;
-    g_before = *game_state();
+    check_capture(&g_before);
     options_close(); state_clear();
     character_state()->klass = 17; character_state()->race = 0; character_state()->level = 1;
     character_state()->health = character_state()->max_health = 100;
@@ -956,8 +1005,8 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
-    dungeon_close(); weapon_cancel(); state_restore(&g_before); state_restore_world();
+    dungeon_close(); weapon_cancel(); check_restore(&g_before); state_restore_world();
     hold_round_trip(root);
 }

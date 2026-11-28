@@ -264,7 +264,7 @@ int maker_buy(void)
     CustomSpell *custom;
     df_u32 book;
     int price, k, slot, count;
-    df_u32 rows[OBJECTS];
+    df_u32 rows[SPELLBOOK_MOST];
 
     if (type_of(0) == MAGIC_EFFECT_NONE && type_of(1) == MAGIC_EFFECT_NONE && type_of(2) == MAGIC_EFFECT_NONE) { return 0; }
     if (!g.spell[MAKER_NAME_AT]) { return TEXT_SPELL_NO_NAME; }
@@ -272,7 +272,7 @@ int maker_buy(void)
     if (!gold_can_afford(price)) { return TEXT_SPELL_TOO_DEAR; }
     book = inventory_book();
     if (!book) { return -1; }
-    count = spell_rows(book, rows, OBJECTS);
+    count = spell_rows(book, rows, SPELLBOOK_MOST);
     slot = -1;
     for (k = 0; k < CUSTOM_SPELLS; k++) { if (!custom_spell_edit(k)->used) { slot = k; break; } }
     if (count > SPELLBOOK_MOST || slot < 0) { return TEXT_SPELLBOOK_FULL; }

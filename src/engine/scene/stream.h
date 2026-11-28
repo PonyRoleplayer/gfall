@@ -218,6 +218,8 @@ void *stream_chunk_data(int cx, int cz);
 int stream_slot_chunk(int slot, int *cx, int *cz);
 /* Slot's ranges in the scene's models and lights: first and count, the ground's near and far, and the rest. */
 void stream_slot_models(int slot, int *first, int *near_n, int *far_n, int *rest);
+/* Replace a loaded prop's mesh at its current pose and refresh the cull and collision bounds. */
+int stream_replace_prop_mesh(int model, Mesh *mesh);
 void stream_slot_lights(int slot, int *first, int *count);
 /*
  * A slot's entities, writable (the game's motors), when the stream owns

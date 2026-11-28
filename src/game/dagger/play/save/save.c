@@ -10,6 +10,7 @@
 #include "engine/scene/automap.h"
 
 static GameState g_candidate;
+static ObjectStore g_candidate_objects;
 static int g_legacy;
 static const char *g_error = "";
 
@@ -62,6 +63,8 @@ static int magic_matches(const df_u8 *data)
 /* The least bytes a keep row and an automap row take on the wire: a count that could not fit in what is left of the file is refused before anything is allocated. */
 #define WIRE_KEEP_LEAST 52u
 #define WIRE_MAP_LEAST 20u
+#define WIRE_BASE_OBJECTS 256
+#define WIRE_OBJECT_BYTES 124u
 typedef struct Wire {
     df_u32 pos, limit;
     int read, bad, version;
@@ -345,7 +348,29 @@ static void wire_where(Wire *w, PlaceWhere *p)
     wire_int(w,&p->back_x); wire_int(w,&p->back_z); wire_int(w,&p->back_yaw);
     wire_int(w,&p->origin_x); wire_int(w,&p->origin_z);
 }
-static void transfer(Wire *w, GameState *s)
+static void wire_object(Wire *w, ObjectInfo *o)
+{
+    wire_u32(w, &o->id);
+    wire_u32(w, &o->parent);
+    wire_int(w, &o->type);
+    wire_int(w, &o->index);
+    wire_int(w, &o->flags);
+    wire_int(w, &o->group);
+    wire_int(w, &o->material);
+    wire_int(w, &o->count);
+    wire_int(w, &o->condition);
+    if (w->version >= 3) {
+        wire_int(w, &o->max_condition); wire_int(w, &o->weight); wire_int(w, &o->value);
+        wire_bytes(w, o->name, sizeof(o->name));
+        wire_int(w, &o->inventory_image); wire_int(w, &o->dropped_image);
+        wire_int(w, &o->armor_type); wire_int(w, &o->color); wire_int(w, &o->message);
+        wire_u32(w, &o->place_key); wire_u32(w, &o->thing_key);
+        wire_float(w, &o->x); wire_float(w, &o->y); wire_float(w, &o->z);
+    }
+    if (w->version >= 4) { wire_int(w, &o->spell_icon); }
+}
+
+static void transfer(Wire *w, GameState *s, ObjectStore *objects)
 {
     int i, j;
 
@@ -387,27 +412,13 @@ static void transfer(Wire *w, GameState *s)
     wire_u32(w, &s->eye_id);
     wire_u32(w, &s->entity_id);
     wire_u32(w, &s->inventory_id);
-    for (i = 0; i < OBJECTS; i++) {
-        ObjectInfo *o;
-        o = &s->object[i];
-        wire_u32(w, &o->id);
-        wire_u32(w, &o->parent);
-        wire_int(w, &o->type);
-        wire_int(w, &o->index);
-        wire_int(w, &o->flags);
-        wire_int(w, &o->group);
-        wire_int(w, &o->material);
-        wire_int(w, &o->count);
-        wire_int(w, &o->condition);
-        if (w->version >= 3) {
-            wire_int(w, &o->max_condition); wire_int(w, &o->weight); wire_int(w, &o->value);
-            wire_bytes(w, o->name, sizeof(o->name));
-            wire_int(w, &o->inventory_image); wire_int(w, &o->dropped_image);
-            wire_int(w, &o->armor_type); wire_int(w, &o->color); wire_int(w, &o->message);
-            wire_u32(w, &o->place_key); wire_u32(w, &o->thing_key);
-            wire_float(w, &o->x); wire_float(w, &o->y); wire_float(w, &o->z);
-        }
-        if (w->version >= 4) { wire_int(w,&o->spell_icon); }
+    if (w->read && !object_store_grow(objects, WIRE_BASE_OBJECTS)) {
+        w->bad = 1; g_error = "Not enough memory for saved objects"; return;
+    }
+    for (i = 0; i < WIRE_BASE_OBJECTS; i++) {
+        ObjectInfo empty = {0};
+
+        wire_object(w, i < objects->span ? object_store_row(objects, i) : &empty);
     }
     wire_int(w, &s->motion_valid);
     wire_motion(w, &s->motion);
@@ -726,6 +737,21 @@ static void transfer(Wire *w, GameState *s)
             wire_int(w, &row->cx); wire_int(w, &row->cz);
         }
     }
+
+    /* Schema 27 appends object slots through the last occupied slot. */
+    if (w->version >= 27 && !w->bad) {
+        int extra = w->read ? 0 : objects->span - WIRE_BASE_OBJECTS;
+
+        if (extra < 0) { extra = 0; }
+        wire_int(w, &extra);
+        if (w->bad || extra < 0 ||
+            (w->read && (df_u32)extra > (w->limit-w->pos) / WIRE_OBJECT_BYTES)) { w->bad = 1; return; }
+        if (w->read && !object_store_grow(objects, WIRE_BASE_OBJECTS+extra)) {
+            w->bad = 1; g_error = "Not enough memory for saved objects"; return;
+        }
+        for (i = 0; i < extra; i++) { wire_object(w, object_store_row(objects, WIRE_BASE_OBJECTS+i)); }
+    }
+    if (w->read) { object_store_trim(objects); }
 }
 
 /* What a failed write says, by what the engine found (fs_last_error, read right after the call that failed): a full disk and a folder that will not take the file are told as such. */
@@ -804,6 +830,7 @@ static int read_save(const char *path, int rows)
 
     g_legacy = 0;
     g_error = "";
+    object_store_clear(&g_candidate_objects);
     if (rows) { state_stage_drop(); }
     f = fs_open_beside(path);
     if (!f) {
@@ -830,14 +857,14 @@ static int read_save(const char *path, int rows)
     w->keeps = 0;
     w->maprows = 0;
     w->discard = !rows;
-    transfer(w, &g_candidate);
+    transfer(w, &g_candidate, &g_candidate_objects);
     fs_close(f);
     w->file = 0;
     if (w->version == 2 && !w->bad) {
-        if (!inventory_upgrade(&g_candidate)) { w->bad = 1; }
+        if (!inventory_upgrade(&g_candidate, &g_candidate_objects)) { w->bad = 1; }
         else { g_legacy = 1; }
     }
-    if (w->version < 4 && !w->bad) { spell_upgrade(&g_candidate); }
+    if (w->version < 4 && !w->bad) { spell_upgrade(&g_candidate_objects); }
     if (w->version < 5 && !w->bad) {
         g_candidate.version = STATE_VERSION;
         g_candidate.progress.checked = g_candidate.minutes;
@@ -859,11 +886,16 @@ static int read_save(const char *path, int rows)
         for (i = 0; w->keeps && i < g_candidate.world_count; i++) { if (!state_keep_row_valid(&w->keeps[i])) { w->bad = 1; break; } }
         for (i = 0; w->maprows && i < g_candidate.world_state.map_count; i++) { if (!world_map_row_valid(&w->maprows[i])) { w->bad = 1; break; } }
     }
-    if (w->bad || w->pos != size || !state_valid(&g_candidate)) {
+    if (w->bad || w->pos != size || !state_valid(&g_candidate, &g_candidate_objects)) {
         spells_sync_custom(game_state());
+        object_store_clear(&g_candidate_objects);
         if (rows) { state_stage_drop(); }
         if (!g_error[0]) { g_error = "Invalid GFALL save state"; }
         return 0;
+    }
+    if (!rows) {
+        spells_sync_custom(game_state());
+        object_store_clear(&g_candidate_objects);
     }
     return 1;
 }
@@ -891,6 +923,7 @@ static df_u8 *pack_quests(MemHeap *heap, int *length)
 static int write_pass(int counting, df_u8 *quests)
 {
     Wire *w = &g_w;
+    ObjectStore objects = *state_objects();
 
     w->pos = 24;
     w->limit = 0xFFFFFFFFu;
@@ -902,7 +935,7 @@ static int write_pass(int counting, df_u8 *quests)
     w->sum = FNV_BASIS;
     w->fill = 0;
     w->quest = quests;
-    transfer(w, &g_candidate);
+    transfer(w, &g_candidate, &objects);
     if (!w->bad && !counting) { wire_flush(w); }
     return !w->bad;
 }
@@ -917,7 +950,7 @@ int save_write(int slot)
     if (!path_for(path, slot, ".SAV") || !path_for(temp, slot, ".TMP")) {
         return 0;
     }
-    if (!state_valid(game_state())) {
+    if (!state_valid(game_state(), state_objects())) {
         g_error = "No valid GFALL session to save";
         return 0;
     }
@@ -1005,18 +1038,22 @@ int save_read(int slot)
     if (!read_save(path, 1)) { return 0; }
     if (g_candidate.who.health <= 0) {
         g_error = "This save contains a dead character. Choose another save or start a new game.";
+        object_store_clear(&g_candidate_objects);
+        spells_sync_custom(game_state());
+        state_stage_drop();
         return 0;
     }
-    if (!state_restore(&g_candidate)) {
+    if (!state_restore(&g_candidate, &g_candidate_objects)) {
+        object_store_clear(&g_candidate_objects);
         state_stage_drop();
         return 0;
     }
     if (g_legacy) {
         /* Version 2 retained gifts but had no live equipment or spell contents.
          * Materialise them once, after validating and restoring the snapshot. */
-        for (i = 0; i < OBJECTS; i++) {
+        for (i = 0; i < object_span(); i++) {
             const ObjectInfo *item;
-            item = &game_state()->object[i];
+            item = object_row(i);
             if (!item->id || item->type != RECORD_ITEM || item->parent != game_state()->inventory_id) { continue; }
             if (item->group == ITEM_GROUP_MISC && item->index == MISC_SPELLBOOK) { inventory_start_spells(item->id); }
             else if (item->group == 6 || item->group == 12) { inventory_equip(item->id); }

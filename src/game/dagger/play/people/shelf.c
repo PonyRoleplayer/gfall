@@ -111,15 +111,15 @@ int shelf_stock_shop(df_u32 container, int variant, int quality, int building_ty
 
 void shelf_discard(df_u32 container)
 {
-    df_u32 ids[OBJECTS];
-    int n, i;
+    int i;
 
     if (!object_at(container)) {
         return;
     }
-    n = inventory_rows(container, -1, ids, OBJECTS);
-    for (i = 0; i < n && i < OBJECTS; i++) {
-        object_delete(ids[i]);
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+
+        if (item->id && item->type == RECORD_ITEM && item->parent == container) { object_delete(item->id); }
     }
     object_delete(container);
 }

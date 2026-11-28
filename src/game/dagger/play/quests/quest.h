@@ -116,6 +116,8 @@ typedef struct QuestWorld {
     int (*creatures)(void);
     /* Whether the player is inside the named building, as opposed to elsewhere in its town. */
     int (*inside)(int region, int index, int block, int record);
+    /* Whether the player's actual location is the fixed MAPS location number. */
+    int (*fixed_here)(int number, int px, int py);
 } QuestWorld;
 void quest_set_world(const QuestWorld *world);
 
@@ -252,8 +254,8 @@ void quest_globals_clear(void);
 /* A dungeon's action 31 (RDB: a clickable model, Mantellan Crux's sets 36, Lysandus' Tomb's 43): the global state set. */
 void quest_global_set(int state);
 
-/* quests_run_all for a passing minute: as quest_run, and the ops that watch the clock (79) look. */
-void quest_run_minute(void);
+/* Run the minute-based quest ops. Only live clock ticks play timed sounds. */
+void quest_run_minute(int realtime);
 /* How many minute runs the quests have had: a test counts a pass's. */
 unsigned quest_minute_runs(void);
 /*

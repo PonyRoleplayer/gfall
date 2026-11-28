@@ -1,3 +1,4 @@
+#include "check_state.h"
 #include "check_curse.h"
 #include "check_util.h"
 #include "game/dagger/play/cheats.h"
@@ -11,7 +12,7 @@
 #include "game/dagger/play/state.h"
 #include <string.h>
 
-static GameState g_before;
+static TestSnapshot g_before;
 static int g_day;
 
 static int daylight(void) { return g_day; }
@@ -22,10 +23,10 @@ static int marked_spells(void)
     int i, n;
 
     n = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         if (o->id && o->type == RECORD_SPELL && o->message == CURSE_SPELL_MARK) { n++; }
     }
     return n;
@@ -36,7 +37,7 @@ static void start(void)
     CharacterState *who;
     int i;
 
-    state_restore(&g_before);
+    check_restore(&g_before);
     god_set(0);
     career_edit()->flags = 2; career_edit()->immunity = 0;
     memset(curse_state(), 0, sizeof(*curse_state()));
@@ -250,8 +251,8 @@ void check_curse(void)
 
     /* The game's own hooks would take a vampire to a crypt and name its clan; these tests want neither. */
     booted = curse_world(); curse_set_world(0);
-    g_before = *game_state();
+    check_capture(&g_before);
     infection(); lycanthropy(); moons(); ring(); vampirism(); saving();
-    state_restore(&g_before); state_restore_world();
+    check_restore(&g_before); state_restore_world();
     curse_set_world(booted);
 }

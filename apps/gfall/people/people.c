@@ -136,14 +136,17 @@ static void forget_shelves(void)
 /* What the player sold to this shop (market.h, Kept) is put on the shelf now opened, for sale again at the shop's price; the sold-goods container goes when it is empty. A shelf that took some is kept. */
 static void put_back_sold(df_u32 place, df_u32 box)
 {
-    df_u32 ledger, ids[OBJECTS];
-    int n, i, moved;
+    df_u32 ledger;
+    int i, moved;
 
     ledger = loot_container_find(place, SHOP_SOLD_THING);
     if (!ledger || !object_at(box)) { return; }
-    n = inventory_rows(ledger, -1, ids, OBJECTS);
     moved = 0;
-    for (i = 0; i < n && i < OBJECTS; i++) { if (inventory_transfer(ids[i], box)) { moved++; } }
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+
+        if (item->id && item->type == RECORD_ITEM && item->parent == ledger && inventory_transfer(item->id, box)) { moved++; }
+    }
     if (moved) { object_edit(box)->flags |= BOX_MODIFIED; }
     if (!inventory_rows(ledger, -1, 0, 0)) { object_delete(ledger); }
 }
@@ -314,6 +317,7 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
 {
     static const char *const compass[8] = { "east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast" };
     const TownBuilding *t;
+    const FactionDef *faction = faction_def(faction_index(ctx->faction));
 
     mem_zero(&g_talk_words, sizeof(g_talk_words));
     g_talk_words.key = ctx->key;
@@ -324,6 +328,7 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
     g_talk_words.place = "This place";
     g_talk_words.questor = g_pq_name; g_talk_words.questor_place = g_pq_place;
     g_talk_words.tone = ctx->tone;
+    g_talk_words.faction = faction ? faction->name : 0;
     t = ctx->building ? talk_building(ctx->building) : 0;
     if (t) {
         g_talk_words.direction = compass[compass_index(t->x - g_talk_x, t->z - g_talk_z)];

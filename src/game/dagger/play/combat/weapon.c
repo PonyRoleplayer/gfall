@@ -66,8 +66,8 @@ int arrow_count(void)
     const ObjectInfo *o;
     int i, count;
     count = 0;
-    for (i = 0; i < OBJECTS; i++) {
-        o = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        o = object_row(i);
         if (o->id && o->parent == game_state()->inventory_id && o->type == RECORD_ITEM &&
             o->group == ITEM_GROUP_WEAPON && o->index == WEAPON_ARROW) { count += o->count; }
     }
@@ -78,8 +78,8 @@ int arrow_take(void)
 {
     const ObjectInfo *o;
     int i;
-    for (i = 0; i < OBJECTS; i++) {
-        o = &game_state()->object[i];
+    for (i = 0; i < object_span(); i++) {
+        o = object_row(i);
         if (o->id && o->parent == game_state()->inventory_id && o->type == RECORD_ITEM &&
             o->group == ITEM_GROUP_WEAPON && o->index == WEAPON_ARROW && o->count > 0) {
             if (o->count == 1) { object_delete(o->id); }

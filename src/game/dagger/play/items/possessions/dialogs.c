@@ -225,6 +225,18 @@ static void prompt_reject(void)
     possessions_view.offer[0] = 0; possessions_view.prompt = 0;
 }
 
+int possessions_parchment_ask(void)
+{
+    return possessions_view.prompt == PROMPT_ASK &&
+           (possessions_view.page == VIEW_MESSAGE || possessions_view.page == VIEW_COURT);
+}
+
+int possessions_ask_offset(int lines)
+{
+    /* court_frame anchors the parchment's bottom at 194. Surrender is centred over the world. */
+    return possessions_view.page == VIEW_COURT && possessions_view.court.open ? 94 - box_ask_height(lines) / 2 : 0;
+}
+
 /* The lines the open question shows on its page (ASK_LINES at most; a long one is paged). */
 int possessions_ask_lines(void)
 {
@@ -241,10 +253,11 @@ void possessions_prompt_frame(const PlayIn *in, int click)
 {
     int n;
 
-    if (possessions_view.prompt == PROMPT_ASK && possessions_view.page == VIEW_MESSAGE && g_ask_cb) {
+    if (possessions_parchment_ask()) {
         int last;
         /* msgbox_button_at: strictly inside the 32 x 16 button, which sits where box_button_y puts the row for this many lines. */
-        int by = box_button_y(possessions_ask_lines());
+        int lines = possessions_ask_lines();
+        int by = box_button_y(lines) + possessions_ask_offset(lines);
         int left = click && in->cx > CHOICE_X0 && in->cx < CHOICE_X0+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
         int right = click && in->cx > CHOICE_X1 && in->cx < CHOICE_X1+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
 

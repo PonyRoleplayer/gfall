@@ -105,10 +105,10 @@ static int unpaid_count(void)
     int i, n;
 
     n = 0;
-    for (i = 0; i < OBJECTS; i++) {
+    for (i = 0; i < object_span(); i++) {
         const ObjectInfo *o;
 
-        o = &game_state()->object[i];
+        o = object_row(i);
         n += o->id && o->type == RECORD_ITEM && o->parent == game_state()->inventory_id && (o->flags & ITEM_UNPAID);
     }
     return n;
@@ -251,20 +251,40 @@ static void click(int cx, int cy)
 static void check_cart_icon(const ShopState *shop)
 {
     static CifSet inventory_art;
+    df_u8 pack_cell[4*50*37], shelf_cell[50*37];
     df_u32 shelf = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
     df_u32 cart = item_create(shelf, ITEM_GROUP_TRANSPORT, 0, 0);
+    df_u32 owned = item_create(game_state()->inventory_id, ITEM_GROUP_TRANSPORT, 0, 0);
     const CifFrame *wagon;
     const df_u8 *pixels;
-    int w, h, x, y, opaque = 0, wrong = 0;
+    int i, w, h, x, y, same_pack = 1, different_shelf = 0, opaque = 0, wrong = 0;
 
-    if (!cart || !cif_open("INVE16I0.CIF", &inventory_art) || !possessions_trade(MARKET_BUY, shop, shelf)) {
+    if (!cart || !owned || !cif_open("INVE16I0.CIF", &inventory_art) || !possessions_open(VIEW_INVENTORY,shelf)) {
         check_expect(0, "cart icon: could not open the shop and original inventory art");
+        object_delete(owned);
         shelf_discard(shelf);
         return;
     }
     click(200, 4);
     seam_present();
     pixels = seam_screen(0);
+    for (i = 0; i < 4; i++) {
+        for (y = 0; y < 37; y++) { memcpy(pack_cell+(i*37+y)*50,pixels+(48+i*38+y)*320+172,50); }
+    }
+    for (y = 0; y < 37; y++) { memcpy(shelf_cell+y*50,pixels+(48+y)*320+270,50); }
+    possessions_close();
+    check_expect(possessions_trade(MARKET_BUY,shop,shelf), "cart icon: could not open the buy pane");
+    seam_present();
+    pixels = seam_screen(0);
+    for (y = 0; y < 37; y++) { different_shelf |= memcmp(shelf_cell+y*50,pixels+(48+y)*320+270,50) != 0; }
+    check_expect(different_shelf, "cart icon: merchandise should show its coin mark even on the Weapons tab");
+    click(200, 4);
+    seam_present();
+    pixels = seam_screen(0);
+    for (i = 0; i < 4; i++) {
+        for (y = 0; y < 37; y++) { same_pack &= memcmp(pack_cell+(i*37+y)*50,pixels+(48+i*38+y)*320+172,50) == 0; }
+    }
+    check_expect(same_pack, "cart icon: shopping should leave the owned items' cells free of coin marks");
     wagon = cif_frame(&inventory_art, 3);
     check_expect(wagon && pixels, "cart icon: the wagon image or shop screen did not load");
     if (wagon && pixels) {
@@ -282,6 +302,7 @@ static void check_cart_icon(const ShopState *shop)
         check_expect(opaque > 0 && !wrong, "cart icon: the shop cell did not draw the wagon CIF frame");
     }
     possessions_close();
+    object_delete(owned);
     cif_close(&inventory_art);
     shelf_discard(shelf);
 }
