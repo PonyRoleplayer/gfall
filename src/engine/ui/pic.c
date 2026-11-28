@@ -656,9 +656,6 @@ int pic_load_565(const df_u16 *pixels, int w, int h)
     return id;
 }
 
-/* A tile's texels cut fresh for pic_update, to compare with what it holds. */
-static df_u8 g_cut[PIC_TILE_MAX * PIC_TILE_MAX * 2];
-
 /*
  * A tile of p whose texels or colours changed. On the card: sent again
  * into its own room, its old handle given back first so the record is
@@ -676,6 +673,31 @@ static void tile_resend(Pic *p, Tile *t)
         t->on = 0;
         p->missing++;
     }
+}
+
+/*
+ * 1 when P_8 tile t already holds what pixels, its picture w x h, would
+ * cut into it: each of its rows compared straight with the source's, a
+ * word at a time, nothing cut. Only the part inside the picture is
+ * compared. Past the edge a tile holds 0 (a cutout) or the edge's texel
+ * again (tile_cut), and that edge is the last row or column inside this
+ * same tile (no tile starts past the picture, cover), so the padding is
+ * the same when the inside is.
+ */
+static int tile_same(const Tile *t, const df_u8 *pixels, int w, int h)
+{
+    int cols;
+    int rows;
+    int row;
+
+    cols = w - t->x < t->side ? w - t->x : t->side;
+    rows = h - t->y < t->side ? h - t->y : t->side;
+    for (row = 0; row < rows; row++) {
+        if (!mem_same(t->texels + row * t->side, pixels + (t->y + row) * w + t->x, (df_u32)cols)) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 int pic_update(int id, const df_u8 *pixels)
@@ -696,18 +718,13 @@ int pic_update(int id, const df_u8 *pixels)
     sent = 0;
     for (i = p->first; i != NO_TILE; i = g_tile[i].next) {
         Tile *t;
-        int n;
-        int k;
 
         t = &g_tile[i];
-        n = t->side * t->side;
-        tile_cut(t, g_cut);
-        for (k = 0; k < n && g_cut[k] == t->texels[k]; k++) {
-        }
-        if (k == n) {
+        if (tile_same(t, pixels, p->w, p->h)) {
             continue;
         }
-        mem_copy(t->texels, g_cut, (df_u32)n);
+        /* Only a tile that differs is cut, straight into what it holds. */
+        tile_cut(t, t->texels);
         tile_resend(p, t);
         sent++;
     }

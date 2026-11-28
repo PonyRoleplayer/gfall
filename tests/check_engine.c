@@ -1737,14 +1737,21 @@ static df_u32 pc_bytes(int side, int wide)
 /* The format of the last tile sent (PIC_FMT_P8, _1555, _565). */
 static int g_pc_format;
 
+/* The last P_8 tile sent, whole, and its side: what pic_update cut past a picture's edge. */
+static df_u8 g_pc_tile[PIC_TILE_MAX * PIC_TILE_MAX];
+static int g_pc_side;
+
 static int pc_upload(const df_u8 *texels, int side, int format, df_u32 addr, df_u32 *handle)
 {
-    (void)side;
     (void)addr;
     g_pc_format = format;
     g_pc_uploads++;
     g_pc_texel[0] = texels[0];
     g_pc_texel[1] = texels[1];
+    if (format == PIC_FMT_P8) {
+        mem_copy(g_pc_tile, texels, (df_u32)side * (df_u32)side);
+        g_pc_side = side;
+    }
     *handle = g_pc_next++;
     return 1;
 }
@@ -1861,6 +1868,19 @@ static void check_pictures(void)
         upd[199 * 320 + 5] = 0x55;
         upd[199 * 320 + 300] = 0x55;
         check_expect(pic_update(a, upd) == 2, "two pixels in two of the bottom strip's tiles did not send two");
+        /*
+         * Only the inside of a tile is compared with the pixels. The bottom
+         * strip's 16 x 16 at 0, 192 holds rows 200..207 past the picture, the
+         * last row again: a pixel of row 199 changed is that tile sent again,
+         * cut whole, its padding under the pixel the new value with it.
+         */
+        upd[199 * 320] = 0x66;
+        check_expect(pic_update(a, upd) == 1 && g_pc_side == PIC_TILE_MIN
+                     && g_pc_tile[(PIC_TILE_MIN / 2 - 1) * PIC_TILE_MIN] == 0x66
+                     && g_pc_tile[(PIC_TILE_MIN - 1) * PIC_TILE_MIN] == 0x66
+                     && g_pc_tile[(PIC_TILE_MIN - 1) * PIC_TILE_MIN + 5] == 0x55,
+                     "a pixel on the picture's last row did not cut its tile's padding again");
+        check_expect(pic_update(a, upd) == 0, "a tile padded past the picture was sent again unchanged");
         check_expect(pic_update(PIC_MAX + 1, upd) == -1 && pic_update(a, 0) == -1, "a bad pic_update was taken");
         pic_update(a, screen);
     }
@@ -1944,6 +1964,19 @@ static void check_pictures(void)
                      && ((g_pc_entry[255] >> 8) & 0xffu) >= 4u && g_pc_entry[9] == 0x1b1c1du
                      && g_pc_bad == 0 && check_near(g_pc_area, 40.0f * 30.0f, 0.1f),
                      "a cutout on a keyed card was not drawn keyed under its own palette, whole");
+        /*
+         * A cutout's padding is clear, not compared: the same pixels send
+         * nothing, and its last pixel (39, 29, in the 16 x 16 at 32, 16)
+         * changed sends that tile, the texels past the picture still 0.
+         */
+        check_expect(pic_update(b, sprite) == 0, "a cutout's unchanged pixels were sent again");
+        sprite[29 * 40 + 39] = 5;
+        check_expect(pic_update(b, sprite) == 1 && g_pc_side == PIC_TILE_MIN
+                     && g_pc_tile[13 * PIC_TILE_MIN + 7] == 5 && g_pc_tile[13 * PIC_TILE_MIN + 8] == 0
+                     && g_pc_tile[14 * PIC_TILE_MIN + 7] == 0,
+                     "a cutout's last pixel did not go up with clear padding round it");
+        sprite[29 * 40 + 39] = 9;
+        pic_update(b, sprite);
         pic_free(b);
         /* The same on a card with no key: 1555, twice the bytes, alpha-tested, no palette. */
         ops.chroma = 0;

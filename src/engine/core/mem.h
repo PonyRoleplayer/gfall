@@ -146,6 +146,46 @@ static void mem_zero(void *dst, df_u32 n)
     mem_fill(dst, 0, n);
 }
 
+/*
+ * A 32-bit word read from any address: x86 reads one unaligned at a
+ * small cost, and may_alias lets it read bytes another type wrote.
+ */
+typedef df_u32 __attribute__((__may_alias__, __aligned__(1))) mem_word;
+
+/*
+ * 1 when the n bytes at a and b are the same, else 0: a word at a time,
+ * then the odd bytes, stopping at the first that differs. Not
+ * repe cmpsd, which a Pentium runs at 4 cycles a word; this loop pairs
+ * its two loads and its compare in about 2. pic_update compares a
+ * tile's rows with it.
+ */
+static int mem_same(const void *a, const void *b, df_u32 n)
+{
+    const mem_word *pw;
+    const mem_word *qw;
+    const df_u8 *p;
+    const df_u8 *q;
+    df_u32 words;
+    df_u32 i;
+
+    pw = (const mem_word *)a;
+    qw = (const mem_word *)b;
+    words = n >> 2;
+    for (i = 0; i < words; i++) {
+        if (pw[i] != qw[i]) {
+            return 0;
+        }
+    }
+    p = (const df_u8 *)a + (words << 2);
+    q = (const df_u8 *)b + (words << 2);
+    for (i = 0; i < (n & 3u); i++) {
+        if (p[i] != q[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #pragma GCC diagnostic pop
 
 #endif

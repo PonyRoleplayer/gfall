@@ -66,7 +66,7 @@ The game's calls stay as they were. A new public call in `glide.c` must open wit
 
 ### Updating a picture
 
-`pic_update(id, pixels)` takes new pixels for a P_8 picture, its size, palette and cutout as loaded. Each tile is cut again into a scratch buffer and compared with the texels it holds. Only a tile that changed is copied and sent again, into its own room: its old handle is given back first, so the record is reused. A tile off the card just keeps the new texels for when it goes up. A screen composed in memory that changes in a few places (an inventory scrolled, a shop's coin turning) costs the tiles those places touch, not `pic_free` and `pic_load` of the whole screen. It answers the tiles sent, 0 when nothing changed, and -1 for no such picture or a full colour one. The compare is 64000 bytes for a full screen.
+`pic_update(id, pixels)` takes new pixels for a P_8 picture, its size, palette and cutout as loaded. Each tile's rows are compared straight with the new pixels' (`tile_same`, `mem_same`: a 32-bit word at a time), nothing cut. Only the part of a tile inside the picture is compared: past the edge a tile holds 0 (a cutout) or the edge's texel again, and that edge is the tile's own last row or column inside, so the padding is the same when the inside is. Only a tile that differs is cut again, straight into its texels (the padding with it), and sent again into its own room: its old handle is given back first, so the record is reused. A tile off the card just keeps the new texels for when it goes up. A screen composed in memory that changes in a few places (an inventory scrolled, a shop's coin turning) costs the tiles those places touch, not `pic_free` and `pic_load` of the whole screen. It answers the tiles sent, 0 when nothing changed, and -1 for no such picture or a full colour one. The compare is 64000 bytes for a full screen, 16000 words: 4.2 µs on the host for an unchanged 320 × 200 page (it was 44 µs when every tile was cut before it was compared), 12 µs with one pixel changed (that 128 × 128 tile cut and sent). A game may call it at every repaint.
 
 ### A new palette
 
@@ -126,6 +126,7 @@ A game's screen may show a 3D model in a rectangle: the bank's ship turning in F
 ## The 233
 
 - **Uploading:** a full screen is 29 downloads, about 66 KB over PCI, a millisecond or two. Load a screen when it opens, not every frame.
+- **Updating:** an unchanged screen's `pic_update` is the compare alone, 16000 words at about 3 to 4 cycles each (a load, a compare, the loop), some 0.3 ms by count, not measured on the 233. A changed tile adds its cut and its download.
 - **Drawing:** a screen is 29 textured quads with a bind each. A weapon frame is a handful. The fill is the Voodoo's: a 640 × 400 screen is 256000 pixels, about a third of the frame's fill at 640 × 480.
 - **Budget:** the game sets the room from what its screens and the HUD need at once. Every KB of it comes out of the place's pictures.
 
@@ -140,7 +141,7 @@ A game's screen may show a 3D model in a rectangle: the bank's ship turning in F
 - a picture short of room not drawn, then drawn once the next place's room is bigger;
 - freed tiles joined so that one 64 KB tile fits where a screen's 29 were;
 - a 160 × 120 full colour picture in its 29 tiles of 565 and 40 KB, drawn opaque and whole with no palette, its texels little-endian;
-- `pic_update`: one pixel changed sends its one tile again, its texel the new one, with the room and the tiles on the card unchanged; the same pixels again send nothing; two pixels in two of the bottom strip's tiles send two; a bad id or no pixels is refused;
+- `pic_update`: one pixel changed sends its one tile again, its texel the new one, with the room and the tiles on the card unchanged; the same pixels again send nothing; two pixels in two of the bottom strip's tiles send two; a pixel of the last row sends its 16 × 16 tile cut whole, the rows past the picture repeating it, and the same pixels again send nothing; a cutout's unchanged pixels send nothing, and its last pixel changed sends its tile with the texels past the picture still clear; a bad id or no pixels is refused;
 - `pic_set_palette`: new colours drawn under a new key with nothing uploaded; the same colours again keep the key; `pic_update` works after it; a picture sharing a slot that changes leaves the other its colours and key, and the two share again once their colours meet; a bad id or no colours is refused; a 1555 cutout on a card with no key sends each of its tiles again, in the same room;
 - `check_pic_box`: a box's mean rounded to the nearest, a size that does not divide covering every source pixel once, a larger output or a short stride refused;
 - `pic_texture`: a 64 × 64 opaque square is one texture, its handle given and its palette sent; a 128 × 64 picture (two tiles), a cutout and no picture are not textures. `gfx_model_view`'s drawing is Glide's and is not run on the host: its target check is a checklist row.
