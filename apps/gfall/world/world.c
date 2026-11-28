@@ -235,8 +235,7 @@ int seam_creature_archive(int index) { return world_entity_archive(g_world,index
  */
 #define HOLD_ACTION_POSES 5
 #define HOLD_ACTION_SHEETS 21
-/* A creature's pictures are read when it is within this of the camera (the world's own walk and idle sheets by world_creatures_step, under its budget of milliseconds a frame). */
-#define HOLD_ART_RADIUS 2048.0f
+/* HOLD_ART_RADIUS (seam.h): a creature's pictures are read when it is within it of the camera; the world's own walk and idle sheets under this budget of milliseconds a frame. */
 #define HOLD_ART_BUDGET_MS 2.0f
 /* The action poses in the order their sheets are read: what a fight shows first. */
 static const int g_action_pose[HOLD_ACTION_POSES] = { ENTITY_ATTACK, ENTITY_DEAD, ENTITY_HURT, ENTITY_CAST, ENTITY_SHOOT };
@@ -349,15 +348,16 @@ static void action_corpse_now(Image **images, const Entity *e)
     if (g_action_file && slot != SLOT_NONE && g_action_file[slot]) { action_sheet_make(images,slot,0); }
 }
 
-/* One step of reading action sheets (above): a piece of the file, or one picture made and handed to the card and to the entities. */
-static void hold_action_art_step(const Camera *cam)
+/* One step of reading action sheets (above) for the creatures within radius: a piece of the file, or one picture made and handed to the card and to the entities. 0 when none of them lacks a
+ * sheet. */
+static int hold_action_art_step(const Camera *cam, float radius)
 {
     Entity *e;
     float dx, dz, d, best_d;
     int i, slot, best;
 
-    if (!g_action_pending || !g_action_file || g_level.streamed) { return; }
-    best = -1; best_d = HOLD_ART_RADIUS*HOLD_ART_RADIUS;
+    if (!g_action_pending || !g_action_file || g_level.streamed) { return 0; }
+    best = -1; best_d = radius*radius;
     for (i = 0; i < dungeon_count(); i++) {
         e = dungeon_entity(i);
         if (!e->live) { continue; }
@@ -365,11 +365,11 @@ static void hold_action_art_step(const Camera *cam)
         if (d >= best_d || action_slot_waiting(e) < 0) { continue; }
         best = i; best_d = d;
     }
-    if (best < 0) { return; }
+    if (best < 0) { return 0; }
     slot = action_slot_waiting(dungeon_entity(best));
     /* The file comes a piece a frame (texture_file_step), never the whole of it in one. */
-    if (!texture_file_step(g_action_file[slot])) { return; }
-    action_sheet_make((Image **)g_level.images,slot,1);
+    if (texture_file_step(g_action_file[slot])) { action_sheet_make((Image **)g_level.images,slot,1); }
+    return 1;
 }
 
 static int encounter_art(int kind, int archive, Entity *out, int *rate)
@@ -1332,7 +1332,7 @@ void seam_creatures(const Camera *cam)
     hold_dropped_piles();
     magic_lighting((character_state()->conditions & 16) != 0);
     /* The world's walk and idle sheets first; a frame it reads none for, the action sheets get their step. */
-    if (!world_creatures_step(g_world, cam, HOLD_ART_RADIUS, HOLD_ART_BUDGET_MS)) { hold_action_art_step(cam); }
+    if (!world_creatures_step(g_world, cam, HOLD_ART_RADIUS, HOLD_ART_BUDGET_MS)) { hold_action_art_step(cam, HOLD_ART_RADIUS); }
     {
         const Entity *loaded;
         Entity *game;
@@ -1354,6 +1354,32 @@ void seam_creatures(const Camera *cam)
     hold_dropped_piles();
     /* The world fills reserved creature picture slots as they stream in. */
     if (g_world_images) { mem_copy((void *)g_level.images,g_world_images,g_world_image_count*sizeof(Image *)); }
+}
+
+/*
+ * Before a place's first frame, under the loading screen (main.c, enter_place): what play would otherwise do in its first seconds, a frame at a time and felt as hitching. The quests run once
+ * (a new game's first quest is read from its files then), every creature within HOLD_ART_RADIUS has its walk and idle sheets read and stands in the place, and those within
+ * HOLD_PRIME_RADIUS, the ones that can reach the player first, have their action sheets too. The rest are read as play goes (seam_creatures) and while a page or a message is up
+ * (seam_idle_load).
+ */
+/* A bound on the steps of that reading: far more than the pictures a radius holds, there for a file that never comes whole. */
+#define HOLD_PRIME_STEPS 8192
+void seam_prime(const Camera *cam)
+{
+    int step;
+
+    quest_run();
+    if (!g_world || g_level.streamed) { return; }
+    world_creatures_step(g_world, cam, HOLD_ART_RADIUS, 0.0f);
+    seam_creatures(cam);
+    for (step = 0; step < HOLD_PRIME_STEPS && hold_action_art_step(cam, HOLD_PRIME_RADIUS); step++) { }
+}
+
+/* A page or a message is up and the world stands still: the time goes to reading creature pictures, so they are in when play goes on. */
+void seam_idle_load(const Camera *cam)
+{
+    if (!g_world || g_level.streamed) { return; }
+    if (!world_creatures_step(g_world, cam, HOLD_ART_RADIUS, HOLD_ART_BUDGET_MS)) { hold_action_art_step(cam, HOLD_ART_RADIUS); }
 }
 
 Level *seam_level(void)

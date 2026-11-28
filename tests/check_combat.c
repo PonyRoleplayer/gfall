@@ -3,6 +3,7 @@
 #include "check_doors.h"
 #include "check_magic.h"
 #include "check_util.h"
+#include "../apps/gfall/seam.h"
 #include "game/dagger/play/combat/anim.h"
 #include "game/dagger/play/combat/ai.h"
 #include "game/dagger/play/config.h"
@@ -720,6 +721,27 @@ static void flight_stairwell(void)
     check_expect(bat.feet[1] >= -0.1f,"free flight also stops on the floor below");
 }
 
+/* The door's prime (main.c's enter_place, seam_prime): after it every creature within the picture radius of the camera stands in the place with its walking sheets, and those within the
+ * prime's own radius have their attack sheet too, so the first seconds of play read nothing. */
+static void door_prime(const Level *level)
+{
+    const Entity *e;
+    float dx, dz, d;
+    int i, near_art, near_prime, standing, armed;
+
+    seam_prime(&g_cam);
+    near_art = near_prime = standing = armed = 0;
+    for (i = 0; i < level->scene.nentities; i++) {
+        if (seam_creature_archive(i) <= 0) { continue; }
+        e = &level->scene.entities[i];
+        dx = e->x-g_cam.x; dz = e->z-g_cam.z; d = dx*dx+dz*dz;
+        if (d < HOLD_ART_RADIUS*HOLD_ART_RADIUS) { near_art++; standing += e->live != 0; }
+        if (d < HOLD_PRIME_RADIUS*HOLD_PRIME_RADIUS && e->live && e->pose[ENTITY_ATTACK].slot[0] != 0xffff) { near_prime++; armed += e->pose[ENTITY_ATTACK].w[0] > 0; }
+    }
+    check_expect(near_art > 0 && standing == near_art, "the door's prime leaves a creature near the camera without its walking sheets");
+    check_expect(near_prime == armed, "the door's prime leaves a creature that can reach the player without its attack sheet");
+}
+
 /* Frames the pose check waits beside a creature for its sheets: each sheet is some steps (its file in pieces, then the picture), and a kind has about thirty. */
 #define POSE_READ_FRAMES 2000
 static void creature_poses(const Level *level)
@@ -835,6 +857,7 @@ static void hold_round_trip(const char *root)
     creature_poses(seam_level());
     mem_zero(&weather,sizeof(weather));
     camera_set(&g_cam,x,y,z,0,0);
+    door_prime(seam_level());
     ambience_frame(seam_level(),&g_cam,&weather,0,0,0.02f);
     check_expect(music_name()[0] != 0,"the actual Hold soundscape loads a dungeon song from MIDI.BSA");
     sword = item_create(game_state()->inventory_id,3,9,9);

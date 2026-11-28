@@ -22,6 +22,14 @@ const AutomapView *seam_automap_view(void);
 void seam_close_hold(void);
 int seam_capture_world(void);
 void seam_creatures(const Camera *cam);
+/* A creature's pictures are read when it is within HOLD_ART_RADIUS of the camera (its walk and idle sheets, then its action sheets). */
+#define HOLD_ART_RADIUS 2048.0f
+/* Before a place's first frame: the quests' first run, the walk and idle sheets of every creature within HOLD_ART_RADIUS and the action sheets of those within HOLD_PRIME_RADIUS (the ones
+ * that can reach the player first), read under the loading screen (apps/gfall/world/world.c). */
+#define HOLD_PRIME_RADIUS 1024.0f
+void seam_prime(const Camera *cam);
+/* While a page or a message stops the world: creature pictures go on being read. */
+void seam_idle_load(const Camera *cam);
 /* The action sheets of the place's creatures still to be read (apps/gfall/world/world.c, hold_action_art_step): a test asks. */
 int seam_action_art_pending(void);
 Level *seam_level(void);

@@ -250,6 +250,7 @@ static int enter_place(Camera *cam, int restoring, int changing)
         return 0;
     }
     seam_creatures(cam);
+    seam_prime(cam);
     gfx_prime(level, cam);
     gfx_fade_in(0.5f);
     return 1;
@@ -367,6 +368,8 @@ static int gfall_main(void *instance)
             seam_creatures(&cam);
             prof_end(PROF_PLAY);
             sound_listen(cam.x, cam.y, cam.z, cam.yaw);
+        } else if (have && !console_open()) {
+            seam_idle_load(&cam);
         }
         gfx_set_pause(play_paused());
         gfall_mount_sound(have && !play_paused() && !console_open());
