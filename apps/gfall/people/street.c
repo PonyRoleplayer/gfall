@@ -160,6 +160,10 @@ static int street_convert(int guards_only)
 #define STREET_BLOODS 4
 #define WATCH_RECOGNITION_RANGE 512.0f
 #define WATCH_RECOGNITION_INTERVAL 0.25f
+/* Ours (FALL.EXE's townspeople do not react to a crime or a drawn weapon): a blow struck at a person of the street, or one killed, sends the people within this far running from it for
+ * this long. The watch does not run. */
+#define STREET_SCARE_RADIUS 1536.0f
+#define STREET_SCARE_SECONDS 10.0f
 static Entity *g_street_blood[STREET_BLOODS];
 static float g_street_blood_left[STREET_BLOODS];
 static float g_watch_recognition;
@@ -249,6 +253,7 @@ static int street_turn(int index)
     dungeon_turned(foe);
     law_note(CRIME_ASSAULT);
     guards_summon(1);
+    people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
     return 1;
 }
 
@@ -264,6 +269,7 @@ static void street_kill(Entity *e)
     int bits = street_witnesses();
 
     if (bits) { law_note(CRIME_MURDER); }
+    people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
     street_blood(e);
     sound_at(17,e->x,e->y,e->z);
     people_fell(e);
@@ -362,6 +368,7 @@ static void street_died(int kind, Entity *e)
         /* A folk killed is murder, brought to the guards when seen (a witness: the original's rule; the assault at the first blow was always seen). Killing the watch is no legal crime here. */
         if (kind != ENEMY_CITY_WATCH) {
             if (street_witnesses()) { law_note(CRIME_MURDER); guards_summon(1); }
+            people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
             guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
         }
         if (!people_lay_corpse(e)) { e->live = 0; }

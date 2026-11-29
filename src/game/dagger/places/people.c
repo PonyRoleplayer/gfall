@@ -72,6 +72,10 @@ typedef struct Person {
     int cls;
     /* 1: a folk turned on the player and held for combat (people_hold_folk). */
     int turned;
+    /* Seconds it still runs from a fight (people_scare), and the world point it runs from. */
+    float flee;
+    double flee_x;
+    double flee_z;
 } Person;
 
 typedef struct Set {
@@ -234,6 +238,8 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 #define FOLK_RIDERS_ALL 5
 /* A rider's second swing: records 10..14 of its archive, where another class creature keeps its hurt pose (the rider has none). */
 #define RIDER_SECOND_SWING_RECORD 10
+/* Ours: how much faster than a walk a person runs from a fight (people_scare). */
+#define FLEE_SPEED_FACTOR 1.75f
 /* The mix of a town's number into its draw of folk. */
 #define FOLK_TOWN_MIX 2654435761u
 #define FOLK_TOWN_SHIFT 15
@@ -558,6 +564,23 @@ static void seek(int i)
         nz = p->cz + (double)g_step_z[d] * CELL;
         w[d] = taken(i, nx, nz) ? 0 : wild_nav(nx, nz);
     }
+    if (p->flee > 0.0f) {
+        /* Running from a fight: the walkable cell farthest from it, straight on when that is as far as any. */
+        double far = -1.0;
+        int best = -1;
+
+        for (d = 0; d < 4; d++) {
+            double nx, nz, away;
+
+            if (w[d] <= 0) { continue; }
+            nx = p->cx + (double)g_step_x[d] * CELL - p->flee_x;
+            nz = p->cz + (double)g_step_z[d] * CELL - p->flee_z;
+            away = nx * nx + nz * nz;
+            if (away > far || (away == far && d == p->dir)) { far = away; best = d; }
+        }
+        if (best >= 0) { set_target(i, best); }
+        return;
+    }
     here = wild_nav(p->cx, p->cz);
     ahead = w[p->dir];
     if (rnd() < TURN_CHANCE) {
@@ -607,7 +630,7 @@ static void walk(int i, float secs)
     dx = tx - e->x;
     dz = tz - e->z;
     d = df_sqrt(dx * dx + dz * dz);
-    step = WALK_SPEED * secs * (archive_is_rider(g_set[p->set].archive) ? RIDER_SPEED_FACTOR : 1.0f);
+    step = WALK_SPEED * secs * (archive_is_rider(g_set[p->set].archive) ? RIDER_SPEED_FACTOR : 1.0f) * (p->flee > 0.0f ? FLEE_SPEED_FACTOR : 1.0f);
     if (d <= step || d < 0.5f) {
         e->x = tx;
         e->z = tz;
@@ -887,9 +910,10 @@ void people_update(const Camera *cam, float secs)
         if (p->held) {
             continue;
         }
+        if (p->flee > 0.0f) { p->flee -= secs; }
         /* A close, still camera: they stop and face it. */
-        /* A rider never stops (it has no idle picture: the horse would gallop in place). */
-        if (still && d2 < IDLE_NEAR * IDLE_NEAR && !archive_is_rider(g_set[p->set].archive)) {
+        /* A rider never stops (it has no idle picture: the horse would gallop in place), nor does anyone running from a fight. */
+        if (still && d2 < IDLE_NEAR * IDLE_NEAR && !archive_is_rider(g_set[p->set].archive) && p->flee <= 0.0f) {
             if (p->state != IDLE) {
                 p->state = IDLE;
             }
@@ -922,6 +946,35 @@ static int slot_of(const Entity *e)
 static int living(int i)
 {
     return i >= 0 && i < PEOPLE_MAX && g_ent[i].live && !g_ent[i].dead;
+}
+
+int people_scare(float x, float z, float radius, float seconds)
+{
+    double wx, wz;
+    int i, n = 0;
+
+    if (!g_on) { return 0; }
+    stream_world(x, z, &wx, &wz);
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Person *p = &g_per[i];
+        float dx, dz;
+
+        /* The watch stands its ground, and so does whoever is held, hostile, dead or no person at all. */
+        if (!living(i) || p->held || p->hostile || p->corpse || p->effect || g_set[p->set].archive == GUARD_ARCHIVE) { continue; }
+        dx = g_ent[i].x - x; dz = g_ent[i].z - z;
+        if (dx * dx + dz * dz > radius * radius) { continue; }
+        p->flee = seconds; p->flee_x = wx; p->flee_z = wz;
+        if (p->state == IDLE) { p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK; g_ent[i].moving = 1; }
+        n++;
+    }
+    return n;
+}
+
+int people_fleeing(const Entity *e)
+{
+    int i = people_index(e);
+
+    return i >= 0 && g_per[i].flee > 0.0f;
 }
 
 Entity *people_at(int index)

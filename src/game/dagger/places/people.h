@@ -125,6 +125,13 @@ int people_hold_guard(int index);
  * they turn into when struck (an index 0..17 into the classes, what ENEMY_FIRST_CLASS adds to), -1 for anyone else. people_hold_folk arms the person for combat in place, as
  * people_hold_guard does for a watchman, and keeps its own pictures; the game then makes it a creature of that class.
  */
+/*
+ * Fleeing (ours: neither FALL.EXE nor Daggerfall Unity has its townspeople run). The people of the street within radius of a point, the watch and whoever fights aside, run from it for
+ * seconds: at each cell they take the walkable one farthest from the point, faster than a walk (FLEE_SPEED_FACTOR), and do not stop to face the player. How many were scared;
+ * people_fleeing says whether one still runs.
+ */
+int people_scare(float x, float z, float radius, float seconds);
+int people_fleeing(const Entity *e);
 int people_is_folk(const Entity *e);
 int people_folk_class(const Entity *e);
 /* The picture archive a person wears, -1 for no person of the pool. */

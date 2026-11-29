@@ -27,6 +27,11 @@
 /* The region and the towns the class folk's draw is tried over. */
 #define PEOPLE_TEST_REGION 17
 #define PEOPLE_TEST_TOWNS 12
+/* The scare the fleeing test gives the street: its radius, its seconds, and the frames watched (a frame's time each) before the people are measured again. */
+#define FLEE_TEST_RADIUS 2048.0f
+#define FLEE_TEST_SECONDS 6.0f
+#define FLEE_TEST_DT 0.1f
+#define FLEE_TEST_STEPS 40
 #include "game/dagger/tables/forecast.h"
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/calendar.h"
@@ -2405,6 +2410,34 @@ static void check_stream(void)
             printf("stream: landed at noon: %d people, %d of them ahead within sight\n", people_count(), ahead);
             check_expect(people_count() == PEOPLE_MAX && people_pictures() >= PEOPLE_SLOTS - 46 && people_pictures() <= PEOPLE_SLOTS && ahead > 10,
                          "landing at noon, Daggerfall's 96 people are not out, ahead too, before the first frame");
+            /* Fleeing (ours): the people near a fight run from it, the watch does not, they are farther from it after a few seconds, and they walk again when the time is up. */
+            {
+                static int ran[PEOPLE_MAX];
+                float before = 0.0f, after = 0.0f;
+                int scared, k, pi2, n_ran = 0, guard_ran = 0, still_running = 0;
+
+                scared = people_scare(cam.x, cam.z, FLEE_TEST_RADIUS, FLEE_TEST_SECONDS);
+                for (pi2 = 0; pi2 < PEOPLE_MAX; pi2++) {
+                    const Entity *who = people_at(pi2);
+
+                    ran[pi2] = who && who->live && people_fleeing(who);
+                    if (!ran[pi2]) { continue; }
+                    guard_ran |= people_is_guard(who);
+                }
+                for (k = 0; k < FLEE_TEST_STEPS; k++) {
+                    if (k == 1) { for (pi2 = 0; pi2 < PEOPLE_MAX; pi2++) { const Entity *who = people_at(pi2); if (ran[pi2] && who && who->live) { before += df_sqrt((who->x - cam.x) * (who->x - cam.x) + (who->z - cam.z) * (who->z - cam.z)); } } }
+                    people_update(&cam, FLEE_TEST_DT);
+                }
+                for (pi2 = 0; pi2 < PEOPLE_MAX; pi2++) {
+                    const Entity *who = people_at(pi2);
+
+                    if (ran[pi2] && who && who->live) { after += df_sqrt((who->x - cam.x) * (who->x - cam.x) + (who->z - cam.z) * (who->z - cam.z)); n_ran++; }
+                }
+                check_expect(scared > 0 && !guard_ran && n_ran > 0 && after > before, "flee: the people near a fight did not run from it, or the watch ran");
+                for (k = 0; k < (int)(FLEE_TEST_SECONDS / FLEE_TEST_DT) + 1; k++) { people_update(&cam, FLEE_TEST_DT); }
+                for (pi2 = 0; pi2 < PEOPLE_MAX; pi2++) { const Entity *who = people_at(pi2); still_running |= who && who->live && people_fleeing(who); }
+                check_expect(!still_running, "flee: someone was still running when the time was up");
+            }
             /* A town's own draw of class folk (ours): three looks of seven and two riders of five by the town's number, so its chunk holds as many pictures as before the armoured
              * looks and the other riders were added, the same town always draws the same, and towns differ. */
             {
