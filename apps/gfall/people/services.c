@@ -913,8 +913,15 @@ void gfall_hall_enter(int person_faction, int hall_faction)
     promoted = guild_promote(g_hall.kind, hall_faction, faction_rep(hall_faction), game_state()->minutes, &step) && step.text;
     label = guild_service_label(person_faction);
     if (!label) {
-        /* No service to show: the promotion's box, else the person talks. */
-        if (promoted) { hall_text(step.text); } else { gfall_start_talk(); }
+        /* No service to show: the promotion's box first, then the talk window at once, with no guild menu (guild_service_dispatch, hand/run_0006DC35.c 203..217). The person had to be
+         * clicked a second time to talk. */
+        if (promoted) {
+            static char line[600];
+            const Membership *member = guild_find_faction(hall_faction);
+
+            gfall_person_say_text(step.text, member ? guild_rank_name(member->kind, member->rank) : 0, line, (int)sizeof(line));
+            if (!possessions_message_then(line, gfall_start_talk)) { gfall_start_talk(); }
+        } else { gfall_start_talk(); }
         return;
     }
     m = guild_find_faction(hall_faction);

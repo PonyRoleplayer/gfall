@@ -143,6 +143,9 @@ static void click_talk(const short *button)
     click_at((button[0] + button[2]) / 2, (button[1] + button[3]) / 2);
 }
 
+/* Faction ids looked through for a person with no guild service, and the most clicks a message's pages take. */
+#define FACTION_ID_SCAN 1000
+#define MESSAGE_PAGES_MOST 4
 static void check_guild_rank_dialogues(void)
 {
     GuildsState guilds = *guilds_state();
@@ -189,6 +192,18 @@ static void check_guild_rank_dialogues(void)
             possessions_close();
         }
         check_expect(named, "Fighters Guild member greeting names the guild");
+        /* A person of the hall with no service: the promotion's box first, then the talk window at once, with no second click on the person (guild_service_dispatch). */
+        {
+            int plain, clicks;
+
+            for (plain = 1; plain < FACTION_ID_SCAN && guild_service_label(plain); plain++) { }
+            member->rank = 0; member->rank_time = game_state()->minutes - RANK_MONTH - 1;
+            gfall_hall_enter(plain,41);
+            check_expect(possessions_state()->page == VIEW_MESSAGE && member->rank > 0, "guild: a person with no service did not show the promotion's box");
+            for (clicks = 0; clicks < MESSAGE_PAGES_MOST && possessions_state()->page == VIEW_MESSAGE; clicks++) { click_at(160,100); }
+            check_expect(possessions_state()->page == VIEW_TALK, "guild: the talk window did not open after the promotion's box of a person with no service");
+            possessions_close();
+        }
         random_seed(seed);
     }
     *guilds_state() = guilds;
@@ -465,7 +480,7 @@ static void check_sunk_start(void)
     float feet, floor;
     int i;
 
-    check_expect(travel_go_into_dungeon(SUNK_START_REGION, SUNK_START_INDEX) && change() && world_where()->where.kind == WHERE_DUNGEON,
+    check_expect(travel_go_into_dungeon(SUNK_START_REGION, SUNK_START_INDEX, 0) && change() && world_where()->where.kind == WHERE_DUNGEON,
                  "sunk start: the dungeon did not open");
     if (world_where()->where.kind != WHERE_DUNGEON) { return; }
     scene = &seam_level()->scene;
@@ -475,6 +490,35 @@ static void check_sunk_start(void)
     idle.region = STEER_CENTRE; idle.dt = 0.05f;
     for (i = 0; i < SUNK_START_FRAMES; i++) { move_frame(scene, &idle); }
     check_expect(move_body()->grounded, "sunk start: the player arrived hanging, not on the ground");
+}
+
+/* Dungeons the test looks through for Privateer's Hold, which has quest markers. */
+#define CURSE_ARRIVAL_REFS 5000
+/*
+ * The cursed player's way into a dungeon (the crypt of the vampire's start, travel_go_into_dungeon): the arrival is on the quest marker nearest the dungeon's start marker when it has
+ * one (player_to_nearest_marker). It was built for a streamed dungeon alone, and dungeons load whole.
+ */
+static void check_curse_arrival(void)
+{
+    static DunRef refs[CURSE_ARRIVAL_REFS];
+    const World *world;
+    float sx, sy, sz, yaw, pitch, mx, my, mz, d, best = 0.0f, bx = 0.0f, bz = 0.0f;
+    int n, i, found = 0;
+
+    n = dungeon_list(refs, CURSE_ARRIVAL_REFS);
+    for (i = 0; i < n && strcmp(refs[i].name, "Privateer's Hold"); i++) { }
+    check_expect(i < n && travel_go_into_dungeon(refs[i].region, refs[i].index, 1) && change() && world_where()->where.kind == WHERE_DUNGEON,
+                 "curse arrival: Privateer's Hold did not open");
+    if (i == n || world_where()->where.kind != WHERE_DUNGEON) { return; }
+    world = travel_whole_world();
+    world_start(world, &sx, &sy, &sz, &yaw, &pitch);
+    for (n = 0; world && world_dungeon_marker(world, QUEST_MARKER_PERSON, n, &mx, &my, &mz); n++) {
+        d = (mx - sx) * (mx - sx) + (mz - sz) * (mz - sz);
+        if (!found || d < best) { best = d; bx = mx; bz = mz; found = 1; }
+    }
+    check_expect(found, "curse arrival: the hold has no quest marker to arrive on");
+    check_expect(!found || (df_absf(move_body()->feet[0] - bx) < 1.0f && df_absf(move_body()->feet[2] - bz) < 1.0f),
+                 "curse arrival: the player did not arrive on the quest marker nearest the start");
 }
 
 static void map_key(int key)
@@ -2447,6 +2491,7 @@ void check_world(const char *root)
     folk_checks();
     check_castle_entry();
     check_sunk_start();
+    check_curse_arrival();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

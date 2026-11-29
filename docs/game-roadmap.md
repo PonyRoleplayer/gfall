@@ -55,8 +55,8 @@ they disagree, game-later.md wins.
   the logbook has its own screen, controls and copied notes page since 2026-11-26.
 - Vampirism and lycanthropy have scheduled cure quests, cure opcodes and
   end-to-end tests of both adventures; the infection dreams and the crypt
-  arrival are in. The move to the kind-9 marker nearest the start marker remains
-  open. (Racial hit effects are a creature's attacks, never the player's: built,
+  arrival are in, on the kind-9 marker nearest the start marker (2026-11-29, in a
+  dungeon loaded whole too). (Racial hit effects are a creature's attacks, never the player's: built,
   also against a creature of the other team.)
 
 ### Combat, magic, and world systems

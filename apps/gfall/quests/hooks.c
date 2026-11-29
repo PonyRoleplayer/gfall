@@ -132,7 +132,7 @@ static int curse_haunt(int region)
     pick = random_range(0, count - 1);
     for (i = 0; i < n; i++) {
         if (g_dungeon_refs[i].region != region) { continue; }
-        if (pick-- == 0) { return travel_go_into_dungeon(region, g_dungeon_refs[i].index); }
+        if (pick-- == 0) { return travel_go_into_dungeon(region, g_dungeon_refs[i].index, 1); }
     }
     return 0;
 }

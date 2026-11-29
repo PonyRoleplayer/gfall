@@ -9,6 +9,8 @@ static int g_queued;
 /* The question waiting behind a message (possessions_message_then_ask). */
 static char g_after_ask[sizeof(possessions_view.offer)];
 static void (*g_after_cb)(int);
+/* What to do once the message is taken away and its page closed (possessions_message_then). */
+static void (*g_after_do)(void);
 
 /* A dialog over the world: the message page already up and between questions is used again (an answer's follow-up), else one is opened. */
 static int dialog_ready(void)
@@ -51,6 +53,13 @@ int possessions_message_then_ask(const char *first, const char *question, void (
 {
     if (!question || !*question || !answer || !possessions_message(first,0)) { return 0; }
     df_copy(g_after_ask,question,sizeof(g_after_ask)); g_after_cb = answer;
+    return 1;
+}
+
+int possessions_message_then(const char *first, void (*after)(void))
+{
+    if (!after || !possessions_message(first,0)) { return 0; }
+    g_after_do = after;
     return 1;
 }
 
@@ -347,6 +356,7 @@ void possessions_dialog_clear(void)
     g_answer = 0;
     g_queued = 0;
     g_after_cb = 0;
+    g_after_do = 0;
 }
 
 void possessions_message_frame(void)
@@ -366,5 +376,11 @@ void possessions_message_frame(void)
         df_copy(possessions_view.yes,"Yes",sizeof(possessions_view.yes)); df_copy(possessions_view.no,"No",sizeof(possessions_view.no));
         possessions_view.prompt = PROMPT_ASK; g_ask_cb = cb; possessions_view.revision++;
     }
-    if (possessions_view.page == VIEW_MESSAGE && !possessions_view.notice[0] && !possessions_view.prompt) { possessions_close(); }
+    if (possessions_view.page == VIEW_MESSAGE && !possessions_view.notice[0] && !possessions_view.prompt) {
+        /* Closing clears the dialogs' callbacks: what follows the message is taken first, and done once no page is up. */
+        void (*after)(void) = g_after_do;
+
+        possessions_close();
+        if (after && !possessions_view.page) { after(); }
+    }
 }

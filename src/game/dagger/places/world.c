@@ -605,6 +605,20 @@ const Water *world_water(const World *world, int index)
     return &world->water[index];
 }
 
+int world_dungeon_marker(const World *world, int record, int n, float *x, float *y, float *z)
+{
+    int i;
+
+    if (!world || n < 0) { return 0; }
+    for (i = 0; i < world->ndmark; i++) {
+        if ((int)world->dmark[i].record == record && n-- == 0) {
+            *x = world->dmark[i].x; *y = world->dmark[i].y; *z = world->dmark[i].z;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int world_quest_marker(const World *world, int n, int record, unsigned seed, float *x, float *y, float *z)
 {
     int i, count, pick;

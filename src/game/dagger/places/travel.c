@@ -132,7 +132,7 @@ int travel_go_to_place(int region, int index, int by_way_down)
     return 1;
 }
 
-int travel_go_into_dungeon(int region, int index)
+int travel_go_into_dungeon(int region, int index, int at_marker)
 {
     Dungeon dungeon;
 
@@ -145,7 +145,7 @@ int travel_go_into_dungeon(int region, int index)
     g_next.region = region;
     g_next.index = index;
     g_land = LAND_START;
-    g_arrive_at_marker = 1;
+    g_arrive_at_marker = at_marker != 0;
     g_asked = 1;
     return 1;
 }
@@ -648,6 +648,19 @@ static void land_on_street(TravelPose *p, float eye)
     log_text(LOG_INFO, "travel: no walking cell near the town's middle");
 }
 
+/* The marker of that record nearest a point on the floor plan, in a place loaded whole; 0 when the place has none. */
+static int whole_nearest_marker(int record, float x, float z, float *mx, float *my, float *mz)
+{
+    float px, py, pz, d, best = 0.0f;
+    int n, found = 0;
+
+    for (n = 0; g_world && world_dungeon_marker(g_world, record, n, &px, &py, &pz); n++) {
+        d = (px - x) * (px - x) + (pz - z) * (pz - z);
+        if (!found || d < best) { best = d; *mx = px; *my = py; *mz = pz; found = 1; }
+    }
+    return found;
+}
+
 void travel_land(const Level *level, Camera *cam, float eye, TravelPose *out)
 {
     TravelPose p;
@@ -675,10 +688,12 @@ void travel_land(const Level *level, Camera *cam, float eye, TravelPose *out)
         p.pitch = g_saved_pitch;
     }
     /* A crypt entered for a vampire's start (travel_go_into_dungeon): on the quest marker nearest the start marker, if the dungeon has one (player_to_nearest_marker, curses-cures-and-dreams.md). */
-    if (g_arrive_at_marker && g_land == LAND_START && g_here.kind == TRAVEL_DUNGEON && g_dungeon_streaming) {
+    if (g_arrive_at_marker && g_land == LAND_START && g_here.kind == TRAVEL_DUNGEON) {
         float mx, my, mz;
 
-        if (dunstream_nearest_marker(QUEST_MARKER_PERSON, p.x, p.z, &mx, &my, &mz)) { p.x = mx; p.y = my + eye; p.z = mz; }
+        /* A dungeon loaded whole has its markers in the World; this was done for a streamed dungeon alone, and dungeons have loaded whole since 2026-11. */
+        if (g_dungeon_streaming ? dunstream_nearest_marker(QUEST_MARKER_PERSON, p.x, p.z, &mx, &my, &mz)
+                                : whole_nearest_marker(QUEST_MARKER_PERSON, p.x, p.z, &mx, &my, &mz)) { p.x = mx; p.y = my + eye; p.z = mz; }
     }
     g_arrive_at_marker = 0;
     if (g_land == LAND_GATE) { p.y += eye; }

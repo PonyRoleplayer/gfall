@@ -176,6 +176,8 @@ int possessions_ask_offset(int lines);
 int possessions_ask_lines(void);
 /* A message and, once it is taken away, a yes/no question over the same page (the guild heal's TEXT 350 then 403). 0 when the message could not be shown. */
 int possessions_message_then_ask(const char *first, const char *question, void (*answer)(int yes));
+/* A message and, once it is taken away and its page closed, a call (a guild person with no service talks after the promotion's box: guild_service_dispatch). 0 when the message could not be shown; the call is then not made. */
+int possessions_message_then(const char *first, void (*after)(void));
 void possessions_frame(const PlayIn *input);
 int possessions_use(df_u32 id);
 /* Wrapped message lines; returns the total, filling at most capacity from first.
