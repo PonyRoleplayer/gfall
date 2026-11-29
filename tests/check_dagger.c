@@ -3198,8 +3198,9 @@ static void check_moons(void)
     check_expect(moon_phase(MOON_MASSER,0u) == 4 && moon_phase(MOON_SECUNDA,0u) == 0 && moon_phase(MOON_SECUNDA,32u) == 0, "moons: phases at day 0 or the 32-day cycle");
     check_expect(moon_frame(0) == 8 && moon_frame(16) == 24 && moon_frame(24) == 0 && moon_frame(31) == 7, "moons: frame of a phase (full is the art's 8, new its 24)");
     check_expect(moon_file(MOON_SECUNDA)[5] == '0' && moon_file(MOON_MASSER)[5] == '1', "moons: Secunda is MOON00, Masser MOON01");
+    /* Two days of it: a unit vector at every minute, up for part of the day and under the land for the rest. */
     up = 0; any_low = 0;
-    for (m = 0; m < 3500u; m += 7u) {
+    for (m = 0; m < 2u*(unsigned long)CLOCK_DAY; m += 7u) {
         moon_direction(MOON_MASSER,m,d);
         check_expect(d[0]*d[0]+d[1]*d[1]+d[2]*d[2] > 0.999f && d[0]*d[0]+d[1]*d[1]+d[2]*d[2] < 1.001f, "moons: direction is not a unit vector");
         if (d[1] > 0) { up++; } else { any_low = 1; }
@@ -3216,12 +3217,55 @@ static void check_moons(void)
         dn = -noon.kz*d[1]+noon.ky*d[2]; en = -noon.kz*e[1]+noon.ky*e[2];
         check_expect(dn < -0.1f && dn > -0.13f && en > 0.1f && en < 0.13f, "moons: Masser and Secunda are not 7 degrees either side of the sun's plane");
     }
-    /* At the start of a turn the moon is on the horizon, east of the viewer as the sun at 06:00 (x < 0) and then climbs. */
-    moon_direction(MOON_SECUNDA,0u,d); moon_direction(MOON_SECUNDA,100u,e);
-    check_expect(d[0] > 0.9f && d[1] < 0.2f && e[1] > d[1], "moons: a moon does not rise in the east (+x), as the sun");
-    /* A quarter turn on it is overhead, a half turn on at the west horizon. */
-    moon_direction(MOON_SECUNDA,625u,d); moon_direction(MOON_SECUNDA,1250u,e);
-    check_expect(d[1] > 0.8f && e[0] < -0.9f, "moons: the arc does not run east, high, west");
+    /*
+     * Ours: a turn a day, tied to the night. Masser is on the east horizon half its time up before its high minute,
+     * climbing; at its high minute it stands highest, the same every day; half its time up after, on the west horizon.
+     */
+    {
+        unsigned long high = (unsigned long)MASSER_HIGH_MINUTE, half_up = (unsigned long)(MASSER_UP_MINUTES*0.5f), day = (unsigned long)CLOCK_DAY;
+        float top[3], next[3];
+
+        moon_direction(MOON_MASSER,high-half_up,d); moon_direction(MOON_MASSER,high-half_up+100u,e);
+        check_expect(d[0] > 0.9f && d[1] < 0.2f && d[1] > -0.2f && e[1] > d[1], "moons: Masser does not rise in the east (+x), as the sun, half its time up before its high minute");
+        moon_direction(MOON_MASSER,high,top); moon_direction(MOON_MASSER,high+half_up,e);
+        check_expect(top[1] > 0.75f && top[0] > -0.05f && top[0] < 0.05f && e[0] < -0.9f, "moons: the arc does not run east, high at the high minute, west");
+        moon_direction(MOON_MASSER,high-60u,d); moon_direction(MOON_MASSER,high+60u,e);
+        check_expect(d[1] < top[1] && e[1] < top[1], "moons: Masser is not highest at its high minute");
+        moon_direction(MOON_MASSER,high+7u*day,next);
+        check_expect(next[0] == top[0] && next[1] == top[1] && next[2] == top[2], "moons: Masser is not in the same place at the same minute of another day");
+        /* By day it passes under the land: at noon Masser is below the horizon. */
+        moon_direction(MOON_MASSER,day/2u,d);
+        check_expect(d[1] < 0, "moons: Masser is not under the land at noon");
+    }
+    /* Secunda follows Masser: it stands highest later, by a lag between its least and its most, a whole wave in SECUNDA_LAG_DAYS. */
+    {
+        unsigned long day = (unsigned long)CLOCK_DAY, wave = SECUNDA_LAG_DAYS*day, n, at, least = wave, most = 0;
+        float best;
+
+        for (n = 0; n < SECUNDA_LAG_DAYS*2u; n++) {
+            /* The minute of this night Secunda stands highest, as minutes after Masser's. */
+            best = -1.0f; at = 0;
+            for (m = 0; m < 240u; m++) {
+                moon_direction(MOON_SECUNDA,n*day+(unsigned long)MASSER_HIGH_MINUTE+m,d);
+                if (d[1] > best) { best = d[1]; at = m; }
+            }
+            if (at < least) { least = at; }
+            if (at > most) { most = at; }
+            check_expect(best > 0.9f, "moons: Secunda does not climb higher than Masser's side of the plane allows");
+        }
+        check_expect(least >= (unsigned long)SECUNDA_LAG_LEAST && most <= (unsigned long)SECUNDA_LAG_MOST+1u && most-least > (unsigned long)(SECUNDA_LAG_MOST-SECUNDA_LAG_LEAST)/2u,
+                     "moons: Secunda's lag behind Masser does not wander between its least and its most");
+        moon_direction(MOON_SECUNDA,100u,d); moon_direction(MOON_SECUNDA,100u+wave,e);
+        check_expect(d[0] == e[0] && d[1] == e[1] && d[2] == e[2], "moons: Secunda is not in the same place a whole wave of its lag later");
+        /* No step anywhere in the wave: a minute moves a moon by less than a degree, also across midnight and the wave's end. */
+        for (m = 1; m <= wave+day; m++) {
+            float step;
+
+            moon_direction(MOON_SECUNDA,m-1u,d); moon_direction(MOON_SECUNDA,m,e);
+            step = (d[0]-e[0])*(d[0]-e[0])+(d[1]-e[1])*(d[1]-e[1])+(d[2]-e[2])*(d[2]-e[2]);
+            if (step > 0.0003f) { check_expect(0, "moons: Secunda jumps between two minutes"); break; }
+        }
+    }
     check_expect(moon_sky_open(1,WEATHER_SUNNY) && moon_sky_open(1,WEATHER_CLOUDY) && !moon_sky_open(1,WEATHER_FOG) && !moon_sky_open(1,WEATHER_RAIN) && !moon_sky_open(0,WEATHER_SUNNY), "moons: shown by night under a sunny or cloudy sky only");
 }
 

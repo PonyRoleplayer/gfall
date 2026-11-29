@@ -802,8 +802,15 @@ extern SkyBody g_host_body[SKY_BODIES];
 extern int g_host_body_shown[SKY_BODIES], g_host_body_pictures[SKY_BODIES], g_host_body_w[SKY_BODIES], g_host_body_h[SKY_BODIES];
 
 /* The moons in the sky: shown by night in clear weather, hidden by day and in rain, a new picture only when the phase moves, Masser red. */
-/* How many days a test looks for a night with both moons up. */
-#define MOON_SEARCH_DAYS 80u
+/* How many days a test looks for a night minute with both moons high: the first night has one. */
+#define MOON_SEARCH_DAYS 2u
+/*
+ * What the moons' schedule is for (tables/moons.h): of a clear night's minutes, at least this many in a hundred
+ * have a moon in the sky, and at least this many both. The schedule gives 90 and 71; FALL.EXE's own clocks
+ * gave 50 and 8, which is why the nights looked empty.
+ */
+#define MOON_NIGHT_SHARE 85u
+#define MOON_PAIR_SHARE 65u
 static void check_moon_sky(void)
 {
     unsigned long day = 1820u, minute, night = 0, noon = day*MINUTES_PER_DAY+720u;
@@ -811,7 +818,7 @@ static void check_moon_sky(void)
     int m, before[SKY_BODIES];
 
     weather_force(WEATHER_SUNNY); weather_advance(100000.0f);
-    /* A night when both are up: their turns (2500 and 3500 minutes) meet the dark within a few days. */
+    /* A minute of the night when both are high. */
     for (minute = day*MINUTES_PER_DAY; minute < (day+MOON_SEARCH_DAYS)*MINUTES_PER_DAY && !night; minute += 5u) {
         if (minute%MINUTES_PER_DAY < DUSK_MINUTE+60u && minute%MINUTES_PER_DAY >= DAWN_MINUTE-60u) { continue; }
         moon_direction(MOON_MASSER,minute,d); moon_direction(MOON_SECUNDA,minute,e);
@@ -827,10 +834,45 @@ static void check_moon_sky(void)
     check_expect(g_host_body[MOON_MASSER].height > g_host_body[MOON_MASSER].width*0.75f && g_host_body[MOON_MASSER].height < g_host_body[MOON_MASSER].width*0.83f, "moon sky: Masser lost the shape of its picture");
     check_expect(((g_host_body[MOON_MASSER].tint >> 16) & 255u) > (g_host_body[MOON_MASSER].tint & 255u) && g_host_body[MOON_SECUNDA].tint == 0xffffffu, "moon sky: Masser is not red or Secunda is tinted");
     check_expect(g_host_body[MOON_MASSER].pitch > 0.5f, "moon sky: a moon high in the sky is not high");
-    /* Low, over the painted treeline, a moon is not drawn: a minute of the same night with Masser near the horizon. */
-    for (minute = night; minute < night+MINUTES_PER_DAY; minute++) {
-        moon_direction(MOON_MASSER,minute,d);
-        if (d[1] > 0.1f && d[1] < 0.3f && (minute%MINUTES_PER_DAY >= DUSK_MINUTE || minute%MINUTES_PER_DAY < DAWN_MINUTE)) { moonsky_frame(minute); check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: Masser is drawn low over the painted land"); break; }
+    /* Low, over the painted treeline, a moon is not drawn: a minute of the same night with Masser above the horizon and under the ridge, on its way down before dawn. */
+    {
+        int low = 0;
+
+        for (minute = night; minute < night+MINUTES_PER_DAY && !low; minute++) {
+            moon_direction(MOON_MASSER,minute,d);
+            if (d[1] > 0.1f && d[1] < 0.4f && (minute%MINUTES_PER_DAY >= DUSK_MINUTE || minute%MINUTES_PER_DAY < DAWN_MINUTE)) { moonsky_frame(minute); low = 1; check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: Masser is drawn low over the painted land"); }
+        }
+        check_expect(low, "moon sky: no night minute with Masser low, to test the treeline with");
+    }
+    /*
+     * The nights are not empty: over a whole wave of Secunda's lag, every clear night shows both moons, a moon is
+     * in the sky for most of each night and both for much of it, and neither is there at the stroke of dusk or
+     * of dawn, when the sky's picture changes and a moon would pop in or out.
+     */
+    {
+        unsigned long n, with = 0, pair = 0, minutes = 0;
+        int pops = 0, nights_with_both = 0;
+
+        for (n = 0; n < SECUNDA_LAG_DAYS; n++) {
+            unsigned long dusk = (day+n)*MINUTES_PER_DAY+DUSK_MINUTE, dawn = (day+n+1u)*MINUTES_PER_DAY+DAWN_MINUTE;
+            int both = 0;
+
+            for (minute = dusk; minute < dawn; minute++) {
+                int secunda, masser;
+
+                moonsky_frame(minute);
+                secunda = g_host_body_shown[MOON_SECUNDA] != 0; masser = g_host_body_shown[MOON_MASSER] != 0;
+                minutes++;
+                if (secunda || masser) { with++; }
+                if (secunda && masser) { pair++; both = 1; }
+                if ((minute == dusk || minute == dawn-1u) && (secunda || masser)) { pops++; }
+            }
+            nights_with_both += both;
+        }
+        check_expect(nights_with_both == (int)SECUNDA_LAG_DAYS, "moon sky: a clear night went by without both moons");
+        check_expect(with*100u >= minutes*MOON_NIGHT_SHARE, "moon sky: a moon is in the sky for too little of a clear night");
+        check_expect(pair*100u >= minutes*MOON_PAIR_SHARE, "moon sky: both moons are in the sky together for too little of a clear night");
+        check_expect(pops == 0, "moon sky: a moon is over the treeline at the stroke of dusk or dawn");
     }
     moonsky_frame(night);
     for (m = 0; m < SKY_BODIES; m++) { before[m] = g_host_body_pictures[m]; }

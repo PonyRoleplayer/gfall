@@ -2,21 +2,19 @@
 #include "engine/core/df.h"
 #include "engine/scene/weather.h"
 #include "engine/scene/daylight.h"
+#include "engine/scene/clock.h"
 
 /* The phase cycle in days, and how far Masser's runs ahead of Secunda's (sky_update_moons). */
 #define MOON_CYCLE_DAYS 32u
 #define MASSER_LEAD_DAYS 4u
 /* The art's full disc is frame 8, a full moon is phase 0 by the rules. */
 #define MOON_FULL_FRAME 8
-/* A moon's turn through the sky in minutes, and the side step of its path from the sun's plane,
- * 1000 of 8192 (sky_orbit_direction: z = 1000, x and y = 8192). */
-#define SECUNDA_PERIOD 2500u
-#define MASSER_PERIOD 3500u
+/* The side step of a moon's path from the sun's plane, 1000 of 8192 (sky_orbit_direction: z = 1000, x and y = 8192). */
 #define MOON_SIDE 1000.0f
 #define MOON_RADIUS 8192.0f
 /* The minute the sun stands highest, whose light vector (daylight_at) is the sun's plane's up. */
 #define MOON_PLANE_MINUTE 720.0f
-#define MOON_TWO_PI 6.28318531f
+#define MOON_QUARTER_TURN 1.57079633f
 
 const char *moon_file(int moon)
 {
@@ -33,15 +31,43 @@ int moon_frame(int phase)
     return (phase + MOON_FULL_FRAME) % MOON_FRAMES;
 }
 
+/* Secunda's lag behind Masser at a minute: a triangle between its least and its most, a whole wave in SECUNDA_LAG_DAYS, with no step at any hour. */
+static float secunda_lag(unsigned long minute)
+{
+    unsigned long wave = SECUNDA_LAG_DAYS*(unsigned long)CLOCK_DAY;
+    float at = (float)(minute % wave)/(float)wave;
+    float rise = at < 0.5f ? at*2.0f : 2.0f-at*2.0f;
+
+    return SECUNDA_LAG_LEAST+(SECUNDA_LAG_MOST-SECUNDA_LAG_LEAST)*rise;
+}
+
+/*
+ * A moon's angle round its turn at a minute: 0 on the east horizon, a quarter turn at its highest, half on the
+ * west horizon, and the half under the land after that. The half above takes MOON_UP_MINUTES, centred on the
+ * minute the moon stands highest; the half below takes what is left of the day.
+ */
+static float moon_turn(int moon, unsigned long minute)
+{
+    float high = MASSER_HIGH_MINUTE+(moon == MOON_MASSER ? 0.0f : secunda_lag(minute));
+    float up = moon == MOON_MASSER ? MASSER_UP_MINUTES : SECUNDA_UP_MINUTES;
+    float half_up = up*0.5f, half_under = (CLOCK_DAY-up)*0.5f;
+    float since = (float)(minute % (unsigned long)CLOCK_DAY)-high;
+
+    /* Minutes since the moon stood highest, the nearer way round the day. */
+    while (since > CLOCK_DAY*0.5f) { since -= CLOCK_DAY; }
+    while (since <= -CLOCK_DAY*0.5f) { since += CLOCK_DAY; }
+    if (since >= -half_up && since <= half_up) { return MOON_QUARTER_TURN*(1.0f+since/half_up); }
+    if (since > 0) { return MOON_QUARTER_TURN*(2.0f+(since-half_up)/half_under); }
+    return -MOON_QUARTER_TURN*(-since-half_up)/half_under;
+}
+
 void moon_direction(int moon, unsigned long minute, float out[3])
 {
     Daylight noon;
-    unsigned long period;
     float a, c, h, side, n, across[3];
     int i;
 
-    period = moon == MOON_MASSER ? MASSER_PERIOD : SECUNDA_PERIOD;
-    a = MOON_TWO_PI*(float)(minute % period)/(float)period;
+    a = moon_turn(moon,minute);
     /*
      * The sun's plane: east (+x) and the sun's own vector at noon, its highest. A moon runs round it as the sun
      * does, east at the start of its turn, overhead a quarter on, west at half. (FALL.EXE has x = cos, up = sin in

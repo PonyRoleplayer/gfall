@@ -7,10 +7,11 @@
  * Read docs/daylight.md (The moons).
  *
  * FALL.EXE computes all of this (sky.c: sky_update_moons, sky_orbit_direction)
- * and never draws it; the numbers are its own, the drawing is ours, with two
+ * and never draws it; the phases are its own, the drawing is ours, with three
  * deliberate departures: the moons cross the sky the way the sun does (the
- * original's go the other way round), and Masser is tinted red (the lore;
- * the art is blue-white). Pure functions, no clock and no card.
+ * original's go the other way round), they rise with the night (the
+ * original's turn on clocks of their own, below), and Masser is tinted red
+ * (the lore; the art is blue-white). Pure functions, no clock and no card.
  */
 
 typedef enum MoonId {
@@ -33,12 +34,41 @@ int moon_phase(int moon, unsigned long day);
 int moon_frame(int phase);
 
 /*
+ * A moon's turn through the sky, ours. FALL.EXE turns Secunda in 2500 minutes
+ * and Masser in 3500 on clocks of their own, so each is up half the time
+ * whether it is day or night, and a night often has neither; it never draws
+ * them, and nothing in its rules reads where they stand. Ours are tied to the
+ * night, the way the later games have them (Masser on a fixed schedule,
+ * Secunda's hours moving a little each day): each moon makes one turn a game
+ * day, slowly across the sky (east horizon to west horizon in its UP minutes)
+ * and quickly under the land by day, where nobody sees it. Masser's path lies
+ * lower (its side of the sun's plane), so it is given longer over it.
+ *
+ * Masser stands highest at MASSER_HIGH_MINUTE of every day. Secunda follows
+ * it, by a lag that goes from SECUNDA_LAG_LEAST to SECUNDA_LAG_MOST minutes
+ * and back in SECUNDA_LAG_DAYS days, so two nights are not alike; being the
+ * faster, on a night of little lag it overtakes Masser.
+ *
+ * The numbers are chosen against the painted treeline a moon must clear to be
+ * drawn (moonsky.c, MOON_RIDGE): Masser clears it about 18:20 and sinks under
+ * it about 03:40, Secunda clears it between 18:40 and 19:40 and sinks between
+ * 04:35 and 05:40. Neither is over it at the stroke of dusk or dawn, when the
+ * sky's picture changes (it would pop in). check_moon_sky measures all of it.
+ */
+#define MASSER_UP_MINUTES 1150.0f
+#define SECUNDA_UP_MINUTES 900.0f
+#define MASSER_HIGH_MINUTE 1380.0f
+#define SECUNDA_LAG_LEAST 30.0f
+#define SECUNDA_LAG_MOST 110.0f
+#define SECUNDA_LAG_DAYS 5u
+
+/*
  * Where a moon stands at a game minute, as a unit vector in the sky's frame:
  * the world's frame (as the sun's light in daylight.c: +x east, +y up, +z north),
  * a little to one side of the sun's plane (Secunda one way, Masser the other,
- * about 7 degrees). up is negative below
- * the horizon. A moon rises and sets on its own clock, 2500 minutes for
- * Secunda and 3500 for Masser (FALL.EXE sky_orbit_direction), not with the night.
+ * about 7 degrees, FALL.EXE's). up is negative below the horizon. The same
+ * minute of two days gives Masser the same place, and Secunda the same place
+ * SECUNDA_LAG_DAYS days apart.
  */
 void moon_direction(int moon, unsigned long minute, float out[3]);
 
