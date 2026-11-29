@@ -69,6 +69,9 @@ const char *inventory_error(void);
 /* A world container is keyed once, then retains its children even when empty.
  * table is the original 0..20 loot table; -1 makes an empty dropped pile. */
 df_u32 loot_container_find(df_u32 place, df_u32 thing);
+/* A shut shop's shelf opened as a plain container shows no enchanted item (shelf_open_stock, click.c 414): the lists leave the enchanted things of this container out, so they
+ * are neither seen nor taken; 0 shows everything again. */
+void inventory_hide_enchanted(df_u32 container);
 df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int table);
 int inventory_valid(const GameState *state, const ObjectStore *objects);
 /* Fill the additional fields when reading a version 2 save. */

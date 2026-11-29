@@ -388,8 +388,28 @@ static int in_castle(void)
     return d && (d->location_id == CASTLE_DAGGERFALL || d->location_id == CASTLE_WAYREST || d->location_id == CASTLE_SENTINEL);
 }
 
+/* building_is_open for a building of the town: by its hours, a house by day (the open half), a guild's hall by the player's ranks. */
+int gfall_building_open_at(int type, int faction, df_u32 key)
+{
+    HoursPlayer hours;
+    Membership *m;
+
+    m = guild_find_kind(GUILD_DARK_BROTHERHOOD); hours.brotherhood = m ? m->rank : -1;
+    m = guild_find_kind(GUILD_THIEVES); hours.thieves = m ? m->rank : -1;
+    m = guild_find_kind(GUILD_FIGHTERS); hours.fighters = m ? m->rank : -1;
+    m = guild_find_kind(GUILD_MAGES); hours.mages = m ? m->rank : -1;
+    return building_open(type, faction, key, game_state()->minutes, IS_DAYTIME((int)(game_state()->minutes % MINUTES_PER_DAY)), &hours);
+}
+
+/* The inner doors of the building the player is in open with no key: it is open at this hour, or it is their own house (door_try_open, weapons.c 453). */
+static int inside_doors_free(void)
+{
+    return g_in_building && (bank_owns_place(g_in_building) || gfall_building_open_at(g_building_type, g_building_faction, g_in_building));
+}
+
 void gfall_building_install(void)
 {
+    door_set_inside_free(inside_doors_free);
     bank_set_houses(houses_for_sale);
     bank_set_port(in_port);
     bank_set_names(house_names);

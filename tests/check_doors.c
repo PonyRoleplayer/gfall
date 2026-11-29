@@ -188,6 +188,21 @@ static void keys_and_relocking(void)
     object_delete(bag);
 }
 
+static int inside_free(void) { return 1; }
+
+/* Inside a building that is open, and in the player's own house, a locked inner door swings open with no key and no pick (door_try_open, weapons.c 453); its lock stays as it was. */
+static void inner_doors_free(void)
+{
+    fixture(10);
+    door_use(&g_scene,0,MODE_GRAB);
+    check_expect(g_door.lock == 10 && !mover_at_end(&g_door) && !mover_busy(&g_scene,0),"inner door: a locked door opened with no key where no building lets it");
+    door_set_inside_free(inside_free);
+    door_use(&g_scene,0,MODE_GRAB);
+    mover_step(&g_scene,1);
+    check_expect(g_door.lock == 10 && mover_at_end(&g_door),"inner door: a locked door of an open building did not swing open, or lost its lock");
+    door_set_inside_free(0);
+}
+
 static void magical_locks(void)
 {
     int level;
@@ -212,7 +227,7 @@ void check_doors(const char *root)
     fs_set_root("build/ARENA2");
     check_expect(fs_make_dirs("gfall-door-data"),"create an isolated door-save fixture");
     fs_set_root("build/gfall-door-data/ARENA2");
-    lockpicking(); bashing(); keys_and_relocking(); magical_locks();
+    lockpicking(); bashing(); keys_and_relocking(); magical_locks(); inner_doors_free();
     check_actions(); check_progress(); check_survival(); check_encounter(); check_magic(); check_curse();
     fs_delete("gfall\\saves\\S0006.SAV");
     fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

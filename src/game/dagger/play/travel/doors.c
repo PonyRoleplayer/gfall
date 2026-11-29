@@ -25,6 +25,9 @@ void door_set_street_bash(int (*fn)(const Usable *u)) { g_street_bash = fn; }
 static int (*g_in_castle)(void);
 void door_set_castle(int (*fn)(void)) { g_in_castle = fn; }
 
+static int (*g_inside_free)(void);
+void door_set_inside_free(int (*fn)(void)) { g_inside_free = fn; }
+
 static void pick_crime(void)
 {
     if ((guards_witnesses() & 3) || random_range(1,PICK_SEEN_ROLL) < PICK_SEEN_BASE - character_state()->skill[SKILL_STEALTH]) {
@@ -182,6 +185,11 @@ int door_use(const Scene *scene, int usable, int mode)
             dungeon_alert(-1);
             actions_trigger(scene,scene->usables[usable].model,LINK_EVENT_USE);
         }
+        return 1;
+    }
+    /* door_try_open (weapons.c 453): inside a building that is open, and in the player's own house, a locked inner door swings open with no key and no pick. Its lock is as it was. */
+    if (g_inside_free && g_inside_free()) {
+        if (mover_start(scene,mover)) { dungeon_alert(-1); }
         return 1;
     }
     key = find_key(door);

@@ -33,6 +33,8 @@
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/magic/spellbook.h"
+#include "game/dagger/play/magic/itemmaker.h"
+#include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/people/law.h"
 #include "engine/scene/keep.h"
@@ -321,6 +323,23 @@ static void check_entry_memory_saved(void)
     guards_reset();
 }
 
+/* A shut shop's shelf opened as a plain container shows no enchanted thing (click.c 414): the lists leave the enchanted items of that one container out. */
+static void check_hidden_enchanted(void)
+{
+    df_u32 box = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1), plain, magic, ids[4];
+
+    plain = item_create(box, ITEM_GROUP_WEAPON, 5, 0);
+    magic = magic_item_create(box, 0);
+    check_expect(box && plain && magic && item_enchanted(magic) && !item_enchanted(plain), "hidden: no plain and enchanted item to test with");
+    check_expect(inventory_list(box, -1, ids, 4) == 2, "hidden: the box does not list its two things");
+    inventory_hide_enchanted(box);
+    check_expect(inventory_list(box, -1, ids, 4) == 1 && ids[0] == plain, "hidden: an enchanted thing shows in a shut shop's shelf");
+    check_expect(inventory_list(game_state()->inventory_id, -1, ids, 0) >= 0 && inventory_rows(box, -1, 0, 0) >= 1, "hidden: the other lists were disturbed");
+    inventory_hide_enchanted(0);
+    check_expect(inventory_list(box, -1, ids, 4) == 2, "hidden: the enchanted thing did not come back");
+    shelf_discard(box);
+}
+
 static int one_witness(void) { return 1; }
 
 /*
@@ -606,6 +625,7 @@ static void check_disk(const char *root)
     }
     check_entry_memory_saved();
     check_session_start();
+    check_hidden_enchanted();
 
     check_expect(fs_make_dir("gfall\\saves\\S0001.TMP"), "block a temporary write with a directory");
     character_state()->gold = 1;

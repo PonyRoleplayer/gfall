@@ -472,7 +472,16 @@ static int quest_people_change(const EntBuild *b, Entity *e)
         e->use.what = (int)e->owner & 0x7fff;
         e->use.tag = (file << 7) + image;
         g_here_done[i] = 1;
-        break;
+        return 1;
+    }
+    /* building_update_open_state (tamriel.c 368..390): as the player comes in, and after a load inside, every person no quest has taken is left out unless the building is open and is
+     * not the player's own house. A shop entered by its picked lock has no shopkeeper, a house not open by day has nobody at home, and nobody lives in the player's house. It is not
+     * asked again while the player stays. */
+    if (b->place == PLACE_INSIDE) {
+        const TownBuilding *t = town_building(b->region, b->index, b->block, b->record);
+        df_u32 key = town_building_key(b->region, b->index, b->block, b->record);
+
+        if (t && (bank_owns_place(key) || !gfall_building_open_at(t->type, t->faction, key))) { return 0; }
     }
     return 1;
 }

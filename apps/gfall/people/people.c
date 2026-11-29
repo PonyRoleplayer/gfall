@@ -138,6 +138,7 @@ void gfall_shelves_left(void)
 {
     forget_shelves();
     g_shelf_place = 0;
+    inventory_hide_enchanted(0);
 }
 
 /* What the player sold to this shop (market.h, Kept) is put on the shelf now opened, for sale again at the shop's price; the sold-goods container goes when it is empty. A shelf that took some is kept. */
@@ -768,10 +769,8 @@ static df_u32 g_container_pending;
 static void container_answer(int yes)
 {
     if (!yes || !g_container_pending) { return; }
-    if (random_range(0, 255) >= 108 - character_state()->skill[15]) {
-        law_note(CRIME_THEFT);
-        guards_summon(1);
-    }
+    /* The private-property grab (click.c 975): seen on a roll of 0..255 at or above 108 less Pickpocket, crime 13 and the watch. */
+    (void)steal_shelf();
     if (!possessions_open(VIEW_INVENTORY, g_container_pending)) { interact_say("You cannot take anything now."); }
 }
 
@@ -825,7 +824,7 @@ void gfall_notice_used(void)
 int gfall_shelf_used(int index, int variant)
 {
     ShopState shop;
-    int type, faction, quality, region;
+    int type, faction, quality, region, shut;
     unsigned place;
 
     if (!travel_building(&type, &faction, &quality, &place)) {
@@ -836,6 +835,7 @@ int gfall_shelf_used(int index, int variant)
         forget_shelves();
         g_shelf_place = place;
     }
+    shut = !gfall_building_open_at(type, faction, place);
     if (index < 0 || index >= SHELVES_MOST) {
         return 1;
     }
@@ -863,6 +863,16 @@ int gfall_shelf_used(int index, int variant)
             item_create(g_shelf_box[index], 23, 0, -1);
         }
         seed_stream_end();
+        /* A shelf stocked for the first time while its shop is shut holds no magic item and no artifact (shop_generate_stock skips groups 4 and 5 then: equip.c 383). */
+        if (shut) {
+            int k;
+
+            for (k = object_span() - 1; k >= 0; k--) {
+                const ObjectInfo *item = object_row(k);
+
+                if (item->id && item->type == RECORD_ITEM && item->parent == g_shelf_box[index] && (item->group == ITEM_GROUP_MAGIC_ITEM || item->group == ITEM_GROUP_ARTIFACT)) { object_delete(item->id); }
+            }
+        }
     }
     put_back_sold(place, g_shelf_box[index]);
     region = travel_region();
@@ -873,22 +883,16 @@ int gfall_shelf_used(int index, int variant)
     shop.half = 0;
     shop.scale = 256;
     shop.place = place;
-    {
-        /* shelf_open_stock: a shop that is open sells from its shelves; one that is shut lets them be opened as a plain container, the goods free to take. */
-        HoursPlayer hours;
-        Membership *m;
-
-        m = guild_find_kind(0); hours.brotherhood = m ? m->rank : -1;
-        m = guild_find_kind(3); hours.thieves = m ? m->rank : -1;
-        m = guild_find_kind(2); hours.fighters = m ? m->rank : -1;
-        m = guild_find_kind(1); hours.mages = m ? m->rank : -1;
-        if (!building_open(type, faction, place, game_state()->minutes, 0, &hours)) {
-            if (!possessions_open(VIEW_INVENTORY, g_shelf_box[index])) {
-                interact_say("You cannot take anything now.");
-            }
-            return 1;
+    /* shelf_open_stock: a shop that is open sells from its shelves; one that is shut lets them be opened as a plain container, the goods free to take (the crime is the trespass), but
+     * shows no enchanted thing (click.c 414). */
+    if (shut) {
+        inventory_hide_enchanted(g_shelf_box[index]);
+        if (!possessions_open(VIEW_INVENTORY, g_shelf_box[index])) {
+            interact_say("You cannot take anything now.");
         }
+        return 1;
     }
+    inventory_hide_enchanted(0);
     if (!possessions_trade(MARKET_BUY, &shop, g_shelf_box[index])) {
         interact_say("You cannot trade now.");
     }

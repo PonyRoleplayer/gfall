@@ -48,7 +48,8 @@ typedef struct EntryMemory {
 typedef struct EntryBuilding {
     df_u32 id;
     int type, faction, name_seed;
-    /* The building's own flag 16 (never open to the street) and its access level (10 and over opens its door to a picker). Not read from the blocks yet: 0. */
+    /* The building's flag 16 (its street door was bashed open: entry_bashed) and its access level (10 and over opens its door: only a quest's grant, op 17, reaches it). Neither is in
+     * the blocks: every MAPPITEM building has them at 0, and the app fills them from the doors' memory and the quests' grants (apps/gfall/buildings/hooks.c). */
     int flags, access;
     /* A quest has marked the building open to it (op 81's place flag 64 or person flag 0x4000: quest_find_site_for_building). */
     int quest_open;

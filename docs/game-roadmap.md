@@ -79,8 +79,9 @@ they disagree, game-later.md wins.
   Installed noble work already includes ordinary R0C quests from marked nobles.
 - Banks have accounts and loans. Houses and ships can be bought and used (chests,
   the cabin, resting aboard, landing on the ship's marker); the bank's turning ship
-  preview is built (2026-11-27). Building access still approximates some original
-  flags and trespass behavior (lockpick memory is saved since schema 25). Street people still use the
+  preview is built (2026-11-27). Building access follows the original's
+  rules since 2026-11-29 (people by the hours, inner doors, the shut shop's shelves;
+  docs/game-later.md), with the departures entry.h names; lockpick memory is saved. Street people still use the
   places layer's pool.
 - The opening, death, infection and scripted movies and the princes' FLC
   scenes play (`skip_opening` in settings.cfg turns the opening off; untested on

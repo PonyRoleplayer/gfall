@@ -1,4 +1,5 @@
 #include "game/dagger/play/items/inventory.h"
+#include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/tables/careers.h"
@@ -188,6 +189,11 @@ int item_equipped(df_u32 id)
     return -1;
 }
 
+/* The container whose enchanted items the lists leave out (inventory_hide_enchanted), 0 for none. */
+static df_u32 g_hide_enchanted_in;
+
+void inventory_hide_enchanted(df_u32 container) { g_hide_enchanted_in = container; }
+
 int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int capacity)
 {
     const ObjectInfo *item;
@@ -198,6 +204,7 @@ int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int cap
         if (!item->id || item->parent != parent || item->type != RECORD_ITEM ||
             (tab >= 0 && item_tab(item) != tab)) { continue; }
         if (parent == game_state()->inventory_id && item->group != ITEM_GROUP_USELESS && item_equipped(item->id) >= 0) { continue; }
+        if (parent == g_hide_enchanted_in && item_enchanted(item->id)) { continue; }
         if (count >= first && count-first < capacity) { ids[count-first] = item->id; }
         count++;
     }

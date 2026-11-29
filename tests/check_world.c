@@ -1559,6 +1559,8 @@ static void check_haunting(int indoors)
     random_seed(seed);
 }
 
+/* Three in the night, in minutes of the day: an hour every shop is shut at. */
+#define HOURS_TEST_NIGHT_MINUTE 180
 /* Two shelves of the weaponsmith's visit below: the box bought from and an untouched one, looked for again once the shop is left. */
 static df_u32 g_shelf_kept, g_shelf_plain;
 
@@ -1625,6 +1627,30 @@ static void check_daggerfall_shop(void)
             }
         }
         check_expect(count > 1 && shared == 0, "place key: two buildings of Daggerfall share a key");
+    }
+    /*
+     * People by the hours (building_update_open_state): as the player comes in, and after a load inside, nobody whom no quest has taken stands in a building that is shut. The smith is
+     * there at noon and is not at three in the night.
+     */
+    {
+        GameState *state = (GameState *)game_state();
+        LawState law = *law_state();
+        df_u32 noon_minute = state->minutes;
+        float lx, ly, lz;
+        int at_noon, at_night, back;
+
+        at_noon = world_people_count(travel_whole_world());
+        move_camera(&g_camera); state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+        state->minutes = noon_minute - noon_minute % MINUTES_PER_DAY + MINUTES_PER_DAY + HOURS_TEST_NIGHT_MINUTE;
+        check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0), "hours: the shop did not load at night");
+        at_night = world_people_count(travel_whole_world());
+        state->minutes = noon_minute;
+        check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0), "hours: the shop did not load at noon again");
+        back = world_people_count(travel_whole_world());
+        check_expect(at_noon > 0 && at_night == 0 && back == at_noon, "hours: the smith is not at his shop by day, or is at night when it is shut");
+        *law_state() = law; guards_reset(); law_state()->crime = law.crime;
+        seam_creatures(&g_camera);
+        scene = &seam_level()->scene;
     }
     /* The loads below put the game's random stream back to where each save was made: it is set back at the end, so the checks after this one draw what they always drew. */
     stream = game_state()->random;

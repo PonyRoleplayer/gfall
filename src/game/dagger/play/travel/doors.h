@@ -23,5 +23,7 @@ int door_strike(const Scene *scene, const Camera *camera);
 void door_set_street_bash(int (*fn)(const Usable *u));
 /* The game says whether the dungeon is one of the three castles (a door bashed there wakes the sleepers). */
 void door_set_castle(int (*fn)(void));
+/* Whether the player is inside a building where the inner doors open freely: one that is open at this hour, or their own house. */
+void door_set_inside_free(int (*fn)(void));
 
 #endif

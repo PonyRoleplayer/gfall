@@ -23,6 +23,8 @@ void gfall_building_session(int restoring);
 void gfall_building_frame(void);
 /* Give up the access grant and clear the music override before the place closes. */
 void gfall_building_left(void);
+/* Whether a building of that type and faction, by its key, is open now (hours, a house by day, a hall by the player's ranks). */
+int gfall_building_open_at(int type, int faction, df_u32 key);
 const char *gfall_building_passage(const Usable *door);
 int gfall_building_bash(const Usable *door);
 void gfall_building_install(void);
