@@ -832,6 +832,8 @@ static void treasure_pictures(const Level *level)
 #define TREASURE_WIDE 8
 #define TREASURE_HEAPS_MOST 64
 #define TREASURE_PILE_STEP 128.0f
+/* Piles made while the litter lies about, to see what pictures they are given. */
+#define TREASURE_NEW_DROPS 12
 static int treasure_heaps(df_u32 *key, int *image)
 {
     const Scene *scene = &seam_level()->scene;
@@ -870,6 +872,18 @@ static void treasure_order(float *x, float *y, float *z)
         if (k == after || image_after[k] != image[i]) { same = 0; }
     }
     check_expect(n > 3 && same, "treasure order: piles lying in the place changed its heaps' pictures");
+    {
+        /* With piles of other pictures lying about, a pile made now is still given one of the place's own set (its spares' and markers'), never one read only for those piles: it will find
+         * its picture again at every visit. */
+        df_u32 made;
+        int outside = 0;
+
+        for (k = 0; k < TREASURE_NEW_DROPS; k++) {
+            made = ground_container(*x-(float)(k+1)*TREASURE_PILE_STEP,*y,*z);
+            if (!made || !seam_pile_base(ground_picture(object_at(made)))) { outside++; }
+        }
+        check_expect(!outside, "treasure order: a pile made in the place was given a picture outside the place's own set");
+    }
     check_expect(seam_pile_card_bytes() <= HOLD_PILE_CARD_BYTES, "treasure order: piles took the place's pile pictures past their share of the card");
     for (k = 0; k < TREASURE_WIDE; k++) { if (item[k]) { object_delete(item[k]); } }
     seam_close_hold();

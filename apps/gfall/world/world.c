@@ -1056,6 +1056,7 @@ static int hold_pile_stand_in(df_u32 place, df_u32 key)
 
 df_u32 seam_pile_card_bytes(void) { return g_hold_pile_bytes; }
 int seam_pile_has(int n) { return n >= 0 && n < TREASURE_ICONS && g_hold_pile_slots[n] >= 0; }
+int seam_pile_base(int n) { return n >= 0 && n < TREASURE_ICONS && g_hold_pile_based && g_hold_pile_base[n]; }
 
 int seam_pile_pictures(void)
 {
@@ -1184,13 +1185,9 @@ static int hold_treasures(void)
             hold_pile_picture(images,cutout,&slot,ground_picture(pile));
         }
     }
-    {
-        /* What a new pile here may be given: the pictures the place has. */
-        unsigned char have[TREASURE_ICONS];
-
-        for (k = 0; k < TREASURE_ICONS; k++) { have[k] = g_hold_pile_slots[k] >= 0; }
-        ground_pictures(have);
-    }
+    /* What a new pile here may be given: the spares' and markers' pictures only, not one read just for a pile lying here. That set is the same while the place keeps its epoch, so a
+     * pile made here always finds its own picture again and never changes its look; the walk above is then only a safety net (a pile from before this rule, or from another game's set). */
+    ground_pictures(g_hold_pile_base);
     g_pile_floors = g_pile_floor_next = 0;
     g_level.images = images; g_level.cutout = cutout; g_level.glass = glass; g_level.nimages = slot;
     g_level.scene.sprites = g_hold_flats; g_level.scene.usables = g_hold_usables;

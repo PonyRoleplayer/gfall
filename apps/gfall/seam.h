@@ -42,6 +42,8 @@ int seam_pile_pictures(void);
 df_u32 seam_pile_card_bytes(void);
 /* Whether the place holds treasure picture n (0..TREASURE_ICONS-1). */
 int seam_pile_has(int n);
+/* Whether picture n is one of the place's own set (its spares' and its markers'), the only pictures a pile made there is given. */
+int seam_pile_base(int n);
 Level *seam_level(void);
 /* A person of a guild hall (their own faction and the hall's) met: promotion, then the menu or talk. For the game and its tests. */
 void seam_hall_enter(int person_faction, int hall_faction);
