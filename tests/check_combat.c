@@ -827,6 +827,55 @@ static void treasure_pictures(const Level *level)
     }
 }
 
+/* The heaps of a place look the same at every visit, whatever the player left lying there: the markers' pictures are read before the piles', so piles that would fill the place's
+ * share of the card (the eight widest pictures, 43 KB each) take nothing from the heaps. The hold is opened, littered, opened again and compared heap by heap. */
+#define TREASURE_WIDE 8
+#define TREASURE_HEAPS_MOST 64
+#define TREASURE_PILE_STEP 128.0f
+static int treasure_heaps(df_u32 *key, int *image)
+{
+    const Scene *scene = &seam_level()->scene;
+    int i, n = 0;
+
+    for (i = 0; i < scene->nusables && n < TREASURE_HEAPS_MOST; i++) {
+        const Usable *u = &scene->usables[i];
+
+        if (u->kind != USE_OTHER || u->what < USE_TREASURE || u->sprite < 0 || u->sprite >= scene->nsprites ||
+            (df_u32)u->tag < TREASURE_MARKER_KEY_FIRST || ((df_u32)u->tag & GROUND_KEY_BIT) || scene->sprites[u->sprite].file != RDB_TREASURE_ARCHIVE) { continue; }
+        key[n] = (df_u32)u->tag; image[n] = scene->sprites[u->sprite].image; n++;
+    }
+    return n;
+}
+
+static void treasure_order(float *x, float *y, float *z)
+{
+    static const int wide[TREASURE_WIDE] = { 24, 25, 26, 27, 28, 32, 33, 44 };
+    static df_u32 key[TREASURE_HEAPS_MOST], key_after[TREASURE_HEAPS_MOST];
+    static int image[TREASURE_HEAPS_MOST], image_after[TREASURE_HEAPS_MOST];
+    df_u32 pile, item[TREASURE_WIDE];
+    int n, after, i, k, same;
+
+    n = treasure_heaps(key,image);
+    for (k = 0; k < TREASURE_WIDE; k++) {
+        pile = ground_container(*x+(float)(k+1)*TREASURE_PILE_STEP,*y,*z);
+        item[k] = pile ? item_create(pile,ITEM_GROUP_WEAPON,0,1) : 0;
+        if (pile) { object_edit(pile)->dropped_image = RDB_TREASURE_ARCHIVE*IMAGE_ARCHIVE_STRIDE+wide[k]; }
+    }
+    seam_close_hold();
+    if (!seam_open_hold(x,y,z)) { check_expect(0,"treasure order: the hold did not open again"); return; }
+    after = treasure_heaps(key_after,image_after);
+    same = after == n;
+    for (i = 0; same && i < n; i++) {
+        for (k = 0; k < after && key_after[k] != key[i]; k++) { }
+        if (k == after || image_after[k] != image[i]) { same = 0; }
+    }
+    check_expect(n > 3 && same, "treasure order: piles lying in the place changed its heaps' pictures");
+    check_expect(seam_pile_card_bytes() <= HOLD_PILE_CARD_BYTES, "treasure order: piles took the place's pile pictures past their share of the card");
+    for (k = 0; k < TREASURE_WIDE; k++) { if (item[k]) { object_delete(item[k]); } }
+    seam_close_hold();
+    check_expect(seam_open_hold(x,y,z), "treasure order: the hold did not open after the piles were emptied");
+}
+
 /* Frames the pose check waits beside a creature for its sheets: each sheet is some steps (its file in pieces, then the picture), and a kind has about thirty. */
 #define POSE_READ_FRAMES 2000
 static void creature_poses(const Level *level)
@@ -938,6 +987,7 @@ static void hold_round_trip(const char *root)
     unlink(test_root); check_expect(!symlink(resolved,test_root),"mount read-only assets beside the combat fixtures");
     vfs_mount(test_root);
     if (!seam_open_hold(&x,&y,&z)) { check_expect(0,"combat scenario opens the actual Hold"); vfs_mount(root); return; }
+    treasure_order(&x,&y,&z);
     scene = &seam_level()->scene;
     creature_poses(seam_level());
     mem_zero(&weather,sizeof(weather));

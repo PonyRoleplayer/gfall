@@ -152,6 +152,9 @@ static int g_hold_loot_table, g_hold_pile_slot;
 static int g_hold_pile_slots[TREASURE_ICONS];
 /* What the place's pile pictures take of the card so far (hold_pile_cost), held under HOLD_PILE_CARD_BYTES. */
 static df_u32 g_hold_pile_bytes;
+/* The pictures the place has from its spares and its markers alone (hold_pile_stand_in), once the marker loop is done. */
+static unsigned char g_hold_pile_base[TREASURE_ICONS];
+static int g_hold_pile_based;
 static df_u32 g_hold_pile_serial;
 /* The arrow's mesh (ARCH3D 99800) and the scene's own models for the arrows in flight: placed every frame from dungeon_arrow(i), in any place (Scene.extra_models, docs/culling.md). */
 static Mesh *g_arrow_mesh;
@@ -897,6 +900,8 @@ int hold_treasure_picture(df_u32 place, df_u32 key)
     return (int)(seed_mix(thing_seed(place,key),HOLD_TREASURE_PICTURE_SALT) % TREASURE_ICONS);
 }
 
+static int hold_pile_stand_in(df_u32 place, df_u32 key);
+
 /* The floor under each dropped pile, found once (a pile does not move): the container's id and the floor's height, HOLD_PILE_FLOORS of them, the oldest replaced. */
 #define HOLD_PILE_FLOORS 64
 /* The floor is looked for from this far over the pile's point to this far under it (a pile is dropped at the player's middle). */
@@ -929,6 +934,8 @@ static int hold_pile_put(int n, int uses, const ObjectInfo *container)
     int changed, slot, picture;
 
     picture = ground_picture(container);
+    /* Its own picture where the place has it; else a stand-in by the pile's own key, and the flat says which picture it really shows. */
+    if (g_hold_pile_slots[picture] < 0) { picture = hold_pile_stand_in(object_at(WORLD_ROOT)->place_key,container->thing_key); }
     slot = g_hold_pile_slots[picture] >= 0 ? g_hold_pile_slots[picture] : g_hold_pile_slot;
     image = g_level.images[slot];
     w = image ? (float)texture_extent(image->width,image->xscale) : HOLD_PILE_SIDE;
@@ -1037,12 +1044,13 @@ static int hold_pile_picture(Image **images, df_u8 *cutout, int *slots, int n)
     return g_hold_pile_slots[n];
 }
 
-/* A marker's heap whose own picture the place has no room for: one of the pictures it has, by the same seed (the place always has its spares). */
+/* A heap or pile whose own picture the place has no room for: one of the pictures it has, by the same seed (the place always has its spares). During the marker loop that is what is
+ * read so far; after it, the spares' and markers' set (g_hold_pile_base), which no pile lying in the place can change, so the choice is the same at every visit. */
 static int hold_pile_stand_in(df_u32 place, df_u32 key)
 {
     int have[TREASURE_ICONS], k, count;
 
-    for (k = count = 0; k < TREASURE_ICONS; k++) { if (g_hold_pile_slots[k] >= 0) { have[count++] = k; } }
+    for (k = count = 0; k < TREASURE_ICONS; k++) { if (g_hold_pile_based ? g_hold_pile_base[k] : g_hold_pile_slots[k] >= 0) { have[count++] = k; } }
     return count ? have[seed_mix(thing_seed(place,key),HOLD_TREASURE_PICTURE_SALT) % (df_u32)count] : 0;
 }
 
@@ -1112,17 +1120,12 @@ static int hold_treasures(void)
     if (!hold_encounter_art(images,cutout,&slot) || !hold_magic_art(images,cutout,&slot)) { return 0; }
     hold_arrow_model(images,cutout,&slot);
     /* Not all twenty treasure pictures: padded to squares they would take some 470 KB of the card with their mips (eight of them are 128 a side), in every place. A place has the
-     * HOLD_PILE_SPARES smallest for the piles dropped later, which are given one of what the place has (ground_pictures), the ones the piles already lying in it were given, and the ones
-     * its markers' heaps show (read in the marker loop below), all under HOLD_PILE_CARD_BYTES of the card: a dungeon of forty markers would else draw nearly all twenty. A heap or pile
-     * whose picture finds no room shows one the place has. */
+     * HOLD_PILE_SPARES smallest for the piles dropped later, which are given one of what the place has (ground_pictures), then the ones its markers' heaps show (read in the marker loop
+     * below), then the ones the piles already lying in it were given, all under HOLD_PILE_CARD_BYTES of the card: a dungeon of forty markers would else draw nearly all twenty. The order
+     * matters: the markers come before the piles, so what the player dropped or killed on an earlier visit never changes which heaps get their own picture, and the heaps look the same at
+     * every visit. A heap or pile whose picture finds no room shows one of the spares' and markers' pictures (hold_pile_stand_in). */
+    g_hold_pile_based = 0;
     for (k = 0; k < HOLD_PILE_SPARES; k++) { hold_pile_picture(images,cutout,&slot,g_hold_pile_spare[k]); }
-    for (i = 0; i < object_span(); i++) {
-        const ObjectInfo *pile = object_row(i);
-
-        if (pile->id && pile->type == RECORD_CONTAINER && pile->parent == WORLD_ROOT && pile->place_key == object_at(WORLD_ROOT)->place_key && (pile->thing_key & GROUND_KEY_BIT)) {
-            hold_pile_picture(images,cutout,&slot,ground_picture(pile));
-        }
-    }
     g_hold_pile_slot = g_hold_pile_slots[0];
     {
         int blood[2];
@@ -1169,6 +1172,18 @@ static int hold_treasures(void)
         }
     }
     bsa_close(blocks);
+    /* The spares' and the markers' pictures are the place's own set, the same at every visit: a stand-in is drawn from it. The piles lying here come after and take what room is left. */
+    for (k = 0; k < TREASURE_ICONS; k++) { g_hold_pile_base[k] = g_hold_pile_slots[k] >= 0; }
+    g_hold_pile_based = 1;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *pile = object_row(i);
+
+        /* A pile emptied stays as a container with no rows and shows nothing: only one that holds something needs its picture. */
+        if (pile->id && pile->type == RECORD_CONTAINER && pile->parent == WORLD_ROOT && pile->place_key == object_at(WORLD_ROOT)->place_key && (pile->thing_key & GROUND_KEY_BIT) &&
+            inventory_rows(pile->id,-1,0,0)) {
+            hold_pile_picture(images,cutout,&slot,ground_picture(pile));
+        }
+    }
     {
         /* What a new pile here may be given: the pictures the place has. */
         unsigned char have[TREASURE_ICONS];
