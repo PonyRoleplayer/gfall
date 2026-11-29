@@ -154,6 +154,24 @@ int move_yaw(void);
 int move_airborne(void);
 int move_crouched(void);
 int move_in_water(void);
+/* How deep the body stands in a place's water this frame (the engine's WATER_DRY, WATER_FEET, WATER_WAIST, WATER_HEAD): a dungeon's, not the land's tiles. */
+int move_water_depth(void);
+/*
+ * Wading: FALL.EXE's D_001962A0 (collide_step_player, colstuff.c 348..353). Out of doors, with the body on the land itself (not on a pier, a bridge or a roof over it) and the ground
+ * tile under its feet water (ground_tile_at 0: the sea, a lake, a town's pond or canal), the player is in outdoor water. The ground there is as flat as beside it; what changes is the
+ * player: the view sinks WADE_EYE_DROP (main.c 316..327: xn_cam_y += 50), the walk is the swimmer's quarter speed unless water-walking (func_00010585.c 104), running and the crouch key
+ * do nothing (run_00042F0F.c 174, 217), the footstep is a splash (steps.h), no rest is allowed (guilds.c 531) and no creature comes (mplace.c 382). A rider's horse wades at its own
+ * speed. Kept as the original has it: a water-walker still sinks and splashes, only the speed is spared. Not done: the view's slow roll of a degree either way (main.c 331..338; the
+ * engine's camera has no roll), which a swimmer in a dungeon lacks too.
+ *
+ * Ours: the view eases down and up at WADE_EYE_SPEED (the original jumps), and never sinks under WADE_EYE_LEAST above the ground (the original puts a croucher's view under it).
+ */
+#define WADE_EYE_DROP 50.0f
+#define WADE_EYE_SPEED 200.0f
+#define WADE_EYE_LEAST 12.0f
+/* The feet are on the land when no higher over its level than this (a float's noise; a pier stands far over it). */
+#define WADE_GROUND_REACH 4.0f
+int move_wading(void);
 /* 1 on the frame the body enters water. Sound 86. */
 int move_splashed(void);
 /* Carried weight. Over 250 sinks unless float-down is held. */

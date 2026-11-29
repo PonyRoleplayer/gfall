@@ -53,6 +53,9 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/places/terrain.h"
+#include "game/dagger/play/input/steer.h"
+#include "game/dagger/play/input/steps.h"
 #include "game/dagger/tables/enemies.h"
 #include "engine/scene/entity.h"
 #include "engine/scene/ent.h"
@@ -1881,6 +1884,103 @@ static int tavern_map_name(int region, int index, int tag, char *name, int cap, 
 #define REST_ENCOUNTER_SEED 1000u
 #define REST_ENCOUNTER_SERIALS 100000u
 /*
+ * Wading and footsteps (move.h, steps.h): on a water tile of the land the view sinks, the walk is the swimmer's, running and crouching do nothing, no rest is allowed and the step is a
+ * splash; on dry land the steps are the land's two clips in turn. A pond's tile in Daggerfall city, in world units, found by a scan of the city's ground tiles.
+ */
+#define WADE_POND_WX 6798892.0
+#define WADE_POND_WZ 9391328.0
+/* The frames the test stands (the view's sink eased), and walks: a second at this step. */
+#define WADE_FRAMES 30
+#define WADE_DT (1.0f/30.0f)
+#define WADE_HEARD 32
+static int g_wade_heard[WADE_HEARD], g_wade_nheard;
+static void wade_hear(int id) { if (g_wade_nheard < WADE_HEARD) { g_wade_heard[g_wade_nheard++] = id; } }
+
+static void check_wading(void)
+{
+    static unsigned char held[64], pressed[64];
+    MoveIn in;
+    Camera cam;
+    const Scene *scene;
+    double wx, wz, dry_x = 0, dry_z = 0;
+    float ground = 0, dry_ground = 0, x0, z0, walked, slow, fast;
+    int town, ox, oz, i, dx, dz, have_dry = 0, splashes = 0, others = 0, land_first = 0, land_second = 0;
+
+    /* The kinds of step, each way (footstep_sounds). */
+    check_expect(footstep_kind(WHERE_WORLD, WATER_DRY, 0, 0) == STEP_LAND && footstep_kind(WHERE_WORLD, WATER_DRY, 1, 0) == STEP_SNOW && footstep_kind(WHERE_INSIDE, WATER_DRY, 1, 0) == STEP_WOOD &&
+                 footstep_kind(WHERE_DUNGEON, WATER_DRY, 0, 0) == STEP_STONE && footstep_kind(WHERE_DUNGEON, WATER_FEET, 0, 0) == STEP_SHALLOW && footstep_kind(WHERE_DUNGEON, WATER_WAIST, 0, 0) == STEP_SPLASH &&
+                 footstep_kind(WHERE_DUNGEON, WATER_HEAD, 0, 0) < 0 && footstep_kind(WHERE_WORLD, WATER_DRY, 1, 1) == STEP_SPLASH, "steps: a place's kind of step is not the original's");
+    check_expect(footstep_sound(STEP_STONE, 0) == 53 && footstep_sound(STEP_STONE, 1) == 74 && footstep_sound(STEP_WOOD, 0) == 57 && footstep_sound(STEP_WOOD, 1) == 77 && footstep_sound(STEP_LAND, 0) == 54 &&
+                 footstep_sound(STEP_LAND, 1) == 75 && footstep_sound(STEP_SNOW, 0) == 55 && footstep_sound(STEP_SNOW, 1) == 76 && footstep_sound(STEP_SHALLOW, 0) == 56 && footstep_sound(STEP_SHALLOW, 1) == 78 &&
+                 footstep_sound(STEP_SPLASH, 0) == 90 && footstep_sound(STEP_SPLASH, 1) == 90 && footstep_sound(STEP_KINDS, 0) == 0, "steps: the clips are not footstep_sound_ids'");
+
+    town = dungeon_outside(17, 50026);
+    if (town < 0 || !travel_go_to_town(17, town) || !change()) { check_expect(0, "wading: could not go to Daggerfall"); return; }
+    weather_force(WEATHER_SUNNY); weather_advance(100000.0f);
+    wx = (double)((long)(WADE_POND_WX/TERRAIN_TILE))*TERRAIN_TILE+TERRAIN_TILE/2; wz = (double)((long)(WADE_POND_WZ/TERRAIN_TILE))*TERRAIN_TILE+TERRAIN_TILE/2;
+    stream_origin(&ox, &oz);
+    move_place((float)(wx-(double)ox*STREAM_CHUNK), wild_ground(wx, wz)+WALK_EYE, (float)(wz-(double)oz*STREAM_CHUNK), 0);
+    move_camera(&cam);
+    seam_world_step(&cam, 0);
+    scene = &seam_level()->scene;
+    check_expect(wild_tile(wx, wz, &ground) == WILD_TILE_WATER, "wading: the pond's tile in Daggerfall is not water");
+    /* A dry tile beside it, to walk on after. */
+    for (dz = -1; dz <= 1 && !have_dry; dz++) {
+        for (dx = -1; dx <= 1 && !have_dry; dx++) {
+            int tile = wild_tile(wx+dx*(double)TERRAIN_TILE, wz+dz*(double)TERRAIN_TILE, &dry_ground);
+
+            if (tile > WILD_TILE_WATER) { have_dry = 1; dry_x = wx+dx*(double)TERRAIN_TILE; dry_z = wz+dz*(double)TERRAIN_TILE; }
+        }
+    }
+    check_expect(have_dry, "wading: the pond has no dry tile beside it");
+    check_expect(wild_tile(-1.0, wz, 0) < 0 && wild_tile(wx+64.0*STREAM_CHUNK, wz, 0) < 0, "wading: a tile of a chunk not loaded was answered");
+
+    mem_zero(&in, sizeof(in)); mem_zero(held, sizeof(held)); mem_zero(pressed, sizeof(pressed));
+    in.dt = WADE_DT; in.held = held; in.pressed = pressed; in.region = -1; in.view_mode = 1;
+    set_sound(wade_hear);
+    stream_origin(&ox, &oz);
+    move_place((float)(wx-(double)ox*STREAM_CHUNK), ground+WALK_EYE, (float)(wz-(double)oz*STREAM_CHUNK), 0);
+    for (i = 0; i < WADE_FRAMES; i++) { move_frame(scene, &in); footsteps_frame(); }
+    move_camera(&cam);
+    check_expect(move_wading() && !move_in_water(), "wading: standing on the pond is not wading");
+    check_expect(check_near(cam.y-move_body()->feet[1], WALK_EYE-WADE_EYE_DROP, 0.5f), "wading: the view did not sink by the drop");
+    check_expect(!rest_open(scene, &cam), "wading: a rest was allowed in the land's water");
+    /* The crouch key does nothing; a second forward, with the run key held, is the swimmer's walk and no faster. */
+    pressed[CROUCH] = 1; move_frame(scene, &in); pressed[CROUCH] = 0;
+    check_expect(!move_crouched(), "wading: the crouch key crouched in the water");
+    slow = (float)ground_speed(character_state()->attribute[ATTR_SPD], 0, 0, character_state()->skill[SKILL_RUNNING], 1, character_state()->skill[SKILL_SWIMMING]);
+    fast = (float)ground_speed(character_state()->attribute[ATTR_SPD], 0, 0, character_state()->skill[SKILL_RUNNING], 0, character_state()->skill[SKILL_SWIMMING]);
+    x0 = move_body()->feet[0]; z0 = move_body()->feet[2];
+    held[FORWARD] = 1; held[RUN] = 1; g_wade_nheard = 0;
+    for (i = 0; i < WADE_FRAMES; i++) { move_frame(scene, &in); footsteps_frame(); }
+    walked = df_sqrt((move_body()->feet[0]-x0)*(move_body()->feet[0]-x0)+(move_body()->feet[2]-z0)*(move_body()->feet[2]-z0));
+    check_expect(walked > slow*0.5f && walked <= slow*1.1f && slow*2.0f < fast, "wading: a second's walk in the water is not the swimmer's quarter speed");
+    /* On across the tile until a step sounds (a stride is two seconds of this walk): a splash, nothing else. */
+    for (i = 0; i < WADE_FRAMES*2 && move_wading() && !g_wade_nheard; i++) { move_frame(scene, &in); footsteps_frame(); }
+    for (i = 0; i < g_wade_nheard; i++) { if (g_wade_heard[i] == footstep_sound(STEP_SPLASH, 0)) { splashes++; } else { others++; } }
+    check_expect(splashes >= 1 && !others, "wading: the steps in the water are not splashes");
+    held[FORWARD] = held[RUN] = 0;
+
+    /* Dry land beside it: no wading, the view back up, and the land's two clips in turn. */
+    if (have_dry) {
+        stream_origin(&ox, &oz);
+        move_place((float)(dry_x-(double)ox*STREAM_CHUNK), dry_ground+WALK_EYE, (float)(dry_z-(double)oz*STREAM_CHUNK), 0);
+        for (i = 0; i < WADE_FRAMES; i++) { move_frame(scene, &in); footsteps_frame(); }
+        move_camera(&cam);
+        check_expect(!move_wading() && check_near(cam.y-move_body()->feet[1], WALK_EYE, 0.5f), "wading: dry land beside the pond wades, or the view stayed sunk");
+        g_wade_nheard = 0; held[FORWARD] = 1;
+        for (i = 0; i < WADE_FRAMES*2 && !move_wading(); i++) { move_frame(scene, &in); footsteps_frame(); }
+        held[FORWARD] = 0;
+        for (i = 0; i < g_wade_nheard; i++) {
+            if (g_wade_heard[i] == footstep_sound(STEP_LAND, 0)) { land_first++; }
+            if (g_wade_heard[i] == footstep_sound(STEP_LAND, 1)) { land_second++; }
+        }
+        check_expect(land_first >= 1 && (g_wade_nheard < 2 || land_second >= 1) && land_first-land_second <= 1 && land_second-land_first <= 1, "steps: dry land's steps are not its two clips in turn");
+    }
+    set_sound(gfall_play_sound);
+}
+
+/*
  * A rest's encounter in the hold, where the player starts (VM report, 2026-11-30): the creature stands on the player's own level, not on top of the ceiling over them (the floor search
  * took the highest floor within its climb: 8 of 8 stood 256 or 384 over the feet), and a living creature's gear is not shown as a loot pile where the creature was made (an encounter's
  * key had the bit a dropped pile is told by).
@@ -2567,6 +2667,7 @@ void check_world(const char *root)
     }
     folk_checks();
     check_castle_entry();
+    check_wading();
     check_sunk_start();
     check_curse_arrival();
 restore:

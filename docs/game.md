@@ -1344,6 +1344,17 @@ half Endurance, capped at 50, and uses the BIOS timer; Argonians skip alternatin
 decrements. Water Breathing and god mode protect against drowning. Remaining
 breath draws in the original right-edge bar and persists with its clock phase.
 
+Wading (2026-11-29; FALL.EXE's `D_001962A0`, `collide_step_player`): out of doors, with the body on the land itself and the ground tile under it water (`wild_tile`
+0, FALL.EXE's `ground_tile_at`: the sea, a lake, a town's pond or canal), the player wades. The ground there is no lower; the view sinks 50 (`WADE_EYE_DROP`), the walk is
+the swimmer's quarter speed unless water-walking, running and the crouch key do nothing, no rest is allowed, no creature comes and the step is a splash (`move_wading`,
+`play/input/move.h`). Ours: the view eases down and up and never sinks under the ground. Kept as the original has it: a water-walker still sinks and splashes. Not done:
+the view's slow roll (the engine's camera has none). The tile under the feet is looked up when they come onto another tile, every frame only while it is water.
+
+Footsteps (2026-11-29; `footstep_sounds`, `play/input/steps.c`): a step sounds each `FOOTSTEP_STRIDE` 100 units walked on the ground, never mounted, from six pairs of
+clips taken in turn (`footstep_sound_ids`): the land's out of doors (the snow's while it snows), the wooden floor's in a building, the stone's in a dungeon (shallow
+water's with the feet in its water, the splash swimming at the surface, none with the head under), and the splash when wading. Not done: a dungeon floor's own sound,
+a byte of the ARCH3D plane stood on that our meshes do not keep (`docs/gaps-to-fix.md`). Test: `check_wading` (`check_world.c`), on Daggerfall's pond.
+
 Climbing requires an actual near-head-on wall contact and the original hold
 delay, rather than mistaking a short ordinary walking step for a blocked move.
 It trains Climbing, moves at one-third speed, checks failure by the original

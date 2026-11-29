@@ -70,6 +70,18 @@ int wild_town(double wx, double wz, double *x0, double *z0, double *x1, double *
  * (a road). Cells are 64 units on the town's block grid.
  */
 int wild_nav(double wx, double wz);
+/*
+ * The ground tile under world point (wx, wz): its record in the ground's
+ * TEXTURE archive, 0..63, as FALL.EXE's ground_tile_at gives it (the tile
+ * byte's low six bits; region.c 132). WILD_TILE_WATER is water: the sea, a
+ * lake, a town's pond or canal. A town block's own tiles where the chunk
+ * is one's, else the land's. ground gets the land's world y there (a
+ * town's level on a town). -1 when the chunk is not loaded. Cheap: the
+ * stream's slots looked through once and one bilinear height; the walk
+ * asks once a frame at most.
+ */
+#define WILD_TILE_WATER 0
+int wild_tile(double wx, double wz, float *ground);
 /* The map pixel under the camera. */
 void wild_here(const Camera *cam, int *px, int *py);
 

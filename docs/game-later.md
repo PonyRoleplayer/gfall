@@ -6,6 +6,7 @@ for now. Each line names where to look.
 
 ## Original behaviour kept on purpose (decomp quirks)
 
+- **A water-walker still sinks and splashes in the land's water.** `D_001962A0` is set whatever the conditions are, so with Water Walking (condition 0x100000) the view still drops 50 and the step is still a splash on a water tile; only the swimmer's speed is spared (`func_00010585.c` 104). Ours does the same (`move_wading`).
 - **Potion maker keeps stale keys.** Using the ingredients up empties the cauldron's cells but not its keys, so a second Mix at once makes the same potion for nothing; a recipe loaded after a larger one
   leaves the larger one's keys in cells past its own. Cleared only by reopening the maker. `play/magic/potion.c` (`use_up_cauldron`, `recipe_load`), held by `tests/check_potion.c`.
 - **Blessing's legal gift comes off the wrong region.** It is added to the region the player is in and taken back from region 0 (the record never names a region). `blessing_buy`, `tests/check_guild.c`.

@@ -492,6 +492,35 @@ int wild_nav(double wx, double wz)
     return c->nav[row * 64 + col];
 }
 
+int wild_tile(double wx, double wz, float *ground)
+{
+    const Chunk *c;
+    int cx;
+    int cz;
+    float lx;
+    float lz;
+    int col;
+    int row;
+
+    cx = (int)(wx / (double)STREAM_CHUNK);
+    cz = (int)(wz / (double)STREAM_CHUNK);
+    c = (wx < 0 || wz < 0) ? 0 : (const Chunk *)stream_chunk_data(cx, cz);
+    if (!c) {
+        return -1;
+    }
+    lx = (float)(wx - (double)cx * (double)STREAM_CHUNK);
+    lz = (float)(wz - (double)cz * (double)STREAM_CHUNK);
+    col = (int)(lx / (float)TERRAIN_TILE);
+    /* Row 0 is the north edge, as an RMB block has its tiles. */
+    row = TERRAIN_TILES - 1 - (int)(lz / (float)TERRAIN_TILE);
+    col = col < 0 ? 0 : (col > TERRAIN_TILES - 1 ? TERRAIN_TILES - 1 : col);
+    row = row < 0 ? 0 : (row > TERRAIN_TILES - 1 ? TERRAIN_TILES - 1 : row);
+    if (ground) {
+        *ground = terrain_height_in(&c->land, lx, lz);
+    }
+    return (int)(c->has_block ? c->tiles[row * TERRAIN_TILES + col] : c->land.tiles[row * TERRAIN_TILES + col]) & WILD_TILE_RECORD;
+}
+
 int wild_outside(double wx, double wz)
 {
     double x0, z0, x1, z1;

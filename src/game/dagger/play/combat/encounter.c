@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/input/move.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -380,6 +381,8 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
         return g_rest_encounters && activity == ENCOUNTER_REST && random_range(0,ENC_CHANCE_DAY) == 0 && encounter_try(camera);
     }
     if (!g_outdoors->site || !g_outdoors->art) { return 0; }
+    /* encounter_tick: none comes while the player stands in the land's water (D_001962A0, mplace.c 382). */
+    if (move_wading()) { return 0; }
     climate = g_outdoors->site(camera,&settlement);
     minute %= MINUTES_PER_DAY;
     night = minute < DAWN_MINUTE || minute > DUSK_MINUTE;

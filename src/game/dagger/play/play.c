@@ -27,6 +27,7 @@
 #include "game/dagger/play/character/chargen.h"
 #include "game/dagger/play/ui/hud.h"
 #include "game/dagger/play/input/move.h"
+#include "game/dagger/play/input/steps.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/config.h"
@@ -664,6 +665,8 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     if (move_splashed()) {
         play_sound(86);
     }
+    /* footstep_sounds: the player's steps, and the splash of wading (steps.h). */
+    footsteps_frame();
     if (cam) {
         move_camera(cam);
         if (possessions_state()->page) {

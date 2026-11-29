@@ -312,6 +312,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/ui/options.c \
 	src/game/dagger/play/character/chargen.c \
 	src/game/dagger/play/input/move.c \
+	src/game/dagger/play/input/steps.c \
 	src/game/dagger/play/input/activate.c \
 	src/game/dagger/play/play.c
 

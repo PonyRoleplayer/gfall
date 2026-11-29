@@ -609,7 +609,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 
 These are not additions. They are candidates for `docs/game-roadmap.md`.
 
-- **Footsteps.** None were played when this list was begun: there was none in the code, and `docs/sound.md` lists them under Not done. Daggerfall Unity plays them from DAGGER.SND's clips, so they are almost certainly FALL.EXE's. They were in work in the game's own session as this was written.
+- **Footsteps and wading: built 2026-11-29.** FALL.EXE's `footstep_sounds` (six pairs of clips, a step each 100 units) and its outdoor water (the view sunk, the swimmer's walk, the splash) are in `play/input/steps.c` and `move.c` (`docs/game.md`, Wading and Footsteps). Left: a dungeon floor's own sound, a byte of the ARCH3D plane our meshes do not keep (`docs/gaps-to-fix.md`).
 - **The automap's exit and doors.** `docs/automap.md` lists classic's marks under Not done. The thread above would draw the exit; the doors are the original's own.
 - **Lysandus's ghost: checked, and there.** The haunting of Daggerfall by night is the original's quest `S0000977`; it runs, with its cry (`docs/game.md`). Nothing to add.
 - **Four crimes nothing charges.** Tax Evasion, Smuggling, Piracy and High Treason are in the crime table with their penalties, and FALL.EXE sets none of them (the decomp's `docs/class-folk.md`, the crime table). Entry 48 uses one. The other three are the original's loose ends, not gaps of ours.

@@ -80,7 +80,8 @@ int rest_open(const Scene *scene, const Camera *cam)
     /* rest_open (FALL.EXE, guilds.c): a creature near says TEXT 354; falling or jumping is refused without a word; water says TEXT 355. */
     if (dungeon_nearby(cam,ENEMIES_NEAR)) { msg_set(words_state(TEXT_REST_ENEMIES)); return 0; }
     if (!scene) { return 0; }
-    if (move_in_water()) { msg_set(words_state(TEXT_REST_WATER)); return 0; }
+    /* rest_open: in a dungeon's water or in the land's (in_dungeon_water or D_001962A0, guilds.c 531). */
+    if (move_in_water() || move_wading()) { msg_set(words_state(TEXT_REST_WATER)); return 0; }
     if (!move_body()->grounded) { return 0; }
     if (!state_mode_push(GAME_REST)) { return 0; }
     rest_reset(); g.open = 1; g_scene = scene; g.revision++;

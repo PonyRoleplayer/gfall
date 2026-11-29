@@ -34,6 +34,8 @@
 #define PAL_NAME "ART_PAL.COL"
 /* The ground archive's grass (Daggerfall Unity's tile ids: 0 water, 1 dirt, 2 grass, 3 stone). */
 #define REC_GRASS 2
+/* A ground tile byte's record: its low six bits (the next two turn and flip it). */
+#define WILD_TILE_RECORD 0x3f
 /* Where an RMB's 16 x 16 ground tiles start (rmb.c's FLD_GROUND), and its 64 x 64 automap. */
 #define RMB_GROUND 1739
 #define RMB_AUTOMAP 2251

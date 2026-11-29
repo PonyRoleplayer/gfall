@@ -97,7 +97,7 @@ global configuration and console cheats. Each folder owns a gameplay responsibil
 
 - `character/` owns creation, careers in play, progression, vitals, survival, rest and ailments.
 - `combat/` owns melee and weapons, creature AI, dungeon actors and encounters. The dungeon actors are three files: `dungeon.c` is the table of creatures (what each is, its keep row, the calls the rest of the game asks them through), `blows.c` what hits a creature and the player's blows and arrows, `motor.c` the creatures' own step; `dungeon_internal.h` is what they share (names beginning `dg_`), and nothing else includes it.
-- `input/` owns controls, activation, steering and movement.
+- `input/` owns controls, activation, steering, movement (wading in the land's water among it) and the player's footsteps (`steps.c`).
 - `items/` owns inventory, descriptions, ground containers and the possessions controller.
 - `magic/` owns effects, casting, equipment enchantments, potions and spell services.
 - `people/` owns dialogue, standing, entry rules, law, guilds and commerce.

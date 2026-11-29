@@ -198,6 +198,6 @@ Heard on the 233 with the AWE64 and a Voodoo 2 under Glide: the effects, the wea
 - Locks, bashing and picking have their sounds in the file (316, 7), not played yet.
 - A castle's peaceful blocks still get the dungeon's noises; Daggerfall Unity skips them (a start marker with a magnitude marks the block).
 - The water: Daggerfall Unity plays gentle water near a block's water level, and bubbles under it.
-- Footsteps, the player's own sounds, enemies.
+- Enemies' own sounds. (The player's footsteps and the splash of wading are the game's since 2026-11-29: `play/input/steps.c`, `docs/game.md`.)
 - A calendar: Daggerfall seeds the playlist with the day; the place's number stands in.
 - Graveyards' howls and creepy birds.

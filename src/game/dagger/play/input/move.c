@@ -16,6 +16,9 @@
 #include "engine/core/df.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/walker.h"
+#include "engine/scene/stream.h"
+#include "game/dagger/places/wild.h"
+#include "game/dagger/places/terrain.h"
 #include "engine/gfx/camera.h"
 #include "engine/scene/interact.h"
 #include "game/dagger/play/ui/msg.h"
@@ -70,6 +73,12 @@ static int g_air;
 static int g_crouch;
 static int g_water;
 static int g_splash;
+/* The depth of the place's water at the body this frame (move_water_depth). */
+static int g_depth;
+/* Wading in the land's water (move.h): the state, how far the view has sunk, and the ground tile last looked up with its world tile, so a dry tile is asked about once. */
+static int g_wade;
+static float g_wade_drop;
+static int g_tile_x, g_tile_z, g_tile = -1;
 static int g_climb;
 static int g_weight;
 static const ObjectInfo *g_mount;
@@ -146,6 +155,10 @@ void move_init(void)
     g_crouch = 0;
     g_water = 0;
     g_splash = 0;
+    g_depth = WATER_DRY;
+    g_wade = 0;
+    g_wade_drop = 0.0f;
+    g_tile = -1;
     g_climb = 0;
     g_weight = 0;
     g_mount = 0;
@@ -242,6 +255,7 @@ int move_take_teleport(void)
     survival_state()->climbing = survival_state()->climb_failed = 0;
     survival_state()->climb_time = 0;
     g_air = g_climb = g_water = g_splash = 0;
+    g_depth = WATER_DRY; g_wade = 0; g_wade_drop = 0.0f; g_tile = -1;
     g_vx = g_vz = 0;
     reset_bob();
     g_prev_x = x; g_prev_z = z;
@@ -272,6 +286,52 @@ int move_in_water(void)
 int move_splashed(void)
 {
     return g_splash;
+}
+
+int move_water_depth(void)
+{
+    return g_depth;
+}
+
+int move_wading(void)
+{
+    return g_wade;
+}
+
+/* 1 when the body stands on the land's own water tile (move.h). The tile under the feet is looked up when they come onto another tile, and every frame only while it is water. */
+static int wading(const Scene *scene)
+{
+    double wx, wz;
+    float ground;
+    int tx, tz;
+
+    if (!scene || !scene->outdoor || !stream_active() || !g_body.grounded) {
+        return 0;
+    }
+    stream_world(g_body.feet[0], g_body.feet[2], &wx, &wz);
+    tx = df_ifloor((float)(wx / (double)TERRAIN_TILE));
+    tz = df_ifloor((float)(wz / (double)TERRAIN_TILE));
+    /* The same tile as last frame and known dry: nothing to ask. A tile whose chunk was not loaded yet (-1) is asked again. */
+    if (tx == g_tile_x && tz == g_tile_z && g_tile > WILD_TILE_WATER) {
+        return 0;
+    }
+    g_tile_x = tx; g_tile_z = tz;
+    g_tile = wild_tile(wx, wz, &ground);
+    return g_tile == WILD_TILE_WATER && g_body.feet[1] <= ground + WADE_GROUND_REACH;
+}
+
+/* The view's sink while wading, eased: toward WADE_EYE_DROP, less when the eye is low already (a croucher), and back to none. */
+static void wade_ease(float dt)
+{
+    float want = 0.0f, step = WADE_EYE_SPEED * dt;
+
+    if (g_wade) {
+        want = g_body.eye_now - WADE_EYE_LEAST;
+        if (want > WADE_EYE_DROP) { want = WADE_EYE_DROP; }
+        if (want < 0.0f) { want = 0.0f; }
+    }
+    if (g_wade_drop < want) { g_wade_drop = g_wade_drop + step > want ? want : g_wade_drop + step; }
+    else if (g_wade_drop > want) { g_wade_drop = g_wade_drop - step < want ? want : g_wade_drop - step; }
 }
 
 void move_set_weight(int weight)
@@ -672,7 +732,8 @@ int move_frame(const Scene *scene, const MoveIn *in)
         }
         return 0;
     }
-    if (!mounted && in->pressed && in->pressed[CROUCH]) {
+    /* The crouch key does nothing in the land's water (run_00042F0F.c 217). */
+    if (!mounted && !g_wade && in->pressed && in->pressed[CROUCH]) {
         if (g_crouch) {
             stand_up(scene);
         } else {
@@ -708,6 +769,9 @@ int move_frame(const Scene *scene, const MoveIn *in)
         g_body.vy = 0.0f;
     }
     g_water = wet;
+    g_depth = water_depth;
+    g_wade = !wet && wading(scene);
+    wade_ease(in->dt);
     swimming = water_depth >= WATER_WAIST;
     if (mounted && swimming) {
         move_mount(0, 0);
@@ -716,10 +780,11 @@ int move_frame(const Scene *scene, const MoveIn *in)
     free_move = swimming || (who->conditions & COND_LEVITATING) || survival_state()->climbing;
     if (free_move) { g_air = 0; }
     slow = !g_air && g_view && in->held && in->held[SLOW];
-    sprinting = !mounted && !wet && !free_move && !g_crouch && !g_air && g_body.grounded && !slow &&
+    sprinting = !mounted && !wet && !g_wade && !free_move && !g_crouch && !g_air && g_body.grounded && !slow &&
                 in->held && in->held[SPRINT] && (who->fatigue > SPRINT_FATIGUE_RESERVE || god_mode());
-    speed = ground_speed(who->attribute[ATTR_SPD], g_crouch, running && !sprinting && !wet, who->skill[SKILL_RUNNING], !mounted && wet && !(who->conditions & COND_WATER_WALKING),
-                            who->skill[SKILL_SWIMMING]);
+    /* In a place's water or the land's: no run, and the swimmer's quarter speed unless water-walking (func_00010585.c 102..105). */
+    speed = ground_speed(who->attribute[ATTR_SPD], g_crouch, running && !sprinting && !wet && !g_wade, who->skill[SKILL_RUNNING],
+                            !mounted && (wet || g_wade) && !(who->conditions & COND_WATER_WALKING), who->skill[SKILL_SWIMMING]);
     if (mounted) { speed += mounted == MOUNT_HORSE ? HORSE_SPEED_ADD : CART_SPEED_ADD; }
     if (slow) { speed = view_slow(speed); }
     if (g_view) {
@@ -897,7 +962,8 @@ void move_camera(Camera *cam)
     yaw = (float)g_yaw * (DF_TAU / (float)ANGLE_FULL);
     pitch = (float)g_pitch * (DF_TAU / (float)ANGLE_FULL);
     /* Sway across the view (its right is (cos yaw, -sin yaw)), the bob and a stair's step up and down, a nod in pitch. */
-    camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset, z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
+    /* Wading sinks the view, not the body (move.h). */
+    camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset - g_wade_drop, z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
 }
 
 void move_capture(MotionState *out)
