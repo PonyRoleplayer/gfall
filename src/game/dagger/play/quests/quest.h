@@ -317,6 +317,8 @@ void quest_location_loaded(int region, int index);
 /* Event 2 (a creature died) and 21 (the player hit one): the foe's number, read from the creature's key. Ops 2 count the kills to their number and set their state. */
 /* An event of the state (the pack took or lost an item, a spell was cast): ops 3, 5 and 73 watch for them. */
 void quest_event(int kind, df_u32 subject, df_u32 other);
+/* Whether that building is already the site of a running quest (a bound place's building, a bound person's home): a picker leaves it out before it draws. */
+int quest_site_in_use(int region, int index, int block, int record);
 void quest_foe_killed(int number);
 /* The same, with the dying foe's own container (its corpse's loot): an item the foe carried for the quest (op 39) goes into it. */
 void quest_foe_killed_in(int number, df_u32 corpse);

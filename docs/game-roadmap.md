@@ -45,7 +45,8 @@ they disagree, game-later.md wins.
   unknown frame ops silently. Handler presence measures static coverage.
   Branch reachability and parity require playthroughs.
 - Quest foes can persist through saves, and op 68 can pacify or release them.
-  Quest-specified equipment and exact MAPS/RMB site selection still need work.
+  A quest foe's gear and what it carries (op 39, in its corpse) and the site selection
+  (sites in use left out before the draw) were closed on 2026-11-29.
   The Where-is menu lacks its People list and some quest-specific answers.
 - Letters and guild invitations are wired. The courier (op 76, Brisienna's
   letter) follows the original: in a town's streets by day, no creature alive,

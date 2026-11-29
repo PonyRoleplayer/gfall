@@ -1011,6 +1011,13 @@ void check_quest(void)
             slot = quest_start_bytes("TEST0030", f3, 0x140 + 87 + 8, 0);
             check_expect(slot == 0 && quest_at(0)->person[0].bound && quest_at(0)->person[0].female == 1 && !strcmp(quest_at(0)->person[0].name, "Lady Test") && quest_at(0)->place[0].block == 3,
                          "quest: the person (a woman, named) or the tavern's building were not bound");
+            /* A building bound to a quest's place is a site in use, and its neighbour is not: the pickers leave the first out before they draw (quest_site_in_use). */
+            if (slot == 0 && quest_at(0)) {
+                const QuestPlace *site = &quest_at(0)->place[0];
+
+                check_expect(quest_site_in_use(site->region, site->index, site->block, site->record) && !quest_site_in_use(site->region, site->index, site->block, site->record + 1),
+                             "quest site: a bound place's building is not in use, or its neighbour is");
+            }
             if (slot == 0) {
                 check_expect(quest_people_in(17, quest_at(0)->place[0].index, 3, 7, here, 4) == 0, "quest: the person stood in the building before op 30 put her there");
                 quest_run();
@@ -1101,6 +1108,10 @@ void check_quest(void)
             pq = quest_at(0);
             check_expect(slot == 0 && pq && pq->person[0].homed && pq->person[0].home_index == 10 && pq->person[0].home_block == 5 && pq->person[0].home_record == 9 && pq->person[0].faction == 4242,
                          "quest: a tavern person was not homed in a building of the town the player is in, with the building's faction");
+            if (slot == 0 && pq) {
+                check_expect(quest_site_in_use(pq->person[0].home_region, pq->person[0].home_index, pq->person[0].home_block, pq->person[0].home_record),
+                             "quest site: the home of a quest's person is not in use");
+            }
             check_expect(pq && pq->person[1].homed && pq->person[1].faction == 4242, "quest: the linked person (-5) did not take the first one's faction and a site");
             check_expect(pq && pq->person[2].homed && pq->person[2].home_index != 10, "quest: the person asked for in another town (low byte 1) was homed in the town the player is in");
             {

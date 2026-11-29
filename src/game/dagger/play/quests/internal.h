@@ -103,6 +103,8 @@ enum { QTIMER_KIND_RANDOM = 0, QTIMER_KIND_FIXED = 1, QTIMER_KIND_TO_PLACE = 2, 
 /* Binding the persons: the passes over them while some wait for a linked person, the towns tried for one, and the numbers our seeds are mixed with (ours: a person is the same person at
  * every load). */
 #define QUEST_PERSON_PASSES 21
+/* The empty passes a place is allowed before its quest fails (quest_init_place: tries counts only empty passes; at 100, TEXT.RSC 600). */
+#define QUEST_PLACE_PASSES 100
 #define QUEST_PERSON_TRIES 50
 #define QUEST_SEED_PER_QUEST 977
 #define QUEST_SEED_PER_PERSON 131

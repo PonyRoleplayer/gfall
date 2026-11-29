@@ -43,6 +43,29 @@ static int location_used(int slot, int place, int region, int index)
     return 0;
 }
 
+/*
+ * Whether a building is already a quest's site: the building of a bound place, or the home of a bound person, of any running quest (quest_object_in_use: the location and the door,
+ * against every bound place and person of every quest, the earlier resources of the one being started among them). The app's two pickers leave such a building out before they draw
+ * (Daggerfall Unity's way, Place.cs; FALL.EXE draws first and, on a site in use, falls to the current town or binds a dead place: quest-places-and-start.md 7.11..7.13).
+ */
+int quest_site_in_use(int region, int index, int block, int record)
+{
+    int k, i;
+
+    for (k = 0; k < QUESTS; k++) {
+        const QuestState *q = &quest_runtime.slots[k];
+
+        if (!q->used) { continue; }
+        for (i = 0; i < QBN_PLACES; i++) {
+            if (q->place[i].bound && q->place[i].block >= 0 && q->place[i].region == region && q->place[i].index == index && q->place[i].block == block && q->place[i].record == record) { return 1; }
+        }
+        for (i = 0; i < QBN_PERSONS; i++) {
+            if (q->person[i].bound && q->person[i].homed && q->person[i].home_region == region && q->person[i].home_index == index && q->person[i].home_block == block && q->person[i].home_record == record) { return 1; }
+        }
+    }
+    return 0;
+}
+
 static void place_from(QuestPlace *place, int ordinal, const LocationInfo *lo)
 {
     place->block = -1; place->record = -1;
@@ -73,7 +96,7 @@ void quest_repair_places(QuestState *q)
 }
 
 /* quest_init_place for a place that is a location: a fixed one (scope 0) waits for the steps that read the world's records; scope 1 or below is where the player is; scope 2 and up a location
- * of the kind (p1: 0 a town, 1 a dungeon) in the player's region, other than the one they are in. A location another quest uses is drawn again, up to 100 times. */
+ * of the kind (p1: 0 a town, 1 a dungeon) in the player's region, other than the one they are in. A dungeon another quest uses is drawn again and a town with no free building of the kind too, up to QUEST_PLACE_PASSES times (the original's 100 empty passes); then the quest fails at its start. */
 static int bind_place(int slot, int i)
 {
     QuestState *q;
@@ -121,10 +144,12 @@ static int bind_place(int slot, int i)
         for (typed = 0, k = 0; k < n; k++) { if (quest_world->location(g_candidate[k], &lo) && dungeon_kind(&lo) == pl->p2) { g_candidate[typed++] = g_candidate[k]; } }
         if (typed) { n = typed; }
     }
-    for (tries = 0; tries < 100; tries++) {
+    for (tries = 0; tries < QUEST_PLACE_PASSES; tries++) {
         ordinal = g_candidate[random_range(0, n - 1)];
         if (!quest_world->location(ordinal, &lo)) { return 0; }
-        if (location_used(slot, i, lo.region, lo.index)) { continue; }
+        /* A dungeon another quest uses is drawn again. A town is not left out for that: there it is the building that may not be shared, and the picker leaves out the ones in use
+         * (quest_site_in_use); a town with no free building of the kind is an empty pass, and another is drawn. */
+        if (pl->p1 != 0 && location_used(slot, i, lo.region, lo.index)) { continue; }
         place_from(&q->place[i], ordinal, &lo);
         if (pl->p1 != 0 || bind_building(q, i, (unsigned)random_range(0, RAND_MAX_WATCOM))) { return 1; }
     }

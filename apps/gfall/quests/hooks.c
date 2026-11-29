@@ -379,10 +379,12 @@ static int quest_pick_building(int region, int index, int type, int site, unsign
     list = town_buildings(region, index, &count);
     if (!list) { return 0; }
     n = 0;
-    for (i = 0; i < count; i++) { n += building_sites(&list[i], type, site); }
+    /* A building that is already a quest's site is left out before the draw (quest_site_in_use): with none left the town has no site, and the binding draws another town. */
+    for (i = 0; i < count; i++) { if (!quest_site_in_use(region, index, list[i].block, list[i].record)) { n += building_sites(&list[i], type, site); } }
     if (!n) { return 0; }
     pick = (int)(seed % (unsigned)n);
     for (i = 0; i < count; i++) {
+        if (quest_site_in_use(region, index, list[i].block, list[i].record)) { continue; }
         pick -= building_sites(&list[i], type, site);
         if (pick < 0) { *block = list[i].block; *record = list[i].record; return 1; }
     }
@@ -412,11 +414,11 @@ static int quest_pick_site(int region, int index, int mode, int value, unsigned 
     list = town_buildings(region, index, &count);
     if (!list) { return 0; }
     n = 0;
-    for (i = 0; i < count; i++) { if (site_matches(&list[i], mode, value)) { n++; } }
+    for (i = 0; i < count; i++) { if (site_matches(&list[i], mode, value) && !quest_site_in_use(region, index, list[i].block, list[i].record)) { n++; } }
     if (!n) { return 0; }
     pick = (int)(seed % (unsigned)n);
     for (i = 0; i < count; i++) {
-        if (site_matches(&list[i], mode, value) && pick-- == 0) { *block = list[i].block; *record = list[i].record; *faction = list[i].faction; return 1; }
+        if (site_matches(&list[i], mode, value) && !quest_site_in_use(region, index, list[i].block, list[i].record) && pick-- == 0) { *block = list[i].block; *record = list[i].record; *faction = list[i].faction; return 1; }
     }
     return 0;
 }
