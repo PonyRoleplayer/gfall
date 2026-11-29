@@ -147,6 +147,16 @@ static df_u32 g_item_spell;
 /* Whether the readied spell is the next cast a recast (the cost of the last one paid, not a fresh sum); not saved, a loaded ready is a plain one. */
 static int g_recast;
 
+void magic_fresh(void)
+{
+    const ObjectInfo *ready = object_at(magic_state()->ready);
+
+    /* The book's spells lie in the book; a readied spell lying in the pack itself is one an item made. */
+    g_item_spell = ready && ready->type == RECORD_SPELL && ready->parent == game_state()->inventory_id ? ready->id : 0;
+    g_recast = 0;
+    g_element = -1; g_animation = 0;
+}
+
 static int spell_price(const SpellDef *s, const CharacterState *who, int recast)
 {
     return magicka_cost(recast ? magic_state()->paid : spell_cost(s,who));

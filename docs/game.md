@@ -530,6 +530,17 @@ verified from FALL.EXE's instructions: `seed = seed * 1103515245 + 12345`, then
 saved stream, as the original does. The former chargen generator omitted the
 15-bit mask, so a previous seed can produce different creation rolls now.
 
+### A session's start (2026-11-29)
+
+A new game and a load are the two doors into a session, and a module may hold nothing of the game played before once either is passed. A save keeps `GameState` and the objects; what a module keeps in statics between frames is not in it and must be put back to its start, or told again from the state.
+
+- **The game's modules:** `session_fresh` in `state.c`, called by `state_clear` (a new game) and `state_restore` (a load), after the state is in place. Today: `law_fresh` (a summons counting down, the offer made, the penalty taken, the court's grace), `magic_fresh` (the spell an item readied is known again by lying in the pack and not in the book; the recast), `weapon_reset` (the readied hand is the player's entity's flag) and `combat_reset`.
+- **The app's adapters:** `seam_open_place`, when the place is not a change of place, before the old place is closed: `gfall_people_session` (the shelves' boxes, the pockets tried) and `gfall_building_session` (the town the doors' memory is of, told from where the save stands). Closing the old place acts on remembered ids, and by then the objects under those ids are the new game's: the ids are dropped first, untouched.
+- **Never hold an object id across a session.** An id of this session's objects names another object, or none, in the game loaded: ids are handed out from `next_low`, which a load puts back. What must be found again after a load is found by a key: a shelf's box carries its building's key and `SHELF_THING_BASE` + its shelf from the moment it is made, the sell counter `SELL_COUNTER_PLACE`/`SELL_COUNTER_THING`.
+- **A new static in the game layer** that changes what the player can do gets a line in one of the two places above, and a test that sets it, loads a save and finds it gone (`check_session_start` in `check_state.c` is the pattern).
+
+A shop's shelves, as built now: a box is made and keyed when its shelf is first used; when the building is left the boxes nothing was bought from are let go (stocked again from the seed at the next visit, so the same until the epoch turns), the others stay until the sweep; a game saved and loaded in the shop finds the same boxes. A building's place key is `town_building_key` everywhere (the keep, the chests, the piles, the map, the seed, the shop, the doors, the bank): `docs/interact.md`, Keys.
+
 ### Time, modes and notifications
 
 `time_update_realtime` and `time_pass_minutes` in `src/lifted/tamriel.c` are the

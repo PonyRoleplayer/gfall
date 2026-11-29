@@ -265,16 +265,32 @@ static int g_building_type, g_building_faction;
 static unsigned g_sneak_pick;
 static int g_trespassing;
 
+/*
+ * The town the doors' memory (entry_memory: the picks tried, the doors bashed) is of. The memory is the save's (schema 25); the town it belongs to is told again at a load from where the
+ * save stands. It was a counter of this process alone, -1 at each start: the first building entered after a load, in a new run of the game or with another town visited before, emptied
+ * the memory the save had just brought back.
+ */
+static int g_memory_region = -1, g_memory_index = -1;
+
+void gfall_building_session(int restoring)
+{
+    const PlaceWhere *where = &world_where()->where;
+
+    g_memory_region = g_memory_index = -1;
+    if (restoring && (where->kind == WHERE_INSIDE || (where->kind == WHERE_WORLD && where->located))) {
+        g_memory_region = where->region; g_memory_index = where->index;
+    }
+}
+
 void gfall_building_entered(const PlaceWhere *where, int restoring)
 {
     const TownBuilding *t;
     df_u32 seed;
-    static int town_region = -1, town_index = -1;
 
     t = town_building(where->region, where->index, where->block, where->record);
     if (!t) { return; }
     /* The bashed doors and the picks tried last as long as the town stays loaded (building_try_enter's flags, support.c). */
-    if (where->region != town_region || where->index != town_index) { entry_reset(); town_region = where->region; town_index = where->index; }
+    if (where->region != g_memory_region || where->index != g_memory_index) { entry_reset(); g_memory_region = where->region; g_memory_index = where->index; }
     g_in_building = town_building_key(where->region, where->index, where->block, where->record);
     g_building_type = t->type; g_building_faction = t->faction;
     items_set_building(t->quality);

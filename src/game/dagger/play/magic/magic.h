@@ -128,6 +128,10 @@ int magic_visible(void);
 int magic_absorb(int index, int damage);
 void magic_recall_prompt(void);
 void magic_open(const Scene *scene);
+/* A session begins (a new game or a load; state.c): the spell an item readied and the recast are told from the state, not kept from the game played before. The id of an item's readied
+ * spell used to outlive its game, and the frame after a load deleted whatever object had that id in the game loaded (an item of the pack, most often). A loaded ready that an item made is
+ * known again by where it lies, so it is still let go with the readying. */
+void magic_fresh(void);
 /* Logical projectile positions; the engine shifts their spawned art itself. */
 void magic_shift(float dx, float dz);
 void magic_close(void);

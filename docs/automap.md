@@ -11,7 +11,7 @@ Classic's dungeon map shows the rooms the player has seen, from above or from a 
 
 ## Seen
 
-The game names the place it is in with `automap_set_place(key)`; 0 is none (outdoors, a menu), and nothing is marked. Daggerfall names it with the keep table's own place key, as `travel.c` builds it: a dungeon's `(1 << 30) | id`, a building's inside `(3 << 30) | (record + 1) << 24 | town`, and 0 in the world.
+The game names the place it is in with `automap_set_place(key)`; 0 is none (outdoors, a menu), and nothing is marked. Daggerfall names it with the keep table's own place key, as `travel.c` builds it: a dungeon's `(1 << 30) | id`, a building's inside `town_building_key` (kind 3 and its town, block and record mixed; `docs/interact.md`, Keys), and 0 in the world.
 
 Each world frame, a model is seen when:
 

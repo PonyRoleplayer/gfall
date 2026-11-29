@@ -133,7 +133,7 @@ A way down or out with no pair in the list says "It leads nowhere in the list." 
 A door opened, a lock picked or a creature killed stays so when its place is left and come back to, or when a streamed block is dropped and filled again from its file. `keep.c` is one table for the whole game, with a row per thing that is not as its file has it. Written out by the game, the table is a save game's world.
 
 - **Keys.** The game gives each mover and entity a `KeepKey` at build (`Mover.key`, `Entity.key`): two words it composes, `place` and `thing`. Daggerfall's plan:
-  - `place` is a dungeon's MAPDITEM location id, or for a building's inside, the town's id `| (building index + 1) << 24`.
+  - `place` is a dungeon's MAPDITEM location id under kind 1 in the top two bits, or for a building's inside `town_building_key(region, index, block, record)`: kind 3 and a mix of the town, the building's block and its record, the same key the shops, the bank and the player's house go by. Until 2026-11-29 a building's was the town's id `| (record + 1) << 24`, with no block, and buildings of one town with the same record number shared one key (`docs/fixed-bugs.md`). Nothing reads a town or a record back out of a key; only the kind is told from it.
   - `thing` is `(block index << 24) |` the offset in the block file.
   - 0, 0 is not kept. Usables and passages have no state of their own: a door's state is its mover's. A teleport mover has no motion endpoint, but its lock and game-owned bytes can persist.
 - **Only what changed.** `keep_save(scene, first_mover, nmovers, ents, nents, ox, oy, oz)` writes rows for the movers and the game's entities in those ranges, and only for those that differ from their file:

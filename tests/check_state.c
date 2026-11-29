@@ -33,6 +33,8 @@
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/magic/spellbook.h"
+#include "game/dagger/play/combat/weapon.h"
+#include "game/dagger/play/people/law.h"
 #include "engine/scene/keep.h"
 #include "engine/scene/automap.h"
 #include <string.h>
@@ -319,6 +321,38 @@ static void check_entry_memory_saved(void)
     guards_reset();
 }
 
+static int one_witness(void) { return 1; }
+
+/*
+ * A load is a session's start (state.c, session_fresh): what the modules held of the game played before does not reach the game loaded. The readied hand is the player's entity's
+ * (only a place loaded whole used to read it again, so a load into a street kept the old hand); a summons on its way and the court's grace are let go.
+ */
+static void check_session_start(void)
+{
+    GuardWorld world;
+    ObjectInfo *me;
+
+    me = object_edit(game_state()->entity_id);
+    check_expect(me != 0, "session: the player has no entity to keep the hand on");
+    if (!me) { return; }
+    me->flags = 1;
+    check_expect(state_capture_world() && save_write(7), "session: the state with the left hand readied did not save");
+    object_edit(game_state()->entity_id)->flags = 0;
+    weapon_reset();
+    check_expect(weapon_hand() == 0, "session: the right hand was not readied to test with");
+    mem_zero(&world, sizeof(world)); world.witnesses = one_witness;
+    guards_set_world(&world);
+    law_note(CRIME_THEFT);
+    guards_summon(0);
+    court_restore_vitals();
+    check_expect(guards_timer() >= 0.0f && law_grace(), "session: there was no summons and no grace to test with");
+    check_expect(save_read(7) && weapon_hand() == 1, "session: a load kept the hand of the game played before");
+    check_expect(guards_timer() < 0.0f && !law_grace(), "session: a load kept the summons or the grace of the game played before");
+    guards_set_world(0);
+    object_edit(game_state()->entity_id)->flags = 0;
+    weapon_reset(); guards_reset();
+}
+
 static void check_legacy_save(const df_u8 *current, df_u32 size)
 {
     static df_u8 legacy[131072];
@@ -571,6 +605,7 @@ static void check_disk(const char *root)
         check_dead_save(data,size);
     }
     check_entry_memory_saved();
+    check_session_start();
 
     check_expect(fs_make_dir("gfall\\saves\\S0001.TMP"), "block a temporary write with a directory");
     character_state()->gold = 1;

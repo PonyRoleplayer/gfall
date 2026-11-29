@@ -6,6 +6,7 @@
 #include "engine/core/log.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/combat/combat.h"
+#include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/magic/enchant.h"
 #include "game/dagger/play/quests/quest.h"
@@ -200,6 +201,19 @@ void character_clear(void)
     g_state.who.race = -1;
 }
 
+/*
+ * A session begins: a new game (state_clear) or a load (state_restore). What a module holds in statics between frames and no save keeps is put back to its start here, in the one place both
+ * pass through, so nothing of the game played before leaks into this one. Each line was a bug found on 2026-11-29 (docs/fixed-bugs.md): the law's summons and grace, an item's readied
+ * spell, and the readied hand, which only a place loaded whole read again (a load into a street kept the hand of the game before).
+ */
+static void session_fresh(void)
+{
+    law_fresh();
+    magic_fresh();
+    weapon_reset();
+    combat_reset();
+}
+
 void state_clear(void)
 {
     df_u32 seed;
@@ -221,6 +235,7 @@ void state_clear(void)
     spells_sync_custom(&g_state);
     quest_reset();
     character_clear();
+    session_fresh();
 }
 
 void random_seed(df_u32 seed)
@@ -1094,6 +1109,9 @@ static int magic_references_valid(const GameState *state, const ObjectStore *obj
         if (!ids[i]) { continue; }
         spell = object_store_find(objects, ids[i]);
         if (!spell) { return 0; }
+        /* The readied spell may be one an item made (magic_cast_item): a spell object in the pack itself, not in the book. Only the book's were let through, so with an item's spell
+         * ready the game could not be saved ("No valid GFALL session to save"). */
+        if (i == 0 && spell->type == RECORD_SPELL && spell->parent == state->inventory_id) { continue; }
         book = object_store_find(objects, spell->parent);
         if (!book) { return 0; }
         if (spell->type != RECORD_SPELL || book->type != RECORD_ITEM ||
@@ -1125,6 +1143,7 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
     g_object_serial++;
     mem_zero(objects, sizeof(*objects));
     g_state = *snapshot;
+    session_fresh();
     /* A chase the save was made in is owed its guards. */
     law_restored();
     place_seeds_install();

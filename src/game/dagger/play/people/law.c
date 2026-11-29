@@ -343,6 +343,18 @@ static float g_wanted_clock;
 static int g_resume;
 static float g_resume_clock;
 
+void law_fresh(void)
+{
+    g_guard_timer = -1.0f;
+    g_asked = 0;
+    g_penalized = 0;
+    g_grace = 0;
+    g_serving = 0;
+    g_wanted_clock = 0.0f;
+    g_resume = 0;
+    g_resume_clock = 0.0f;
+}
+
 void law_restored(void)
 {
     g_resume = law_wanted() ? law_state()->pursuers : 0;

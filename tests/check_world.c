@@ -19,6 +19,9 @@
 #include "../apps/gfall/people/callbacks.h"
 #include "../apps/gfall/people/interaction.h"
 #include "../apps/gfall/people/people.h"
+#include "engine/scene/collide.h"
+#include "game/dagger/play/people/shelf.h"
+#include "game/dagger/play/people/market.h"
 #include "game/dagger/play/travel/travel.h"
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -444,6 +447,39 @@ static void check_castle_entry(void)
         check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,
                      "castle: the exit returns to the city");
+    }
+}
+
+/*
+ * A dungeon whose start marker stands lower over its floor than our eye is over the feet (one of 126 found by a sweep of all 4,232, 2026-11-29): the player arrives on the floor and on
+ * the ground. Before, the feet came out under the floor and the body hung there, not grounded, until the first step.
+ */
+#define SUNK_START_REGION 0
+#define SUNK_START_INDEX 34
+/* Frames stood still before the body is asked whether it is on the ground. */
+#define SUNK_START_FRAMES 30
+static void check_sunk_start(void)
+{
+    MoveIn idle = {0};
+    const Scene *scene;
+    float feet, floor;
+    int i;
+
+    check_expect(travel_go_into_dungeon(SUNK_START_REGION, SUNK_START_INDEX) && change() && world_where()->where.kind == WHERE_DUNGEON,
+                 "sunk start: the dungeon did not open");
+    if (world_where()->where.kind != WHERE_DUNGEON) { return; }
+    scene = &seam_level()->scene;
+    feet = move_body()->feet[1];
+    check_expect(collide_floor_at(scene, move_body()->feet[0], move_body()->feet[2], feet + WALK_EYE, feet - WALK_STEP, &floor) && floor <= feet + 0.5f,
+                 "sunk start: the player arrived with the feet under the floor");
+    idle.region = STEER_CENTRE; idle.dt = 0.05f;
+    for (i = 0; i < SUNK_START_FRAMES; i++) { move_frame(scene, &idle); }
+    check_expect(move_body()->grounded, "sunk start: the player arrived hanging, not on the ground");
+    /* The dungeon's kept rows are let go: the suites after this one save the state, and their fixtures are sized for what the checks before left. */
+    {
+        df_u32 place = travel_place_key();
+
+        for (i = keep_count() - 1; i >= 0; i--) { if (keep_at(i)->key.place == place) { keep_forget(keep_at(i)->key); } }
     }
 }
 
@@ -1485,6 +1521,9 @@ static void check_haunting(int indoors)
     random_seed(seed);
 }
 
+/* Two shelves of the weaponsmith's visit below: the box bought from and an untouched one, looked for again once the shop is left. */
+static df_u32 g_shelf_kept, g_shelf_plain;
+
 static void check_daggerfall_shop(void)
 {
     static df_u32 items[SPELLBOOK_MOST];
@@ -1494,6 +1533,7 @@ static void check_daggerfall_shop(void)
     df_u32 inn = 0;
     int region, index, block, record, i, j, count, arrows = 0, music_tested;
     float x, z, best = 0.0f;
+    df_u32 stream;
 
     if (!travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) {
         check_expect(0, "shop: could not locate Daggerfall's town blocks");
@@ -1529,6 +1569,110 @@ static void check_daggerfall_shop(void)
     check_expect(travel_passage(door) && change(), "shop: the Daggerfall weaponsmith door did not open at noon");
     if (world_where()->where.kind != WHERE_INSIDE) { return; }
     scene = &seam_level()->scene;
+    /*
+     * A building has one key: the place's (the keep, the chests, the piles, the map, the seed) is the one its shop, its doors and the bank go by. The place's left the block out, so
+     * buildings of one town with the same record number shared everything kept; and no two buildings of the town share a key.
+     */
+    {
+        int type, faction, quality, shared = 0;
+        unsigned place = 0;
+
+        check_expect(travel_building(&type, &faction, &quality, &place) && place && travel_place_key() == place && object_at(WORLD_ROOT)->place_key == place,
+                     "place key: a building's inside is not keyed as its shop and its doors are");
+        check_expect(!scene->nmovers || scene->movers[0].key.place == place, "place key: the keep's rows of a building are not under the building's key");
+        for (i = 0; rows && i < count; i++) {
+            for (j = i + 1; j < count; j++) {
+                if ((rows[i].block != rows[j].block || rows[i].record != rows[j].record) &&
+                    town_building_key(region, index, rows[i].block, rows[i].record) == town_building_key(region, index, rows[j].block, rows[j].record)) { shared++; }
+            }
+        }
+        check_expect(count > 1 && shared == 0, "place key: two buildings of Daggerfall share a key");
+    }
+    /* The loads below put the game's random stream back to where each save was made: it is set back at the end, so the checks after this one draw what they always drew. */
+    stream = game_state()->random;
+    /* The counter things are sold on is found by its key, never by an id of the game before: after a load that id is another container's, and the sale took what lay in it. */
+    {
+        float lx, ly, lz;
+        df_u32 counter, pile;
+
+        move_camera(&g_camera); state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+        check_expect(seam_capture_world() && save_write(7), "counter: the game did not save in the shop");
+        /* The smith's panel, then its Sell button. */
+        check_expect(possessions_service(SERVICE_REPAIR), "counter: the smith's panel did not open");
+        possessions_close();
+        gfall_service_act(SERVICE_SELL_ITEMS);
+        counter = possessions_state()->remote;
+        check_expect(possessions_state()->trade == MARKET_SELL && counter, "counter: the shop did not open its counter to sell on");
+        possessions_close();
+        check_expect(save_read(7) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0), "counter: the save made in the shop did not load");
+        seam_creatures(&g_camera);
+        scene = &seam_level()->scene;
+        /* A container of the loaded game under the id the counter had, with a thing in it. */
+        pile = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+        check_expect(pile && (pile == counter || object_at(counter) != 0) && item_create(pile, ITEM_GROUP_WEAPON, WEAPON_ARROW, 0),
+                     "counter: no container of the loaded game took the old counter's id (the test no longer tests the leak)");
+        check_expect(possessions_service(SERVICE_REPAIR), "counter: the smith's panel did not open after the load");
+        possessions_close();
+        gfall_service_act(SERVICE_SELL_ITEMS);
+        check_expect(possessions_state()->trade == MARKET_SELL && possessions_state()->remote && possessions_state()->remote != pile &&
+                     !inventory_rows(possessions_state()->remote, -1, 0, 0),
+                     "counter: after a load the things of another container lay on the shop's counter");
+        possessions_close();
+        shelf_discard(pile);
+    }
+    /*
+     * The shelves and a load made in the shop (2026-11-29). A shelf's box is known by its building and its shelf, not by an id remembered across the load: a shelf opened before the load
+     * opens after it, two shelves never share a box, a shelf something was bought from comes back as it was left, and a kept shelf is no pile on the shop's floor.
+     */
+    {
+        float lx, ly, lz;
+        int first = -1, second = -1, sprites, usables, held;
+        df_u32 box_first, box_second;
+
+        for (i = 0; i < scene->nusables; i++) {
+            if (scene->usables[i].kind != USE_OTHER || scene->usables[i].what != OTHER_SHELF) { continue; }
+            if (first < 0) { first = i; } else if (second < 0) { second = i; }
+        }
+        check_expect(first >= 0 && second >= 0, "shelves: the weaponsmith has no two shelves to test with");
+        if (first >= 0 && second >= 0) {
+            seam_creatures(&g_camera);
+            sprites = scene->nsprites; usables = scene->nusables;
+            move_camera(&g_camera); state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+            check_expect(seam_capture_world() && save_write(7), "shelves: the game did not save in the shop");
+            gfall_shelf_used(first, scene->usables[first].tag);
+            box_first = possessions_state()->remote; possessions_close();
+            check_expect(box_first && object_at(box_first), "shelves: the first shelf did not open");
+            check_expect(save_read(7) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0), "shelves: the save made in the shop did not load");
+            seam_creatures(&g_camera);
+            scene = &seam_level()->scene;
+            /* The other shelf first: in the loaded game its new box takes the id the first shelf's had. */
+            gfall_shelf_used(second, scene->usables[second].tag);
+            box_second = possessions_state()->remote; possessions_close();
+            gfall_shelf_used(first, scene->usables[first].tag);
+            check_expect(possessions_state()->trade == MARKET_BUY && possessions_state()->remote && possessions_state()->remote != box_second,
+                         "shelves: after a load two shelves shared one box (an id remembered from the game before)");
+            box_first = possessions_state()->remote; possessions_close();
+            /* Bought from: the shelf is kept as it is. A save and a load in the shop find the same box, not a shelf stocked again. */
+            held = inventory_rows(box_first, -1, 0, 0);
+            if (object_edit(box_first)) { object_edit(box_first)->flags |= BOX_MODIFIED; }
+            seam_creatures(&g_camera);
+            check_expect(scene->nsprites == sprites && scene->nusables == usables, "shelves: a kept shelf was drawn as a pile on the shop's floor");
+            move_camera(&g_camera); state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+            check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0),
+                         "shelves: the save with a shelf bought from did not load");
+            seam_creatures(&g_camera);
+            scene = &seam_level()->scene;
+            gfall_shelf_used(first, scene->usables[first].tag);
+            check_expect(possessions_state()->remote == box_first && inventory_rows(box_first, -1, 0, 0) == held,
+                         "shelves: a shelf bought from was stocked again after a load in the shop");
+            possessions_close();
+            gfall_shelf_used(second, scene->usables[second].tag);
+            check_expect(possessions_state()->remote == box_second, "shelves: an untouched shelf opened before the save was not found again after the load");
+            possessions_close();
+            g_shelf_kept = box_first; g_shelf_plain = box_second;
+        }
+    }
+    random_seed(stream);
     for (i = 0; i < scene->nusables && !arrows; i++) {
         const Usable *u = &scene->usables[i];
 
@@ -1559,6 +1703,9 @@ static void check_daggerfall_shop(void)
         msg_clear();
         door = passage(2);
         check_expect(door && travel_passage(door) && change(), "shop: could not leave the Daggerfall weaponsmith");
+        /* Left: the shelf nothing was bought from is let go, the one bought from is kept for the next visit. */
+        check_expect(g_shelf_kept && object_at(g_shelf_kept) && g_shelf_plain && !object_at(g_shelf_plain),
+                     "shelves: leaving the shop did not let go the untouched shelf and keep the one bought from");
         check_expect(view->page == VIEW_MESSAGE && strstr(view->notice, "South Wind's Prayer") &&
                      strstr(view->notice, "in Daggerfall") && strstr(view->notice, "Town's temples") &&
                      strstr(view->notice, "usual price") && !strchr(view->notice, '%'),
@@ -2305,6 +2452,7 @@ void check_world(const char *root)
     }
     folk_checks();
     check_castle_entry();
+    check_sunk_start();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

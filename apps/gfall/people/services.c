@@ -41,7 +41,23 @@
 #include "interaction.h"
 #include "../buildings/buildings.h"
 #include "../quests/hooks.h"
-static df_u32 g_counter;
+/*
+ * The counter things are laid on to be sold or mended: one empty container for the whole game, found by its key each time a trade opens. Kind 0 of a place key is no place's, so no sweep
+ * takes it. It was known by an id kept here across sessions: after a load that id could be another container of the game loaded (a pile, a shelf, a chest), and a sale then swept that
+ * container's things into the shop and paid for them.
+ */
+#define SELL_COUNTER_PLACE 1u
+#define SELL_COUNTER_THING 1u
+static df_u32 sell_counter(void)
+{
+    df_u32 id = loot_container_find(SELL_COUNTER_PLACE, SELL_COUNTER_THING);
+
+    if (!id) {
+        id = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+        if (id) { object_edit(id)->place_key = SELL_COUNTER_PLACE; object_edit(id)->thing_key = SELL_COUNTER_THING; }
+    }
+    return id;
+}
 /* A guild counter's thing number in its building's key (service added), kept apart from a shelf's (the high bit) and the sold goods'. */
 #define COUNTER_THING_BASE 0x20000000u
 
@@ -82,6 +98,7 @@ static void coven_act(int what);
 void gfall_service_act(int what)
 {
     ShopState shop;
+    df_u32 counter;
 
     if (possessions_state()->service == SERVICE_TAVERN) {
         inn_act(what);
@@ -108,14 +125,12 @@ void gfall_service_act(int what)
     if (!shop_here(&shop)) {
         return;
     }
-    if (!object_at(g_counter)) {
-        g_counter = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
-    }
-    if (!g_counter) {
+    counter = sell_counter();
+    if (!counter) {
         interact_say("There is no room for another counter.");
         return;
     }
-    possessions_trade(what == SERVICE_REPAIR_ITEM ? MARKET_REPAIR : MARKET_SELL, &shop, g_counter);
+    possessions_trade(what == SERVICE_REPAIR_ITEM ? MARKET_REPAIR : MARKET_SELL, &shop, counter);
 }
 
 /*
@@ -825,11 +840,10 @@ static void hall_run(void)
         if (shop_here(&shop)) {
             /* The Fighters mend at a member's price ((10 - rank) / 10); the Thieves buy at half. */
             shop.scale = service == SVC_REPAIRS ? guild_price_scale(rank) : 128;
-            if (!object_at(g_counter)) {
-                g_counter = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
-            }
-            if (g_counter) {
-                possessions_trade(service == SVC_REPAIRS ? MARKET_REPAIR : MARKET_SELL, &shop, g_counter);
+            df_u32 counter = sell_counter();
+
+            if (counter) {
+                possessions_trade(service == SVC_REPAIRS ? MARKET_REPAIR : MARKET_SELL, &shop, counter);
             }
         }
         break;

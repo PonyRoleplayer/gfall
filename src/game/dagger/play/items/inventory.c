@@ -558,6 +558,9 @@ int inventory_valid(const GameState *state, const ObjectStore *objects)
         if (!item->id) { continue; }
         if (item->type == RECORD_SPELL) {
             const ObjectInfo *parent = object_store_find(objects, item->parent);
+            /* The one spell an item readied (magic_cast_item) lies in the pack itself, unnamed, until it is fired or put away. It was taken for a broken book spell, and the game could
+             * not be saved while it waited. */
+            if (item->id == state->magic.ready && item->parent == state->inventory_id && spell_def(item->index)) { continue; }
             if (!parent || parent->type != RECORD_ITEM || parent->group != ITEM_GROUP_MISC || parent->index != MISC_SPELLBOOK ||
                 !spell_def(item->index) || item->flags < 0 || item->flags >= SPELLBOOK_MOST ||
                 !item->name[0] || item->name[24] || item->spell_icon < 0 || item->spell_icon >= 69) { return 0; }

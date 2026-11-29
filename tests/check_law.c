@@ -390,6 +390,19 @@ void check_law_guards(void)
     g_bits = 0; g_present = 0;
     guards_reset();
 
+    /* A session's start (a new game, a load) forgets what the law held between frames: a summons counting down and the court's grace belong to the game played before. */
+    law_note(CRIME_ASSAULT); g_bits = 1;
+    guards_summon(0);
+    court_restore_vitals();
+    check_expect(guards_timer() >= 0.0f && law_grace(), "session: there was no summons on its way and no grace to test with");
+    law_fresh();
+    g_spawned = 0; g_converted = 0;
+    guards_tick((float)GUARDS_DELAY_MAX+1.0f);
+    check_expect(guards_timer() < 0.0f && g_spawned == 0 && g_converted == 0, "session: a summons of the game before brought the watch to this one");
+    check_expect(!law_grace(), "session: the court's grace of the game before was left on");
+    g_bits = 0; g_present = 0;
+    guards_reset();
+
     /* Brought down or surrendered: below -20 and not surrendered is death; surrendered is the court. */
     set_legal(region, -50);
     check_expect(law_guards_or_court(0, region, &none, &court, &step) == ARREST_DEATH && character_state()->health == 1, "guards: -50 and no surrender was not death at health 1");

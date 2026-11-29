@@ -339,6 +339,41 @@ static void creature_casting(void)
     check_expect(who.magicka == magicka,"reopening a creature does not refill its saved magicka");
 }
 
+/* The spell an item readies here: a missile, so it waits for the attack button (SPELLS.STD's id; the tests above ready the same from the book). */
+#define ITEM_SPELL_TEST 7
+
+/*
+ * An item's readied spell is a spell object of its own, let go with the readying. Its id used to outlive the game it was made in: the frame after a load deleted whatever object had that id
+ * in the game loaded. A save made with the spell ready knows it again by where it lies (in the pack, not the book) and lets it go when it is fired.
+ */
+static void item_spell_and_load(void)
+{
+    PlayIn input;
+    df_u32 spell, item;
+
+    fixture(0); mem_zero(&input,sizeof(input)); input.dt = 0.1f;
+    check_expect(state_capture_world() && save_write(6),"session: save before an item readies its spell");
+    check_expect(magic_cast_item(ITEM_SPELL_TEST) && magic_pending(),"session: an item did not ready its spell");
+    spell = magic_state()->ready;
+    check_expect(save_read(6) && !magic_pending() && !object_at(spell),"session: the save made before the readying did not load without the spell");
+    magic_open(&g_scene);
+    /* The loaded game gives the next thing made the id the spell had: here an item of the pack. */
+    item = item_create(game_state()->inventory_id,0,0,0);
+    check_expect(item && item == spell,"session: the item made after the load did not take the spell's id (the test no longer tests the leak)");
+    magic_frame(&g_scene,&g_camera,&input,0);
+    check_expect(object_at(item) != 0,"session: an item of the loaded game was deleted for the spell an item readied in the game before");
+
+    fixture(0);
+    check_expect(magic_cast_item(ITEM_SPELL_TEST) && magic_pending(),"session: an item did not ready its spell a second time");
+    spell = magic_state()->ready;
+    check_expect(state_capture_world() && save_write(6) && save_read(6) && magic_state()->ready == spell && object_at(spell),
+                 "session: a save made with an item's spell ready did not keep it");
+    magic_open(&g_scene);
+    input.mouse_pressed = 1; magic_frame(&g_scene,&g_camera,&input,0);
+    input.mouse_pressed = 0; magic_frame(&g_scene,&g_camera,&input,0);
+    check_expect(!magic_pending() && !object_at(spell),"session: an item's spell loaded ready stayed in the pack after it was fired");
+}
+
 void check_magic(void)
 {
     MotionState motion;
@@ -352,6 +387,7 @@ void check_magic(void)
     for (i = 0; i < ATTRS; i++) { g_fixture.state.who.attribute[i] = g_fixture.state.base_attribute[i] = 50; }
     for (i = 0; i < SKILLS; i++) { g_fixture.state.who.skill[i] = 50; }
     costs_and_durations(); missiles_and_art(); defenses_and_recall(); souls_and_rest(); creature_casting(); poison_variants(); infections();
+    item_spell_and_load();
     /* The Identify spell: cast on the player it leaves its chance for the items and gives its cost back. */
     {
         SpellDef made;

@@ -139,6 +139,9 @@ static void marker6(float *x, float *y, float *z)
 #define HOLD_EXTRA_IMAGES (ENCOUNTER_ART * 31 + HOLD_TREASURES + TREASURE_ICONS + 16)
 /* The entity rows lifted out of the keep for a place change, put back once the place is built: as many as the keep held (grown, never capped). */
 static Keep *g_entity_keeps;
+/* Its own heap (grown by doubling, the old block freed) and its first size in rows. */
+static MemHeap *g_entity_keep_heap;
+#define ENTITY_KEEPS_FIRST 256
 static int g_entity_keep_cap;
 static int g_entity_keep_count;
 static Image *const *g_world_images;
@@ -1243,6 +1246,9 @@ int seam_open_place(int restoring, int changing, float *x, float *y, float *z)
     float pitch;
 
     gfall_screen_enter_world();
+    /* A session begins (a new game or a load): what the app's modules remember by object id is the game played before's. It is let go before the old place closes, since closing acts
+     * on those ids and the objects under them are already the new game's. */
+    if (!changing) { gfall_people_session(); gfall_building_session(restoring); }
     if (changing && g_place_open) {
         Camera from;
         place_leave(object_at(WORLD_ROOT)->place_key);
@@ -1261,10 +1267,27 @@ int seam_open_place(int restoring, int changing, float *x, float *y, float *z)
         int i;
         g_entity_keep_count = 0;
         if (keep_count() > g_entity_keep_cap) {
-            g_entity_keeps = (Keep *)mem_keep((df_u32)keep_count() * (df_u32)sizeof(Keep));
-            g_entity_keep_cap = g_entity_keeps ? keep_count() : 0;
+            /* Doubled in a heap of its own, the old rows given back. It was made again from the kept heap at its exact size at every new high of the keep, each older one left behind for
+             * good: a leak that grew with every place visited (a sweep of a thousand dungeons on the host reached 2.7 GB). */
+            MemHeap *was;
+            Keep *rows;
+            int cap = g_entity_keep_cap ? g_entity_keep_cap : ENTITY_KEEPS_FIRST;
+
+            while (cap < keep_count()) { cap *= 2; }
+            if (!g_entity_keep_heap) { g_entity_keep_heap = mem_heap_new(); }
+            rows = 0;
+            if (g_entity_keep_heap) {
+                was = mem_heap_use(g_entity_keep_heap);
+                rows = (Keep *)mem_alloc((df_u32)cap * (df_u32)sizeof(Keep));
+                mem_heap_use(was);
+            }
+            if (rows) {
+                if (g_entity_keeps) { mem_heap_free(g_entity_keep_heap, g_entity_keeps); }
+                g_entity_keeps = rows; g_entity_keep_cap = cap;
+            }
         }
-        for (i = keep_count()-1; g_entity_keeps && i >= 0; i--) {
+        /* With no room for them all (memory out), none is lifted: the rows stay in the keep. */
+        for (i = keep_count()-1; g_entity_keeps && g_entity_keep_cap >= keep_count() && i >= 0; i--) {
             if (keep_at(i)->kind == KEEP_ENTITY) {
                 g_entity_keeps[g_entity_keep_count] = *keep_at(i);
                 keep_forget(g_entity_keeps[g_entity_keep_count++].key);
@@ -1385,6 +1408,14 @@ int seam_land(Camera *camera, int restoring, int changing)
         magic_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
     }
     if (!restoring && !changing && g_world && world_where()->where.kind == WHERE_DUNGEON) { marker6(&at.x,&at.y,&at.z); }
+    if (!(restoring && game_state()->motion_valid)) {
+        /* A start marker is where the original's eye stood, some 46 units over the floor; our eye is WALK_EYE over the feet, so the feet came out up to 36 units under the floor: the body
+         * was caught there, low and not on the ground (no rest, no jump), until the first step lifted it out. That was the arrival in 126 of the 4,232 dungeons (a sweep of them all,
+         * 2026-11-29). The feet go on the floor that lies between the marker and where they would have been. */
+        float feet = at.y-WALK_EYE, floor;
+
+        if (collide_floor_at(&g_level.scene,at.x,at.z,at.y,feet-WALK_STEP,&floor) && floor > feet) { at.y = floor+WALK_EYE; }
+    }
     if (restoring && game_state()->motion_valid) {
         motion = game_state()->motion; stream_origin(&ox,&oz);
         sx = g_saved_where.origin_x-ox; sz = g_saved_where.origin_z-oz;
@@ -1429,6 +1460,7 @@ void seam_close_hold(void)
 
     if (!g_place_open) { return; }
     gfall_building_left();
+    gfall_shelves_left();
     maps_close();
     ground_close();
     magic_lighting(0);

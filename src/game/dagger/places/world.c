@@ -4,6 +4,7 @@
 #include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/places/doors.h"
+#include "game/dagger/places/town.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/formats/rdb.h"
@@ -1754,21 +1755,21 @@ void world_load_times(WorldLoadTimes *out)
 }
 
 /*
- * A place's key word (docs/interact.md, State that outlives a load):
- * its location's id in the low 24 bits, a building's record and one in
- * the next 6 (0: not a building), its kind in the top 2 (1 a dungeon,
- * 2 a town, 3 a building's inside). 0, keeping nothing, without an id.
+ * A place's key word (docs/interact.md, State that outlives a load): its kind in the top 2 bits (1 a dungeon, 2 a town, 3 a building's inside). A dungeon's and a town's hold their
+ * location's id in the low 24 bits. A building's inside is town_building_key: its town, its block and its record mixed, the one key the shops, the bank and the player's own house
+ * already went by. 0, keeping nothing, without an id.
+ *
+ * A building's used to be the town's id and the record alone, with no block: two buildings of one town with the same record number in different blocks had one key between them (in
+ * Daggerfall the alchemist of block 10 and the bank of block 9), and with it one keep, one set of chests, one map and one seed. It also never equalled the key the player's house is
+ * owned under, so the things left in that house were swept like any other's.
  */
-static df_u32 keep_place(const Dungeon *hold, int place, int inside_record)
+static df_u32 keep_place(const Dungeon *hold, int place, int inside_block, int inside_record)
 {
-    df_u32 kind;
-
     if (hold->location_id <= 0) {
         return 0;
     }
-    kind = place == PLACE_DUNGEON ? 1u : (place == PLACE_TOWN ? 2u : 3u);
-    return (kind << 30) | ((df_u32)(place == PLACE_INSIDE ? (inside_record + 1) & 63 : 0) << 24)
-           | ((df_u32)hold->location_id & 0xFFFFFFu);
+    if (place == PLACE_INSIDE) { return town_building_key(hold->region, hold->index, inside_block, inside_record); }
+    return ((place == PLACE_DUNGEON ? 1u : 2u) << 30) | ((df_u32)hold->location_id & 0xFFFFFFu);
 }
 
 /* The place's movers as a scene of their own, for keep.c. */
@@ -1848,7 +1849,7 @@ static World *assemble(const Dungeon *hold, int require_start, int inside_block,
         : (hold->outdoor ? PLACE_TOWN : PLACE_DUNGEON);
     world->season = clock_season();
     world->outdoor = world->place == PLACE_TOWN;
-    world->keep_place = keep_place(hold, world->place, inside_record);
+    world->keep_place = keep_place(hold, world->place, inside_block, inside_record);
     world->in_block = inside_block;
     world->in_record = inside_record;
     world->in_region = hold->region;

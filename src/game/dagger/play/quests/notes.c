@@ -7,17 +7,36 @@
 static char g_notes[NOTES_LOAD_BYTES+2];
 static int g_notes_bytes;
 
+/* The notes file read into a heap of its own, which the caller deletes once it has copied what it needs: fs_read_beside allocates in the heap in use, and read into the kept heap the
+ * file was left behind at every opening of the logbook and every copy (as many bytes as the file held, each time). 0 with no heap when there is no file. */
+static df_u8 *notes_read(df_u32 *size, MemHeap **heap)
+{
+    MemHeap *was;
+    df_u8 *bytes;
+
+    *size = 0;
+    *heap = mem_heap_new();
+    if (!*heap) { return 0; }
+    was = mem_heap_use(*heap);
+    bytes = fs_read_beside(NOTES_FILE, size);
+    mem_heap_use(was);
+    if (!bytes) { mem_heap_delete(*heap); *heap = 0; }
+    return bytes;
+}
+
 int notes_load(void)
 {
+    MemHeap *heap;
     df_u8 *bytes;
     df_u32 size;
     int i, n;
 
     g_notes_bytes = 0; g_notes[0] = 0;
-    bytes = fs_read_beside(NOTES_FILE, &size);
+    bytes = notes_read(&size, &heap);
     if (!bytes) { return 0; }
     g_notes_bytes = size > NOTES_LOAD_BYTES ? NOTES_LOAD_BYTES : (int)size;
     for (i = 0; i < g_notes_bytes; i++) { g_notes[i] = (char)bytes[i]; }
+    mem_heap_delete(heap);
     g_notes[g_notes_bytes] = 0; g_notes[g_notes_bytes+1] = 0;
     /* A last string with no end is ended. */
     n = 0;
@@ -60,6 +79,7 @@ static int wrapped(const char *text, int (*width)(const char *text), char *out, 
 int notes_copy(const char *text, int (*width)(const char *text))
 {
     static char add[4096];
+    MemHeap *heap;
     df_u8 *old;
     df_u32 old_size;
     static char kept[NOTES_TRIM_BYTES+4096+8];
@@ -69,7 +89,7 @@ int notes_copy(const char *text, int (*width)(const char *text))
     add_bytes = wrapped(text, width, add, (int)sizeof(add));
     if (!add_bytes) { return 0; }
     keep = 0;
-    old = fs_read_beside(NOTES_FILE, &old_size);
+    old = notes_read(&old_size, &heap);
     if (old) {
         from = 0;
         if ((int)old_size > (int)sizeof(kept)-add_bytes) { old_size = (df_u32)((int)sizeof(kept)-add_bytes); }
@@ -79,6 +99,7 @@ int notes_copy(const char *text, int (*width)(const char *text))
             while (from < (int)old_size && old[from-1]) { from++; }
         }
         for (i = from; i < (int)old_size; i++) { kept[keep++] = (char)old[i]; }
+        mem_heap_delete(heap);
     }
     for (i = 0; i < add_bytes; i++) { kept[keep++] = add[i]; }
     if (!fs_make_dirs("gfall")) { return 0; }

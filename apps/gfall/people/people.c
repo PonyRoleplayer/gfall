@@ -102,35 +102,42 @@ int gfall_people_load_factions(void)
  * prices from the region's standing, the holiday from the clock.
  */
 #define SHELVES_MOST 64
+/* The boxes of this visit's shelves, by the shelf's usable; ids of this session's objects, never trusted across a load (gfall_people_session). */
 static df_u32 g_shelf_box[SHELVES_MOST];
-static const Level *g_shelf_level;
 static unsigned g_shelf_place;
 
-/* A shelf's thing number in its building's seed, kept apart from a chest's (the usable's tag) by the high bit. */
-#define SHELF_THING_BASE 0x80000000u
+/* A shelf's thing number in its building's seed: what its stock is rolled from. */
+#define SHELF_SEED_BASE 0x80000000u
+/*
+ * The thing number a shelf's box is kept under in its building's key, apart from a chest's (the usable's tag), a guild counter's (COUNTER_THING_BASE) and the sold goods' (SHOP_SOLD_THING).
+ * It was the seed's number, whose high bit is also a dropped pile's (GROUND_KEY_BIT): a shelf kept in a shop was taken for a pile on that shop's floor, drawn at the building's origin with
+ * the shelf's goods free to take.
+ */
+#define SHELF_THING_BASE 0x10000000u
 
 /*
- * Leaving a shop (docs/gfall-place-state.md, 4): a shelf nothing was bought from is let go, to be stocked again from its seed; one something was bought from (BOX_MODIFIED) is kept as it is, under the
- * building's key and its shelf's number, and found there on the next visit, until the sweep takes it. One that was found, already kept, is only let go of.
+ * Leaving a shop: a shelf nothing was bought from is let go, to be stocked again from its seed; one something was bought from or sold back to (BOX_MODIFIED) is kept as it is, found
+ * there on the next visit, until the sweep takes it. A box carries its building's key and its shelf's number from the moment it is made, so a game saved in the shop finds the same boxes
+ * after the load. Before, the boxes were known only by the ids held here: a load left those ids pointing at nothing, or at whatever the loaded game had under them, and the shelves opened
+ * before the save were stocked a second time (what had been bought stood on the shelf again).
  */
 static void forget_shelves(void)
 {
     int i;
-    ObjectInfo *box;
+    const ObjectInfo *box;
 
     for (i = 0; i < SHELVES_MOST; i++) {
         if (!g_shelf_box[i]) { continue; }
-        box = object_edit(g_shelf_box[i]);
-        if (box && box->thing_key) {
-            /* already kept */
-        } else if (box && (box->flags & BOX_MODIFIED) && g_shelf_place) {
-            box->place_key = g_shelf_place; box->thing_key = SHELF_THING_BASE + (df_u32)i;
-            place_container_stamp(box->id);
-        } else {
-            shelf_discard(g_shelf_box[i]);
-        }
+        box = object_at(g_shelf_box[i]);
+        if (box && !(box->flags & BOX_MODIFIED)) { shelf_discard(g_shelf_box[i]); }
         g_shelf_box[i] = 0;
     }
+}
+
+void gfall_shelves_left(void)
+{
+    forget_shelves();
+    g_shelf_place = 0;
 }
 
 /* What the player sold to this shop (market.h, Kept) is put on the shelf now opened, for sale again at the shop's price; the sold-goods container goes when it is empty. A shelf that took some is kept. */
@@ -825,9 +832,8 @@ int gfall_shelf_used(int index, int variant)
         interact_say("There is nothing here you want.");
         return 1;
     }
-    if (g_shelf_level != seam_level() || g_shelf_place != place) {
+    if (g_shelf_place != place) {
         forget_shelves();
-        g_shelf_level = seam_level();
         g_shelf_place = place;
     }
     if (index < 0 || index >= SHELVES_MOST) {
@@ -843,8 +849,12 @@ int gfall_shelf_used(int index, int variant)
             interact_say("There is no room for another shelf.");
             return 1;
         }
+        /* Known by its building and its shelf from now on (forget_shelves), and stamped for the sweep. */
+        object_edit(g_shelf_box[index])->place_key = place;
+        object_edit(g_shelf_box[index])->thing_key = SHELF_THING_BASE + (df_u32)index;
+        place_container_stamp(g_shelf_box[index]);
         /* The shelf holds what its building's seed says this epoch: the same on every visit and every reload, new when the epoch turns over (docs/gfall-place-state.md, 4). */
-        seed_stream_begin(thing_seed(place, SHELF_THING_BASE + (df_u32)index));
+        seed_stream_begin(thing_seed(place, SHELF_SEED_BASE + (df_u32)index));
         shelf_stock_shop(g_shelf_box[index], variant, quality, type, index);
         /* shelf_open_stock: an alchemist's shelf, a quarter of the time, also holds a recipe for a potion; each shelf of a general store, when first opened, a horse and a cart (collected_count == 0). */
         if (type == 0 && random_range(1, 100) < 25) { item_create(g_shelf_box[index], 27, 4, 0); }
@@ -959,3 +969,15 @@ void gfall_court_release(int where)
 }
 unsigned gfall_people_id(void) { return g_met.who; }
 const char *gfall_people_name(void) { return g_met.name; }
+
+/*
+ * A session begins (a new game or a load; seam_open_place calls this before anything of the old place is closed). The ids held here are of the game played before and are let go without
+ * a look at the objects: under the same ids the game loaded has other things. The shelves are found again by their keys, the people whose pockets were tried start anew.
+ */
+void gfall_people_session(void)
+{
+    mem_zero(g_shelf_box, sizeof(g_shelf_box));
+    g_shelf_place = 0;
+    g_person_tried_count = 0;
+    g_container_pending = 0;
+}

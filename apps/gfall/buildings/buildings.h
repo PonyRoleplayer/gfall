@@ -17,6 +17,8 @@ void gfall_building_announce(const PlaceWhere *where);
 void gfall_building_room_lines(const PlaceWhere *where);
 /* The player has come into a building (building_enter): the access grant, 5 or 255 for their own house. */
 void gfall_building_entered(const PlaceWhere *where, int restoring);
+/* A session begins (a new game or a load): the town the doors' memory belongs to is told from where the game stands, so the first building entered does not empty a loaded memory. */
+void gfall_building_session(int restoring);
 /* Check the restriction at the player's feet against their access. */
 void gfall_building_frame(void);
 /* Give up the access grant and clear the music override before the place closes. */

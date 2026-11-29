@@ -95,7 +95,11 @@ typedef struct LawState {
 /* The most guards a save puts back, and how long the street is given to take them after a load (it fills over its first frames) before the chase is let go. */
 #define PURSUERS_MOST 16
 #define PURSUIT_RESUME_SECONDS 10.0f
-/* A state was loaded: the guards it was saved with are owed to the street (guards_tick makes them). */
+/* A session begins (a new game or a load; state.c): what the law holds between frames and no save keeps goes back to its start. That is a summons counting down, the offer to surrender made,
+ * the crime's penalty taken, the court's grace and a sentence being served. They used to outlive the game they belonged to: a theft seen in one game brought the watch, seconds after a load,
+ * to a character who had done nothing, and the grace of a release from court left the next character proof against every hurt until a creature came within reach. */
+void law_fresh(void);
+/* A state was loaded: the guards it was saved with are owed to the street (guards_tick makes them). Called after law_fresh. */
 void law_restored(void);
 
 LawState *law_state(void);

@@ -910,7 +910,8 @@ static df_u32 automap_key(void)
         return g_dungeon.location_id > 0 ? PLACE_KEY_DUNGEON(g_dungeon.location_id) : 0;
     }
     if (g_here.kind == TRAVEL_INSIDE) {
-        return (3u << 30) | ((((df_u32)g_here.record + 1u) & 63u) << 24) | ((df_u32)g_town.location_id & 0xFFFFFFu);
+        /* As world.c's keep_place keys a building: its town, block and record (the block was left out, and buildings shared a key). */
+        return town_building_key(g_here.region, g_here.index, g_here.block, g_here.record);
     }
     return 0;
 }
