@@ -243,6 +243,9 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 /* The mix of a town's number into its draw of folk. */
 #define FOLK_TOWN_MIX 2654435761u
 #define FOLK_TOWN_SHIFT 15
+/* The bits of the mixed number the looks' stride and the first rider are taken from. */
+#define FOLK_STRIDE_SHIFT 8
+#define FOLK_RIDER_SHIFT 16
 #define FOLK_IDLE_RECORD 15
 /*
  * A horse's pace against a walker's, as the player's own: a ride is the walk plus HORSE_SPEED_ADD (play/input/move.h: WALK_ADD + (SPD - 50) + 225; Daggerfall Unity's PlayerSpeedChanger,
@@ -266,6 +269,10 @@ static const int g_rider_archive[FOLK_RIDERS_ALL] = { 491, 492, 493, 494, 495 };
 /* The draw of the town the camera is near, for the people made on its streets: the looks' and the riders' places in the tables above. */
 static int g_town_look[FOLK_LOOKS] = { 0, 1, 2 };
 static int g_town_rider[FOLK_RIDERS] = { 0, 1 };
+/* The corner of the town that draw is of (town_near asks the map only when it changes). No load resets it and none needs to: the draw is a function of the town alone, so the town a
+ * loaded game stands in gives the same draw whether it is asked again or not. */
+static double g_town_corner_x, g_town_corner_z;
+static int g_town_corner_known;
 
 /* A town's own looks and riders: no look twice (7 is prime, so any stride below it visits each once), the riders two that follow each other in the table (a woman and a man, or the
  * last and the first, two women). Town 0 is the first three looks and the first two riders. */
@@ -276,8 +283,8 @@ static void folk_of_town(unsigned town, int look[FOLK_LOOKS], int rider[FOLK_RID
 
     h = town * FOLK_TOWN_MIX;
     h ^= h >> FOLK_TOWN_SHIFT;
-    for (k = 0; k < FOLK_LOOKS; k++) { look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> 8) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
-    for (k = 0; k < FOLK_RIDERS; k++) { rider[k] = town ? (int)(((h >> 16) + (unsigned)k) % FOLK_RIDERS_ALL) : k; }
+    for (k = 0; k < FOLK_LOOKS; k++) { look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> FOLK_STRIDE_SHIFT) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
+    for (k = 0; k < FOLK_RIDERS; k++) { rider[k] = town ? (int)(((h >> FOLK_RIDER_SHIFT) + (unsigned)k) % FOLK_RIDERS_ALL) : k; }
 }
 /* The warrior (CLASS16.CFG): FALL.EXE's rider, creature 147, is class 16 (func_00078566.c 57..60). */
 #define RIDER_CLASS 16
@@ -566,7 +573,7 @@ static void seek(int i)
     }
     if (p->flee > 0.0f) {
         /* Running from a fight: the walkable cell farthest from it, straight on when that is as far as any. */
-        double far = -1.0;
+        double farthest = -1.0;
         int best = -1;
 
         for (d = 0; d < 4; d++) {
@@ -576,7 +583,7 @@ static void seek(int i)
             nx = p->cx + (double)g_step_x[d] * CELL - p->flee_x;
             nz = p->cz + (double)g_step_z[d] * CELL - p->flee_z;
             away = nx * nx + nz * nz;
-            if (away > far || (away == far && d == p->dir)) { far = away; best = d; }
+            if (away > farthest || (away == farthest && d == p->dir)) { farthest = away; best = d; }
         }
         if (best >= 0) { set_target(i, best); }
         return;
@@ -775,13 +782,11 @@ static int town_near(const Camera *cam, double *x0, double *z0, int *most, int *
     }
     /* The town's own folk, asked of the map only when the town changes (its corner tells it). */
     {
-        static double corner_x, corner_z;
-        static int known;
         double ox, oz;
         int region, index;
 
-        if (!known || corner_x != *x0 || corner_z != *z0) {
-            known = 1; corner_x = *x0; corner_z = *z0;
+        if (!g_town_corner_known || g_town_corner_x != *x0 || g_town_corner_z != *z0) {
+            g_town_corner_known = 1; g_town_corner_x = *x0; g_town_corner_z = *z0;
             folk_of_town(wild_location_at((*x0 + x1) * 0.5, (*z0 + z1) * 0.5, &region, &index, &ox, &oz) ? PEOPLE_TOWN(region, index) : 0, g_town_look, g_town_rider);
         }
     }
