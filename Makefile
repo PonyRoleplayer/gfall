@@ -139,6 +139,12 @@ FORMATS_SRC := \
 TABLES_SRC := \
 	src/game/dagger/tables/maindat.c \
 	src/game/dagger/tables/classic.c \
+	src/game/dagger/tables/classic_enemies.c \
+	src/game/dagger/tables/classic_careers.c \
+	src/game/dagger/tables/classic_items.c \
+	src/game/dagger/tables/classic_town.c \
+	src/game/dagger/tables/classic_magic.c \
+	src/game/dagger/tables/classic_quests.c \
 	src/game/dagger/tables/calendar.c \
 	src/game/dagger/tables/careers.c \
 	src/game/dagger/tables/items.c \
@@ -521,6 +527,12 @@ DAT_SRC := \
 	src/game/dagger/formats/bsa.c \
 	src/game/dagger/tables/maindat.c \
 	src/game/dagger/tables/classic.c \
+	src/game/dagger/tables/classic_enemies.c \
+	src/game/dagger/tables/classic_careers.c \
+	src/game/dagger/tables/classic_items.c \
+	src/game/dagger/tables/classic_town.c \
+	src/game/dagger/tables/classic_magic.c \
+	src/game/dagger/tables/classic_quests.c \
 	src/game/dagger/tables/calendar.c \
 	src/game/dagger/tables/careers.c \
 	src/game/dagger/tables/items.c \

@@ -40,7 +40,7 @@ The start of a new game, after the first message: the quests' first run and the 
 
 ## Sizes: the files to split
 
-The rule of thumb here is that a C file should be readable in one sitting. Six of the seven that were past it were split on 2026-11-29, each a move with no change of behaviour, the statics a file's parts shared put in a header of the family's own, and each new file's includes cut to what it uses:
+The rule of thumb here is that a C file should be readable in one sitting. All seven that were past it were split on 2026-11-29, each a move with no change of behaviour, the statics a file's parts shared put in a header of the family's own, and each new file's includes cut to what it uses:
 
 | File | Was | Now |
 |---|---|---|
@@ -56,7 +56,7 @@ The two of `places/` followed the same day, with ENGINE's leave (nothing of its 
 | `places/world.c` | 77 KB | `world.c` 23 (assemble, keep, the accessors), `worldfoes.c` 15, `worldlights.c` 13, `worldpics.c` 11, `worldblocks.c` 11; `world_internal.h` |
 | `places/wild.c` | 58 KB | `wild.c` 17 (the session and the chunk's steps), `wildtown.c` 15, `wildland.c` 14, `wildflora.c` 8; `wild_internal.h` |
 
-Left: `tables/classic.c` (76 KB), data cooked from FALL.EXE, which would split by table as `tables/` already is.
+And the last, the same day: `tables/classic.c` (76 KB of data cooked from FALL.EXE) is `classic.c` 5 (the weather's odds, the calendar), `classic_town.c` 17, `classic_items.c` 16, `classic_enemies.c` 14, `classic_quests.c` 13, `classic_magic.c` 11 and `classic_careers.c` 4, each table with its accessor; they share nothing but `classic.h`. No file of the game layer is over 48 KB now (`places/dunstream.c` and `formats/arch3d.c` are the largest).
 
 `tools/` has no script for this; the method was a script cutting the old file by line ranges (or, for `places/`, by its functions, each with the comments and numbers before it), a rename of what became shared, and a pass that drops each `#include` a file compiles without under both the host's and the target's flags.
 

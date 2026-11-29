@@ -2,12 +2,12 @@
 
 The game's tables are records in small binary files, not C arrays. The first run cooks Daggerfall's own tables into `MAIN.DAT`. Other `.DAT` files, called mods, extend or override them in a load order. Models, pictures, blocks, sounds and songs stay in ARENA2 and are read there as before.
 
-Read this before editing `src/engine/assets/recfile.c`, `src/game/dagger/tables/maindat.c`, `classic.c`, a table's schema (`enemies.c`, `forecast.c`), `apps/dfrec/`, or `apps/datfall/`.
+Read this before editing `src/engine/assets/recfile.c`, `src/game/dagger/tables/maindat.c`, `classic.c` and its parts (`classic_enemies.c`, `classic_careers.c`, `classic_items.c`, `classic_town.c`, `classic_magic.c`, `classic_quests.c`), a table's schema (`enemies.c`, `forecast.c`), `apps/dfrec/`, or `apps/datfall/`.
 
 ## The rule
 
 - **Daggerfall's files are read in place and never copied.** MAIN.DAT is made on the player's machine from their own ARENA2, plus the tables that classic keeps inside FALL.EXE. Nothing from ARENA2 goes into the repo or onto the disc.
-- **Game logic reads records, never C tables.** Only the importer (`classic.c`) holds classic's numbers. The game reads `enemy_kind(id)` and the other record lookups.
+- **Game logic reads records, never C tables.** Only the importer (`classic.c` and the `classic_*.c` files beside it) holds classic's numbers. The game reads `enemy_kind(id)` and the other record lookups.
 - **The engine owns how things work; the data supplies the numbers.** The engine keeps defaults and takes a game's numbers through setters (`weather_set_look`, `weather_set_odds`). The game hands them over from its tables (`maindat_apply`). See `docs/architecture.md`.
 
 ## The file (`recfile.h`)
@@ -92,7 +92,7 @@ MAIN.DAT is about 15 KB today (`MAINDAT_VERSION` 4).
 
 ### What classic's tables are
 
-`classic.c` holds what classic keeps inside FALL.EXE, as Daggerfall Unity carries it (MIT-licensed; the copyright line is in the file):
+`classic.c` and the six files split from it on 2026-11-29 hold what classic keeps inside FALL.EXE, as Daggerfall Unity carries it (MIT-licensed; the copyright line is at the head of `classic.c`). `classic.c` itself keeps the weather's odds and the calendar; `classic_enemies.c` the creature kinds and the encounter tables; `classic_careers.c` races and skills; `classic_items.c` items, weapons, materials, armour and loot; `classic_town.c` buildings, crimes, holidays, diseases and guilds; `classic_magic.c` the spell effects and the creatures' spells; `classic_quests.c` the quests offered. Each table sits with its accessor (`classic_enemies`, `classic_items`, ...), all declared in `classic.h`:
 - **EnemyBasics:** 62 kinds. A field DFU leaves out is C#'s default, 0. Names are DFU's, except 39 "Horse" and 146 "City Watch".
 - **RandomEncounters:** 20 tables of 20 kinds; the cemetery uses 11.
 - **The Chronicles' weather odds** (p. 47): six climate groups, expanded at import into one record for each of the 10 climate ids and 4 seasons.

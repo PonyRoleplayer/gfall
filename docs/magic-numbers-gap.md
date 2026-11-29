@@ -51,12 +51,12 @@ Declared under `src/game/dagger/`, and what `play/` does with the name.
 | family | where | values | used by name in `play/` |
 | --- | --- | --- | --- |
 | skills | `tables/careers.h` `SKILL_*` | 0 Medical, 1 Etiquette, 2 Streetwise, 3 Jumping, 13 Lockpicking, 14 Mercantile, 15 Pickpocket, 16 Stealth, 17 Swimming, 18 Climbing, 19 Backstabbing, 20 Dodging, 21 Running, 22..27 the schools, 28 Short Blade, 30 Hand-to-Hand, 33 Archery, 34 Critical Strike | only through private copies (below). `SKILL_DODGING`, `SKILL_CRITICAL_STRIKE`, `SKILL_BACKSTABBING`, `SKILL_HAND_TO_HAND`, `SKILL_ARCHERY`, `SKILL_CLIMBING`, `SKILL_RUNNING`, `SKILL_SWIMMING`, `SKILL_MEDICAL`, and `SKILL_DESTRUCTION`..`SKILL_MYSTICISM` do not appear in `play/` |
-| skills not given a `SKILL_*` | `tables/classic.c` `g_skills[]` names them; the decomp enum in `include/records.h` names them | 4 Orcish .. 12 Impish, 29 Long Blade, 31 Axe, 32 Blunt Weapon | not written as indexes in `play/`. `weapon_skill` and `foe_language` return them |
+| skills not given a `SKILL_*` | `tables/classic_careers.c` `g_skills[]` names them; the decomp enum in `include/records.h` names them | 4 Orcish .. 12 Impish, 29 Long Blade, 31 Axe, 32 Blunt Weapon | not written as indexes in `play/`. `weapon_skill` and `foe_language` return them |
 | attributes | `tables/tables.h` `ATTR_STR`..`ATTR_LUC`; `tables/careers.h` `ATTR_STRENGTH`..`ATTR_LUCK` | 0..7, same order | `play/` uses `ATTR_STR` and the short names. `talk.c` and `market.c` also `#define ATTR_PERSONALITY 5` |
 | player race | `tables/tables.h` comment, `tables/tables.c` `race_name` | 0 Breton .. 7 Argonian, then 8 vampire, 9 werewolf, 10 wereboar (`curse.h`) | no enum. Stored by `chargen.c` as `pixel - 1` |
 | record race | `tables/careers.h` `RACE_BRETON` = 1 .. `RACE_ARGONIAN` = 8 | DFU ids. Breton's record id is 1 | `names.c` only. Not the player-race tests |
 | mobiles | `tables/enemies.h` `ENEMY_*` | rat 0, giant bat 3, werewolf 9, slaughterfish 11, wereboar 14, skeletal warrior 15, zombie 17, ghost 18, mummy 19, wraith 23, vampire 28, vampire ancient 30, dreugh 41, lamia 42, first class 128, city watch 146 | none. `places/people.c`, `places/world.c`, `places/dunstream.c` do use them |
-| mobiles with a row and no `#define` | `tables/classic.c` `g_enemies[]` | spider 6, orc 7, centaur 8, nymph 10, orc sergeant 12, giant scorpion 20, orc shaman 21, orc warlord 24, and the rest of 0..42 and 128..146 | the gear and on-hit sites below write 6, 7, 8, 10, 12, 20, 21, 24 raw |
+| mobiles with a row and no `#define` | `tables/classic_enemies.c` `g_enemies[]` | spider 6, orc 7, centaur 8, nymph 10, orc sergeant 12, giant scorpion 20, orc shaman 21, orc warlord 24, and the rest of 0..42 and 128..146 | the gear and on-hit sites below write 6, 7, 8, 10, 12, 20, 21, 24 raw |
 | item templates | `tables/items.h` `ITEM_*`, `MATERIAL_*`, `BODY_*` | cuirass 102, arrow template 131, gold 276, iron 0 .. daedric 9, leather 10, chain 11, body parts 0..6 | none. `play/` items are group/index through `item_def`, a different numbering |
 | arrow identity | `play/people/trade.h` `ARROW_GROUP` 3, `ARROW_INDEX` 18 | weapon group, arrow index | `trade.c`, `market.c`. The other weapon sites repeat `3` and `18` |
 | elements | `tables/magic.h` `ELEMENT_FIRE` 0, `ELEMENT_COLD` 1, `ELEMENT_POISON` 2, `ELEMENT_SHOCK` 3, `ELEMENT_MAGIC` 4 | SPELLS.STD order | `magic_resist` writes `1` and `4` |
@@ -236,7 +236,7 @@ Hands elsewhere, all raw `19` and `21`: `inventory.c` (the equipped right hand, 
 
 `ailments_strike` matches `damage.c` except the curse kinds, which `curse_blow` takes. The kinds with no `#define`, and the gear kinds next to them:
 
-| literal | row in `classic.c` `g_enemies[]` | site |
+| literal | row in `classic_enemies.c` `g_enemies[]` | site |
 | --- | --- | --- |
 | 6 | Spider | `ailments.c:195`, with 20, casts spell 66 unless that effect is already on |
 | 10 | Nymph | `ailments.c:194` `fatigue_spend(rand(10,30) * 64)`. `damage.c` case 10 subtracts `rand_range(10,30) << 6` |

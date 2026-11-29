@@ -148,7 +148,7 @@ SPINTRI is the standalone Glide demo.
 ### Data
 Daggerfall's tables are records, not C arrays (`docs/data.md`):
 - A table's row struct and `RecSchema` live in the module that uses it.
-- `tables/classic.c` reads the original values used to cook MAIN.DAT.
+- `tables/classic.c` and the `classic_*.c` files beside it (by subject: enemies, careers, items, town, magic, quests) hold the original values used to cook MAIN.DAT.
 - The record file itself is the engine's (`engine/assets/recfile.c`), and it knows no game.
 - `apps/dfrec` reads and makes `.DAT` files. `apps/datfall` is cd-gfall: the tables, the pictures, the characters, the creatures, the items and the world map.
 
