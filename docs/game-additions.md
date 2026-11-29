@@ -2,17 +2,20 @@
 
 Ideas only. Nothing here is approved, scheduled or built, and none of it is FALL.EXE's: these are things the original does not have that would make the game better to play on the machine it is built for. Written for fun, after the moons were tied to the night the same day. Every number below is a proposal to tune; built, each would be a named constant in the header of the module that owns the rule. A function or file named here was checked in the tree on 2026-11-29; what could not be checked says "unverified".
 
-The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Two met on the way are at the end.
+Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. An entry keeps its number for good; the table gives the rank.
+
+The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Those met on the way are at the end.
 
 ## Ground rules
 
-Every idea below obeys these five.
+Every idea below obeys these six.
 
 1. **Classic stays whole.** An addition that changes a rule gets a switch on one "Additions" page of the options, and off is FALL.EXE's behaviour. An addition that changes only a look or a comfort needs none, unless it costs disk or frames.
 2. **Only ARENA2's art and sound.** Where an idea needs a picture ARENA2 does not have, the picture is drawn by code at startup, as the built-in 8 x 8 face is, and the entry says so. An idea that needs art code cannot draw is under Considered and dropped.
 3. **The 233's budget.** Nothing reads a file or walks the world in a frame (`docs/game-performance-audit.md`). Each entry states what it costs and when.
 4. **No new prose.** Text comes from TEXT.RSC and the talk code. New words are short labels and notices, counted in the entry.
 5. **A new schema, no migration.** New saved state bumps the save's schema; older saves are not ported.
+6. **The lore is Daggerfall's.** The world is the Iliac Bay in 3E 405. A claim about it comes from the game's own texts first (TEXT.RSC by record number, the 91 books of `ARENA2\BOOKS` by title), the UESP second, and the entry names the source. What only later games established is marked "later canon" and used only where Daggerfall does not contradict it. What we make up is called ours, never lore.
 
 ## Already ours, and built
 
@@ -24,52 +27,84 @@ For the record, what the game has today that FALL.EXE does not:
 - The view looking 80 degrees up and down (the original's 45).
 - The logbook's finished and notes views.
 - The bank's turning ship.
+- A house that is a running quest's site lets the player in, the Thieves Guild's and the Dark Brotherhood's quests aside (807aa1f).
+- The deed of a bought house in the pack: FALL.EXE has the item and its text and never makes one (`play/people/bank.h`).
 
 ## The list, ranked
 
-Ranked by what the player gets for the work, with the user's own wishes weighed first. S is an evening, M a few days, L a week or more. "Who" is the session that would build it.
+Ranked by what the player gets for the work, with the user's own wishes weighed first. The first column is the rank; # is the entry's number, which never changes. S is an evening, M a few days, L a week or more. "Who" is the session that would build it.
 
-| # | Addition | What you get | Size | Who | On the 233 |
-|---|---|---|---|---|---|
-| 1 | Journey events | The road can waylay you; cautious and reckless trade something | M | GAME, a land point from places/ | One opening of the stream, as an arrival |
-| 2 | Autosave | Three rotating saves at the moments that matter | S | GAME | Under a loading screen: a 50 to 70 ms snapshot and the write |
-| 3 | Moonlight by phase | Bright nights under full moons, dark ones under new | S and one hook | GAME, ENGINE | A light table changed at most once a game minute |
-| 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
-| 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
-| 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
-| 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
-| 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
-| 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
-| 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
-| 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
-| 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
-| 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
-| 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
-| 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
-| 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
-| 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
-| 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
-| 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
-| 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
-| 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
-| 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
-| 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
-| 24 | How hurt is it | A creature's state in a word | S | GAME | None |
-| 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
-| 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
-| 27 | Morale | The badly hurt may break and run | M | GAME | None |
-| 28 | Recent destinations | The last eight places under Find | S | GAME | None |
-| 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
-| 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
-| 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
-| 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
-| 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
+| Rank | # | Addition | What you get | Size | Who | On the 233 |
+|---|---|---|---|---|---|---|
+| 1 | 1 | Journey events | The road can waylay you; cautious and reckless trade something | M | GAME, a land point from places/ | One opening of the stream, as an arrival |
+| 2 | 2 | Autosave | Three rotating saves at the moments that matter | S | GAME | Under a loading screen: a 50 to 70 ms snapshot and the write |
+| 3 | 3 | Moonlight by phase | Bright nights under full moons, dark ones under new | S and one hook | GAME, ENGINE | A light table changed at most once a game minute |
+| 4 | 35 | The night the dead walk | The dead in the streets on Tales and Tallows | S to M | GAME | The undead's pictures, read at arrival |
+| 5 | 34 | Festival streets | The street full on a feast, empty on a day of fear | S | GAME | None |
+| 6 | 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
+| 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
+| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told | M | GAME | None |
+| 9 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
+| 10 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
+| 11 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
+| 12 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
+| 13 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
+| 14 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
+| 15 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
+| 16 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
+| 17 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
+| 18 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
+| 19 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
+| 20 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
+| 21 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
+| 22 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
+| 23 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
+| 24 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
+| 25 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
+| 26 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
+| 27 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
+| 28 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
+| 29 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
+| 30 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
+| 31 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
+| 32 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
+| 33 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
+| 34 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
+| 35 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
+| 36 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
+| 37 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
+| 38 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
+| 39 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
+| 40 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
+| 41 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
+| 42 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
+| 43 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
+| 44 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
+| 45 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
+| 46 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
+| 47 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
+| 48 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
+| 49 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
+| 50 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
+| 51 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
+| 52 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
+| 53 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
+| 54 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
+| 55 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
+| 56 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
+| 57 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
+| 58 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
+| 59 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
+| 60 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
+| 61 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
+| 62 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
 
 ## The road
 
 ### 1. Journey events
 
 - **What you see.** A journey of several days can stop on the way. The screen that counts the days gives way to the land at the real point of the route, at that hour and in that weather: bandits or beasts round you (an ambush), a traveller's remains with something in them (a find), or a storm that makes you camp and lose half a day. When it is dealt with, the travel map goes on from where you stand. Reckless is fast and exposed, cautious slow and safe: the choice the travel map offers finally trades something.
+- **The lore.** The game's own book The Real Barenziah (Part II) has a caravan keep to the side roads, which "exposed them to the hazards of robber barons, both human and orcish, and roving bands of brigands".
 - **The original.** FALL.EXE never interrupts a journey. Cautious and reckless change the time, the cost and the hour of arrival and nothing else (`docs/game.md`: reckless halves the time, a cautious arrival waits for 06:10). The user expected to be waylaid, which is the case for building it.
 - **How.** `play/travel/journey.c` already walks the route's pixels for the time. One roll for each day of travel (proposal: 6 in a hundred reckless, 2 cautious, doubled for the night leg of a reckless day, none aboard a ship, none on a journey of one day). An event takes the point of the route the days gone have reached, moves the clock there, and `travel_to_pose` (`places/travel.h`) stands the player on the land at that world point. An ambush is the wilderness draw a rest's encounter makes (`encounter_open_outdoors`, `encounter_place`: the climate's table by day or by night, at the player's level). A find is `ground_pile` with a treasure table. A storm camp is time and fatigue alone, with the day's weather forced to the storm.
 - **Cost.** Nothing in a frame. One opening of the stream, under the loading screen an arrival shows anyway.
@@ -201,7 +236,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 ### 22. A meal worth buying
 
 - **What you see.** A tavern's meal leaves you well fed: fatigue falls a quarter slower until the next dawn (proposal). Nothing is taken from a player who does not eat.
-- **How.** `meal_at` (`people/lodging.c`) charges for the meal and shows its text, and that is all a meal does today. A flag and the minute it ends, in the save: a new schema.
+- **How.** `meal_at` (`people/lodging.c`) charges for the meal, shows its text and restores health, twice the price, as FALL.EXE's `tavern_buy_food` does. Ours adds a flag and the minute it ends, in the save: a new schema.
 - **Cost.** None. Hunger as a penalty is under Considered and dropped; this is its harmless half.
 
 ## Comfort
@@ -307,6 +342,254 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 - **Cost.** One small file read at a door.
 - **Watch for.** A reload must not double the dead character's gear. The grave is therefore written only when the character is given up: when, after the death, a new character is made with no save loaded between. Plain items only, none enchanted, none a quest's. NetHack has done this since 1987, which suits the period.
 
+## The calendar alive
+
+FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEXT.RSC 8350 to 8402, `TEXT_HOLIDAY_FIRST`) and applies a handful of prices and free things (`HOLIDAY_*`, built). The texts describe far more than the game shows. These entries show it. The original's prices are untouched by all of them.
+
+### 34. Festival streets
+
+- **What you see.** On a feast the street is full, and on a night feast it stays peopled after dark, under the moons. On a day of fear it is empty: doors shut, nobody out.
+- **The lore.** The game's own texts. Full: New Life, Harvest's End, and the regional parties (Othroktide in Dwynnen, Dancing Day in Daggerfall, the Fire Festival in Northmoor, Tibedetha in Alcaire, and the rest). By night: the Moon Festival of Glenumbra Moors, "in honor of Secunda, goddess of the moon ... a time of feasting and merriment" (8396). Empty: the Day of Shame, when "no one leaves their houses" (8368), and the Day of Waiting, when "everyone locks himself up inside" (8363). The book Holidays of the Iliac Bay tells the same days.
+- **How.** `holiday_today` (`tables/holidaydefs.h`) gives the day's number for the region. A table of our own gives each of the 53 one of four moods: ordinary, festive, night feast, shut in. The mood is read where the street's count and its emptying at night are decided (`people_slots` in `places/wildtown.c`, the street in `apps/gfall/people/street.c`).
+- **Cost.** None.
+- **Watch for.** Where a text says only "holy" or "solemn" (Ovank'a, the Day of Lights, Koomu Alezer'i) the mood is ordinary: a full temple cannot be shown. The mood of a day whose text does not say is ours. It shares its hook with entry 40: build them together.
+
+### 35. The night the dead walk
+
+- **What you see.** On the night of Tales and Tallows (3 Hearthfire, everywhere) and, in Daggerfall's own region, of the Day of the Dead (13 Rain's Hand), the street empties at dusk and the dead come: skeletal warriors, zombies, now and then a ghost, until dawn. Indoors is safe.
+- **The lore.** TEXT.RSC 8387: "even the most lighthearted avoid the dark streets ... for everyone knows the dead do walk tonight." 8367: "The superstitious say that the dead rise on this holiday to wreak vengeance on the living. It is a fact that King Lysandus' spectre began its haunting on the Day of the Dead, 3E 404." Holidays of the Iliac Bay ties the Day of the Dead to the Bretons' old ancestor worship.
+- **How.** The outdoor encounters already tell a settlement from the wilds (`EncounterOutdoors.site`) and roll more often by night (`combat/encounter.h`). On these nights, inside a settlement, the roll draws from the table of the undead (the cemetery's, `DUN_TYPE_CEMETERY`, `tables/enemies.c`) in the player's level band, and more often (proposal: 1 in 8 a roll). The street's people are shut in by entry 34.
+- **Cost.** The undead's pictures are a file read (`EncounterOutdoors.art`). Read them when the player arrives in a town on that day, or at dusk before the first is placed: never at the moment one appears.
+- **Watch for.** A weak character must be able to sit the night out: the dead keep to the streets and break no door. Lysandus's own ghost and his cry in Daggerfall are the original's quest (`S0000977`), running today and not touched.
+
+### 36. The Witches' Festival in the wilds
+
+- **What you see.** On the night of 13 Frostfall the wilderness is busy: mages, sorcerers, nightblades and battlemages, a lamia, and for a strong character what they have summoned. The towns are as ever.
+- **The lore.** TEXT.RSC 8392: "Demonologists, conjurors, lamias, warlocks, and thaumaturgists meet in the wilderness outside %cn, and the creatures created or summoned there may plague Tamriel for eons. Most wise men choose not to wander this night." The UESP (Lore:Witches Festival) notes the day is also Mephala's summoning day, which the summoning calendar already has.
+- **How.** That night, outside a settlement, the wilderness draw (`combat/encounter.c`) takes its kinds from a list of our own of FALL.EXE's creatures: Mage, Sorcerer, Battlemage, Nightblade, the Lamia, and a Daedra Seducer above a level to be chosen. Twice the usual chance.
+- **Cost.** As entry 35.
+- **Watch for.** Which kinds stand for a "demonologist" or a "thaumaturgist" is ours. The Mages Guild's prices that day are the original's.
+
+### 37. Jester's Day and the Warriors Festival
+
+- **What you see.** On Jester's Day (28 Rain's Hand) pockets are watched: picking one is half as likely to succeed (proposal). On the Warriors Festival (20 Sun's Dusk) two of the street's armed folk square off here and there, and stop at first blood.
+- **The lore.** TEXT.RSC 8369: "The Thieves Guild finds particular attention as everyone looks for pickpockets in particular." 8398: "the low prices also tempt many an untrained boy to buy his first sword and the normally quiet %cn streets ring with amateur skirmishes."
+- **How.** `steal_pocket` (`people/steal.c`) is given the day. A skirmish makes two of the street's class folk opposed for a bout: creatures of opposed sides already fight (`docs/game-roadmap.md`), and the bout ends when one is under half its health.
+- **Cost.** None.
+- **Watch for.** A bout is nobody's crime and calls no watch. Nothing is to be looted from a fight the player did not join. The pickpocket's half is S; the skirmish is M.
+
+### 38. The dragon of the Day of Waiting (a wild card)
+
+- **What you see.** On 9 First Seed, in the region that keeps the day, the streets are empty (entry 34). A player the law of that region thinks wicked, out in the open, meets a dragonling come in from the desert. An honest player sees an empty day.
+- **The lore.** TEXT.RSC 8363: "Every year at that time, a dragon is supposed to come out of the desert and devour the wicked, so everyone locks himself up inside."
+- **How.** One `encounter_place` of the Dragonling, FALL.EXE's only dragon, in the first outdoor hour of that day there, when the region's legal reputation is under the mark the law already uses for bad standing (`LAW_BAD_STANDING`, `people/law.h`). Once a year.
+- **Cost.** One creature.
+- **Watch for.** That the legend is true is ours: the text says "supposed to".
+
+### 39. The Crimson Ship (a wild card)
+
+- **What you see.** On the Day of Shame, from the shore, a ship stands far out on the water, dark red. No one is on the street to see it with you. It is gone the next morning.
+- **The lore.** TEXT.RSC 8368: "It is said that the Crimson Ship, a vessel filled with victims of the Knahaten Plague who were refused refuge hundreds of years ago, will return on this day."
+- **How.** One of ARCH3D's ship models, the ones the bank sells and turns in its preview, placed for the day beyond the nearest sea off a coastal town of the region, with no collision and no way aboard. ENGINE's or places/. Whether a placed model can be drawn under a tint is unverified; without one it is a ship, not a crimson one.
+- **Cost.** One model in view, near the far clip.
+- **Watch for.** The far clip and the fog may take it before the eye does: try the distance first. FALL.EXE's table keeps the day to one region, though the text says "all along the seaside of Hammerfell".
+
+## The world's troubles
+
+### 40. The news in the streets
+
+- **What you see.** A region's troubles show in its towns. At war: more of the street's folk are the armoured looks and the riders. In plague or famine: the streets are thin. In a crime wave: thieves and burglars are abroad in its towns by night. On arrival, one line of the region's notice board is said as a notice, so the player knows why.
+- **The lore.** The game's own. FALL.EXE rolls war, plague, famine, witch burnings, crime waves and persecuted temples for each region and tells them only as rumours and on notice boards (`play/people/politics.c`; the decomp's `docs/world-economy-politics.md`).
+- **How.** `region_flag` reads `REGION_WAR_ONGOING`, `REGION_PLAGUE_ONGOING`, `REGION_FAMINE_ONGOING` and `REGION_CRIME_WAVE`. The flags live in play/ and the street in places/, so the app passes a mood down, the same hook as entry 34. The street's looks are drawn in `places/people.c` (`folk_of_town`); a war leans the draw to the armoured ones. The thieves are the night roll of entry 35 with Thief, Burglar and Rogue. The line is `politics_board`'s first.
+- **Cost.** None.
+- **Watch for.** Nothing here changes a price or shuts a door: prices already move with the region (`REGION_PRICES_HIGH`). A persecuted temple shutting its doors would be a rule, and is left out.
+
+### 41. Graveyards by night
+
+- **What you see.** A graveyard after dusk is not empty. The dead of its crypt walk among the stones until dawn; by day it is a quiet place.
+- **The lore.** Ours, in the spirit of the texts of entry 35. Graveyards are places of FALL.EXE's map with a crypt beneath. Daggerfall Unity gives them howls and birds, which `docs/sound.md` lists as not done; whether those are FALL.EXE's is not known.
+- **How.** The location's type at the player's pixel (`WORLDMAP_GRAVEYARD`, `formats/worldmap.h`), the night's outdoor roll with the cemetery's table, the creature placed near the graves (`encounter_place_at`) and not round the player.
+- **Cost.** As entry 35.
+- **Watch for.** Quests send players to graveyards by night, the Dark Brotherhood's letters among them (TEXT.RSC 6611). No dead walk at a graveyard that is a running quest's site (`quest_site_in_use`).
+
+### 62. Regional menaces
+
+- **What you see.** Some regions have a danger of their own in the wilds: harpies round Lainlyn, the undead in Dwynnen, vampires on Betony by night, orcs in the Orsinium Area.
+- **The lore.** The book Ghraewaj: "Harpies are indeed a common nuisance in the Iliac Bay, particularly around Lainlyn." TEXT.RSC 8357: Baron Othrok "took Dwynnen from the undead forces who claimed it in the Battle of Wightmoor." 8390: the children of Betony "stolen from their homes by vampires one night". Wayrest, Jewel of the Bay: "the orc capitol Orsinium had grown like a poison weed to the north"; the Orsinium Area is a region of FALL.EXE's map.
+- **How.** The wilderness draw gets one more entry by the region at the player's pixel, tried first one time in four (proposal). A small table of our own: region, kind, and night only or not.
+- **Cost.** None.
+- **Watch for.** The level band still rules: no vampire for a level 2 character, the entry is passed over. That a text about the past means a danger today is ours.
+
+## Things in the pack that do nothing
+
+FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP, Daggerfall:Miscellaneous Items). Each gets its plain purpose, as ours, behind the switch.
+
+### 42. Bandages
+
+- **What you see.** A bandage used binds your wounds: health returns over the next game hour, more for a better Medical skill (proposal: 5 points and a fifth of the skill), one bandage at a time. The bandage is spent.
+- **The original.** Item 249, worth 2 gold. "Medical skill is automatically checked whenever one rests" (TEXT.RSC 1384): in FALL.EXE the skill works in a bed and nowhere else.
+- **How.** The use path (`item_use`, `magic/enchant.h`) by the item's template, and a timed gain in the minutes that pass. One timer in the save: a new schema.
+- **Cost.** None.
+- **Watch for.** Slow and small, so a potion and the Restoration school keep their worth. An old UESP hints page (1996) says a bandage carried is gone after a sleep; whether FALL.EXE does that is unverified, and a question for DOCUMENTER.
+
+### 43. Holy water
+
+- **What you see.** Used in a fight, it burns the undead within a few steps (proposal: 10 to 30 points) and they hold back some seconds. Poured before a rest in a dungeon, no undead breaks that rest.
+- **The original.** Item 262, worth 100 gold, with no use. What it does is ours.
+- **How.** At the use, one walk of the place's creatures within reach; those of the undead group (`enemy_group`, `tables/enemies.h`) take the damage through the blow's own path (`combat/blows.c`). The rest's encounter roll reads a flag that ends with the rest.
+- **Cost.** One walk of the creatures at a use.
+- **Watch for.** At 100 gold it is dear already. A vampire player should not be able to use it.
+
+### 44. Offerings in kind
+
+- **What you see.** At a temple's donation, a religious thing from the pack can be given in place of gold and counts at its worth: prayer beads, a common or a rare symbol, an icon, a holy candle, a holy tome, a holy dagger, a bell, a talisman, a scarab, a small statue.
+- **The original.** Items 258 to 271, priced from 4 to 2500 gold, of no use but to sell. Donating gold to a temple is FALL.EXE's (`SVC_DONATE`).
+- **How.** The donation's sum takes the item's value; the item is removed.
+- **Cost.** None.
+- **Watch for.** Never a quest's item.
+
+### 45. Lantern, torch, candle and oil
+
+- **What you see.** Once the carried torch exists (entry 5), the light is a thing carried and spent. A torch burns down and is gone. A lantern burns oil, a flask at a time. A candle is weak and lasts.
+- **The original.** Items 247 (torch), 248 (lantern), 252 (oil), 253 (candle) and 269 (holy candle): sold, and useless. Their condition numbers are FALL.EXE's (torch 50, lantern 100, oil 10, candle 4) and would serve as the fuel.
+- **How.** The torch's reach and brightness come from the item that is lit; its condition falls with the game's minutes, as a weapon's falls with blows.
+- **Cost.** The torch's.
+- **Watch for.** Nothing to build before entry 5. Off, the torch needs no item.
+
+### 46. The telescope
+
+- **What you see.** Hold the use key with a telescope: the view narrows to a quarter (proposal). Read a far town's shape, find a dungeon's mound, watch the moons.
+- **The original.** Item 254, worth 300 gold, with no use.
+- **How.** `camera_set_fov` (`engine/gfx/camera.h`); the projection and the cull already share it. Put back on release.
+- **Cost.** None: a narrower view draws less.
+- **Watch for.** It sees larger, not further: the far clip and the fog end the world where they did. A far sprite magnified shows its small copy until the card is sent a sharper one (`docs/streaming.md`, the card's residency).
+
+## What FALL.EXE ships and never uses
+
+### 47. The Brotherhood keeps its word
+
+- **What you see.** From the rank whose letter says so, the Dark Brotherhood's chemists sell poisons: vials of the eight a creature's weapon can carry. A vial used on a readied weapon poisons its next blows.
+- **The original.** TEXT.RSC 6611, the rank's letter: "Our chemists have been instructed that you are permitted to buy potions and poisons from their wares." 6612: "you have access to our cauldron. There are a number of very clever poisons that have come from that tub." FALL.EXE sells potions only (the decomp's `docs/drugs-group0.md`, section 4). TEXT.RSC 1006, an item "Containing: %wpn", is a vial's own text and is never reached. The eight poisons, Nux Vomica to Thyrwort, are FALL.EXE's (`character/ailments.c`).
+- **How.** The hall's Buy Potions stock (`guild_buy_potions`, `apps/gfall/people/services.c`) gains vials in a Brotherhood hall. A vial holds a poison as a creature's poisoned weapon does (`combat/foegear.c`); using it moves the poison to the weapon. `docs/game-roadmap.md` already names poison vials as later.
+- **Cost.** None.
+- **Watch for.** FALL.EXE's poisons are written for the player: attributes drained over days. What `poison_apply` does to a creature in a fight is a question for DOCUMENTER before anything is built. The prices are ours: no table has them.
+
+### 48. A seller for the drugs
+
+- **What you see.** Indulcet, Sursum, Quaesto Vil and Aegrotat can be bought, quietly, where the Brotherhood sells its poisons. Using one does what FALL.EXE has it do. Arrested with one in the pack, the charge gains Smuggling.
+- **The original.** Items 78 to 81, worth 5, 8, 25 and 55 gold, each with a working effect (Sursum gives Strength and takes Intelligence, and so on: built). Eight quests hand one out and nothing else does. A shelf list that stocks them exists for a kind of building no town has, type 4 (`docs/drugs-group0.md`, section 3). A rumour has someone "smuggling some Aegrotat into the village" (TEXT.RSC 4569). The book Legal Basics defines smuggling, and crime 9, Smuggling, is in the crime table with nothing to charge it.
+- **How.** The unreached list's drugs on the chemists' counter of entry 47. `law_note(CRIME_SMUGGLING)` at an arrest with a drug carried.
+- **Cost.** None.
+- **Watch for.** Who sells them is ours: FALL.EXE's list has no building. A level 1 character's drug is spent for nothing, as in the original (`AILMENT_PROTECTED_LEVEL`). Addiction is under Considered and dropped.
+
+### 49. Keys
+
+- **What you see.** A door picked by a skilled hand can be learned: a key for it goes into the pack, and that door opens to its holder afterwards without the pick.
+- **The original.** FALL.EXE can open a door with a key and never makes one. Its `door_find_key` accepts a misc item, the group's empty slot, whose value and message both equal the door's number, and a save edited to hold such an item opened its door (the decomp's `docs/world-economy-access.md`). GFALL has the match (`play/travel/doors.c`).
+- **How.** On a pick that succeeds, a roll on Lockpicking (proposal: the skill less 50, in a hundred) makes the item for that door.
+- **Cost.** None.
+- **Watch for.** A key is no right: inside out of hours is still trespass. The slot has no name: "Key" is one new word.
+
+### 51. The bounty hunter and the sister bank
+
+- **What you see.** A loan left unpaid is not over with the collectors. A hunter finds the player in a town: "I claim bounty for the bank of %reg! You have defaulted on your loan and must now pay the penalty!" And a deposit at another region's bank is kept: "We were warned about you %pcn. You defaulted on a loan to one of our sister banks. This money will be used to repay that bad debt."
+- **The original.** Both lines are FALL.EXE's, TEXT.RSC 297 and 360, and no code refers to either (the decomp's `docs/world-economy-loans.md`). Its collectors are built (`docs/game-later.md`).
+- **How.** In the bank's due check (`play/people/bank.c`): after the collectors, once for each default, one armed class foe placed near the player in a town (`encounter_place`) with 297 as its hail; and a deposit made in another region while a default stands goes to the debt with 360.
+- **Cost.** One creature.
+- **Watch for.** Which regions' loans FALL.EXE ever checks is a quirk of its own (`docs/game-later.md`, the loans); the hunter follows whatever GFALL's collectors follow.
+
+### 61. The nearest of its kind
+
+- **What you see.** The travel map's Find takes a service as well as a name: the nearest bank, temple, Mages Guild or armourer, listed by days of travel.
+- **The original.** FALL.EXE keeps a byte of service bits for every town in MAPTABLE and reads it to choose a quest's town (`location_has_service`); the armourer's bit is set in 766 towns and nothing reads it (the decomp's `docs/quests-math.md`). The player is never shown any of it.
+- **How.** `formats/worldmap.c` already reads each region's MAPTABLE for a location's type; the service byte is beside it. One walk of the 15,251 places when Find is confirmed, sorted by the journey's own days (`play/travel/journey.c`).
+- **Cost.** One walk of a table at a key press, never in a frame.
+- **Watch for.** The byte's layout is to be had from DOCUMENTER first. A bit says a temple, not whose: the god needs the town's buildings (`places/town.c`), asked only for the few towns listed.
+
+## More for the classes
+
+### 50. Casing a house
+
+- **What you see.** Info mode on a house's door, for a character with Streetwise: "Someone is home." or "The house looks empty." A poor skill gets no answer.
+- **The original.** Which houses are open by day and when their people are in are FALL.EXE's rules (`docs/gaps-to-fix.md`, section 4; built in `play/people/entry.c` and `hours.c`). Streetwise is its skill, used in talk only.
+- **How.** The wall click already finds the real building. A roll on the skill, then the two answers the entry rules already hold.
+- **Cost.** None. Two new lines.
+
+### 53. A word from the pacified
+
+- **What you see.** A creature calmed by its own tongue can be asked once, in Talk mode. It answers with a gesture toward what you seek in this place: the quest's target if a quest has one here, else the way out. "The orc points down, and to the east."
+- **The lore.** FALL.EXE's skills speak: "Giantish is a language skill checked whenever one attempts to speak with a Giant" (TEXT.RSC 1376; 1365 for Centaurian, 1380 for Impish). The book Ghraewaj says of the harpies: "They do have their own tongue, and the few who have mastered it and not been devoured by their interviewees ..." A Scholar's Guide to Nymphs is a scholar learning "the language of the nymphs". In FALL.EXE the talk ends at peace (`monster_pacify_check`).
+- **How.** The calmed state exists (`combat/ai.h`, `PACIFY_*`). The target is the quest's marker in this dungeon (`world_quest_marker`, `places/world.h`, and the streamed dungeon's twin) or the exit. The answer is composed from the two points: a compass word, and up or down.
+- **Cost.** None.
+- **Watch for.** Only the kinds the nine tongues name. A direction and never a distance, so the quest keeps its walk. A second roll on the skill decides whether the answer is true or a shrug. Some ten new words.
+
+### 56. The change at moonrise
+
+- **What you see.** A lycanthrope's forced change comes when the full moon clears the trees, at about 18:20 for Masser and between 18:40 and 19:40 for Secunda, and holds until dawn. The day before it is the player's own.
+- **The original.** FALL.EXE forces beast form on the two days of every 32 when a moon is full, at every tick of the clock and at any hour (the decomp's `docs/curses.md`, 7.1; built in `character/curse.c`, `MOON_PERIOD`, `MOON_GAP`). It never drew its moons, so it had no moonrise to wait for. The moons' hours are ours since 53ebf89 (`tables/moons.h`).
+- **How.** The same two days. `curse_shapechange(1)` when the schedule's moon is over the treeline, and no force after dawn.
+- **Cost.** None.
+- **Watch for.** It is kinder than the original, which is why it is a switch. The change does not wait for a clear sky: the moon rises behind the clouds. Hircine's ring is as it was.
+
+## The land and the sea
+
+### 52. Events at sea
+
+- **What you see.** A voyage has journey events of its own (entry 1): a storm that costs a day, and pirates who board. With a ship of your own the fight is on its deck.
+- **The lore.** The game's books. The War of Betony: Lysandus "knew that if someone did not help Betony, it would fall to the pirates." The Epic of the Grey Falcon is a warship hunting a pirate "that had been looting the coast". Wayrest, Jewel of the Bay remembers when "the Akaviri pirates and raiders crowded the islands to the west".
+- **How.** `play/travel/journey.c` already counts a route's sea (`sea_pixels`). One roll for each day at sea. The deck is the player's ship as a place (`travel_go_aboard`, `places/travel.h`); the boarders are two or three class foes placed on it (`encounter_place`). On a hired passage, the storm alone.
+- **Cost.** One opening of the ship.
+- **Watch for.** The deck is small. After the fight the voyage goes on by the days left, since the ship is no point of the route. Piracy, crime 10, is in the table and uncharged; nothing here charges it.
+
+### 54. Sand in the Alik'r
+
+- **What you see.** In the desert the weather's fog is a haze of sand: tawny, not grey.
+- **The lore.** The Alik'r Desert is a region of the game, and the book The Alik'r calls it "the tractless, formless, changeless and changeable land". That its fog is sand is ours.
+- **How.** A kind of weather's look is data (`WeatherLook`, `engine/scene/weather.h`; the odds by climate in `tables/forecast.c`): cloud, fog distance, rain, snow, storm, sky. It has no colour, because the fog takes the sky's horizon colour so that a far house meets the sky (`docs/weather.md`). A tint by climate needs a colour in the look and the sky's bottom rows to follow it. ENGINE's.
+- **Cost.** None in a frame.
+- **Watch for.** Tint the fog and the sky's foot together or a seam shows along the horizon.
+
+### 55. A dungeon's own light
+
+- **What you see.** A crypt is colder and darker than a mine. Volcanic caves glow. Each of FALL.EXE's 19 kinds of dungeon has its own level of light.
+- **The lore.** The kinds are the game's (`DUN_TYPE_*`, `formats/dungeon.h`). The look of each is ours.
+- **How.** `light_set_ambient` (`engine/scene/light.h`, 112 today) set at the door from a table by kind. A colour as well as a level is the ambient tint of `docs/lighting.md`; whether a game may set its colour is unverified.
+- **Cost.** None.
+- **Watch for.** A dark kind is playable only with the torch (entry 5): until then the table needs a floor. Privateer's Hold stays as its test has it.
+
+### 57. Wild harvest
+
+- **What you see.** Plants of the wilds can be picked: a pine gives a pine branch, a cactus a cactus, a palm a palm, flowers their flowers. In rain, an hour's rest outdoors fills a flask of rain water.
+- **The lore.** FALL.EXE's 25 plant ingredients (items 8 to 32, Twigs to Cactus) and Rain water (item 60) are sold by alchemists and grow nowhere. The book Special Flora of Tamriel: "Poppies, both black and white, can be found growing wild in the mountains of Hammerfell. Their succulent pods are often the only nourishment of adventurers who find themselves in the wilderness without rations."
+- **How.** The land's plants are billboards the stream places by climate (`places/wildflora.c`). The use key's ray would have to reach one (`docs/interact.md`): whether it can is ENGINE's to say. Which picture is which plant is a table made by eye in DATFALL's Pictures tab. A plant gives again after some days by its place's seed and the epoch, as a place's state does (`docs/game.md`, Place state), so nothing is saved.
+- **Cost.** A ray against the plants near the player, at a use only.
+- **Watch for.** One thing a plant, sometimes none, or the alchemists lose their trade. The table of pictures is the real work.
+
+### 58. The hunter's share
+
+- **What you see.** A slain creature may carry its own part: a spider its venom, a giant scorpion its stinger, a werewolf its blood, a wraith its essence, a ghost its ectoplasm, a mummy its wrappings, a lich its dust, an orc its blood, a giant its blood, a nymph her hair, a dragonling its scales, a daedra its heart.
+- **The original.** All are FALL.EXE's ingredients (items 33 to 61), named for these very creatures. Its loot draws ingredients by a table and never by the kind that died (`docs/drugs-group0.md`, section 2).
+- **How.** At the corpse's fill (`play/items/inventory.c`), a chance (proposal: one in four) of the kind's own part, from a table of kind and item that the names write by themselves.
+- **Cost.** None.
+- **Watch for.** No part for a class enemy. Check that no quest counts on one of these being rare.
+
+## Books
+
+### 59. The library in the logbook
+
+- **What you see.** A book once read is listed in the logbook and can be read again from there, without carrying it.
+- **The original.** The 91 books of `ARENA2\BOOKS`, read from the pack.
+- **How.** A bit for each book, 12 bytes in the save, a new schema. A view beside the chronicle (entry 18). Reading opens the same reader (`play/items/possessions/reading.c`).
+- **Cost.** The book's file is read when it is opened, as today.
+
+### 60. Books that teach (later canon)
+
+- **What you see.** The first reading of some books leaves a little skill behind: Mysticism for Mysticism, Etiquette With Rulers for Etiquette, The Healer's Tale for Medical, A Scholar's Guide to Nymphs for Nymph, Ghraewaj for Harpy, Confessions of a Thief for a thief's skill.
+- **The lore.** Later canon: books that teach a skill are Morrowind's and after. Nothing in Daggerfall contradicts it; its books are for reading only. The pairs are ours, from each book's own subject.
+- **How.** A table of book and skill. The bit of entry 59 says a reading is the first. The gain is a number of uses in the skill's tally, so it counts at the next sleep as every gain does.
+- **Cost.** None.
+- **Watch for.** Perhaps fifteen of the 91 teach. Uses toward a skill, never a level outright.
+
 ## Considered and dropped
 
 - **Combat music.** `music.c` turns a whole song into stream buffers when the song starts: a hitch at the first blow, the worst frame for one. And the song tables (`tables/sounds.c`) mark no song for battle.
@@ -316,17 +599,27 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 - **New written quests or dialogue.** Prose is content, not a system, and rule 4 stands.
 - **A light for each spell.** A place's light decals are cut at load (`docs/lighting.md`); a light that moves is the torch's problem, solved once there.
 - **A minimap, quest arrows, health bars.** They break the period's look. The worded versions above (the thread, how hurt is it, the watcher's eye) do the work.
+- **Addiction to the drugs.** The quests' texts speak of addicts, but FALL.EXE's drugs have no such effect, and a craving is a penalty system of the kind dropped above.
+- **The Emperor's Birthday carnival and the Goblin Chase.** The day's own text says the traditions "have fallen into neglect" (TEXT.RSC 8394): in 3E 405 there is nothing to show.
+- **A persecuted temple's shut doors, a pyre for the witch burnings.** The first denies services, a rule too many; the second has no art.
+- **Your horse waiting at a dungeon's mouth.** It needs a standing horse's picture, and which ARENA2 file has one was not verified.
+- **The moons called Jone and Jode in Hammerfell.** The book The Alik'r names them so, but which is which is later canon; left out.
 
 ## Found on the way: the original's, not ours
 
 These are not additions. They are candidates for `docs/game-roadmap.md`.
 
-- **Footsteps.** No footstep sound is played: there is none in the code, and `docs/sound.md` lists them under Not done. Daggerfall Unity plays them from DAGGER.SND's clips, so they are almost certainly FALL.EXE's: a question for DOCUMENTER.
+- **Footsteps.** None were played when this list was begun: there was none in the code, and `docs/sound.md` lists them under Not done. Daggerfall Unity plays them from DAGGER.SND's clips, so they are almost certainly FALL.EXE's. They were in work in the game's own session as this was written.
 - **The automap's exit and doors.** `docs/automap.md` lists classic's marks under Not done. The thread above would draw the exit; the doors are the original's own.
+- **Lysandus's ghost: checked, and there.** The haunting of Daggerfall by night is the original's quest `S0000977`; it runs, with its cry (`docs/game.md`). Nothing to add.
+- **Four crimes nothing charges.** Tax Evasion, Smuggling, Piracy and High Treason are in the crime table with their penalties, and FALL.EXE sets none of them (the decomp's `docs/class-folk.md`, the crime table). Entry 48 uses one. The other three are the original's loose ends, not gaps of ours.
 
 ## A possible order
 
-- **An evening of small ones.** Autosave, rest until dawn, take all, the moons on the Status box, arrows recovered, rumours overheard.
-- **A week.** Journey events with the campfire, quick slots, the chronicle.
-- **With ENGINE.** The light hook for moonlight and eclipses, blob shadows, the torch, water that moves, rain on the roof.
+- **An evening of small ones.** Autosave, rest until dawn, take all, the moons on the Status box, arrows recovered, rumours overheard, the telescope, the hunter's share, bandages.
+- **The calendar, in one piece of work.** Festival streets and the news in the streets share one hook, a mood the app hands the street. The night the dead walk, the Witches' Festival, graveyards by night and regional menaces share another, a table of kinds chosen by the occasion. Built in that order they are a week, and they are the most lore for the least machine.
+- **A week.** Journey events with the campfire and the events at sea, quick slots, the chronicle with the library.
+- **What FALL.EXE left unsaid.** The bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, and the nearest of its kind.
+- **With ENGINE.** The light hook for moonlight and eclipses, blob shadows, the torch and with it the lantern's oil and a dungeon's own light, water that moves, rain on the roof, sand in the Alik'r, the ray for the wild harvest.
 - **For the shelf.** The timedemo first, since everything after it can then be measured; attract mode on its camera; bones.
+- **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42). ENGINE: whether the sky can take a tint (32, 54), whether a placed model can (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55).
