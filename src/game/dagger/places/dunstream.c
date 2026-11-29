@@ -134,11 +134,15 @@ typedef struct Treasure {
 static Treasure *g_treasure;
 static int g_treasure_first[DUN_MAX_BLOCKS + 1];
 
-/* DFU's randomTreasureIconIndices: the pictures of TEXTURE.216 a heap of treasure can be. */
-static const df_u8 g_treasure_icons[] = {
+/* The pictures of TEXTURE.216 a heap of treasure can be (dunstream.h, treasure_icon). */
+static const df_u8 g_treasure_icons[TREASURE_ICONS] = {
     0, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 43, 44, 45, 46, 47
 };
-#define TREASURE_ICONS ((int)(sizeof(g_treasure_icons) / sizeof(g_treasure_icons[0])))
+
+int treasure_icon(int n)
+{
+    return g_treasure_icons[(unsigned int)n % TREASURE_ICONS];
+}
 /* A spare thing's key: its block above as ever, and below this past any offset in a block's file. */
 #define SPARE_THING 0xFFFF00u
 

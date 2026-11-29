@@ -5,6 +5,9 @@
 #include "engine/scene/stream.h"
 #include "engine/core/mem.h"
 #include "game/dagger/formats/worldmap.h"
+#include "game/dagger/places/dunstream.h"
+#include "game/dagger/formats/rdb.h"
+#include "game/dagger/tables/itemdefs.h"
 
 /* Four nearby piles leave room for eight encounters, eight blood effects,
  * eight spell missiles and Light in the engine's fixed 32-entry spawn pool. */
@@ -23,6 +26,8 @@
 #define PIXEL_UNITS (GROUND_PIXEL_CHUNKS*STREAM_CHUNK)
 static const Scene *g_scene;
 static int g_slot;
+/* The picture slot of each treasure picture (ground_open). */
+static int g_slots[TREASURE_ICONS];
 static SpawnId g_picture[GROUND_VISIBLE];
 static df_u32 g_container[GROUND_VISIBLE];
 /* When the piles shown were last chosen (ground_stale): the objects' serial and the camera's place then. */
@@ -49,7 +54,26 @@ df_u32 ground_pile(float x, float y, float z, int table)
     }
     qx = df_ifloor(x/GROUND_CELL); qz = df_ifloor(z/GROUND_CELL);
     thing = GROUND_KEY_BIT | (((df_u32)qx & GROUND_CELL_MASK) << GROUND_CELL_BITS) | ((df_u32)qz & GROUND_CELL_MASK);
-    return loot_container(place,thing,x,y,z,table);
+    {
+        /* inventory_open's dropped pile (inven.c 357..362): its picture is one of the treasure pictures by the game's dice, drawn when the pile is made and kept on it. */
+        df_u32 id = loot_container(place,thing,x,y,z,table);
+        const ObjectInfo *pile = object_at(id);
+
+        if (pile && !pile->dropped_image) {
+            object_edit(id)->dropped_image = RDB_TREASURE_ARCHIVE*IMAGE_ARCHIVE_STRIDE+treasure_icon(random_range(0,TREASURE_ICONS-1));
+        }
+        return id;
+    }
+}
+
+int ground_picture(const ObjectInfo *container)
+{
+    int n, record;
+
+    if (!container || container->dropped_image/IMAGE_ARCHIVE_STRIDE != RDB_TREASURE_ARCHIVE) { return 0; }
+    record = container->dropped_image%IMAGE_ARCHIVE_STRIDE;
+    for (n = 0; n < TREASURE_ICONS; n++) { if (treasure_icon(n) == record) { return n; } }
+    return 0;
 }
 df_u32 ground_container(float x, float y, float z) { return ground_pile(x,y,z,-1); }
 int ground_position(const ObjectInfo *container, float *x, float *y, float *z)
@@ -74,9 +98,12 @@ void ground_close(void)
     mem_zero(g_picture,sizeof(g_picture)); mem_zero(g_container,sizeof(g_container));
     g_scene = 0; g_slot = -1; g_chosen_known = 0;
 }
-void ground_open(const Scene *scene, int sprite_slot)
+void ground_open(const Scene *scene, const int *slots)
 {
-    ground_close(); g_scene = scene; g_slot = sprite_slot;
+    int n;
+
+    ground_close(); g_scene = scene; g_slot = slots ? slots[0] : -1;
+    for (n = 0; n < TREASURE_ICONS; n++) { g_slots[n] = slots && slots[n] >= 0 ? slots[n] : g_slot; }
 }
 /* The piles nearest the camera that hold something, GROUND_VISIBLE at most, nearest first: a walk of every object, and of every object again for each pile in range (its rows). */
 static void ground_choose(const Camera *camera, df_u32 chosen[GROUND_VISIBLE])
@@ -134,6 +161,7 @@ void ground_frame(const Camera *camera)
             g_picture[i] = spawn_add(g_scene,&entity,0); live = spawn_get(g_picture[i]);
         }
         item = object_at(chosen[i]);
+        if (live) { live->pose[ENTITY_IDLE].slot[0] = (df_u16)g_slots[ground_picture(item)]; }
         if (live && ground_position(item,&x,&y,&z)) { live->x = x; live->y = y; live->z = z; }
     }
 }

@@ -10,7 +10,11 @@
 df_u32 ground_pile(float x, float y, float z, int table);
 df_u32 ground_container(float x, float y, float z);
 int ground_position(const ObjectInfo *container, float *x, float *y, float *z);
-void ground_open(const Scene *scene, int sprite_slot);
+/* The place's pile sprites: slots[n] is the picture slot of treasure_icon(n) (dunstream.h), TREASURE_ICONS of them, -1 for one the place could not take (slots[0] stands in). */
+void ground_open(const Scene *scene, const int *slots);
+/* Which of the TREASURE_ICONS pictures a pile shows: the one drawn when it was made and kept on it (dropped_image, as FALL.EXE keeps a pile's image; a save keeps it), the first for a
+ * pile made before piles had one. */
+int ground_picture(const ObjectInfo *container);
 void ground_close(void);
 void ground_frame(const Camera *camera);
 df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float reach);

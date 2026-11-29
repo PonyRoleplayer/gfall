@@ -11,6 +11,8 @@
 #include "game/dagger/formats/worldmap.h"
 #include <dirent.h>
 #include "../apps/gfall/seam.h"
+#include "game/dagger/formats/rdb.h"
+#include "game/dagger/places/dunstream.h"
 #include "../apps/gfall/screen/internal.h"
 #include "../apps/gfall/sound.h"
 #include "../apps/gfall/buildings/buildings.h"
@@ -592,6 +594,8 @@ static void walk_across_origin(void)
     check_expect(check_near((float)(after_x-x),0,0.1f) && check_near((float)(after_z-z),0,0.1f),
                  "an outdoor Recall anchor names a world position, not the current origin's local coordinates");
 }
+/* The picture the dropped pile was given, for the checks that it is kept. */
+static int g_dropped_picture;
 static void drop_outside(void)
 {
     Camera aim;
@@ -2220,6 +2224,18 @@ void check_world(const char *root)
     state_save_label("World round trip");
     /* The street checks above sent the player to prison for months: a pile left outside for that long is gone (the town's sweep, docs/gfall-place-state.md), so this test's own is dropped again. */
     if (!object_at(g_dropped)) { drop_outside(); }
+    {
+        /* A dropped pile is given one of the treasure pictures when it is made and keeps it (FALL.EXE keeps a pile's image on the pile): through an epoch's turn, which would change a
+         * picture worked out from the place's seed, and through the save below. */
+        const ObjectInfo *pile = object_at(g_dropped);
+
+        g_dropped_picture = pile ? pile->dropped_image : 0;
+        check_expect(pile && g_dropped_picture/IMAGE_ARCHIVE_STRIDE == RDB_TREASURE_ARCHIVE &&
+                     treasure_icon(ground_picture(pile)) == g_dropped_picture%IMAGE_ARCHIVE_STRIDE, "pile picture: a dropped pile was not given one of the treasure pictures");
+        state_pass_minutes((PLACE_EPOCH_DAYS+1)*MINUTES_PER_DAY);
+        check_expect(object_at(g_dropped) && object_at(g_dropped)->dropped_image == g_dropped_picture, "pile picture: the pile's picture changed with the epoch");
+        state_pose(g_camera.x,g_camera.y,g_camera.z,move_yaw(),0); state_capture_motion();
+    }
     check_expect(seam_capture_world() && save_write(6),"save an outside place with its stream origin");
     child = fork();
     if (!child) { execl("/proc/self/exe","gfall-test","--gfall-resume-world",test_root,(char *)0); _exit(127); }
@@ -2227,6 +2243,7 @@ void check_world(const char *root)
     if (child > 0) { waitpid(child,&status,0); }
     check_expect(child > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0,"a fresh process restores the outdoor save and explored map");
     check_expect(save_read(6) && seam_open_place(1,0,&x,&y,&z),"load an outside save instead of always reopening the Hold");
+    check_expect(object_at(g_dropped) && object_at(g_dropped)->dropped_image == g_dropped_picture, "pile picture: a save and load changed the pile's picture");
     check_expect(seam_land(&g_camera,1,0), "land in the restored outdoor world");
     check_expect(tavern_tag >= 0 && tavern_map_name(region, index, tavern_tag, tavern_name, sizeof(tavern_name), 1),
                  "tavern: the building name stays revealed through save and load");

@@ -101,4 +101,12 @@ int dunstream_quest_marker(int n, int record, unsigned seed, float *x, float *y,
 /* The marker of the record (a quest marker's, 11 a person's or a foe's: the original's kind 9) nearest the point, in the game's frame; 1 when there is one (player_to_nearest_marker). */
 int dunstream_nearest_marker(int record, float px, float pz, float *x, float *y, float *z);
 
+/*
+ * The pictures of TEXTURE.RDB_TREASURE_ARCHIVE (rdb.h: 216) a heap of treasure can be, TREASURE_ICONS of them: FALL.EXE's D_00187DAC (objlib.c, marker_make_loot_pile, and a dropped pile in inven.c), the same
+ * list as Daggerfall Unity's randomTreasureIconIndices. A heap's picture never follows what it holds: it is drawn once when the heap is made. treasure_icon(n) is the n-th record, n taken
+ * modulo TREASURE_ICONS.
+ */
+#define TREASURE_ICONS 20
+int treasure_icon(int n);
+
 #endif

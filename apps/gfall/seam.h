@@ -32,6 +32,8 @@ void seam_prime(const Camera *cam);
 void seam_idle_load(const Camera *cam);
 /* The action sheets of the place's creatures still to be read (apps/gfall/world/world.c, hold_action_art_step): a test asks. */
 int seam_action_art_pending(void);
+/* Which of the TREASURE_ICONS treasure pictures a random treasure marker's heap shows, by its place and key (apps/gfall/world/world.c): a test asks. */
+int hold_treasure_picture(df_u32 place, df_u32 key);
 Level *seam_level(void);
 /* A person of a guild hall (their own faction and the hall's) met: promotion, then the menu or talk. For the game and its tests. */
 void seam_hall_enter(int person_faction, int hall_faction);

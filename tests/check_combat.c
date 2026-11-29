@@ -3,6 +3,10 @@
 #include "check_doors.h"
 #include "check_magic.h"
 #include "check_util.h"
+#include "game/dagger/play/input/activate.h"
+#include "game/dagger/play/items/ground.h"
+#include "game/dagger/formats/rdb.h"
+#include "game/dagger/places/dunstream.h"
 #include "../apps/gfall/seam.h"
 #include "game/dagger/play/combat/anim.h"
 #include "game/dagger/play/combat/ai.h"
@@ -742,6 +746,40 @@ static void door_prime(const Level *level)
     check_expect(near_prime == armed, "the door's prime leaves a creature that can reach the player without its attack sheet");
 }
 
+/* A random treasure marker's heap shows one of the treasure pictures by its own seed (FALL.EXE draws one of the twenty when the heap is made): the hold's heaps show the picture the rule
+ * gives, the same key gives the same picture again, and another world's seed gives the hold's heaps other pictures. */
+#define TREASURE_MARKER_KEY_FIRST 0x1000000u
+#define TREASURE_OTHER_WORLD 0x5eed1234u
+static void treasure_pictures(const Level *level)
+{
+    const Scene *scene = &level->scene;
+    GameState *game = (GameState *)game_state();
+    df_u32 place = object_at(WORLD_ROOT)->place_key, key, seed;
+    int i, heaps, wrong, kinds, moved, seen[TREASURE_ICONS], picture;
+
+    mem_zero(seen,sizeof(seen)); heaps = wrong = kinds = moved = 0;
+    seed = game->world_seed;
+    for (i = 0; i < scene->nusables; i++) {
+        const Usable *u = &scene->usables[i];
+        const Flat *flat;
+
+        key = (df_u32)u->tag;
+        if (u->kind != USE_OTHER || u->what < USE_TREASURE || u->sprite < 0 || u->sprite >= scene->nsprites || key < TREASURE_MARKER_KEY_FIRST || (key & GROUND_KEY_BIT)) { continue; }
+        flat = &scene->sprites[u->sprite];
+        if (flat->file != RDB_TREASURE_ARCHIVE) { continue; }
+        picture = hold_treasure_picture(place,key);
+        heaps++;
+        if (flat->image != treasure_icon(picture) || picture != hold_treasure_picture(place,key)) { wrong++; }
+        if (!seen[picture]) { seen[picture] = 1; kinds++; }
+        game->world_seed = TREASURE_OTHER_WORLD; place_seeds_install();
+        if (hold_treasure_picture(place,key) != picture) { moved++; }
+        game->world_seed = seed; place_seeds_install();
+    }
+    check_expect(heaps > 3 && !wrong, "treasure pictures: a marker's heap does not show the picture its seed gives");
+    check_expect(kinds > 1, "treasure pictures: every heap of the hold shows the same picture");
+    check_expect(moved > 0, "treasure pictures: another world's seed gives the hold's heaps the same pictures");
+}
+
 /* Frames the pose check waits beside a creature for its sheets: each sheet is some steps (its file in pieces, then the picture), and a kind has about thirty. */
 #define POSE_READ_FRAMES 2000
 static void creature_poses(const Level *level)
@@ -858,6 +896,7 @@ static void hold_round_trip(const char *root)
     mem_zero(&weather,sizeof(weather));
     camera_set(&g_cam,x,y,z,0,0);
     door_prime(seam_level());
+    treasure_pictures(seam_level());
     ambience_frame(seam_level(),&g_cam,&weather,0,0,0.02f);
     check_expect(music_name()[0] != 0,"the actual Hold soundscape loads a dungeon song from MIDI.BSA");
     sword = item_create(game_state()->inventory_id,3,9,9);
