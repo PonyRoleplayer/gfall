@@ -86,6 +86,9 @@ void quest_event(int kind, df_u32 subject, df_u32 other)
 }
 
 /* Event 2 and 21 for every quest that has the foe: the ops of that opcode on it. */
+/* The container of the foe that is dying (quest_foe_killed_in), 0 for none: what it carried goes there. */
+static df_u32 g_corpse;
+
 static void foe_event(int number, int opcode)
 {
     int s, i, f;
@@ -108,9 +111,16 @@ static void foe_event(int number, int opcode)
             } else { quest_arg_set(q, op, 0, 1); }
         }
         if (opcode == QOP_FOE_KILLED && q->foe[f].live > 0) { q->foe[f].live--; }
-        if (opcode == QOP_FOE_KILLED) { quest_foe_dropped(q, f); }
+        if (opcode == QOP_FOE_KILLED) { quest_foe_dropped(q, f, g_corpse); }
     }
 }
 
-void quest_foe_killed(int number) { foe_event(number, QOP_FOE_KILLED); }
+void quest_foe_killed_in(int number, df_u32 corpse)
+{
+    g_corpse = corpse;
+    foe_event(number, QOP_FOE_KILLED);
+    g_corpse = 0;
+}
+
+void quest_foe_killed(int number) { quest_foe_killed_in(number, 0); }
 void quest_foe_hit(int number) { foe_event(number, QOP_FOE_HIT); }

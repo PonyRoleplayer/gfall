@@ -507,7 +507,17 @@ static void check_cure_vampire(void)
     clan = q->person[0].faction;
     rep = faction_rep(clan);
     check_expect(curse_is_vampire(), "cure: the vampire was cured before the bloodfather died");
-    quest_foe_killed(q->foe[0].number);
+    /* What a foe carries for its quest (op 39) is in its corpse when it dies, to be looted there; it used to be laid at the player's feet. */
+    {
+        QuestState *live = (QuestState *)q;
+        df_u32 corpse = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1), thing = 0;
+        int k;
+
+        for (k = 0; k < q->qbn.n_item && !thing; k++) { if (q->item[k].object && object_at(q->item[k].object)) { thing = q->item[k].object; live->item[k].carrier = 1; } }
+        check_expect(corpse && thing, "carried: the quest has no item to give its foe, or no corpse could be made");
+        quest_foe_killed_in(q->foe[0].number, corpse);
+        check_expect(!thing || (object_at(thing) && object_at(thing)->parent == corpse), "carried: what the foe carried is not in its corpse");
+    }
     settle();
     check_expect(!curse_is_vampire() && faction_rep(clan) == rep - 20, "cure: the bloodfather's death did not cure vampirism and cost 20 reputation with vamp1's clan");
     check_expect(!quest_at(slot), "cure: the quest did not end with the bloodfather");

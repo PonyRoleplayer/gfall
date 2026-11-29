@@ -458,7 +458,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) { quest_item_forget(q, op->arg[1].value); quest_op_done(q, op); }
         break;
     case QOP_FOE_CARRIES:
-        /* Once: the foe carries the item; it is set down where the player is when the foe dies. */
+        /* Once: the foe carries the item; it is in the foe's corpse when the foe dies (quest_foe_dropped). */
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             n = op->arg[1].value;
             if (n >= 0 && n < q->qbn.n_item && q->item[n].object && op->arg[2].value >= 0 && op->arg[2].value < q->qbn.n_foe) { q->item[n].carrier = op->arg[2].value + 1; q->item[n].place = -1; }

@@ -135,7 +135,7 @@ int dg_hit_foe_from(const Scene *scene, int i, int damage, float yaw, int source
         sound_at(SOUND_DEATH,e->x,e->y,e->z);
         state_event(EVENT_KILL,e->key.thing,attacker,damage);
         /* Event 2 of the quests: a creature a quest placed died. */
-        if (QUEST_FOE_IS(e->key.thing)) { quest_foe_killed(QUEST_FOE_NUMBER(e->key.thing)); }
+        if (QUEST_FOE_IS(e->key.thing)) { quest_foe_killed_in(QUEST_FOE_NUMBER(e->key.thing), dungeon_container(i)); }
         if (dg_street_died) { dg_street_died(f->kind,e); }
         /* damage_creature_death: a watchman killed is counted by the Brotherhood (guild_count_crime(6, 1)). */
         if (source == TARGET_PLAYER && f->kind == ENEMY_CITY_WATCH) { guild_count_crime(GUILD_COUNT_KILL, 1, game_state()->minutes); }

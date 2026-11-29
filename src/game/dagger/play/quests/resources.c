@@ -405,12 +405,20 @@ static void lay_items(QuestState *q, int region, int index)
     }
 }
 
-/* The foe that carried an item (op 39) has died: the item lies where the player is. */
-void quest_foe_dropped(QuestState *q, int f)
+/*
+ * The foe that carried an item (op 39, qaction_give_item_to_foe) has died: the item is in its corpse, to be looted like the rest of what it had, and taking it there is the quest's
+ * item-taken event. FALL.EXE makes the item a child of the foe and its children go to the corpse; ours laid it at the player's feet wherever the foe fell. With no corpse to hold it (a
+ * foe with no container of its own) it is set down as before.
+ */
+void quest_foe_dropped(QuestState *q, int f, df_u32 corpse)
 {
     int i;
 
-    for (i = 0; i < q->qbn.n_item; i++) { if (q->item[i].object && q->item[i].carrier == f + 1) { quest_put_item_down(q, i); q->item[i].carrier = 0; } }
+    for (i = 0; i < q->qbn.n_item; i++) {
+        if (!q->item[i].object || q->item[i].carrier != f + 1) { continue; }
+        if (!corpse || !object_reparent(q->item[i].object, corpse)) { quest_put_item_down(q, i); }
+        q->item[i].carrier = 0;
+    }
 }
 
 

@@ -281,7 +281,7 @@ int quest_item_carried(df_u32 id);
 void quest_item_forget(QuestState *q, int n);
 int quest_in_place(const QuestState *q, int n);
 void quest_put_item_down(QuestState *q, int i);
-void quest_foe_dropped(QuestState *q, int f);
+void quest_foe_dropped(QuestState *q, int f, df_u32 corpse);
 /* Journal and text. */
 void logbook_forget_quest(int id);
 /* The quest in slot ends: its log is kept as a finished entry (before it is forgotten). */

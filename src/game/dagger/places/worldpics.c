@@ -327,7 +327,7 @@ void wld_finish_images(World *world)
  * building stands in the town.
  */
 /*
- * A town's window pictures: their glass is lit after dark (draw.c's
+ * A town's window pictures: their glass is lit after dark (drawmodel.c's
  * night pass). Not a house's: from inside, Daggerfall Unity leaves them.
  */
 void wld_mark_glass(World *world)

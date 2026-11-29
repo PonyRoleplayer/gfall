@@ -318,6 +318,8 @@ void quest_location_loaded(int region, int index);
 /* An event of the state (the pack took or lost an item, a spell was cast): ops 3, 5 and 73 watch for them. */
 void quest_event(int kind, df_u32 subject, df_u32 other);
 void quest_foe_killed(int number);
+/* The same, with the dying foe's own container (its corpse's loot): an item the foe carried for the quest (op 39) goes into it. */
+void quest_foe_killed_in(int number, df_u32 corpse);
 void quest_foe_hit(int number);
 int quest_foe_pacified(int number);
 
