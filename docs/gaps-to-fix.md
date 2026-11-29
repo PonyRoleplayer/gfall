@@ -7,6 +7,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 - **Towns keeping their own changes: not wanted.** A town has no place row and its keep rows and ground piles are not swept; the user does not need it. Dropped from the roadmap.
 - **The view's vertical range** was what "the angle feels constrained" meant, not the melee blow: the view looks up and down 80 degrees (`PITCH_LIMIT` 455, the original's was 45) and the blow's arc is the original's again.
 - **HUD messages** (16 slots, 1.98 s, each row stays): good as they are.
+- **Guild halls keep the original's hours (2026-11-29, the user's word).** A hall is open 11:00 to 23:00 to everyone, members too; only a Fighters or Mages Guild member of rank 6 and up gets in at any hour (the Thieves and the Brotherhood let any member in). A low-rank member shut out in the morning is the rule, not a bug: do not open it to all members.
 - **The lamp halo: removed** (the light's source sits in the middle of the sprite, as in the original; ENGINE took it out in 090b772 and the lamp colours stay). Ask before adding a glow again.
 
 ## 2. Code still to do
