@@ -65,6 +65,8 @@ typedef struct ModelAct {
 
 /* Flat.tag of a person (an RMB people record, or an RDB flat whose action is RDB_ACTION_PERSON): this bit, and the faction under it. */
 #define FLAT_PERSON 0x8000
+/* Flat.tag of a tree or rock from an RMB block's ground scenery layer (rmb_load), alone: never with FLAT_PERSON. A streamed world draws it as flora. */
+#define FLAT_SCENERY 0x4000
 #define RDB_ACTION_PERSON 29
 
 /* The renumbering a link gets as its block loads (links_resolve): the trigger and the sound. */

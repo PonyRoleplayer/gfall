@@ -278,7 +278,7 @@ int wl_next_mesh(Chunk *c)
 }
 
 /* Step: the block placed (its meshes all in the cache now) into the chunk's heap. */
-int wl_read_block(Chunk *c)
+int wl_read_block(Chunk *c, int cx, int cz)
 {
     df_u8 *bytes;
     df_u32 size;
@@ -296,8 +296,25 @@ int wl_read_block(Chunk *c)
     before = *ncache;
     was = mem_heap_use(c->heap);
     arch_cache_heap(wres_mesh_heap());
-    c->blk = rmb_load(bytes, size, wl_arch, c->family + 2, cache, ncache);
+    /* The nature archive the land's flora takes here (wl_plan_flora sets it again, the same): the block's own trees and rocks are its pictures. */
+    c->nature = climate_nature(wl_chunk_climate(cx, cz), wl_winter);
+    c->blk = rmb_load(bytes, size, wl_arch, c->family + 2, c->nature, cache, ncache);
     arch_cache_heap(0);
+    /*
+     * The block's own trees and rocks (FLAT_SCENERY) are flora: drawn
+     * within FLORA_SIGHT and thinned by the console's density as the
+     * land's plants are, ranked by their tile.
+     */
+    for (i = 0; c->blk && i < c->blk->nflat; i++) {
+        Flat *fl;
+
+        fl = &c->blk->flat[i];
+        if (fl->tag == FLAT_SCENERY) {
+            fl->sight = (df_u16)(FLORA_SIGHT / FLAT_SIGHT_UNIT);
+            fl->thin = wl_flora_rank(cx * TERRAIN_TILES + (int)(fl->x / (float)TERRAIN_TILE),
+                                     cz * TERRAIN_TILES + (int)(fl->z / (float)TERRAIN_TILE));
+        }
+    }
     /* The ground's patches are the chunk's own: their faces' pictures in its heap. */
     for (i = 0; c->blk && i < c->blk->ninst; i++) {
         if (c->blk->inst[i].mesh->id == 0) {

@@ -4,45 +4,8 @@
  * A chunk's flora (split from wild.c on 2026-11-29): the nature archive by climate and season, where the plants stand (planned from a hash of the tile, thinned by rank) and their flats
  * placed (docs/streaming.md, Flora).
  */
-/* The nature archive of a climate in the season (Daggerfall Unity's ClimateSwaps and climate settings). */
-static int nature_archive(int climate, int winter)
-{
-    int archive;
-
-    switch (climate) {
-    case CLIMATE_DESERT:
-    case CLIMATE_DESERT2:
-        archive = 503;
-        break;
-    case CLIMATE_MOUNTAIN:
-        archive = 510;
-        break;
-    case CLIMATE_RAINFOREST:
-        archive = 500;
-        break;
-    case CLIMATE_SWAMP:
-        archive = 502;
-        break;
-    case CLIMATE_SUBTROPICAL:
-        archive = 501;
-        break;
-    case CLIMATE_MOUNTAIN_WOODS:
-        archive = 506;
-        break;
-    case CLIMATE_HAUNTED:
-        archive = 508;
-        break;
-    default:
-        /* The woodlands, and the sea's few islands. */
-        archive = 504;
-        break;
-    }
-    /* Only the four woodland and mountain sets have snow. */
-    if (winter && (archive == 504 || archive == 506 || archive == 508 || archive == 510)) {
-        archive++;
-    }
-    return archive;
-}
+/* The top byte of a tile's hash is a plant's rank (Flat.thin, 0..255). */
+#define FLORA_RANK_SHIFT 24
 
 static df_u32 flora_hash(int x, int z)
 {
@@ -55,6 +18,16 @@ static df_u32 flora_hash(int x, int z)
     h *= 0x297a2d39u;
     h ^= h >> 15;
     return h;
+}
+
+int wl_chunk_climate(int cx, int cz)
+{
+    return worldmap_climate(cx / WORLDMAP_BLOCKS, WORLDMAP_H - 1 - cz / WORLDMAP_BLOCKS);
+}
+
+df_u8 wl_flora_rank(int tx, int tz)
+{
+    return (df_u8)(flora_hash(tz, tx) >> FLORA_RANK_SHIFT);
 }
 
 /*
@@ -85,8 +58,8 @@ void wl_plan_flora(Chunk *c, int cx, int cz)
 
     px = cx / WORLDMAP_BLOCKS;
     py = WORLDMAP_H - 1 - cz / WORLDMAP_BLOCKS;
-    climate = worldmap_climate(px, py);
-    c->nature = nature_archive(climate, wl_winter);
+    climate = wl_chunk_climate(cx, cz);
+    c->nature = climate_nature(climate, wl_winter);
     scale = (float)worldmap_height(px, py) / 128.0f;
     scale = scale < 0.4f ? 0.4f : (scale > 1.0f ? 1.0f : scale);
     if (climate == CLIMATE_DESERT || climate == CLIMATE_DESERT2 || climate == CLIMATE_SUBTROPICAL) {
@@ -153,7 +126,7 @@ void wl_plan_flora(Chunk *c, int cx, int cz)
         /* Records 1 to 31 (0 is not a plant), as Daggerfall Unity picks them. */
         cand_rec[ncand] = (df_u8)(1u + ((h >> 8) ^ (h >> 20)) % 31u);
         /* Its rank for the console's density, from a hash of its own: even over 0..255. */
-        cand_thin[ncand] = (df_u8)(flora_hash(tz, tx) >> 24);
+        cand_thin[ncand] = wl_flora_rank(tx, tz);
         ncand++;
     }
     /*
@@ -223,7 +196,7 @@ void wl_place_flora(Chunk *c, StreamOut *out)
         fl->file = (df_u16)c->nature;
         fl->image = (df_u16)c->flora_rec[i];
         fl->slot = (df_u16)slot;
-        fl->sight = (df_u16)(FLORA_SIGHT / 16);
+        fl->sight = (df_u16)(FLORA_SIGHT / FLAT_SIGHT_UNIT);
         fl->thin = c->flora_thin[i];
     }
 }

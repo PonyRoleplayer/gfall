@@ -46,6 +46,9 @@ int scene_flat_lean(void);
  */
 void flat_facing(float pitch, float fx, float fz, float *ux, float *uy, float *uz);
 
+/* Flat.sight counts in these units, so a u16 reaches past the far clip. */
+#define FLAT_SIGHT_UNIT 16
+
 typedef struct Flat {
     float x, y, z;
     float w, h;
@@ -63,8 +66,8 @@ typedef struct Flat {
     /* The loader's mark, carried with the flat (a person, say). The engine does not read it. */
     df_u16 tag;
     /*
-     * Drawn only within sight * 16 units of the camera, across the
-     * ground; 0 at any distance. A streamed world's trees and rocks:
+     * Drawn only within sight * FLAT_SIGHT_UNIT units of the camera,
+     * across the ground; 0 at any distance. A streamed world's trees and rocks:
      * there are too many to draw to the far clip (docs/streaming.md).
      * Such a flat is flora to the console's switches (scene_set_flora).
      */

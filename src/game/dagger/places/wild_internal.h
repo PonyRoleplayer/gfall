@@ -178,7 +178,7 @@ int wl_gate_mesh_id(df_u32 id);
 int wl_gates_open(void);
 int wl_list_meshes(Chunk *c);
 int wl_next_mesh(Chunk *c);
-int wl_read_block(Chunk *c);
+int wl_read_block(Chunk *c, int cx, int cz);
 int wl_next_picture(Chunk *c);
 void wl_hold_flats(Chunk *c);
 void wl_place_rest(Chunk *c, StreamOut *out);
@@ -186,6 +186,10 @@ void wl_place_flats(Chunk *c, StreamOut *out);
 void wl_place_doors(Chunk *c, StreamOut *out);
 
 /* wildflora.c. */
+/* The climate id of the map pixel chunk cx, cz falls in: its flora's and its block's own trees' (their nature archive). */
+int wl_chunk_climate(int cx, int cz);
+/* The rank of the plant on world tile tx, tz (Flat.thin): the console's density draws the lowest ranks; even over 0..255. */
+df_u8 wl_flora_rank(int tx, int tz);
 void wl_plan_flora(Chunk *c, int cx, int cz);
 void wl_place_flora(Chunk *c, StreamOut *out);
 

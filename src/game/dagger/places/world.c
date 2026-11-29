@@ -233,8 +233,10 @@ static World *assemble(const Dungeon *hold, int require_start, int inside_block,
                 world->faction = 0;
             }
         } else if (hold->outdoor) {
+            /* With the block's own trees and rocks, of the climate's nature archive in the season: plain flats, drawn at any distance (no flora here to match). */
             block = rmb_load(rdb_bytes, rec->size, arch,
                              climate_family(hold->climate) + TEX_SET_GROUND,
+                             climate_nature(hold->climate, world->season == CLOCK_WINTER),
                              cache, &ncache);
         } else {
             block = rdb_load(rdb_bytes, rec->size, arch, cache, &ncache);

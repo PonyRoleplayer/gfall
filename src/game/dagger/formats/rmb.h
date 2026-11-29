@@ -9,11 +9,15 @@
  * (rmb_load_interior), when its door is used.
  * ground_file is the climate's ground archive (texture family + 2).
  * Pass 0 to skip the ground plane.
+ * nature is the climate's nature archive (climate_nature): the block's
+ * own trees and rocks, its ground scenery layer, come after its flats as
+ * flats of that archive tagged FLAT_SCENERY, their base on the ground.
+ * Pass 0 to leave them out.
  */
 
 struct Bsa;
 
-Block *rmb_load(const df_u8 *rmb, df_u32 size, struct Bsa *arch, int ground_file,
+Block *rmb_load(const df_u8 *rmb, df_u32 size, struct Bsa *arch, int ground_file, int nature,
                 ArchEnt *cache, int *ncache);
 /*
  * The ARCH3D ids of every outside model rmb_load would place, in its
@@ -22,6 +26,8 @@ Block *rmb_load(const df_u8 *rmb, df_u32 size, struct Bsa *arch, int ground_file
  * only places them.
  */
 int rmb_model_ids(const df_u8 *rmb, df_u32 size, df_u32 *ids, int cap);
+/* The trees and rocks of a block's ground scenery layer: the flats rmb_load adds when given a nature archive. 0 for a block too short to have the layer. */
+int rmb_scenery_count(const df_u8 *rmb, df_u32 size);
 
 /* A building record's type, faction, quality (0..20) and place in its block, as its outside is placed. 0 past the block's records. */
 int rmb_building_at(const df_u8 *rmb, df_u32 size, int record, int *type, int *faction, int *quality, float *x, float *z);

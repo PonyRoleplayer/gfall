@@ -93,6 +93,45 @@ int climate_family(int climate)
     }
 }
 
+int climate_nature(int climate, int winter)
+{
+    int archive;
+
+    switch (climate) {
+    case CLIMATE_DESERT:
+    case CLIMATE_DESERT2:
+        archive = NATURE_DESERT;
+        break;
+    case CLIMATE_MOUNTAIN:
+        archive = NATURE_MOUNTAIN;
+        break;
+    case CLIMATE_RAINFOREST:
+        archive = NATURE_RAINFOREST;
+        break;
+    case CLIMATE_SWAMP:
+        archive = NATURE_SWAMP;
+        break;
+    case CLIMATE_SUBTROPICAL:
+        archive = NATURE_SUBTROPICAL;
+        break;
+    case CLIMATE_MOUNTAIN_WOODS:
+        archive = NATURE_MOUNTAIN_WOODS;
+        break;
+    case CLIMATE_HAUNTED:
+        archive = NATURE_HAUNTED;
+        break;
+    default:
+        /* The woodlands, and the sea's few islands. */
+        archive = NATURE_WOODLANDS;
+        break;
+    }
+    if (winter && (archive == NATURE_WOODLANDS || archive == NATURE_MOUNTAIN_WOODS
+                   || archive == NATURE_HAUNTED || archive == NATURE_MOUNTAIN)) {
+        archive += NATURE_SNOWY_NEXT;
+    }
+    return archive;
+}
+
 static void read_title(char *dst, const df_u8 *src)
 {
     int i;

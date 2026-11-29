@@ -442,7 +442,7 @@ static int sprite_in_sight(const Flat *fl, const Camera *cam)
     }
     dx = fl->x - cam->x;
     dz = fl->z - cam->z;
-    r = g_flora_sight ? (float)g_flora_sight : (float)fl->sight * 16.0f;
+    r = g_flora_sight ? (float)g_flora_sight : (float)fl->sight * (float)FLAT_SIGHT_UNIT;
     d2 = dx * dx + dz * dz;
     if (d2 > r * r) {
         return 0;

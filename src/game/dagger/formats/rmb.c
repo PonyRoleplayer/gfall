@@ -22,6 +22,27 @@
 #define FLD_BYTES 6776
 #define FLD_SIZES 1603
 #define FLD_GROUND 1739
+/*
+ * The block's own trees and rocks: the ground scenery layer, the 16 x 16
+ * bytes after the ground tiles (FLD_GROUND + 256), its rows as theirs
+ * (row 0 the high-Z side). A byte is (n << SCENERY_SHIFT) | the tile's
+ * flips; n up to SCENERY_MOST is a flat of record n - 1 of the climate's
+ * nature archive on its tile's north-west corner, the grid vertex
+ * FALL.EXE draws it at (xn_terrain_add_nature_flats: n is the byte >> 2,
+ * n < 1 or n > 33 skipped, image (archive << 7 | n) - 1; the low two
+ * bits are the ground tile's flips, xn_world_blend_tiles). 0xFF, n 63,
+ * is no plant. Daggerfall Unity places it the same: x * 256,
+ * (15 - row) * 256 + 256 (RMBLayout.AddNatureFlats).
+ *
+ * Ours: n 1, record 0, is left out, as Daggerfall Unity leaves it
+ * ("a marker of some kind"). Record 0 is a 2 x 2 picture in every nature
+ * archive; FALL.EXE draws it, a speck, 83 of them in BLOCKS.BSA.
+ */
+#define FLD_SCENERY 1995
+#define SCENERY_SIDE 16
+#define SCENERY_SHIFT 2
+#define SCENERY_FIRST 2
+#define SCENERY_MOST 33
 #define RMB_SIDE 4096.0f
 #define GROUND_TILE 256.0f
 /* Two cells on a side. 512 units is inside the solid fog, so a patch behind the camera drops out. */
@@ -420,6 +441,51 @@ static void add_ground(Block *block, const df_u8 *tiles, int file)
     }
 }
 
+int rmb_scenery_count(const df_u8 *rmb, df_u32 size)
+{
+    const df_u8 *layer;
+    int i;
+    int n;
+    int count;
+
+    if (!rmb || size < (df_u32)FLD_BYTES) {
+        return 0;
+    }
+    layer = rmb + FLD_SCENERY;
+    count = 0;
+    for (i = 0; i < SCENERY_SIDE * SCENERY_SIDE; i++) {
+        n = (int)(layer[i] >> SCENERY_SHIFT);
+        count += n >= SCENERY_FIRST && n <= SCENERY_MOST;
+    }
+    return count;
+}
+
+/* Each plant of the scenery layer a flat of the nature archive, tagged FLAT_SCENERY, its base on the ground (y 0). */
+static void add_scenery(Block *block, const df_u8 *layer, int nature)
+{
+    int tx;
+    int ty;
+    int n;
+    Flat *fl;
+
+    for (ty = 0; ty < SCENERY_SIDE; ty++) {
+        for (tx = 0; tx < SCENERY_SIDE && block->nflat < block->flat_cap; tx++) {
+            n = (int)(layer[ty * SCENERY_SIDE + tx] >> SCENERY_SHIFT);
+            if (n < SCENERY_FIRST || n > SCENERY_MOST) {
+                continue;
+            }
+            fl = &block->flat[block->nflat++];
+            mem_zero(fl, sizeof(Flat));
+            fl->x = (float)tx * GROUND_TILE;
+            fl->z = (float)(SCENERY_SIDE - ty) * GROUND_TILE;
+            fl->file = (df_u16)nature;
+            fl->image = (df_u16)(n - 1);
+            fl->slot = 0xffff;
+            fl->tag = FLAT_SCENERY;
+        }
+    }
+}
+
 static void tally_exterior(const df_u8 *rmb, df_u32 end, df_u32 at, int *ninst, int *nflat)
 {
     int n3d;
@@ -515,7 +581,7 @@ int rmb_model_ids(const df_u8 *rmb, df_u32 size, df_u32 *ids, int cap)
     return n;
 }
 
-Block *rmb_load(const df_u8 *rmb, df_u32 size, Bsa *arch, int ground_file,
+Block *rmb_load(const df_u8 *rmb, df_u32 size, Bsa *arch, int ground_file, int nature,
                 ArchEnt *cache, int *ncache)
 {
     Block *block;
@@ -539,6 +605,9 @@ Block *rmb_load(const df_u8 *rmb, df_u32 size, Bsa *arch, int ground_file,
 
         records = texture_record_count(ground_file);
         want_inst += count_patches(rmb + FLD_GROUND, records);
+    }
+    if (nature > 0) {
+        want_flat += rmb_scenery_count(rmb, size);
     }
     pos = (df_u32)FLD_BYTES;
     for (i = 0; i < nsub; i++) {
@@ -583,6 +652,9 @@ Block *rmb_load(const df_u8 *rmb, df_u32 size, Bsa *arch, int ground_file,
 
         span = df_ri32(rmb + FLD_SIZES + i * 4);
         if (span < 17 || pos + (df_u32)span > size) {
+            if (nature > 0) {
+                add_scenery(block, rmb + FLD_SCENERY, nature);
+            }
             return block;
         }
         bp = rmb + 3 + i * 20;
@@ -599,6 +671,10 @@ Block *rmb_load(const df_u8 *rmb, df_u32 size, Bsa *arch, int ground_file,
     for (i = 0; i < (int)rmb[2] && pos + FLAT_BYTES <= size; i++) {
         add_flat(block, rmb + pos, 0.0f, 0.0f, RMB_SIDE, 0);
         pos += FLAT_BYTES;
+    }
+    /* After the block's own flats, so their places in the list are as they were. */
+    if (nature > 0) {
+        add_scenery(block, rmb + FLD_SCENERY, nature);
     }
     return block;
 }

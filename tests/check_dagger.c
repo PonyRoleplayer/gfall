@@ -2367,6 +2367,24 @@ static void check_stream(void)
                      && fy > g - 1.0f && fy < g + 1.0f,
                      "collision found no floor under the camera in the stream");
     }
+    /* Daggerfall's own trees and rocks (FLAT_SCENERY): in its chunks, of the woodlands' nature archive, read and drawn as flora (within the flora's sight, thinned by rank). */
+    {
+        const Scene *sc = &level.scene;
+        int s, k, scen = 0, as_flora = 0;
+
+        for (s = 0; sc->sprite_spans && s < sc->nspans; s++) {
+            for (k = sc->spans[s].sfirst; k < sc->spans[s].sfirst + sc->spans[s].scount; k++) {
+                const Flat *fl = &sc->sprites[k];
+
+                if (fl->tag != FLAT_SCENERY) { continue; }
+                scen++;
+                as_flora += fl->sight > 0 && fl->slot != 0xffff && fl->w > 0.0f
+                    && (fl->file == NATURE_WOODLANDS || fl->file == NATURE_WOODLANDS + NATURE_SNOWY_NEXT);
+            }
+        }
+        printf("stream: Daggerfall's chunks stand %d of their blocks' own trees and rocks\n", scen);
+        check_expect(scen > 0 && as_flora == scen, "the stream at Daggerfall has none of its blocks' own trees and rocks, or not as flora");
+    }
     /*
      * Daggerfall's streets at noon (docs/entities.md): its people come
      * round the camera, on walking cells, at the town's level, in their
@@ -3926,6 +3944,71 @@ static void check_notice_boards(void)
     bsa_close(blocks);
 }
 
+/*
+ * The blocks' own trees and rocks (rmb.c, FLD_SCENERY): over BLOCKS.BSA's 920 RMB blocks the layer holds 14,957 plants, 67 at most in one block
+ * (FILLAA06), none in 73; record 0, a 2 x 2 marker 83 times, is left out, and 14 bytes name no record. The fullest block, loaded with a nature archive, has one FLAT_SCENERY flat for each, of that archive, a record from 1 to 28, its base on the
+ * ground at a tile's corner; loaded with none, it has none.
+ */
+static void check_block_scenery(void)
+{
+    static ArchEnt cache[ARCH_CACHE];
+    Bsa *blocks, *arch;
+    const BsaRec *most_rec = 0;
+    const df_u8 *bytes;
+    Block *b;
+    int i, n, rmbs = 0, total = 0, most = 0, bare = 0, ncache = 0;
+    int tagged, on_grid, lo, hi;
+
+    blocks = bsa_open("BLOCKS.BSA");
+    arch = bsa_open("ARCH3D.BSA");
+    check_expect(blocks && arch, "block scenery: BLOCKS.BSA or ARCH3D.BSA did not open");
+    if (!blocks || !arch) { if (blocks) { bsa_close(blocks); } if (arch) { bsa_close(arch); } return; }
+    for (i = 0; i < bsa_count(blocks); i++) {
+        const BsaRec *rec = bsa_at(blocks, i);
+        size_t len = strlen(rec->name);
+
+        if (len < 4 || strcmp(rec->name + len - 4, ".RMB") != 0) { continue; }
+        bytes = bsa_read_scratch(blocks, rec, BSA_SCRATCH_BLOCK);
+        n = bytes ? rmb_scenery_count(bytes, rec->size) : 0;
+        rmbs++;
+        total += n;
+        bare += n == 0;
+        if (n > most) { most = n; most_rec = rec; }
+    }
+    printf("block scenery: %d RMB blocks, %d plants, %d at most (%s), %d with none\n", rmbs, total, most, most_rec ? most_rec->name : "-", bare);
+    check_expect(rmbs == 920 && total == 14957 && most == 67 && bare == 73, "block scenery: the layer does not hold BLOCKS.BSA's 14,957 plants");
+    mem_temp_begin();
+    bytes = most_rec ? bsa_read_scratch(blocks, most_rec, BSA_SCRATCH_BLOCK) : 0;
+    b = bytes ? rmb_load(bytes, most_rec->size, arch, 0, NATURE_WOODLANDS, cache, &ncache) : 0;
+    tagged = on_grid = 0;
+    lo = hi = -1;
+    for (i = 0; b && i < b->nflat; i++) {
+        const Flat *fl = &b->flat[i];
+        int gx, gz;
+
+        if (fl->tag != FLAT_SCENERY) { continue; }
+        tagged++;
+        gx = (int)fl->x / TERRAIN_TILE;
+        gz = (int)fl->z / TERRAIN_TILE;
+        on_grid += fl->file == NATURE_WOODLANDS && fl->y == 0.0f && (float)(gx * TERRAIN_TILE) == fl->x && (float)(gz * TERRAIN_TILE) == fl->z
+            && gx >= 0 && gx < TERRAIN_TILES && gz >= 1 && gz <= TERRAIN_TILES;
+        if (lo < 0 || (int)fl->image < lo) { lo = (int)fl->image; }
+        if ((int)fl->image > hi) { hi = (int)fl->image; }
+    }
+    printf("block scenery: %s loaded: %d flats of the scenery, records %d..%d\n", most_rec ? most_rec->name : "-", tagged, lo, hi);
+    check_expect(b && tagged == most && on_grid == tagged && lo >= 1 && hi <= 28, "block scenery: the fullest block's plants are not its flats, on the tiles' corners");
+    mem_temp_end();
+    mem_temp_begin();
+    ncache = 0;
+    bytes = most_rec ? bsa_read_scratch(blocks, most_rec, BSA_SCRATCH_BLOCK) : 0;
+    b = bytes ? rmb_load(bytes, most_rec->size, arch, 0, 0, cache, &ncache) : 0;
+    for (tagged = 0, i = 0; b && i < b->nflat; i++) { tagged += b->flat[i].tag == FLAT_SCENERY; }
+    check_expect(b && tagged == 0, "block scenery: a block loaded with no nature archive has its plants");
+    mem_temp_end();
+    bsa_close(arch);
+    bsa_close(blocks);
+}
+
 /* A creature's body: FALL.EXE's table wins over the ENEMY###.CFG's where they differ (kinds 29 and 39), and every classic kind has one. */
 static void check_corpses(void)
 {
@@ -4721,6 +4804,7 @@ int check_dagger(const char *root_in)
     check_ship_marker();
     check_flc();
     check_notice_boards();
+    check_block_scenery();
     check_biog_modifiers();
     return check_failed() ? 1 : 0;
 }

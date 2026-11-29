@@ -89,7 +89,7 @@ static int fill(void *user, int cx, int cz, StreamOut *out)
         }
         return 0;
     case STEP_BLOCK:
-        if (!wl_read_block(c)) {
+        if (!wl_read_block(c, cx, cz)) {
             c->blk = 0;
         }
         c->at = 0;
