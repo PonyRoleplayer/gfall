@@ -117,7 +117,7 @@ for now. Each line names where to look.
 
 ## For later (written 2026-11-11, end of the quest-machine and entity-plan session)
 
-- **Entity plan step 10**: street people (`people.c`) onto the registry, hooks in `wild.c` (a town's chunks), remove `people_in_view` (`docs/entity-plan.md`, section 5).
+- **Entity plan step 10**: street people (`people.c`) onto the registry, hooks in `wildtown.c` (a town's chunks), remove `people_in_view` (`docs/entity-plan.md`, section 5).
 - **Stream GFALL's dungeons** (it loads them whole: `travel_set_dungeon_streaming(0)`): measure on the target first (the castle: 16 blocks, 1235 models, 29.8k triangles, 128 creatures, 356 pictures; the largest, Scourg Barrow: 22 blocks, 34k triangles, 424 pictures). If the load or the RAM is a problem: minds attached and dropped as creature chunks fill and go, doors/levers/treasure built per chunk, keep rows filed under chunks (the registry supports it), quest markers already numbered alike.
 - **Quest machine, still open**: the MAPS site list read for exact sites (`dungeon_sites` reads it; the numbering replay is documented, quest-places-and-start.md 8), the Where-is "People" list, noble quests (need the regions' event flags), the vampirism and lycanthropy cures, `%pqn` naming the exact person, a playtest of the whole quest machine on the target.
 

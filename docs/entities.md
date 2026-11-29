@@ -1,6 +1,6 @@
 # Entities
 
-Things that move about the world on their own, or stand where the game put them: townspeople, a dungeon's creatures; the player later. Read this before editing `src/engine/scene/entity.c`, `src/game/dagger/places/people.c`, `src/game/dagger/tables/enemies.c`, the creatures in `world.c`, the walking cells in `wild.c`, or the entity pass in `draw.c`.
+Things that move about the world on their own, or stand where the game put them: townspeople, a dungeon's creatures; the player later. Read this before editing `src/engine/scene/entity.c`, `src/game/dagger/places/people.c`, `src/game/dagger/tables/enemies.c`, the creatures in `worldfoes.c`, the walking cells in `wildtown.c`, or the entity pass in `draw.c`.
 
 The engine does engine things: here is an entity, where it stands, which way it faces, its pictures; it draws it turning as it faces. It does not know friend from foe, or what anything does. That is the game's: the townspeople's walking is `people.c`, a creature's kind is `enemies.c`, and what a creature does about the player is later game logic.
 
@@ -44,7 +44,7 @@ A pose (`EntityPose`) is five views: a picture slot each, each view's size in wo
 
 `act` (0 for none) is a pose the game shows instead of the walk or the stand, each frame it wants it; a pose not filled in (no width) is not shown, and the walk or the stand is. `hold` 1 stands the shown pose on `frame` of its sheet, the game stepping it (a swing played once, a body on its last frame); 0, as zeroed, runs its frames at its rate from `phase`. Which act, when, and for how long is the game's: the engine draws what it is told.
 
-A pose of one picture (`slot[1]` 0xffff) faces the viewer whichever way the entity faces: a townsperson's idle picture, a body. An entity with no idle pose (`pose[ENTITY_IDLE].slot[0]` 0xffff) stands in its walking one: a bat, a ghost, a scorpion. `entity_init` zeroes an entity with no picture in any pose (every slot 0xffff); a zeroed one has picture 0 in all of them, which the card's marking of entity pictures would take from the place's walls (`docs/memory.md`). The townspeople and the creatures start with it. Creatures load their walk and stand today (`world.c`); their other records are the game's to reserve when it gives them motors.
+A pose of one picture (`slot[1]` 0xffff) faces the viewer whichever way the entity faces: a townsperson's idle picture, a body. An entity with no idle pose (`pose[ENTITY_IDLE].slot[0]` 0xffff) stands in its walking one: a bat, a ghost, a scorpion. `entity_init` zeroes an entity with no picture in any pose (every slot 0xffff); a zeroed one has picture 0 in all of them, which the card's marking of entity pictures would take from the place's walls (`docs/memory.md`). The townspeople and the creatures start with it. Creatures load their walk and stand today (`worldfoes.c`); their other records are the game's to reserve when it gives them motors.
 
 ### Its views
 
@@ -121,7 +121,7 @@ The people are local to the stream's frame: the origin's move moves them (`peopl
 
 ## A dungeon's creatures (game)
 
-`game/dagger/tables/enemies.c` and the creatures in `world.c`, for a dungeon loaded whole (LEVELFALL's indoor rows, GFALL's hold). The rules are Daggerfall Unity's (`RDBLayout`, `EnemyBasics`, `RandomEncounters`, `DaggerfallMobileUnit`), classic's where DFU recreates classic.
+`game/dagger/tables/enemies.c` and the creatures in `worldfoes.c`, for a dungeon loaded whole (LEVELFALL's indoor rows, GFALL's hold). The rules are Daggerfall Unity's (`RDBLayout`, `EnemyBasics`, `RandomEncounters`, `DaggerfallMobileUnit`), classic's where DFU recreates classic.
 
 ### Where they stand
 
@@ -252,7 +252,7 @@ Entities made after the place was built (a quest's ambush, foes in the wild) are
 
 ## Building people as entities (entity plan step 5)
 
-A person in a building (an RMB people record, or a flat a game's `world_set_people_hook` added) is no longer a flat with a talk usable. As `paint` (`places/world.c`) places a flat's picture, a flat inside a building (`PLACE_INSIDE`) that carries `FLAT_PERSON` becomes an `Entity` in `World.pers` and is not kept as a flat:
+A person in a building (an RMB people record, or a flat a game's `world_set_people_hook` added) is no longer a flat with a talk usable. As `wld_paint` (`places/worldpics.c`) places a flat's picture, a flat inside a building (`PLACE_INSIDE`) that carries `FLAT_PERSON` becomes an `Entity` in `World.pers` and is not kept as a flat:
 - static, `ENT_USABLE | ENT_GHOST` (not solid, its use box a circle of `PEOPLE_RADIUS` 24 round its feet), `ENT_HOME_PLACE`, live; one idle picture (the flat's own slot, already read), drawn facing the viewer;
 - `use` = `USE_TALK`, reach `TALK_REACH`, `what` the faction, `tag` the flat as `(file << 7) + image`, `label` "person"; `owner` the flat's tag (a quest person's marked tag included).
 `world_as_level` registers `World.pers` as a range (`ent_register_range`, residence place), so the registry draws and uses them; they are not in `Scene.entities`, which stay the creatures. `doors.c` makes no `USE_TALK` usable for an inside any more (a town's still do: step 6 and 10). The games: `interact_set_entity_handler` (GFALL's `on_use_entity`, LEVELFALL's `lf_use_entity`) and GFALL's `activate.c` take a hit with `hit.entity`, make the `Usable` the old path knew (`doors_entity_usable`) and answer as before, so `person_used`, `talk_used` and the quest persons' tags are unchanged. A game's hook that adds or changes flats still works: its flats are turned into entities by the same paint.
@@ -263,14 +263,14 @@ Test: `check_play`'s armorer's inside has its people as entities that are live a
 `places/entbuild.h` is the game's say in who stands in a place as a builder makes it. `world_set_people_hook` (flats) is gone.
 - `entbuild_set_hooks(EntityBuildHook change, EntityAddHook add)`. For each person a builder made, `change(b, e)` may change it (its picture, its owner and use, where it stands) or return 0 to drop it; then `add(b, out, cap)` writes the game's own and says how many. `EntBuild` says where (`place`, the chunk, the town or dungeon's `region` and `index`, a building's RMB `block` and `record` or a dungeon's block with record -1), `nth` of `count`, where the first stands (`has_first`, `first_*`), and `file_id` (the original's object low word, 0 until the town's numbering is replayed: step 7's note, quest-places-and-start.md 8).
 - While a hook runs: `entbuild_slot(file, image, ...)` places a picture of the place (a building's: read and placed before the images are finished; a dungeon block's: held by the chunk, sizes set when it is placed), `entbuild_marker_nth(record, n, ...)` is the building's or block's n-th editor marker (199.11, 199.18), `entbuild_person(out, file, image, tag, x, y, z)` makes a person as the building's own are (`entbuild_make_person`).
-- **Builders**: `world.c` after its flats are placed (a building's inside: people are the RMB people records; a whole dungeon world only gets the add hook), `dunstream.c` once per block before its pictures are held (`ask_people`: the add hook, the pictures held with the block's, placed with the creatures on the floor under their point). `wild.c` (a town's chunks) is not hooked yet: its people are flats and street people, step 10.
+- **Builders**: `worldfoes.c` (`wld_run_entity_hooks`) after its flats are placed (a building's inside: people are the RMB people records; a whole dungeon world only gets the add hook), `dunstream.c` once per block before its pictures are held (`ask_people`: the add hook, the pictures held with the block's, placed with the creatures on the floor under their point). `wildtown.c` (a town's chunks) is not hooked yet: its people are flats and street people, step 10.
 - **The games**: GFALL's `quest_people_add` (beside the first person, else a marker); GFALL's `quest_people_change` and `quest_people_add` (a quest person of a building type takes over the building's person its seed picks, the others stand on a marker or beside the first person).
 - Tests: `check_play` (a hook changes one of the armorer's people and adds one), `check_dagger` (an add hook's person on the hold's quest marker in the stream's slot, live and usable).
 
 ## Dungeon people (entity plan step 7)
 
 - **What they are**: an RDB flat whose action byte (resource +10) is 29 is a person, a castle's resident (79 of them in the game's blocks: archives 178, 183, 184, 334, 346 and 357, in `S0000020`, `40`, `41`, `70`, `80`, `81`, `160`, `180` and `205`). Its faction is the flat's FactionOrMobileId (+4; 0 reads as 510). `rdb.c` tags the flat `FLAT_PERSON | faction` (`RDB_ACTION_PERSON`); nothing else about RDB flats changed.
-- **How they are made**: a whole dungeon (`world.c` `paint`) and a streamed block (`dunstream.c` `ask_people`, once per block before its pictures are held; placed with the creatures by `place_people`, on the floor under the flat's centre) make each a static, usable, not solid entity as a building's people are (`entbuild_make_person`), and call the load hooks for it (change, then add). `doors.c` makes no usable for them. The slot's entity room is 96 (`CAP_ENTITIES`, was 64).
+- **How they are made**: a whole dungeon (`worldpics.c` `wld_paint`) and a streamed block (`dunstream.c` `ask_people`, once per block before its pictures are held; placed with the creatures by `place_people`, on the floor under the flat's centre) make each a static, usable, not solid entity as a building's people are (`entbuild_make_person`), and call the load hooks for it (change, then add). `doors.c` makes no usable for them. The slot's entity room is 96 (`CAP_ENTITIES`, was 64).
 - **Hooks**: `entbuild_marker_nth(-1, n)` is the block's n-th quest marker of either record; `EntBuild.source` is `ENT_SRC_PEOPLE`.
 - Tests: `check_dagger` (Daggerfall's castle loaded whole has its residents as live, usable entities with a faction; the hold has none; an add hook's person on the hold's marker in the stream).
 

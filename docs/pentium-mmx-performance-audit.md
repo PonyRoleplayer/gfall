@@ -209,7 +209,7 @@ Evidence: [draw.c](../src/engine/gfx/draw.c), [glide.c](../src/engine/gfx/glide.
 
 **Benefit:** chunk load/drop latency, long-session memory behaviour and preparation locality. **Confidence:** high allocation mechanisms, conditional bottleneck. **MMX fit:** generally low.
 
-**Evidence.** [mem.c Win32 heaps](../src/engine/core/mem.c) create per-owner heaps and allocate with `HEAP_ZERO_MEMORY`. Some users then fill/copy buffers completely. Ground reduction still uses a short-lived source heap in [wild.c: `tile_small`](../src/game/dagger/places/wild.c); picture preparation tracks individual allocations in `wres.c`. Existing scratch reuse and epoch protection are deliberate.
+**Evidence.** [mem.c Win32 heaps](../src/engine/core/mem.c) create per-owner heaps and allocate with `HEAP_ZERO_MEMORY`. Some users then fill/copy buffers completely. Ground reduction still uses a short-lived source heap in [wildland.c: `tile_small`](../src/game/dagger/places/wild.c); picture preparation tracks individual allocations in `wres.c`. Existing scratch reuse and epoch protection are deliberate.
 
 **Suggestion.** Count heap creation, allocations, zeroed bytes and frees per phase. Reuse a bounded decode/source arena where lifetime permits. Consider an explicit uninitialized-allocation API only for buffers proven completely written before publication; keep the default zeroed API. Prefer eliminating allocation and improving contiguous access to adding MMX zero-fill instructions.
 

@@ -21,7 +21,7 @@ What the data says, from all of `BLOCKS.BSA`:
 - 93% of lights sit within 64 units of a flat from `TEXTURE.210`, the torch, candle, or brazier that shows them. The two are separate objects; the light usually sits 3 to 30 units from its flat.
 - The rest, 312, light a room on their own, with no flat near them.
 - The first field does not follow the flat's picture: it averages 17 to 27 for every torch and candle kind. It may be a brightness, but nothing here uses it yet.
-- RMB blocks, the outdoors, have no light objects. `world.c` makes one for each `TEXTURE.210` flat there instead (`docs/daylight.md`).
+- RMB blocks, the outdoors, have no light objects. `worldlights.c` makes one for each `TEXTURE.210` flat there instead (`docs/daylight.md`).
 
 Flats from `TEXTURE.210` are marked `Flat.glow` by `rdb.c` and `rmb.c`, and drawn full bright.
 
@@ -29,10 +29,10 @@ A model that moves (a door, a lever, a lift: `Scene.movers`, `docs/interact.md`)
 
 ### A building's inside
 
-A house's inside has no light records. Each `TEXTURE.210` flat there is a light, always lit, and since 2026-11-25 each is the light its file gives (`world.c`, `add_lamps`, `inside_lamp`). Before, every one reached 480 units at full strength, and a hall of four lamps was one even wash with no lamp seen as a source.
+A house's inside has no light records. Each `TEXTURE.210` flat there is a light, always lit, and since 2026-11-25 each is the light its file gives (`worldlights.c`, `wld_add_lamps`, `inside_lamp`). Before, every one reached 480 units at full strength, and a hall of four lamps was one even wash with no lamp seen as a source.
 - **Its file's light.** FALL.EXE lights a building's inside this way (decomp `func_000830C7`, case 43, a building's inside; `xn_light_add` in `src/engine/xlight.h`). The flat's faction field, the i16 at 14 of its 17 bytes (`FLAT_FACTION` in `rmb.c`, kept as `Flat.lamp`), is its light: the low byte its intensity, 0 for none, at most 32 (`LAMP_INTENSITY_FULL`); the high byte its radius in world units.
   - Its reach is that radius: `Light.radius` is it over `LIGHT_RANGE_DEFAULT`, so at the default range of 3 the light ends where the file says.
-  - Its strength is intensity / 14, at most 1, folded into its colour (`Light.rgb`; `LAMP_INTENSITY_SHOWN` in `world.c`).
+  - Its strength is intensity / 14, at most 1, folded into its colour (`Light.rgb`; `LAMP_INTENSITY_SHOWN` in `worldlights.c`).
   - Daggerfall city's 647 insides have 1,722 light flats, most with a radius of 80 to 180 (119 on average) and an intensity of 8 to 20 (13.9). So the typical lamp is drawn at full strength, as a dungeon's torch is and as every lamp was before; a dimmer one less (8: 57%), a brighter one at full too. A pool is one multiplied pass and can only double a wall, short of what FALL.EXE's strongest lights (32) do to its shading.
   - Strength as intensity / 32 (2026-11-25, the first cut) left every pool at a quarter to two thirds of that: on the VM all the insides' lamps looked dull and the turquoise lamp a murky grey (4c6a6f). That the original's intensity is linear in brightness is our reading, not measured against FALL.EXE.
 - **No light in the file.** Three of those 1,722 have intensity 0: the Knights of the Dragon's turquoise lamp (record 8) in both their halls, and one brazier. FALL.EXE leaves them dark. Daggerfall Unity puts a white light at every `TEXTURE.210` flat inside a building, whatever its file says (`DaggerfallInterior.cs`, `AddLight`). We follow it, at the city's means (`LAMP_INTENSITY_DEFAULT` 14, `LAMP_RADIUS_DEFAULT` 120): every lamp gives light.
@@ -87,7 +87,7 @@ A dungeon keeps its one pass of the plain picture: nothing there was drawn twice
 
 ## Flicker
 
-A flame's light wavers. The records do not say which lights are flames; the pictures do. In `TEXTURE.210` the torches, candles, braziers and fires are records of several frames, and the lanterns, chandeliers and lamp posts a single one (`docs/sprites.md`). So `world.c` (`flame_lights`) marks a dungeon light as flickering (`Light.flicker`) when the light flat nearest it, within 64 units, is a moving flame; a light with none near lights its room steadily. A town's lamp flickers when its own flat moves: braziers and fires do, the lantern posts do not. 36 of the hold's 71 lights flicker.
+A flame's light wavers. The records do not say which lights are flames; the pictures do. In `TEXTURE.210` the torches, candles, braziers and fires are records of several frames, and the lanterns, chandeliers and lamp posts a single one (`docs/sprites.md`). So `worldlights.c` (`wld_flame_lights`) marks a dungeon light as flickering (`Light.flicker`) when the light flat nearest it, within 64 units, is a moving flame; a light with none near lights its room steadily. A town's lamp flickers when its own flat moves: braziers and fires do, the lantern posts do not. 36 of the hold's 71 lights flicker.
 
 `light_flicker` gives a flame's brightness each frame, 179 to 255 of 255: value noise, a random level about ten times a second and a smooth step between, each light hashing its own index into the ticks, so no two flames move together. It is the tint of the light's decal pass, one register a light, so a flickering pool dims and brightens on its wall and floor. Two integer hashes and a blend a lit flame a frame, no float-to-int cast. Sprites keep their one colour from load and do not flicker. Daggerfall Unity flickers its dungeon and town lights by varying their range; this varies their strength, which is what a decal can change for nothing.
 

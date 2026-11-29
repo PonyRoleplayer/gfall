@@ -43,7 +43,7 @@ What the songs need: at most 17 notes at once (in TAVERN, SNEAKING and the long 
 | Layer | File | Job |
 |---|---|---|
 | Data | `engine/assets/clip.h`, `song.h`, `soundscape.h`; `Scene.emitters` | A clip, a song, a place's soundscape, sounds from points. The game fills them. |
-| Game | `game/dagger/formats/sndfile.c`, `hmi.c`, `sounds.c`; `world.c`; `bind.c` | Daggerfall's files into those, its playlists and lists, an emitter per sounding flat. The `song` and `sound` loaders. |
+| Game | `game/dagger/formats/sndfile.c`, `hmi.c`, `sounds.c`; `worldlights.c` (the emitters); `bind.c` | Daggerfall's files into those, its playlists and lists, an emitter per sounding flat. The `song` and `sound` loaders. |
 | When | `engine/sound/ambience.c` | Once a frame: the song, the weather's loops, thunder, the odd noise, the emitters. |
 | Voices | `engine/sound/sound.c` | 16 voices, flat or from a point, gains once a frame, taking the quietest. |
 | Mix | `engine/sound/mixer.c` | Clips into one stereo stream, C or MMX. |

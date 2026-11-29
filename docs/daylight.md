@@ -1,6 +1,6 @@
 # Daylight
 
-Outdoor places have a clock and a calendar, a sky, light by the hour (the sun by day, the moon by night, street lamps and lit windows after dark), and the season's pictures. Read this before editing `src/engine/scene/clock.c`, `daylight.c`, `src/engine/gfx/sky.c`, the sky pass, the window pass or the outdoor lighting in `draw.c`, `glide_sky` or `glide_glow` in `glide.c`, `MIP_GLASS` in `mip.c` or `texture_smooth`, `src/game/dagger/formats/skyfile.c`, `swaps.c`, or the lamps and windows in `world.c`. Dungeon lights are `docs/lighting.md`.
+Outdoor places have a clock and a calendar, a sky, light by the hour (the sun by day, the moon by night, street lamps and lit windows after dark), and the season's pictures. Read this before editing `src/engine/scene/clock.c`, `daylight.c`, `src/engine/gfx/sky.c`, the sky pass, the window pass or the outdoor lighting in `draw.c`, `glide_sky` or `glide_glow` in `glide.c`, `MIP_GLASS` in `mip.c` or `texture_smooth`, `src/game/dagger/formats/skyfile.c`, `swaps.c`, or the lamps in `worldlights.c` and the windows in `worldpics.c`. Dungeon lights are `docs/lighting.md`.
 
 ## The clock
 
@@ -29,7 +29,7 @@ A season that turns while a town is shown (a `date`, a `season`, or a fast `time
 
 Exterior window glass is palette index 255 (`MIP_GLASS`), black in `ART_PAL.COL`, as index 0 is. Which pictures are windows is Daggerfall Unity's `IsExteriorWindow` (`swap_window`): record 3 of the general sets, the gables 75 to 77, records 0 and 2 of the city specials 79 and 80, record 0 of 82 and 83, and a few named ones. 98 of the 308 such pictures have glass. The gables in many climates have none. The pass runs outdoors.
 
-197 other pictures use index 255 as black. At load they give it up: an opaque picture with no window glass has its 255s turned to index 0, the same black (`texture_no_glass`; `world.c`'s `mark_glass` for a town loaded whole, `wres.c` for the stream's walls). So on the card index 255 is only glass.
+197 other pictures use index 255 as black. At load they give it up: an opaque picture with no window glass has its 255s turned to index 0, the same black (`texture_no_glass`; `worldpics.c`'s `wld_mark_glass` for a town loaded whole, `wres.c` for the stream's walls). So on the card index 255 is only glass.
 
 - **By day** the glass is a muted blue-grey (52, 69, 82), the level palette's own entry 255 (`glide_glass`, set each frame from `draw_frame`, sent to the card only when it changes). The walls' own pass shows it, shaded and fogged with its wall, and no pass of its own is drawn. It fades as the lamps come on, and is black indoors and in any place with no glass.
 - **After dark** (the lamps past `WINDOW_LAMPS_ON`, 0.02) `draw_windows` (`draw.c`) redraws the visible window faces after the walls and the lamp decals, through a palette with colour only at entry 255 (`glide_glow`). The depth test passes on equal, and the pass adds Daggerfall Unity's warm window colour (204, 146, 45) times the lamps, at full strength however dark the night has made the wall. Each model's glass fades from the fog's start to its end by hand, since the fog does not touch an added pass. Meshes without window pictures skip the pass by their slot keys. The pass downloads and restores the palette once a frame with visible windows.
@@ -152,7 +152,7 @@ Flats turn to the camera, so they share one normal, the view's horizontal backwa
 
 ## The lamps
 
-RMB blocks have no light records. Outdoors `world.c` makes one `Light` for each `TEXTURE.210` flat, the lamp posts, braziers and fires. It sits a quarter of the flat's height above its centre, where the flame is, with a radius of 160: at `lightrange 3` it reaches 480. In Daggerfall's 155 flats, 133 are lamp posts (image 29), 20 image 28, and 2 image 20. `Scene.outdoor` marks the place.
+RMB blocks have no light records. Outdoors `worldlights.c` makes one `Light` for each `TEXTURE.210` flat, the lamp posts, braziers and fires. It sits a quarter of the flat's height above its centre, where the flame is, with a radius of 160: at `lightrange 3` it reaches 480. In Daggerfall's 155 flats, 133 are lamp posts (image 29), 20 image 28, and 2 image 20. `Scene.outdoor` marks the place.
 
 They use the same decals as a dungeon's lights (`docs/lighting.md`), cut at load, with three differences:
 

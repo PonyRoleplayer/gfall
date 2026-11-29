@@ -158,9 +158,16 @@ TABLES_SRC := \
 # A place built from the files: a Level the engine draws.
 PLACES_SRC := \
 	src/game/dagger/places/world.c \
+	src/game/dagger/places/worldpics.c \
+	src/game/dagger/places/worldblocks.c \
+	src/game/dagger/places/worldfoes.c \
+	src/game/dagger/places/worldlights.c \
 	src/game/dagger/places/doors.c \
 	src/game/dagger/places/entbuild.c \
 	src/game/dagger/places/wild.c \
+	src/game/dagger/places/wildland.c \
+	src/game/dagger/places/wildtown.c \
+	src/game/dagger/places/wildflora.c \
 	src/game/dagger/places/people.c \
 	src/game/dagger/places/terrain.c \
 	src/game/dagger/places/wres.c \

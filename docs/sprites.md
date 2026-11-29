@@ -1,6 +1,6 @@
 # Sprites
 
-Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `world.c` places and paints flats, `make_sheet`, `draw_flat` in `draw.c`, or the frame code in `texture.c`.
+Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `worldpics.c` places and paints flats, `wld_make_sheet`, `draw_flat` in `draw.c`, or the frame code in `texture.c`.
 
 ## Upright
 
@@ -31,7 +31,7 @@ The data agrees. Of the hold's flats over a floor, 58 have their point at mid-he
 
 Daggerfall's animated flats are TEXTURE records of several frames (`texture_frame_count`, `texture_load_frame`): flames, waterfalls, townsfolk, animals. In `TEXTURE.210`, the light flats, records 0–6, 16–21 and 24–26 are flames of 4 or 5 frames; the lanterns, chandeliers and lamp posts are one. The record's frames are either row-RLE, each frame more entries in the row table, or a table of one offset per frame, each to a frame of its own size; the loader reads both.
 
-A record's frames go into one **sheet** (`make_sheet` in `world.c`): side by side, 2 texels apart, in the smallest power-of-two square whose grid holds them all. A narrow flame's frames fit the square its first frame was padded into anyway: the hold's torch, 16 × 94, has its four frames in the same 128 square. The picture says where they are (`Image.frames`, `frame_cols`, `frame_dx`, `frame_dy`; `width` and `height` are one frame's), and the engine shows frame k by moving the texture coordinates to its cell. Nothing is uploaded or bound per frame. The later frames, once laid in, and the first frame's own square are given back to the place's heap (`docs/memory.md`, What a place gives back).
+A record's frames go into one **sheet** (`wld_make_sheet` in `worldpics.c`): side by side, 2 texels apart, in the smallest power-of-two square whose grid holds them all. A narrow flame's frames fit the square its first frame was padded into anyway: the hold's torch, 16 × 94, has its four frames in the same 128 square. The picture says where they are (`Image.frames`, `frame_cols`, `frame_dx`, `frame_dy`; `width` and `height` are one frame's), and the engine shows frame k by moving the texture coordinates to its cell. Nothing is uploaded or bound per frame. The later frames, once laid in, and the first frame's own square are given back to the place's heap (`docs/memory.md`, What a place gives back).
 
 **Frames too large for a 256 sheet** are taken at half their texels, or a quarter (`texture_sheet`), with the picture's scale changed so its size in the world stays. The card takes 256 at most, and such a record used to go still without a word: four frames of a Giant Bat's front (217 × 167), an Imp's front and a Grizzly Bear's sides showed one frame while its other views walked. A shrunk sheet is point sampled, every second texel, since palette indices cannot be averaged: softer up close, but it moves. It takes the same card bytes as the still 256 square it replaces.
 

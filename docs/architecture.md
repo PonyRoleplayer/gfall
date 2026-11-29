@@ -72,8 +72,8 @@ A place, built: what the engine draws, hears, walks on and uses.
 
 | Module | Builds |
 | --- | --- |
-| `world` | one place loaded whole: a dungeon, a town, a house's inside |
-| `wild` | the world streamed round the camera, chunk by chunk |
+| `world` | one place loaded whole: a dungeon, a town, a house's inside. Five files since 2026-11-29: `world.c` assembles the place, keeps it and answers for it; `worldblocks.c` its blocks, markers and doors; `worldpics.c` its pictures; `worldfoes.c` its creatures and people; `worldlights.c` its water, lights, lamps and emitters. `world_internal.h` is what they share (the `World`, its limits, calls named `wld_`) |
+| `wild` | the world streamed round the camera, chunk by chunk. Four files since 2026-11-29: `wild.c` the session and a chunk's steps; `wildland.c` the land and the far ground; `wildtown.c` a town's block; `wildflora.c` the flora. `wild_internal.h` is what they share (the `Chunk`, its limits, calls named `wl_`) |
 | `terrain` | the land's heights, tiles and meshes |
 | `wres` | the streamed world's pictures and meshes, by session |
 | `people` | townspeople walking a streamed town |

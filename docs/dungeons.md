@@ -45,13 +45,13 @@ The dungeon's kind (`Dungeon.dungeon_type`, `DUN_TYPE_*`: crypt 0 … scorpion n
 
 Climate is the map pixel of the exterior location in the **same region**. `MAPPITEM.NNN`, `MAPNAMES.NNN`, and `MAPTABLE.NNN` share `NNN` with `MAPDITEM.NNN`. Privateer's Hold stays on 017. If the dungeon has a parent, look up the parent location id; otherwise look up its own. `MAPTABLE` stores longitude in bits 8..24 of the word at offset 4, latitude in bits 8..23 of the word at offset 8. A pixel is those values divided by 128. Latitude is flipped (`499 - latitude/128`). `CLIMATE.PAK` is RLE rows. `climate_family` maps the ten climate ids onto texture families 0 / 100 / 300 / 400. Same-region lookup resolves all 4232 dungeons in this tree.
 
-`world.c` `build_tex_table` seeds Watcom's rand with the location id and remaps face archives 119, 120, 122, 123, 124. A draw of 2 becomes 4. Doors (set 74, records 0..2), sewers (168), and caves (47, only when the record exists) use the same family. Sprites are not remapped. The hold's result is documented in `AGENTS.md`. Do not re-derive it; the hostcheck asserts archives 319 and 347.
+`worldpics.c` `wld_build_tex_table` seeds Watcom's rand with the location id and remaps face archives 119, 120, 122, 123, 124. A draw of 2 becomes 4. Doors (set 74, records 0..2), sewers (168), and caves (47, only when the record exists) use the same family. Sprites are not remapped. The hold's result is documented in `AGENTS.md`. Do not re-derive it; the hostcheck asserts archives 319 and 347.
 
 ## Start position
 
 An RDB flat's point is its centre, an RMB flat's its base: `paint` lifts flats by half their height outdoors only (`docs/sprites.md`).
 
-`rdb_load` keeps an RDB block's lights (object type 2) as `Light` records, and `world.c` shifts and appends them with the block's models and flats, up to 8192 for a place; the hold has 71. RMB blocks have none; for an outdoor place `world.c` makes one per `TEXTURE.210` flat after `paint`, and gives the place its sky (`docs/daylight.md`). The record layout is in `docs/lighting.md`.
+`rdb_load` keeps an RDB block's lights (object type 2) as `Light` records, and `worldpics.c` shifts and appends them with the block's models and flats, up to 8192 for a place; the hold has 71. RMB blocks have none; for an outdoor place `worldpics.c` makes one per `TEXTURE.210` flat after `wld_paint`, and gives the place its sky (`docs/daylight.md`). The record layout is in `docs/lighting.md`.
 
 `rdb_load` keeps each editor marker (archive 199) as a `Marker`: where it stands, its record, and the bytes of its flat resource after the picture, as Daggerfall Unity's `RdbFlatResource` reads them: `flags` (`u16` at `res + 2`), `id` (FactionOrMobileId, the `u16` at `res + 4`: the magnitude byte, then the sound byte), `action` (`res + 10`). Record 10's sound byte is its block's water level, 8 units a step down (0 none; the world's y is 8 × the byte, `docs/water.md`); records 15 and 16 are a random and a fixed creature (`docs/entities.md`).
 

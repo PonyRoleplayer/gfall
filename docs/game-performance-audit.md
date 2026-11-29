@@ -40,7 +40,7 @@ The start of a new game, after the first message: the quests' first run and the 
 
 ## Sizes: the files to split
 
-The rule of thumb here is that a C file should be readable in one sitting. Four of the seven that were past it were split on 2026-11-29, each a move with no change of behaviour, the statics a file's parts shared put in a header of the family's own, and each new file's includes cut to what it uses:
+The rule of thumb here is that a C file should be readable in one sitting. Six of the seven that were past it were split on 2026-11-29, each a move with no change of behaviour, the statics a file's parts shared put in a header of the family's own, and each new file's includes cut to what it uses:
 
 | File | Was | Now |
 |---|---|---|
@@ -49,15 +49,16 @@ The rule of thumb here is that a C file should be readable in one sitting. Four 
 | `apps/gfall/screen/possessions.c` | 71 KB | `possessions.c` 12 (the presenter), `pageart.c` 9, `doll.c` 13, `packpages.c` 12, `makerpages.c` 10, `talkpages.c` 6, `bookpages.c` 6, `hudmarks.c` 5; `pages.h` |
 | `apps/gfall/screen/screen.c` | 57 KB | `screen.c` 18 (canvas and presenter), `screenart.c` 18 (the art read), `chargenpages.c` 13, `panels.c` 9; `screenparts.h` |
 
-Left, not the game layer's alone to cut (`places/` is edited by ENGINE too; ask before):
+The two of `places/` followed the same day, with ENGINE's leave (nothing of its was in flight there):
 
-| File | Bytes | A split that follows what it does |
+| File | Was | Now |
 |---|---|---|
-| `places/world.c` | 77 KB | pictures, creatures, water, doors and lights each have their own passes |
-| `tables/classic.c` | 76 KB | data cooked from FALL.EXE: by table, as `tables/` already is |
-| `places/wild.c` | 58 KB | the land, the towns on it, flora, the sky by the camera |
+| `places/world.c` | 77 KB | `world.c` 23 (assemble, keep, the accessors), `worldfoes.c` 15, `worldlights.c` 13, `worldpics.c` 11, `worldblocks.c` 11; `world_internal.h` |
+| `places/wild.c` | 58 KB | `wild.c` 17 (the session and the chunk's steps), `wildtown.c` 15, `wildland.c` 14, `wildflora.c` 8; `wild_internal.h` |
 
-`tools/` has no script for this; the method was a script cutting the old file by line ranges, a rename of what became shared, and a pass that drops each `#include` a file compiles without under both the host's and the target's flags.
+Left: `tables/classic.c` (76 KB), data cooked from FALL.EXE, which would split by table as `tables/` already is.
+
+`tools/` has no script for this; the method was a script cutting the old file by line ranges (or, for `places/`, by its functions, each with the comments and numbers before it), a rename of what became shared, and a pass that drops each `#include` a file compiles without under both the host's and the target's flags.
 
 ## Numbers named in this pass
 

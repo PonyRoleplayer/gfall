@@ -1,6 +1,6 @@
 # Water
 
-A place flooded to a level: a dungeon's lower rooms, later the sea and the rivers outdoors. Read this before editing `Water` in `scene.h`, the water queries in `scene.c`, `draw_water_pass` or the underwater fog in `draw.c`, `glide_water`, or `add_water` in `world.c`.
+A place flooded to a level: a dungeon's lower rooms, later the sea and the rivers outdoors. Read this before editing `Water` in `scene.h`, the water queries in `scene.c`, `draw_water_pass` or the underwater fog in `draw.c`, `glide_water`, or `wld_add_water` in `worldlights.c`.
 
 The engine draws water and says where it is and how deep a body stands in it. What water does to the player (swimming, holding breath, water breathing, the walker's motion in it) is the game's, later.
 
@@ -25,7 +25,7 @@ A rectangle is a polygon whose pixels are all filled, blended, wherever it is in
 
 ## Daggerfall's dungeons
 
-`world.c`, for a dungeon loaded whole. Each RDB block has its own level, from its start marker (editor record 10): its sound byte, 8 units a step, classic's height (down positive), `enemy_water`, the same the creatures' water rule reads; 0 is no water. The world's level is its negative: `8 × the byte` above the block's zero.
+`worldlights.c` (`wld_add_water`), for a dungeon loaded whole. Each RDB block has its own level, from its start marker (editor record 10): its sound byte, 8 units a step, classic's height (down positive), `enemy_water`, the same the creatures' water rule reads; 0 is no water. The world's level is its negative: `8 × the byte` above the block's zero.
 
 Daggerfall Unity lays one water plane over the whole block. Here (`add_water`) the block's square is cut in cells of 256 (`WATER_CELL`, 8 × 8 a block); a cell is wet when a model of the block meets it and reaches below the level, so solid rock and rooms above the water have none. Each row's runs of wet cells are one rectangle. The colour is a murky green-blue (`DUNGEON_WATER`, 0x1c4652).
 
