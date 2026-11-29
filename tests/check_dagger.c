@@ -2086,7 +2086,114 @@ static void check_wres(const Palette *pal)
                  "a picture was not read in parts: its file in pieces, its pixels, its chain");
     texture_cache_limit(0);
     texture_cache_clear();
+    /*
+     * A wall of several frames (docs/sprites.md, Walls that move): the
+     * forge fire, TEXTURE.087 record 0, 4 frames of 85 ms (the record's
+     * +0x16, FALL.EXE's milliseconds). Held, frame 0 reads, then a slot a
+     * frame after it, each its own picture of frame 0's size and none a
+     * sheet; released and trimmed, they go with it; held again, they come
+     * back in the same slots.
+     */
+    {
+        const Image *fire;
+        int f, k, first, slots, same_size, differ;
+
+        check_expect(texture_frame_count(87, 0) == 4 && texture_frame_ms(87, 0) == 85 && texture_frame_ms(210, 0) == 71
+                     && texture_frame_ms(302, 2) == 0,
+                     "a record's frame time is not its header's milliseconds (85 the forge fire, 71 a flame, 0 a still wall)");
+        f = wres_slot(87, 0, WRES_WALL);
+        check_expect(f >= 0 && wres_acquire(f), "the forge fire did not load");
+        fire = wres_image(f);
+        first = fire ? fire->wall_first : -1;
+        check_expect(fire && fire->wall_frames == 4 && fire->wall_ms == 85 && first > f && wl.nimages >= first + 3,
+                     "the forge fire's frames have no slots after it");
+        same_size = differ = 0;
+        for (k = 1; fire && k < 4; k++) {
+            const Image *img = wres_image(first + k - 1);
+
+            same_size += img && img != fire && img->width == fire->width && img->height == fire->height && img->wall_frames == 0 && img->frames <= 1;
+            differ += img && memcmp(img->index, fire->index, (size_t)(fire->width * fire->height)) != 0;
+        }
+        check_expect(same_size == 3 && differ > 0, "the forge fire's frames are not three more pictures of its size, not all its first");
+        slots = wl.nimages;
+        wres_release(f);
+        wres_trim(0);
+        check_expect(!wres_image(f) && !wres_image(first) && !wres_image(first + 2), "a released wall's frames stayed when it was trimmed");
+        check_expect(wres_acquire(f) && wres_image(f) && wres_image(f)->wall_first == first && wres_image(first + 2) && wl.nimages == slots,
+                     "a wall's frames did not come back in their own slots when it was held again");
+    }
     wres_end();
+}
+
+/* A smith's forge, the model whose fire is TEXTURE.087 record 0 (docs/sprites.md, Walls that move). */
+#define FORGE_MODEL 41116
+
+/*
+ * A wall of several frames in a place loaded whole (worldpics.c): the first of Daggerfall's buildings whose inside has the forge, loaded, has the forge
+ * fire's picture with its three other frames in the slots right after it, each a picture of its size.
+ */
+static void check_forge_inside(void)
+{
+    static ArchEnt cache[ARCH_CACHE];
+    Dungeon town;
+    Bsa *blocks, *arch;
+    World *w;
+    Level lv;
+    int b, r, k, found_b = -1, found_r = -1, ncache, fires = 0, frames_ok = 0;
+
+    check_expect(exterior_load_at(KNIGHTS_REGION, KNIGHTS_PLACE, &town), "forge: Daggerfall's record did not read");
+    blocks = bsa_open("BLOCKS.BSA");
+    arch = bsa_open("ARCH3D.BSA");
+    for (b = 0; blocks && arch && b < town.nblocks && found_b < 0; b++) {
+        const BsaRec *rec = bsa_find_name(blocks, town.block[b].name);
+        int nrec;
+        const df_u8 *bytes = rec ? bsa_read_scratch(blocks, rec, BSA_SCRATCH_BLOCK) : 0;
+
+        nrec = bytes ? (int)bytes[0] : 0;
+        for (r = 0; r < nrec && found_b < 0; r++) {
+            Block *in;
+
+            texture_cache_clear();
+            mem_temp_begin();
+            ncache = 0;
+            bytes = bsa_read_scratch(blocks, rec, BSA_SCRATCH_BLOCK);
+            in = bytes ? rmb_load_interior(bytes, rec->size, arch, r, cache, &ncache) : 0;
+            for (k = 0; in && k < in->ninst; k++) {
+                if (in->act[k].id == FORGE_MODEL) { found_b = b; found_r = r; }
+            }
+            texture_cache_clear();
+            mem_temp_end();
+        }
+    }
+    if (arch) { bsa_close(arch); }
+    if (blocks) { bsa_close(blocks); }
+    check_expect(found_b >= 0, "forge: no building of Daggerfall has the forge inside");
+    if (found_b < 0) { return; }
+    texture_cache_clear();
+    mem_temp_begin();
+    w = world_load_inside(&town, found_b, found_r);
+    check_expect(w != 0, "forge: the smithy did not load");
+    if (w) {
+        world_as_level(w, &lv);
+        for (k = 0; k < lv.nimages; k++) {
+            const Image *img = lv.images[k];
+            int f, ok;
+
+            if (!img || img->wall_frames <= 1) { continue; }
+            fires++;
+            ok = img->wall_frames == 4 && img->wall_ms == 85 && img->wall_first == k + 1 && img->wall_first + 2 < lv.nimages;
+            for (f = 1; ok && f < img->wall_frames; f++) {
+                const Image *fr = lv.images[img->wall_first + f - 1];
+
+                ok = fr && fr != img && fr->width == img->width && fr->height == img->height && fr->wall_frames == 0;
+            }
+            frames_ok += ok;
+        }
+        printf("forge: block %d record %d, %d walls of several frames\n", found_b, found_r, fires);
+    }
+    check_expect(fires > 0 && frames_ok == fires, "forge: the smithy's fire has no frames in the slots after it");
+    texture_cache_clear();
+    mem_temp_end();
 }
 
 /*
@@ -4849,6 +4956,7 @@ int check_dagger(const char *root_in)
     check_flc();
     check_notice_boards();
     check_block_scenery();
+    check_forge_inside();
     check_biog_modifiers();
     return check_failed() ? 1 : 0;
 }

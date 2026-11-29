@@ -54,6 +54,49 @@ Image *wld_load_frame(int file, int image, int frame)
     return req.out;
 }
 
+/*
+ * A wall of several frames (a model face whose record has them: the
+ * forge and fireplace fires of TEXTURE.087, TEXTURE.086 record 4,
+ * TEXTURE.356 records 0 and 2): frames 1 and on, each its own picture
+ * tiled as a wall, in the slots right after frame 0's (Image.wall_frames,
+ * docs/sprites.md, Walls that move). A frame that does not load ends the
+ * run there; the frames before it still turn.
+ */
+static void wall_frames(World *world, int slot, int file, int image)
+{
+    Image *first;
+    int n;
+    int ms;
+    int k;
+
+    first = world->images[slot];
+    n = texture_frame_count(file, image);
+    ms = texture_frame_ms(file, image);
+    if (!first || n <= 1 || ms <= 0 || slot != world->nimages - 1) {
+        return;
+    }
+    for (k = 1; k < n && world->nimages < MAX_IMAGES; k++) {
+        Image *img;
+        int at;
+
+        img = wld_load_frame(file, image, k);
+        if (!img) {
+            break;
+        }
+        at = world->nimages++;
+        world->images[at] = img;
+        world->key_file[at] = (df_u16)file;
+        world->key_image[at] = (df_u16)image;
+        world->cutout[at] = 0;
+        world->wall[at] = 1;
+    }
+    if (k > 1) {
+        first->wall_frames = k;
+        first->wall_first = slot + 1;
+        first->wall_ms = ms;
+    }
+}
+
 int wld_place_image(World *world, int file, int image, int cutout, int *slot_out)
 {
     int slot;
@@ -88,6 +131,9 @@ int wld_place_image(World *world, int file, int image, int cutout, int *slot_out
     world->cutout[slot] = cutout ? 1 : 0;
     world->wall[slot] = cutout ? 0 : 1;
     world->nimages++;
+    if (!cutout) {
+        wall_frames(world, slot, file, image);
+    }
     *slot_out = slot;
     return 1;
 }

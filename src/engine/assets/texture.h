@@ -39,6 +39,18 @@ typedef struct Image {
     int frame_cols;
     int frame_dx;
     int frame_dy;
+    /*
+     * A wall of several frames (a model face whose picture has them: a
+     * forge's fire). Not a sheet: each frame is its own picture, tiled
+     * as a wall is. This picture is frame 0, the slot its faces name;
+     * frame k (1 .. wall_frames - 1) is the level's picture in slot
+     * wall_first + k - 1. Each frame shows for wall_ms milliseconds of
+     * real time. 0 or 1 is a still wall. See docs/sprites.md, Walls that
+     * move.
+     */
+    int wall_frames;
+    int wall_first;
+    int wall_ms;
 } Image;
 
 #endif

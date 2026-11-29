@@ -41,6 +41,22 @@ The game says how fast (`Flat.rate`): flames 12 frames a second, everything else
 
 The sheet's mip levels bring the frames' cells within a texel of each other two levels down, so a flame far off may take a trace of the next frame at its edge.
 
+## Walls that move
+
+A model's face can wear an animated record too. In all of ARCH3D four records on seven models do: `TEXTURE.087` record 0, the forge and fireplace fire (4 frames of 64 × 40, models 41116 and 41117), `TEXTURE.086` record 4 (6 frames of 16 × 16, model 74039), and `TEXTURE.356` records 0 and 2 (4 frames, 64 × 128 and 64 × 64, models 74144 to 74147). Until 2026-11-29 such a face was drawn on frame 0: a smith's forge with a still fire (VM report, traced by GAME).
+
+A wall cannot be a sheet: its picture repeats across the face, and a sheet cell's texture coordinates would run on into the next frame. So each frame is its own picture, tiled as any wall, in its own slot. Frame 0 is the picture the faces name, and it says where the others are (`Image.wall_frames`; frame k in slot `wall_first + k - 1`; `wall_ms`).
+- A place loaded whole (`wall_frames` in `worldpics.c`): the frames go in the slots right after frame 0's as it is placed. Daggerfall's smithy (block 9, record 4) has the forge's.
+- A streamed world (`wres.c`): a record's frame count is known only once its file is read. So at frame 0's first read (`decode_pic`, its file already in RAM: nothing more is read) the registry gives each other frame a slot of its own, in no hash. They are held and released with frame 0 (`wres_hold`, `wres_release`), and `wres_load` reads them after it, a part a call, under the same budget. A trim may free them apart from it; frame 0 read again finds their slots and reads them back.
+- The draw (`wall_frame` in `drawmodel.c`): where a face's picture is looked up (`emit_cached`, `draw_tris`, `draw_face`), a picture with frames gives the slot of the one showing; a frame not in RAM yet shows frame 0. Every other face pays one field's test. Each frame is noted for the card's residency with its model (`note_slot`), so they sharpen together.
+
+**How fast: the record's own time.** FALL.EXE takes an animated record's frame as its animation clock over the record's frame time, the u16 at +0x16 of its header, wrapped by the frame count (`xn_tex_cache_lookup`, frame −1 for a model's face and the terrain). The clock counts milliseconds (DOCUMENTER: a 140 Hz interrupt of 1828/256 ms, added up once a frame by `frame_ticks_update`), so the time is a frame's milliseconds (`texture_frame_ms`): 85 for the forge fire (11.8 frames a second), 142 for `TEXTURE.086`'s (7), 242 for `TEXTURE.356`'s (4.1).
+- Ours runs on real seconds (`dr_anim_time`), as the flats do, and all of a picture's faces turn together.
+- Two of FALL.EXE's ways are not kept: its clock gains at most 100 ms a frame, so below 10 frames a second every animation slows with the game; and it wraps only the quotient's low word (Q-TEX-07), which skips the wrap past 65,536 frames (77 minutes of play at 71 ms).
+- The flats keep Daggerfall Unity's 12 and 5 (Animation, above). By the records' own times flames would turn at 14 (71 ms) and the animals at 4.7 (214).
+
+**What it costs.** Seven models in all ARCH3D. The forge fire's three more frames are three more 64 × 64 squares on the card, about 11 KB each with their mip chains, counted in the place's budget as any picture is.
+
 ## Flicker
 
 The light a flame casts wavers: see `docs/lighting.md`. Which lights flicker comes from these pictures, not the light records.

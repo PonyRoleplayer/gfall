@@ -19,6 +19,14 @@ Image *texture_load_frame(int file, int image, int frame);
 /* Frames in the record; 1 for a still picture, or when it cannot be read. */
 int texture_frame_count(int file, int image);
 /*
+ * How long each frame of an animated record shows, in milliseconds: the
+ * u16 at +0x16 of its header, which FALL.EXE divides its animation clock
+ * by (xn_tex_cache_lookup, frame = clock / it % frames; the clock counts
+ * milliseconds, frame_ticks_update). 71 for TEXTURE.210's flames, 85 for
+ * TEXTURE.087's forge fire. 0 for a still record or one that cannot be read.
+ */
+int texture_frame_ms(int file, int image);
+/*
  * Where a record says it sits on classic's 320 x 200 screen (its header's
  * first two words). The paper doll's pieces are placed by it. 0 when the
  * record cannot be read.

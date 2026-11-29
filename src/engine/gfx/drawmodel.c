@@ -283,6 +283,53 @@ static void submit(const Vtx *poly, int n, float inv_w, float inv_h,
 
 static const Image *level_image(const Level *level, int slot);
 
+/* Image.wall_ms against dr_anim_time's seconds. */
+#define WALL_MS_PER_SECOND 1000.0f
+
+/*
+ * The slot a face naming slot shows now, and its picture in *img: the
+ * same for a still wall. A wall of several frames (Image.wall_frames,
+ * docs/sprites.md, Walls that move) is on frame (seconds * 1000 /
+ * wall_ms) % frames of real time, the whole quotient wrapped (FALL.EXE
+ * wraps only its low word, Q-TEX-07). A frame whose picture is not there
+ * (a streamed one not read yet) shows frame 0. A test of one field a face
+ * for every other wall.
+ */
+static int wall_frame(const Level *level, int slot, const Image **img)
+{
+    const Image *now;
+    int k;
+    int at;
+
+    if (!*img || (*img)->wall_frames <= 1 || (*img)->wall_ms <= 0) {
+        return slot;
+    }
+    k = df_ifloor(dr_anim_time * (WALL_MS_PER_SECOND / (float)(*img)->wall_ms)) % (*img)->wall_frames;
+    if (k <= 0) {
+        return slot;
+    }
+    at = (*img)->wall_first + k - 1;
+    now = level_image(level, at);
+    if (!now) {
+        return slot;
+    }
+    *img = now;
+    return at;
+}
+
+/* The card's residency notes (texcache_note) for a face's picture, and for each of its frames when it has several, so they all sharpen together. */
+static void note_slot(const Level *level, int slot, float d)
+{
+    const Image *img;
+    int k;
+
+    texcache_note(slot, d);
+    img = level_image(level, slot);
+    for (k = 1; img && k < img->wall_frames; k++) {
+        texcache_note(img->wall_first + k - 1, d);
+    }
+}
+
 /*
  * image_inv is two divides. A face repeats the same picture, so the
  * pair is stored by slot and reused. The pointer compare alone does not
@@ -434,6 +481,7 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
         return;
     }
     img = level_image(level, slot);
+    slot = wall_frame(level, slot, &img);
     /* A null image is a texture the loader could not read: flat magenta, so the face is not silently dropped. */
     flat = !img || img->width < 1 || img->height < 1;
     if (flat) {
@@ -507,6 +555,7 @@ static void draw_tris(const Level *level, const Instance *in, const ModelView *m
         const Image *img;
         Vtx view[3];
         int k;
+        int slot;
         float inv_w;
         float inv_h;
 
@@ -523,7 +572,9 @@ static void draw_tris(const Level *level, const Instance *in, const ModelView *m
             emit_cached(level, (int)tri->slot, pv, tri->u, tri->v, 3);
             continue;
         }
-        img = level_image(level, (int)tri->slot);
+        slot = (int)tri->slot;
+        img = level_image(level, slot);
+        slot = wall_frame(level, slot, &img);
         for (k = 0; k < 3; k++) {
             modelview_point(mv, tri->x[k], tri->y[k], tri->z[k],
                             &view[k].x, &view[k].y, &view[k].z);
@@ -540,8 +591,8 @@ static void draw_tris(const Level *level, const Instance *in, const ModelView *m
             glide_flat(0);
             continue;
         }
-        texcache_bind((int)tri->slot);
-        image_scale(img, (int)tri->slot, &inv_w, &inv_h);
+        texcache_bind(slot);
+        image_scale(img, slot, &inv_w, &inv_h);
         emit_tri(view, inv_w, inv_h, 255.0f, 255.0f, 255.0f);
     }
 }
@@ -595,6 +646,7 @@ static void draw_face(const Level *level, const Instance *in, const ModelView *m
     float inv_h;
     int n;
     int t;
+    int slot;
 
     if (face->first + face->ntris > in->mesh->ntris || !face_fan(in->mesh, face)) {
         draw_tris(level, in, mv, face->first, face->ntris);
@@ -641,15 +693,17 @@ static void draw_face(const Level *level, const Instance *in, const ModelView *m
         poly[n].v = tris[t].v[2];
         n++;
     }
-    img = level_image(level, (int)t0->slot);
+    slot = (int)t0->slot;
+    img = level_image(level, slot);
+    slot = wall_frame(level, slot, &img);
     if (!img || img->width < 1 || img->height < 1) {
         glide_flat(1);
         emit_poly(poly, n, 1.0f, 1.0f, 255.0f, 0.0f, 255.0f);
         glide_flat(0);
         return;
     }
-    texcache_bind((int)t0->slot);
-    image_scale(img, (int)t0->slot, &inv_w, &inv_h);
+    texcache_bind(slot);
+    image_scale(img, slot, &inv_w, &inv_h);
     emit_poly(poly, n, inv_w, inv_h, 255.0f, 255.0f, 255.0f);
 }
 
@@ -975,7 +1029,7 @@ void draw_model(ModelPass *p, const Instance *in, const Bound *b, int index)
         dz = b->cz - cam->z;
         d = df_sqrt(dx * dx + dy * dy + dz * dz) - (b->ex > b->ez ? b->ex : b->ez);
         for (k = 0; k < in->mesh->nslot_keys; k++) {
-            texcache_note((int)in->mesh->slot_keys[k], d > 0.0f ? d : 0.0f);
+            note_slot(p->level, (int)in->mesh->slot_keys[k], d > 0.0f ? d : 0.0f);
         }
     }
     /* A moving model indoors has no decals: one colour from the lights round it. The game's own take the ambient. */

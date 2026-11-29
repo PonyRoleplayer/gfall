@@ -25,6 +25,17 @@ typedef struct Pic {
     df_u8 card;
     /* A picture the game made (a far chunk's ground), not read: its image is the game's. */
     df_u8 dynamic;
+    /*
+     * A wall of several frames (Image.wall_frames, docs/sprites.md, Walls
+     * that move): on frame 0, how many (0 not known until its first read,
+     * 1 a still wall), the slot of frame 1 and a frame's milliseconds; on
+     * frame k, k. Frames 1 and on are in no hash: frame 0 holds, releases
+     * and reads them.
+     */
+    df_u8 frame;
+    df_u8 frames;
+    short frame_ms;
+    int first;
     Image *img;
     /* Read and laid out (decode_pic), its chain and card copy not yet made (finish_pic). */
     Image *pending;
@@ -141,6 +152,55 @@ int wres_slot(int file, int record, int use)
 }
 
 /*
+ * A wall of several frames, at its frame 0's read (its file is in RAM by
+ * then, so this reads nothing more): the first time, a slot for each
+ * frame after it, held as frame 0 is; every time, frame 0's picture told
+ * where they are (Image.wall_frames). The forge and fireplace fires of
+ * TEXTURE.087, TEXTURE.086 record 4 and TEXTURE.356 records 0 and 2 are
+ * the only ones the models use.
+ */
+static void wall_frames(int slot, Image *img)
+{
+    Pic *p;
+    int n;
+    int ms;
+    int k;
+
+    p = &g_pic[slot];
+    if (!p->frames) {
+        n = texture_frame_count(p->file, p->record);
+        ms = texture_frame_ms(p->file, p->record);
+        p->frames = 1;
+        if (n > 1 && ms > 0 && g_npic + n - 1 <= WRES_PICTURES) {
+            p->first = g_npic;
+            p->frames = (df_u8)n;
+            p->frame_ms = (short)ms;
+            for (k = 1; k < n; k++) {
+                Pic *q;
+
+                q = &g_pic[g_npic];
+                mem_zero(q, sizeof(Pic));
+                q->file = p->file;
+                q->record = p->record;
+                q->use = WRES_WALL;
+                q->frame = (df_u8)k;
+                q->refs = p->refs;
+                q->released = p->released;
+                g_cutout[g_npic] = 0;
+                g_glass[g_npic] = g_glass[slot];
+                g_npic++;
+            }
+            g_level->nimages = g_npic;
+        }
+    }
+    if (img && p->frames > 1) {
+        img->wall_frames = p->frames;
+        img->wall_first = p->first;
+        img->wall_ms = p->frame_ms;
+    }
+}
+
+/*
  * A picture is read in two parts, each a call (docs/streaming.md, A
  * chunk's contents): decode_pic reads the file and lays the picture out
  * (a wall's smooth stretch, a sprite's sheet of frames or its padding),
@@ -163,7 +223,7 @@ static int decode_pic(int slot)
     was = mem_heap_use(g_pic_heap);
     n = 0;
     mem_track(list, TRACK_MAX, &n);
-    img = texture_load(p->file, p->record);
+    img = p->frame ? texture_load_frame(p->file, p->record, p->frame) : texture_load(p->file, p->record);
     if (img && p->use == WRES_WALL) {
         /* A wall tiles: its stretch to powers of two is redone smoothly (world.c's finish_images). */
         if (img->span_w != img->width || img->span_h != img->height) {
@@ -203,6 +263,9 @@ static int decode_pic(int slot)
     p->pending = img;
     p->bytes = mem_heap_bytes(g_pic_heap) - before;
     g_pic_ram += p->bytes;
+    if (p->use == WRES_WALL && !p->frame) {
+        wall_frames(slot, img);
+    }
     return 1;
 }
 
@@ -229,8 +292,14 @@ static void finish_pic(int slot)
 
 void wres_hold(int slot)
 {
+    int k;
+
     if (g_on && slot >= 0 && slot < g_npic) {
         g_pic[slot].refs++;
+        /* A wall's other frames are held with it. */
+        for (k = 1; k < g_pic[slot].frames; k++) {
+            g_pic[g_pic[slot].first + k - 1].refs++;
+        }
     }
 }
 
@@ -246,7 +315,21 @@ int wres_load(int slot)
         finish_pic(slot);
         return 1;
     }
-    if (p->img || p->failed || p->dynamic) {
+    if (p->img) {
+        int k;
+
+        /* A wall's other frames, one part a call, after its frame 0. */
+        for (k = 1; k < p->frames; k++) {
+            const Pic *q;
+
+            q = &g_pic[p->first + k - 1];
+            if (!q->img && !q->failed) {
+                return wres_load(p->first + k - 1);
+            }
+        }
+        return 0;
+    }
+    if (p->failed || p->dynamic) {
         return 0;
     }
     /* Its file first, a piece a call; then its pixels; then its chain. */
@@ -271,6 +354,7 @@ int wres_acquire(int slot)
 void wres_release(int slot)
 {
     Pic *p;
+    int k;
 
     if (!g_on || slot < 0 || slot >= g_npic) {
         return;
@@ -278,6 +362,15 @@ void wres_release(int slot)
     p = &g_pic[slot];
     if (p->refs > 0 && --p->refs == 0) {
         p->released = ++g_stamp;
+    }
+    /* A wall's other frames go with it. */
+    for (k = 1; k < p->frames; k++) {
+        Pic *q;
+
+        q = &g_pic[p->first + k - 1];
+        if (q->refs > 0 && --q->refs == 0) {
+            q->released = p->released;
+        }
     }
 }
 

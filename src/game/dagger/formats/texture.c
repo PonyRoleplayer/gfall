@@ -638,6 +638,8 @@ typedef struct RecHead {
     int comp;
     df_u32 data;
     int frames;
+    /* A frame's time in FALL.EXE's animation clock (+0x16): milliseconds. */
+    int frame_ms;
     int xs;
     int ys;
 } RecHead;
@@ -672,6 +674,7 @@ static const df_u8 *record_head(int file, int image, df_u32 *size, RecHead *r)
     r->comp = df_ri16(bytes + r->pos + 8);
     r->data = df_ru32(bytes + r->pos + 14);
     r->frames = df_ri16(bytes + r->pos + 20);
+    r->frame_ms = df_ri16(bytes + r->pos + 22);
     r->xs = df_ri16(bytes + r->pos + 24);
     r->ys = df_ri16(bytes + r->pos + 26);
     if (r->frames < 1 || (df_u32)r->pos + r->data > *size) {
@@ -734,6 +737,17 @@ int texture_frame_count(int file, int image)
         return 1;
     }
     return r.frames;
+}
+
+int texture_frame_ms(int file, int image)
+{
+    df_u32 size;
+    RecHead r;
+
+    if (!record_head(file, image, &size, &r) || r.frames <= 1 || r.frame_ms <= 0) {
+        return 0;
+    }
+    return r.frame_ms;
 }
 
 Image *texture_load(int file, int image)
