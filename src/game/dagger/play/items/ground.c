@@ -26,8 +26,10 @@
 #define PIXEL_UNITS (GROUND_PIXEL_CHUNKS*STREAM_CHUNK)
 static const Scene *g_scene;
 static int g_slot;
-/* The picture slot of each treasure picture (ground_open). */
-static int g_slots[TREASURE_ICONS];
+/* The picture slot and size of each treasure picture (ground_open), and which of them a new pile may be given (ground_pictures). */
+static int g_slots[TREASURE_ICONS], g_w[TREASURE_ICONS], g_h[TREASURE_ICONS];
+static unsigned char g_may[TREASURE_ICONS];
+static int g_may_set;
 static SpawnId g_picture[GROUND_VISIBLE];
 static df_u32 g_container[GROUND_VISIBLE];
 /* When the piles shown were last chosen (ground_stale): the objects' serial and the camera's place then. */
@@ -60,7 +62,12 @@ df_u32 ground_pile(float x, float y, float z, int table)
         const ObjectInfo *pile = object_at(id);
 
         if (pile && !pile->dropped_image) {
-            object_edit(id)->dropped_image = RDB_TREASURE_ARCHIVE*IMAGE_ARCHIVE_STRIDE+treasure_icon(random_range(0,TREASURE_ICONS-1));
+            int choice[TREASURE_ICONS], n, count;
+
+            /* Among the pictures the place can show (ground_pictures); all twenty where it names none. */
+            for (n = count = 0; n < TREASURE_ICONS; n++) { if (!g_may_set || g_may[n]) { choice[count++] = n; } }
+            n = count ? choice[random_range(0,count-1)] : random_range(0,TREASURE_ICONS-1);
+            object_edit(id)->dropped_image = RDB_TREASURE_ARCHIVE*IMAGE_ARCHIVE_STRIDE+treasure_icon(n);
         }
         return id;
     }
@@ -96,14 +103,25 @@ void ground_close(void)
     int i;
     for (i = 0; i < GROUND_VISIBLE; i++) { if (g_picture[i]) { spawn_remove(g_picture[i]); } }
     mem_zero(g_picture,sizeof(g_picture)); mem_zero(g_container,sizeof(g_container));
-    g_scene = 0; g_slot = -1; g_chosen_known = 0;
+    g_scene = 0; g_slot = -1; g_chosen_known = 0; g_may_set = 0;
 }
-void ground_open(const Scene *scene, const int *slots)
+void ground_open(const Scene *scene, const int *slots, const int *w, const int *h)
 {
-    int n;
+    int n, first;
 
     ground_close(); g_scene = scene; g_slot = slots ? slots[0] : -1;
-    for (n = 0; n < TREASURE_ICONS; n++) { g_slots[n] = slots && slots[n] >= 0 ? slots[n] : g_slot; }
+    for (n = 0; n < TREASURE_ICONS; n++) {
+        first = !slots || slots[n] < 0;
+        g_slots[n] = first ? g_slot : slots[n];
+        g_w[n] = w && w[first ? 0 : n] > 0 ? w[first ? 0 : n] : GROUND_SPRITE;
+        g_h[n] = h && h[first ? 0 : n] > 0 ? h[first ? 0 : n] : GROUND_SPRITE;
+    }
+}
+
+void ground_pictures(const unsigned char *have)
+{
+    g_may_set = have != 0;
+    if (have) { mem_copy(g_may,have,sizeof(g_may)); }
 }
 /* The piles nearest the camera that hold something, GROUND_VISIBLE at most, nearest first: a walk of every object, and of every object again for each pile in range (its rows). */
 static void ground_choose(const Camera *camera, df_u32 chosen[GROUND_VISIBLE])
@@ -161,7 +179,13 @@ void ground_frame(const Camera *camera)
             g_picture[i] = spawn_add(g_scene,&entity,0); live = spawn_get(g_picture[i]);
         }
         item = object_at(chosen[i]);
-        if (live) { live->pose[ENTITY_IDLE].slot[0] = (df_u16)g_slots[ground_picture(item)]; }
+        if (live) {
+            int n = ground_picture(item);
+
+            /* Its own picture at its own size: the twenty are from 25 to 92 wide and 21 to 53 high. */
+            live->pose[ENTITY_IDLE].slot[0] = (df_u16)g_slots[n];
+            live->pose[ENTITY_IDLE].w[0] = (df_u16)g_w[n]; live->pose[ENTITY_IDLE].h[0] = (df_u16)g_h[n];
+        }
         if (live && ground_position(item,&x,&y,&z)) { live->x = x; live->y = y; live->z = z; }
     }
 }
@@ -175,7 +199,7 @@ df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float
     for (i = 0; i < GROUND_VISIBLE; i++) {
         entity = spawn_get(g_picture[i]);
         if (!entity || !g_container[i]) { continue; }
-        ex = entity->x-x; ey = entity->y+GROUND_SPRITE/2-y; ez = entity->z-z;
+        ex = entity->x-x; ey = entity->y+entity->pose[ENTITY_IDLE].h[0]*0.5f-y; ez = entity->z-z;
         along = ex*dx+ey*dy+ez*dz; off = ex*ex+ey*ey+ez*ez-along*along;
         if (along < 0 || off > GROUND_PICK_RADIUS*GROUND_PICK_RADIUS) { continue; }
         along -= df_sqrt(GROUND_PICK_RADIUS*GROUND_PICK_RADIUS-(off > 0 ? off : 0));

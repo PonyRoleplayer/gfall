@@ -10,8 +10,12 @@
 df_u32 ground_pile(float x, float y, float z, int table);
 df_u32 ground_container(float x, float y, float z);
 int ground_position(const ObjectInfo *container, float *x, float *y, float *z);
-/* The place's pile sprites: slots[n] is the picture slot of treasure_icon(n) (dunstream.h), TREASURE_ICONS of them, -1 for one the place could not take (slots[0] stands in). */
-void ground_open(const Scene *scene, const int *slots);
+/* The place's pile sprites: slots[n] is the picture slot of treasure_icon(n) (dunstream.h) and w[n] by h[n] its size in world units (the pictures are not square: a pile is drawn at its
+ * own picture's size), TREASURE_ICONS of each; a slot of -1 is one the place could not take (the first stands in). */
+void ground_open(const Scene *scene, const int *slots, const int *w, const int *h);
+/* The pictures a new pile may be given: have[n] not 0 for each of the TREASURE_ICONS. A place loaded whole keeps only some of them on the card (the ones its heaps and piles show and a few
+ * small ones) and names them here; 0 is every one, the streamed world's. */
+void ground_pictures(const unsigned char *have);
 /* Which of the TREASURE_ICONS pictures a pile shows: the one drawn when it was made and kept on it (dropped_image, as FALL.EXE keeps a pile's image; a save keeps it), the first for a
  * pile made before piles had one. */
 int ground_picture(const ObjectInfo *container);

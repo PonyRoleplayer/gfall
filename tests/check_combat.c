@@ -3,6 +3,7 @@
 #include "check_doors.h"
 #include "check_magic.h"
 #include "check_util.h"
+#include "engine/scene/collide.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/items/ground.h"
 #include "game/dagger/formats/rdb.h"
@@ -750,6 +751,11 @@ static void door_prime(const Level *level)
  * gives, the same key gives the same picture again, and another world's seed gives the hold's heaps other pictures. */
 #define TREASURE_MARKER_KEY_FIRST 0x1000000u
 #define TREASURE_OTHER_WORLD 0x5eed1234u
+/* The spare pile pictures a place may load beside its heaps', the height a dropped pile's point stands over the feet in a place loaded whole (the player's middle), and how far under a
+ * pile the check looks for its floor. */
+#define TREASURE_SPARES_MOST 4
+#define TREASURE_DROP_RISE 36.0f
+#define TREASURE_FLOOR_DOWN 256.0f
 static void treasure_pictures(const Level *level)
 {
     const Scene *scene = &level->scene;
@@ -778,6 +784,39 @@ static void treasure_pictures(const Level *level)
     check_expect(heaps > 3 && !wrong, "treasure pictures: a marker's heap does not show the picture its seed gives");
     check_expect(kinds > 1, "treasure pictures: every heap of the hold shows the same picture");
     check_expect(moved > 0, "treasure pictures: another world's seed gives the hold's heaps the same pictures");
+    /* The place has the pictures its heaps show and a few small ones, not all twenty (padded to squares, the twenty would take some 470 KB of the card in every place). */
+    check_expect(seam_pile_pictures() > 0 && seam_pile_pictures() <= kinds + TREASURE_SPARES_MOST && seam_pile_pictures() < TREASURE_ICONS,
+                 "treasure pictures: the place loaded more pile pictures than its heaps and its spares need");
+    {
+        /* A pile dropped here: one of the pictures the place has, drawn at that picture's own size (they are not square), its base on the floor. */
+        df_u32 pile = ground_container(g_cam.x,move_body()->feet[1]+TREASURE_DROP_RISE,g_cam.z), item;
+        const ObjectInfo *box;
+        const Flat *flat = 0;
+        float floor;
+
+        item = pile ? item_create(pile,ITEM_GROUP_WEAPON,0,1) : 0;
+        box = object_at(pile);
+        state_pass_minutes(1);
+        seam_creatures(&g_cam);
+        for (i = 0; box && i < scene->nusables; i++) {
+            const Usable *u = &scene->usables[i];
+
+            if (u->kind == USE_OTHER && (df_u32)u->tag == box->thing_key && u->sprite >= 0 && u->sprite < scene->nsprites) { flat = &scene->sprites[u->sprite]; }
+        }
+        check_expect(item && flat && flat->file == RDB_TREASURE_ARCHIVE && flat->image == treasure_icon(ground_picture(box)) && flat->slot < level->nimages && level->images[flat->slot],
+                     "treasure pictures: a pile dropped in the place does not show a picture the place has");
+        if (flat && flat->slot < level->nimages && level->images[flat->slot]) {
+            const Image *image = level->images[flat->slot];
+
+            check_expect(flat->w == (float)texture_extent(image->width,image->xscale) && flat->h == (float)texture_extent(image->height,image->yscale) && flat->w != flat->h,
+                         "treasure pictures: a dropped pile is not drawn at its picture's own size");
+            check_expect(collide_floor_at(scene,flat->x,flat->z,flat->y+1,flat->y-TREASURE_FLOOR_DOWN,&floor) && check_near(flat->y-flat->h*0.5f,floor,0.5f),
+                         "treasure pictures: a dropped pile does not stand on the floor");
+        }
+        if (item) { object_delete(item); }
+        state_pass_minutes(1);
+        seam_creatures(&g_cam);
+    }
 }
 
 /* Frames the pose check waits beside a creature for its sheets: each sheet is some steps (its file in pieces, then the picture), and a kind has about thirty. */

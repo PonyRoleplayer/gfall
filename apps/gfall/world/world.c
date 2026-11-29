@@ -895,19 +895,50 @@ int hold_treasure_picture(df_u32 place, df_u32 key)
     return (int)(seed_mix(thing_seed(place,key),HOLD_TREASURE_PICTURE_SALT) % TREASURE_ICONS);
 }
 
-/* One dropped pile's flat and usable, the n-th flat: 1 when it differs from what the scene showed. */
-static int hold_pile_put(int n, int uses, df_u32 thing, float x, float y, float z, int picture)
+/* The floor under each dropped pile, found once (a pile does not move): the container's id and the floor's height, HOLD_PILE_FLOORS of them, the oldest replaced. */
+#define HOLD_PILE_FLOORS 64
+/* The floor is looked for from this far over the pile's point to this far under it (a pile is dropped at the player's middle). */
+#define HOLD_PILE_FLOOR_UP 16.0f
+#define HOLD_PILE_FLOOR_DOWN 256.0f
+static df_u32 g_pile_floor_id[HOLD_PILE_FLOORS];
+static float g_pile_floor_y[HOLD_PILE_FLOORS];
+static int g_pile_floors, g_pile_floor_next;
+
+static float hold_pile_floor(df_u32 id, float x, float y, float z)
+{
+    float floor;
+    int i;
+
+    for (i = 0; i < g_pile_floors; i++) { if (g_pile_floor_id[i] == id) { return g_pile_floor_y[i]; } }
+    if (!collide_floor_at(&g_level.scene,x,z,y+HOLD_PILE_FLOOR_UP,y-HOLD_PILE_FLOOR_DOWN,&floor)) { floor = y; }
+    if (g_pile_floors < HOLD_PILE_FLOORS) { i = g_pile_floors++; }
+    else { i = g_pile_floor_next; g_pile_floor_next = (g_pile_floor_next+1) % HOLD_PILE_FLOORS; }
+    g_pile_floor_id[i] = id; g_pile_floor_y[i] = floor;
+    return floor;
+}
+
+/* One dropped pile's flat and usable, the n-th flat: its own picture at its picture's size (the twenty are not square), its base on the floor under it. 1 when it differs from what the
+ * scene showed. */
+static int hold_pile_put(int n, int uses, const ObjectInfo *container)
 {
     Flat *flat = &g_hold_flats[n];
-    int changed, slot;
+    const Image *image;
+    float w, h, y;
+    int changed, slot, picture;
 
+    picture = ground_picture(container);
     slot = g_hold_pile_slots[picture] >= 0 ? g_hold_pile_slots[picture] : g_hold_pile_slot;
-    changed = n >= g_level.scene.nsprites || flat->x != x || flat->y != y || flat->z != z || flat->slot != (df_u16)slot || (df_u32)g_hold_usables[uses].tag != thing;
+    image = g_level.images[slot];
+    w = image ? (float)texture_extent(image->width,image->xscale) : HOLD_PILE_SIDE;
+    h = image ? (float)texture_extent(image->height,image->yscale) : HOLD_PILE_SIDE;
+    y = hold_pile_floor(container->id,container->x,container->y,container->z)+h*0.5f;
+    changed = n >= g_level.scene.nsprites || flat->x != container->x || flat->y != y || flat->z != container->z || flat->w != w || flat->h != h ||
+              flat->slot != (df_u16)slot || (df_u32)g_hold_usables[uses].tag != container->thing_key;
     mem_zero(flat,sizeof(*flat));
-    flat->x = x; flat->y = y; flat->z = z;
-    flat->w = flat->h = HOLD_PILE_SIDE; flat->file = HOLD_PILE_ARCHIVE; flat->image = (df_u16)treasure_icon(picture);
+    flat->x = container->x; flat->y = y; flat->z = container->z;
+    flat->w = w; flat->h = h; flat->file = HOLD_PILE_ARCHIVE; flat->image = (df_u16)treasure_icon(picture);
     flat->slot = (df_u16)slot;
-    treasure_usable(&g_hold_usables[uses],flat,n,thing,-1);
+    treasure_usable(&g_hold_usables[uses],flat,n,container->thing_key,-1);
     return changed;
 }
 
@@ -949,7 +980,7 @@ static void hold_dropped_piles(void)
             if (!(g_hold_box[i].thing & GROUND_KEY_BIT) || !g_hold_box[i].items) { continue; }
             if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
             container = object_at(g_hold_box[i].id);
-            changed |= hold_pile_put(n,uses++,container->thing_key,container->x,container->y,container->z,ground_picture(container));
+            changed |= hold_pile_put(n,uses++,container);
             n++;
         }
     } else {
@@ -959,12 +990,39 @@ static void hold_dropped_piles(void)
                 container->place_key != object_at(WORLD_ROOT)->place_key || !(container->thing_key & GROUND_KEY_BIT) ||
                 !inventory_rows(container->id,-1,0,0)) { continue; }
             if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
-            changed |= hold_pile_put(n,uses++,container->thing_key,container->x,container->y,container->z,ground_picture(container));
+            changed |= hold_pile_put(n,uses++,container);
             n++;
         }
     }
     if (changed || n != g_level.scene.nsprites || uses != g_level.scene.nusables) { g_level.scene.version++; }
     g_level.scene.nsprites = n; g_level.scene.nusables = uses;
+}
+
+/* The treasure pictures every place loaded whole has for the piles dropped in it, the smallest of the twenty (TEXTURE.216 records 0, 30, 31 and 46: 39 x 26, 25 x 28, 35 x 29 and
+ * 36 x 34, squares of 64 and 32 on the card): their places in treasure_icon's order. */
+#define HOLD_PILE_SPARES 4
+static const int g_hold_pile_spare[HOLD_PILE_SPARES] = { 0, 10, 11, 18 };
+
+/* The image slot of treasure picture n in the place being opened, read now if the place has not got it; -1 when it does not read. */
+static int hold_pile_picture(Image **images, df_u8 *cutout, int *slots, int n)
+{
+    Image *image;
+
+    if (g_hold_pile_slots[n] >= 0) { return g_hold_pile_slots[n]; }
+    image = texture_load(HOLD_PILE_ARCHIVE,treasure_icon(n));
+    if (!image) { return -1; }
+    texture_pad(image);
+    images[*slots] = image; cutout[*slots] = 1;
+    g_hold_pile_slots[n] = (*slots)++;
+    return g_hold_pile_slots[n];
+}
+
+int seam_pile_pictures(void)
+{
+    int k, n;
+
+    for (k = n = 0; k < TREASURE_ICONS; k++) { n += g_hold_pile_slots[k] >= 0; }
+    return n;
 }
 
 static int hold_treasures(void)
@@ -1021,11 +1079,16 @@ static int hold_treasures(void)
     hold_creature_art(images,cutout,&slot);
     if (!hold_encounter_art(images,cutout,&slot) || !hold_magic_art(images,cutout,&slot)) { return 0; }
     hold_arrow_model(images,cutout,&slot);
-    /* Every treasure picture has a slot from the door: a marker's heap shows one by its seed, and a pile dropped later shows the one it was given. */
-    for (k = 0; k < TREASURE_ICONS; k++) {
-        if (g_hold_pile_slots[k] >= 0) { continue; }
-        image = texture_load(HOLD_PILE_ARCHIVE,treasure_icon(k));
-        if (image) { texture_pad(image); images[slot] = image; cutout[slot] = 1; g_hold_pile_slots[k] = slot++; }
+    /* Not all twenty treasure pictures: padded to squares they would take some 470 KB of the card with their mips (eight of them are 128 a side), in every place. A place has the ones its
+     * markers' heaps show (read in the marker loop below), the ones the piles already lying in it were given, and the HOLD_PILE_SPARES smallest for the piles dropped later, which are given
+     * one of what the place has (ground_pictures). */
+    for (k = 0; k < HOLD_PILE_SPARES; k++) { hold_pile_picture(images,cutout,&slot,g_hold_pile_spare[k]); }
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *pile = object_row(i);
+
+        if (pile->id && pile->type == RECORD_CONTAINER && pile->parent == WORLD_ROOT && pile->place_key == object_at(WORLD_ROOT)->place_key && (pile->thing_key & GROUND_KEY_BIT)) {
+            hold_pile_picture(images,cutout,&slot,ground_picture(pile));
+        }
     }
     g_hold_pile_slot = g_hold_pile_slots[0];
     {
@@ -1054,7 +1117,7 @@ static int hold_treasures(void)
                  * marker's own seed (the world's seed and the place's frozen epoch), so it is a new game's own, the same at every visit and load, and new again after the place is swept. */
                 int picture = hold_treasure_picture(object_at(WORLD_ROOT)->place_key,((df_u32)(b+1)<<24)|marks[i].pos);
 
-                if (g_hold_pile_slots[picture] < 0) { picture = 0; }
+                if (hold_pile_picture(images,cutout,&slot,picture) < 0) { picture = 0; }
                 flat->file = HOLD_PILE_ARCHIVE; flat->image = (df_u16)treasure_icon(picture); flat->slot = (df_u16)g_hold_pile_slots[picture];
             }
             image = images[flat->slot];
@@ -1072,6 +1135,14 @@ static int hold_treasures(void)
         }
     }
     bsa_close(blocks);
+    {
+        /* What a new pile here may be given: the pictures the place has. */
+        unsigned char have[TREASURE_ICONS];
+
+        for (k = 0; k < TREASURE_ICONS; k++) { have[k] = g_hold_pile_slots[k] >= 0; }
+        ground_pictures(have);
+    }
+    g_pile_floors = g_pile_floor_next = 0;
     g_level.images = images; g_level.cutout = cutout; g_level.glass = glass; g_level.nimages = slot;
     g_level.scene.sprites = g_hold_flats; g_level.scene.usables = g_hold_usables;
     /* Appended sprites have no block spans: use the engine's whole-list path. */
@@ -1469,14 +1540,19 @@ static int seam_world_art(void)
     magic_light_sprite(slot,texture_extent(image->width,image->xscale),texture_extent(image->height,image->yscale));
     {
         /* A slot for each treasure picture: a pile on the ground shows the one it was given when it was dropped. The first must be had; another that cannot be is shown as the first. */
-        int piles[TREASURE_ICONS], k;
+        int piles[TREASURE_ICONS], wide[TREASURE_ICONS], high[TREASURE_ICONS], k;
 
         for (k = 0; k < TREASURE_ICONS; k++) {
             piles[k] = wres_slot(HOLD_PILE_ARCHIVE,treasure_icon(k),WRES_SPRITE);
             if (piles[k] >= 0 && !wres_acquire(piles[k])) { piles[k] = -1; }
+            wide[k] = high[k] = 0;
+            if (piles[k] >= 0) {
+                image = wres_image(piles[k]);
+                wide[k] = texture_extent(image->width,image->xscale); high[k] = texture_extent(image->height,image->yscale);
+            }
         }
         if (piles[0] < 0) { return 0; }
-        ground_open(&g_level.scene,piles);
+        ground_open(&g_level.scene,piles,wide,high);
     }
     object_edit(WORLD_ROOT)->place_key = GROUND_KEY_BIT;
     gfall_street_open();
