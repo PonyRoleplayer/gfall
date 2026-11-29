@@ -208,6 +208,18 @@ static int usable_enter(const Scene *scene, const Usable *u, const float *o, con
         e[0] = in->mesh->ex;
         e[1] = in->mesh->ey;
         e[2] = in->mesh->ez;
+        /*
+         * The eye inside the model's box (a big hollow model round the
+         * player, as in Sentinel's palace): the box is met at 0 in every
+         * direction and would take every use. Then the usable is met only
+         * where the ray meets its own triangles, within len (its reach,
+         * and the first wall plus slack), so only when it is what the eye
+         * looks at. From outside, its box stays the target, as before.
+         */
+        if (df_absf(lo[0] - c[0]) <= e[0] && df_absf(lo[1] - c[1]) <= e[1]
+            && df_absf(lo[2] - c[2]) <= e[2]) {
+            return instance_ray(in, o, d, len, t);
+        }
         return box_enter(lo, ld, c, e, len, t);
     }
     if (u->sprite >= 0) {
@@ -324,6 +336,16 @@ int interact_cast(const Scene *scene, float x, float y, float z,
         float t;
 
         u = &scene->usables[i];
+        /*
+         * Reach 0 is not used by hand (Usable.touch): a walk-into trigger,
+         * an action record only a chain starts, a pile emptied, an empty
+         * stream slot. Without this an eye inside its box met it at t 0,
+         * within a length of 0, and it beat every real usable: the exits of
+         * Wayrest's palace could not be taken from beside them.
+         */
+        if (u->reach <= 0.0f) {
+            continue;
+        }
         reach = u->reach < wall + WALL_SLACK ? u->reach : wall + WALL_SLACK;
         if (!usable_enter(scene, u, o, d, reach, &t)) {
             continue;

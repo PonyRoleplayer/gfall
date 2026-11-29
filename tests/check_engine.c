@@ -6090,6 +6090,80 @@ static void check_teleport(void)
 }
 
 /*
+ * The eye inside a usable's box (docs/interact.md, The use key). In
+ * Wayrest's palace an action record of reach 0 held the player and met
+ * the ray at t 0 at every yaw, so the exit 64 units ahead could not be
+ * taken; in Sentinel's the box of a big hollow model with a reach did the
+ * same. Reach 0 is never used by hand; a model usable round the eye is met
+ * only where the ray meets its own triangles.
+ */
+static void check_use_inside(void)
+{
+    Usable uses[3];
+    Instance model;
+    Bound bound;
+    Mesh *hollow;
+    Scene scene;
+    UseHit hit;
+    int k;
+    int ok;
+
+    /*
+     * The hollow model: one slanted triangle whose box, 400 a side, holds
+     * the eye at the origin; its plane z - y + 100 = 0 crosses the eye's
+     * line 100 behind it (-z), and the eye's +x line never.
+     */
+    hollow = tri_mesh(-200.0f, -100.0f, -200.0f, 200.0f, -100.0f, -200.0f, 0.0f, 300.0f, 200.0f);
+    check_expect(hollow != 0, "the hollow model was not allocated");
+    if (!hollow) {
+        return;
+    }
+    place_at(&model, hollow, 0.0f, 0.0f, 0.0f);
+    instance_world_box(&model, &bound);
+    mem_zero(uses, sizeof(uses));
+    for (k = 0; k < 3; k++) {
+        uses[k].model = -1;
+        uses[k].sprite = -1;
+        uses[k].mover = -1;
+        uses[k].nz = 1.0f;
+    }
+    /* 0: an action box 200 a side round the eye at the origin, reach 0, a chain's alone. */
+    uses[0].kind = USE_OTHER;
+    uses[0].hw = 100.0f;
+    uses[0].hh = 100.0f;
+    uses[0].hd = 100.0f;
+    /* 1: an exit 64 ahead along +z, its face at 60, in reach. */
+    uses[1].kind = USE_PASSAGE;
+    uses[1].cz = 64.0f;
+    uses[1].hw = 32.0f;
+    uses[1].hh = 40.0f;
+    uses[1].hd = 4.0f;
+    uses[1].reach = 128.0f;
+    /* 2: the hollow model, an action with a reach. */
+    uses[2].kind = USE_OTHER;
+    uses[2].model = 0;
+    uses[2].reach = 128.0f;
+    mem_zero(&scene, sizeof(scene));
+    scene.models = &model;
+    scene.bounds = &bound;
+    scene.nmodels = 1;
+    scene.usables = uses;
+    scene.nusables = 3;
+    ok = interact_aim_from(&scene, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, &hit) && hit.usable == 1
+        && check_near(hit.dist, 60.0f, 0.01f);
+    check_expect(ok, "a box round the eye took the ray from the exit ahead");
+    ok = interact_aim_from(&scene, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, &hit) && hit.usable == 2
+        && check_near(hit.dist, 100.0f, 0.01f);
+    check_expect(ok, "the hollow model round the eye was not taken where the ray meets it");
+    ok = !interact_aim_from(&scene, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, &hit) && hit.usable == -1;
+    check_expect(ok, "a box round the eye was aimed at where the ray meets nothing");
+    /* Out of its reach, the hollow model's triangle 100 away is not taken. */
+    uses[2].reach = 64.0f;
+    ok = !interact_aim_from(&scene, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, &hit);
+    check_expect(ok, "the hollow model round the eye was taken past its reach");
+}
+
+/*
  * Water (docs/water.md): a body's depth by its eye, the walker's heights
  * (feet WALK_EYE under the eye, waist half WALK_HEIGHT over the feet);
  * dry off the rectangle; where two meet, the higher wins.
@@ -7700,6 +7774,7 @@ void check_engine(void)
     check_collision();
     check_interact();
     check_teleport();
+    check_use_inside();
     check_water();
     check_sound_walls();
     check_mem_keep();
