@@ -299,6 +299,13 @@ GFALL_APP_SRC := \
 	apps/gfall/screen/maps.c \
 	apps/gfall/screen/overlays.c \
 	apps/gfall/screen/possessions.c \
+	apps/gfall/screen/pageart.c \
+	apps/gfall/screen/doll.c \
+	apps/gfall/screen/packpages.c \
+	apps/gfall/screen/bookpages.c \
+	apps/gfall/screen/talkpages.c \
+	apps/gfall/screen/makerpages.c \
+	apps/gfall/screen/hudmarks.c \
 	apps/gfall/screen/hooks.c \
 	apps/gfall/world/world.c \
 	apps/gfall/world/art.c \

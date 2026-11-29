@@ -127,7 +127,12 @@ rest of the app and to the host game tests.
 - `people/` connects NPC selection, conversations, services and street guards to gameplay.
 - `quests/` adapts quest text, world lookups and placement of quest entities.
 - `screen/` composes classic screens and owns pictures, palettes and fonts. Map views,
-  possessions screens and first-person overlays have separate presenters.
+  possessions screens and first-person overlays have separate presenters. The possessions
+  pages are a family of files: `possessions.c` decides when a page is painted again and paints what
+  lies over any page (notices, lists, questions); `pageart.c` keeps a page's art while it is up;
+  `doll.c` paints the paper doll and the items' pictures; `packpages.c` (bank, inventory, sheet,
+  spellbook), `bookpages.c`, `talkpages.c` and `makerpages.c` paint the pages; `hudmarks.c` the
+  quests' faces and the spell effects on the world's HUD. `pages.h` is what they share.
 
 A subsystem's `hooks.c` adapts or registers callbacks. Use direct calls
 between subsystems for operations such as asking a building for its name.
