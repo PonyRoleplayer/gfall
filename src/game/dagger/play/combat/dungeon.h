@@ -76,6 +76,8 @@ typedef struct ArrowInfo {
     df_u32 weapon;
     float at[3], direction[3], distance;
     int index, material;
+    /* Seconds left in the wall it struck (ARROW_STUCK_SECONDS), 0 in flight: it is still live, and drawn, but flies no more. */
+    float stuck;
 } ArrowInfo;
 
 void dungeon_open(const Scene *scene, const int *kinds, const int *passive, const int *rates);

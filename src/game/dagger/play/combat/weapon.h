@@ -27,6 +27,8 @@
 #define BOW_FRAME_SHOOT 5
 #define BOW_FRAME_END 7
 #define SND_BOW 6
+/* An arrow's strike (record id 7): on a creature, a person or the player in FALL.EXE; ours on a wall too. */
+#define SND_ARROW_STRIKE 7
 #define BOW_FRAME_SECONDS (1.0f / 60)
 /* A swing strikes at SWING_STRIKE_FRAME and ends at SWING_END_FRAME; a kick (no weapon, sector 2) at KICK_STRIKE_FRAME and KICK_END_FRAME. */
 #define SWING_STRIKE_FRAME 2

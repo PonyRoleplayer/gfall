@@ -213,10 +213,14 @@ void dg_launch_arrow(const Camera *cam, int source, df_u32 weapon, int index, in
 {
     ArrowInfo *arrow;
     Basis b;
-    int i;
+    int i, slot = -1;
+    /* A free place, or with none free the arrow that has been longest in a wall gives up its own. */
     for (i = 0; i < ARROWS; i++) {
+        if (!dg_arrow[i].live) { slot = i; break; }
+        if (dg_arrow[i].stuck > 0 && (slot < 0 || dg_arrow[i].stuck < dg_arrow[slot].stuck)) { slot = i; }
+    }
+    for (i = slot; i >= 0 && i == slot; i++) {
         arrow = &dg_arrow[i];
-        if (arrow->live) { continue; }
         mem_zero(arrow,sizeof(*arrow)); arrow->live = 1; arrow->source = source;
         arrow->weapon = weapon; arrow->index = index; arrow->material = material;
         camera_basis(cam,&b);
@@ -324,6 +328,12 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
     int i, j, target, blocked, k, pedestrian;
     for (i = 0; i < ARROWS; i++) {
         a = &dg_arrow[i]; if (!a->live) { continue; }
+        /* In a wall: it stays where it struck until its time is up. */
+        if (a->stuck > 0) {
+            a->stuck -= dt;
+            if (a->stuck <= 0) { a->stuck = 0; a->live = 0; }
+            continue;
+        }
         length = ARROW_SPEED*dt; if (length > ARROW_RANGE-a->distance) { length = ARROW_RANGE-a->distance; }
         wall = length; blocked = wall_distance(scene,a->at,a->direction,length,&wall);
         nearest = blocked ? wall : length; target = -2;
@@ -359,12 +369,12 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
         for (k = 0; k < 3; k++) { a->at[k] += a->direction[k]*nearest; }
         a->distance += nearest;
         if (target == -3) {
-            sound_at(7,a->at[0],a->at[1],a->at[2]);
+            sound_at(SND_ARROW_STRIKE,a->at[0],a->at[1],a->at[2]);
             target = dungeon_street_strike(pedestrian);
             if (target < 0) { a->live = 0; continue; }
         }
         if (target >= 0) {
-            sound_at(7,a->at[0],a->at[1],a->at[2]);
+            sound_at(SND_ARROW_STRIKE,a->at[0],a->at[1],a->at[2]);
             if (a->source < 0) {
                 mem_zero(&s,sizeof(s)); s.hand = 0; s.bow = 1; s.item = a->weapon;
                 /* Use the shot's origin to judge the angle even if the player moved before impact. */
@@ -404,6 +414,11 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
                     a->at[1]-a->direction[1]*(nearest+1),a->at[2]-a->direction[2]*(nearest+1),
                     a->direction[0],a->direction[1],a->direction[2],nearest+2,&hit);
                 if (hit.model >= 0) { actions_trigger(scene,hit.model,LINK_EVENT_STRIKE); }
+                /* GFALL's own: the arrow stays in the wall for a while, with the sound of its strike. FALL.EXE frees it there at once and in silence (bow-and-arrow.md); an arrow at the
+                 * end of its range still goes so. */
+                a->stuck = ARROW_STUCK_SECONDS;
+                sound_at(SND_ARROW_STRIKE,a->at[0],a->at[1],a->at[2]);
+                continue;
             }
             a->live = 0;
         }

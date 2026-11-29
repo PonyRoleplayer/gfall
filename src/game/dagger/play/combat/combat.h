@@ -91,6 +91,8 @@
 /* An arrow's speed in units a second: Daggerfall Unity's ArrowMissile, 35 m/s at 40 units a metre (FALL.EXE moves 40 units a drawn frame, about 920 at 23 fps; ours was 2400, too quick to follow). Range: dropped 2048 from the shooter (weapons.c 260). No drop. */
 #define ARROW_SPEED 1400.0f
 #define ARROW_RANGE 2048.0f
+/* GFALL's own: how long an arrow stays in the wall it struck. FALL.EXE frees it at once. */
+#define ARROW_STUCK_SECONDS 12.0f
 #define ARROW_START_FORWARD 28.0f
 #define ARROW_START_RIGHT 11.0f
 #define ARROW_START_DOWN 6.0f

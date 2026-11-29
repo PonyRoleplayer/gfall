@@ -316,6 +316,8 @@ static void shot_ends(void)
     }
 }
 
+/* The frame's time the arrow tests step the dungeon by. */
+#define ARROW_TEST_STEP 0.05f
 static void archery(void)
 {
     static const int kinds[2] = {ENEMY_GIANT_SCORPION, ENEMY_RAT};
@@ -340,7 +342,25 @@ static void archery(void)
     /* The player's arrow leaves from the bow, below and ahead of the eye, so it is seen leaving, not born at the eye. */
     check_expect(dungeon_arrow(0)->live && dungeon_arrow(0)->at[1] < g_cam.y - ARROW_START_DOWN * 0.5f, "an arrow was born at the eye instead of leaving the bow");
     dungeon_step(&g_scene,&g_cam,0.05f);
-    check_expect(dungeon_health(0) == before && !dungeon_arrow(0)->live,"an arrow stops at a nearer wall before its target");
+    check_expect(dungeon_health(0) == before && dungeon_arrow(0)->live && dungeon_arrow(0)->stuck > 0,"an arrow stops at a nearer wall before its target, and stays in it");
+    /* GFALL's own (FALL.EXE frees it at once): it stays where it struck, flies no farther, and is gone when its time is up; with every place taken by arrows in walls, the bow still shoots. */
+    {
+        float at = dungeon_arrow(0)->at[2];
+        int k, flying = 0;
+
+        for (k = 0; k < (int)(ARROW_STUCK_SECONDS*0.5f/ARROW_TEST_STEP); k++) { dungeon_step(&g_scene,&g_cam,ARROW_TEST_STEP); }
+        check_expect(dungeon_arrow(0)->live && dungeon_arrow(0)->at[2] == at,"an arrow in a wall moved, or was gone before its time");
+        for (k = 1; k < ARROWS; k++) { dungeon_strike(&g_scene,&g_cam,&strike); dungeon_step(&g_scene,&g_cam,0.05f); }
+        for (k = 0; k < ARROWS; k++) { if (!dungeon_arrow(k)->live || dungeon_arrow(k)->stuck <= 0) { break; } }
+        check_expect(k == ARROWS,"sixteen arrows shot at a wall are not all in it");
+        dungeon_strike(&g_scene,&g_cam,&strike);
+        for (k = 0; k < ARROWS; k++) { flying += dungeon_arrow(k)->live && dungeon_arrow(k)->stuck <= 0; }
+        check_expect(flying == 1 && dungeon_arrow(0)->stuck <= 0,"with every place taken by arrows in walls the bow did not shoot, or did not take the oldest's place");
+        /* The step takes a frame's time at most: the wall's seconds pass a frame at a time. */
+        for (k = 0; k < (int)((ARROW_STUCK_SECONDS+1.0f)/ARROW_TEST_STEP); k++) { dungeon_step(&g_scene,&g_cam,ARROW_TEST_STEP); }
+        for (k = 0; k < ARROWS && !dungeon_arrow(k)->live; k++) { }
+        check_expect(k == ARROWS,"an arrow in a wall was never taken away");
+    }
     arena(0); g_entity[0].z = 300; before = dungeon_health(0);
     dungeon_strike(&g_scene,&g_cam,&strike);
     dungeon_step(&g_scene,&g_cam,0.05f);

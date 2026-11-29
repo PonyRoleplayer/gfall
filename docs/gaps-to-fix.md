@@ -19,7 +19,7 @@ One list of what is open after the sessions of 2026-11-25..27. The per-system no
 - **Where is: nothing open.** The quests' houses are in the "Quest Sites" category and the knows roll is seeded per NPC (`talk_knows`); the older note was stale.
 - **Logbook.** The finished list is built (a third view, 24 ended quests kept and saved). Typed notes are the Notes view. The notes file is one for every character (`gfall\COPYFILE.DAT`).
 - **Bank ship preview (later, the user's word).** A mouse-wheel zoom; the large ship is seen from 2300 (ours).
-- **Arrows and bow.** The whoosh at the arrow's start is built (`SND_ARROW_WHOOSH`); no arrow sticking in a wall, no wall-hit sound.
+- **Arrows and bow: done 2026-11-29.** The whoosh at the arrow's start (`SND_ARROW_WHOOSH`) and, ours, an arrow staying in the wall it struck for 12 seconds with the strike's sound (`ARROW_STUCK_SECONDS`, `SND_ARROW_STRIKE`); FALL.EXE has neither. Checklist row 142.
 - **Moons.** Kept above the painted treeline (0.45 rad); the user likes this cheap solution: no mask. Masser is twice Secunda (`MASSER_SIZE_RATIO`).
 - **Climbing.** The mantle (`CLIMB_MANTLE_RISE` 160) is tried first now and only where a body fits; it reaches a top within 160 units over the head. A narrow eave no longer drops the climber (2026-11-28, checklist row 131). A cornice too narrow to stand on is stepped round by the bumps, untested on real buildings.
 - **Interiors.** The ladder (`gfall_ladder_used`) puts the player on the marker's floor with a spawn search; a house with two ladders takes the nearest marker pair.
