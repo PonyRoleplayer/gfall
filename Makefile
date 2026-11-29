@@ -296,6 +296,9 @@ GFALL_APP_SRC := \
 	apps/gfall/people/hooks.c \
 	apps/gfall/quests/hooks.c \
 	apps/gfall/screen/screen.c \
+	apps/gfall/screen/screenart.c \
+	apps/gfall/screen/chargenpages.c \
+	apps/gfall/screen/panels.c \
 	apps/gfall/screen/maps.c \
 	apps/gfall/screen/overlays.c \
 	apps/gfall/screen/possessions.c \

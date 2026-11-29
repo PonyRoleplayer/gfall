@@ -132,7 +132,11 @@ rest of the app and to the host game tests.
   lies over any page (notices, lists, questions); `pageart.c` keeps a page's art while it is up;
   `doll.c` paints the paper doll and the items' pictures; `packpages.c` (bank, inventory, sheet,
   spellbook), `bookpages.c`, `talkpages.c` and `makerpages.c` paint the pages; `hudmarks.c` the
-  quests' faces and the spell effects on the world's HUD. `pages.h` is what they share.
+  quests' faces and the spell effects on the world's HUD. `pages.h` is what they share. The canvas
+  itself is four files: `screen.c` owns the 320 x 200 canvas, its primitives and the presenter that
+  decides what is on it each frame; `screenart.c` reads the art; `chargenpages.c` paints character
+  creation; `panels.c` the options, controls, mouse and files panels. `screenparts.h` is what those
+  four share (names beginning `scr_`).
 
 A subsystem's `hooks.c` adapts or registers callbacks. Use direct calls
 between subsystems for operations such as asking a building for its name.

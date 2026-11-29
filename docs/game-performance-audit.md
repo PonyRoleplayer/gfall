@@ -40,19 +40,24 @@ The start of a new game, after the first message: the quests' first run and the 
 
 ## Sizes: the files to split
 
-The rule of thumb here is that a C file should be readable in one sitting. These are past it in the game layer (bytes; lines are long in this codebase):
+The rule of thumb here is that a C file should be readable in one sitting. Four of the seven that were past it were split on 2026-11-29, each a move with no change of behaviour, the statics a file's parts shared put in a header of the family's own, and each new file's includes cut to what it uses:
+
+| File | Was | Now |
+|---|---|---|
+| `apps/gfall/world/world.c` | 77 KB | `world.c` 22 (open, land, step, close), `art.c` 23 (creature pictures), `piles.c` 24 (treasures, corpses, dropped piles), `arrows.c` 4, `summon.c` 4, `transport.c` 4; `internal.h` |
+| `play/combat/dungeon.c` | 66 KB | `dungeon.c` 26 (the table of creatures and its calls), `blows.c` 21 (what hits a creature, the player's blows and arrows), `motor.c` 20 (the creatures' step); `dungeon_internal.h` |
+| `apps/gfall/screen/possessions.c` | 71 KB | `possessions.c` 12 (the presenter), `pageart.c` 9, `doll.c` 13, `packpages.c` 12, `makerpages.c` 10, `talkpages.c` 6, `bookpages.c` 6, `hudmarks.c` 5; `pages.h` |
+| `apps/gfall/screen/screen.c` | 57 KB | `screen.c` 18 (canvas and presenter), `screenart.c` 18 (the art read), `chargenpages.c` 13, `panels.c` 9; `screenparts.h` |
+
+Left, not the game layer's alone to cut (`places/` is edited by ENGINE too; ask before):
 
 | File | Bytes | A split that follows what it does |
 |---|---|---|
+| `places/world.c` | 77 KB | pictures, creatures, water, doors and lights each have their own passes |
 | `tables/classic.c` | 76 KB | data cooked from FALL.EXE: by table, as `tables/` already is |
-| `places/world.c` | 76 KB | pictures, creatures, water, doors and lights each have their own passes |
-| `play/combat/dungeon.c` | 64 KB | creature state and saves, the motor (`foe_step`), arrows, targets |
-| `apps/gfall/screen/possessions.c` | 63 KB | one file a page (inventory and doll, talk, bank, books, makers) |
 | `places/wild.c` | 58 KB | the land, the towns on it, flora, the sky by the camera |
-| `apps/gfall/screen/screen.c` | 57 KB | boot art, chargen screens, panels and files, the HUD's pictures |
-| `apps/gfall/world/world.c` | 52 KB | place open and close, creature and encounter art, piles and treasures, arrows |
 
-None was split in this pass: each split moves statics that many functions share and wants its own change with the tests run after. `apps/gfall/world/world.c` is the first I would do, since the art code now has a life of its own (`hold_creature_art`, `hold_action_art_step`, the encounter art).
+`tools/` has no script for this; the method was a script cutting the old file by line ranges, a rename of what became shared, and a pass that drops each `#include` a file compiles without under both the host's and the target's flags.
 
 ## Numbers named in this pass
 
