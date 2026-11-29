@@ -930,7 +930,7 @@ static void creature_poses(const Level *level)
         if (archive < 475 || archive > 491) { continue; }
         e = &level->scene.entities[i];
         {
-            /* The action sheets are read when a creature of the kind comes near (apps/gfall/world/world.c, hold_action_art_step), a step a frame: stand on it until its own are all in. */
+            /* The action sheets are read when a creature of the kind comes near (apps/gfall/world/art.c, hold_action_art_step), a step a frame: stand on it until its own are all in. */
             Camera beside;
             int frame, lacking;
 

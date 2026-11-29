@@ -299,6 +299,11 @@ GFALL_APP_SRC := \
 	apps/gfall/screen/possessions.c \
 	apps/gfall/screen/hooks.c \
 	apps/gfall/world/world.c \
+	apps/gfall/world/art.c \
+	apps/gfall/world/piles.c \
+	apps/gfall/world/arrows.c \
+	apps/gfall/world/summon.c \
+	apps/gfall/world/transport.c \
 	apps/gfall/world/hooks.c
 
 GFALL_SRC := apps/gfall/main.c apps/gfall/screen/ship.c $(GFALL_APP_SRC) $(GFALL_GAME_SRC) $(ENGINE_SRC) $(DAGGER_SRC) $(PLAY_SRC)

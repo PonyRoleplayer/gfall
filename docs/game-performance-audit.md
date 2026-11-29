@@ -15,7 +15,7 @@ Host timings are a modern machine's. The 233 is taken as 50 to 100 times slower 
 | Finding an object by its id walked every row | `objects.c` `object_store_find`, behind `object_at` and `object_edit`, called everywhere | 78 ns a hit and 1,445 ns a miss with 1,600 objects (host); the table was 256 rows until 2026-11-28, now it grows | a hash index in the store: 3 ns either way |
 | The pack's weight for the walk's speed | `play_frame`, every eighth frame | every item walked, and for each its owners by more walks: 974 µs with 1,600 objects (host), a hitch of tens of ms on the 233 eight times a second | 18 µs a sum, and summed only when an object or the purse changed (`inventory_pack_weight`, `object_serial`) |
 | The piles on the ground outdoors | `ground_frame`, every frame | every object walked, and every object again for each pile in range | chosen again only on a change, a move of 32 units, or a sprite the engine took back |
-| A place's treasure, corpses and dropped piles | `hold_dropped_piles` (`apps/gfall/world/world.c`), at every game event (a kill, a hurt, a minute) | two walks of the objects for each treasure and corpse | the place's containers gathered in two walks, then asked |
+| A place's treasure, corpses and dropped piles | `hold_dropped_piles` (`apps/gfall/world/piles.c`), at every game event (a kill, a hurt, a minute) | two walks of the objects for each treasure and corpse | the place's containers gathered in two walks, then asked |
 | The save's snapshot | `main.c`, at every pause | `gfx_thumbnail` reads the frame back from the card: 50 to 70 ms in the VM's log at every message box, page and map | taken when the options open, the only way to the Save screen |
 | A creature's sight ray | `foe_step`, every frame for each creature awake | a triangle gather every 384 units of the ray, up to six a creature a frame | 20 times a second (`FOE_SIGHT_PERIOD`, the original's think), the answer kept between |
 | The arrows carried | `arrow_count`, every frame a bow is ready | a walk of the objects | kept until an object changes |
@@ -56,7 +56,7 @@ None was split in this pass: each split moves statics that many functions share 
 
 ## Numbers named in this pass
 
-The clock's PIT constants and the 90 ticks of a game minute (`state.h`); the pile's archive, size and key bit, the corpse's usable and the treasure kinds (`apps/gfall/world/world.c`, `ground.h`); the creature picture radius and budget; `ENEMIES_NEAR` used where 1024 stood in `play_frame`. The quest layer's literals are still as `docs/magic-numbers-gap.md` lists them.
+The clock's PIT constants and the 90 ticks of a game minute (`state.h`); the pile's archive, size and key bit, the corpse's usable and the treasure kinds (`apps/gfall/world/piles.c`, `ground.h`); the creature picture radius and budget; `ENEMIES_NEAR` used where 1024 stood in `play_frame`. The quest layer's literals are still as `docs/magic-numbers-gap.md` lists them.
 
 ## How to check on the VM
 

@@ -122,7 +122,7 @@ the Win32/Glide frame loop and renders game-specific assets. `main.c` owns the
 loop, `boot.c` initializes the app, and `seam.h` is their interface to the
 rest of the app and to the host game tests.
 
-- `world/` owns the active level, place heap, arrivals, travel callbacks and encounter art.
+- `world/` owns the active level, place heap, arrivals, travel callbacks and encounter art. `world.c` opens, lands in, steps and closes the place; `art.c` has its creatures' pictures (action sheets read as a creature comes near, the art of what may be spawned, the missiles'); `piles.c` its treasure heaps, corpses and dropped piles; `arrows.c` the arrows in flight; `summon.c` the creatures made while playing; `transport.c` the mounts and the ship; `hooks.c` the travel callbacks. `internal.h` is what those files share (the open place, and the calls between them); nothing outside the folder includes it.
 - `buildings/` resolves building IDs and names, announces entry and adapts the door gate.
 - `people/` connects NPC selection, conversations, services and street guards to gameplay.
 - `quests/` adapts quest text, world lookups and placement of quest entities.
