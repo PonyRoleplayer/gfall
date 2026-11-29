@@ -775,7 +775,15 @@ static void treasure_pictures(const Level *level)
         if (flat->file != RDB_TREASURE_ARCHIVE) { continue; }
         picture = hold_treasure_picture(place,key);
         heaps++;
-        if (flat->image != treasure_icon(picture) || picture != hold_treasure_picture(place,key)) { wrong++; }
+        /* Its own picture where the place holds it; where the place's share of the card had no room for it, one the place does hold. */
+        if (picture != hold_treasure_picture(place,key)) { wrong++; }
+        if (seam_pile_has(picture)) { if (flat->image != treasure_icon(picture)) { wrong++; } }
+        else {
+            int k, held = 0;
+
+            for (k = 0; k < TREASURE_ICONS; k++) { if (seam_pile_has(k) && flat->image == treasure_icon(k)) { held = 1; } }
+            if (!held) { wrong++; }
+        }
         if (!seen[picture]) { seen[picture] = 1; kinds++; }
         game->world_seed = TREASURE_OTHER_WORLD; place_seeds_install();
         if (hold_treasure_picture(place,key) != picture) { moved++; }
@@ -785,8 +793,8 @@ static void treasure_pictures(const Level *level)
     check_expect(kinds > 1, "treasure pictures: every heap of the hold shows the same picture");
     check_expect(moved > 0, "treasure pictures: another world's seed gives the hold's heaps the same pictures");
     /* The place has the pictures its heaps show and a few small ones, not all twenty (padded to squares, the twenty would take some 470 KB of the card in every place). */
-    check_expect(seam_pile_pictures() > 0 && seam_pile_pictures() <= kinds + TREASURE_SPARES_MOST && seam_pile_pictures() < TREASURE_ICONS,
-                 "treasure pictures: the place loaded more pile pictures than its heaps and its spares need");
+    check_expect(seam_pile_pictures() > 0 && seam_pile_pictures() <= kinds + TREASURE_SPARES_MOST && seam_pile_pictures() < TREASURE_ICONS && seam_pile_card_bytes() <= HOLD_PILE_CARD_BYTES,
+                 "treasure pictures: the place loaded more pile pictures than its heaps and its spares need, or more than their share of the card");
     {
         /* A pile dropped here: one of the pictures the place has, drawn at that picture's own size (they are not square), its base on the floor. */
         df_u32 pile = ground_container(g_cam.x,move_body()->feet[1]+TREASURE_DROP_RISE,g_cam.z), item;

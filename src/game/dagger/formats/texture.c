@@ -695,6 +695,21 @@ int texture_offset(int file, int image, int *x, int *y)
     return 1;
 }
 
+int texture_size(int file, int image, int *w, int *h)
+{
+    const df_u8 *bytes;
+    df_u32 size;
+    RecHead r;
+
+    bytes = record_head(file, image, &size, &r);
+    if (!bytes) {
+        return 0;
+    }
+    *w = r.w;
+    *h = r.h;
+    return 1;
+}
+
 int texture_cached(int file)
 {
     return file >= 0 && file < FILE_CACHE && g_file[file] != 0;

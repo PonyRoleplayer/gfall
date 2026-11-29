@@ -150,6 +150,8 @@ static int g_hold_flat_base, g_hold_use_base, g_hold_flat_limit, g_hold_use_limi
 static int g_hold_loot_table, g_hold_pile_slot;
 /* The image slot of each treasure picture in a place loaded whole (treasure_icon(n), dunstream.h); g_hold_pile_slot is the first's. */
 static int g_hold_pile_slots[TREASURE_ICONS];
+/* What the place's pile pictures take of the card so far (hold_pile_cost), held under HOLD_PILE_CARD_BYTES. */
+static df_u32 g_hold_pile_bytes;
 static df_u32 g_hold_pile_serial;
 /* The arrow's mesh (ARCH3D 99800) and the scene's own models for the arrows in flight: placed every frame from dungeon_arrow(i), in any place (Scene.extra_models, docs/culling.md). */
 static Mesh *g_arrow_mesh;
@@ -1003,19 +1005,49 @@ static void hold_dropped_piles(void)
 #define HOLD_PILE_SPARES 4
 static const int g_hold_pile_spare[HOLD_PILE_SPARES] = { 0, 10, 11, 18 };
 
-/* The image slot of treasure picture n in the place being opened, read now if the place has not got it; -1 when it does not read. */
+/* What treasure picture n takes of the card: its padded square (the next power of two over its longer side) at HOLD_PILE_TEXEL_BYTES a texel, and a third more for its mips. */
+#define HOLD_PILE_TEXEL_BYTES 2u
+static df_u32 hold_pile_cost(int n)
+{
+    df_u32 side, bytes;
+    int w, h;
+
+    if (!texture_size(HOLD_PILE_ARCHIVE,treasure_icon(n),&w,&h)) { return 0; }
+    for (side = 1; (int)side < w || (int)side < h; side <<= 1) { }
+    bytes = side*side*HOLD_PILE_TEXEL_BYTES;
+    return bytes+bytes/3u;
+}
+
+/* The image slot of treasure picture n in the place being opened, read now if the place has not got it; -1 when it does not read or the place's pile pictures would pass
+ * HOLD_PILE_CARD_BYTES of the card with it (seam.h). */
 static int hold_pile_picture(Image **images, df_u8 *cutout, int *slots, int n)
 {
     Image *image;
+    df_u32 cost;
 
     if (g_hold_pile_slots[n] >= 0) { return g_hold_pile_slots[n]; }
+    cost = hold_pile_cost(n);
+    if (!cost || g_hold_pile_bytes+cost > HOLD_PILE_CARD_BYTES) { return -1; }
     image = texture_load(HOLD_PILE_ARCHIVE,treasure_icon(n));
     if (!image) { return -1; }
     texture_pad(image);
     images[*slots] = image; cutout[*slots] = 1;
     g_hold_pile_slots[n] = (*slots)++;
+    g_hold_pile_bytes += cost;
     return g_hold_pile_slots[n];
 }
+
+/* A marker's heap whose own picture the place has no room for: one of the pictures it has, by the same seed (the place always has its spares). */
+static int hold_pile_stand_in(df_u32 place, df_u32 key)
+{
+    int have[TREASURE_ICONS], k, count;
+
+    for (k = count = 0; k < TREASURE_ICONS; k++) { if (g_hold_pile_slots[k] >= 0) { have[count++] = k; } }
+    return count ? have[seed_mix(thing_seed(place,key),HOLD_TREASURE_PICTURE_SALT) % (df_u32)count] : 0;
+}
+
+df_u32 seam_pile_card_bytes(void) { return g_hold_pile_bytes; }
+int seam_pile_has(int n) { return n >= 0 && n < TREASURE_ICONS && g_hold_pile_slots[n] >= 0; }
 
 int seam_pile_pictures(void)
 {
@@ -1064,7 +1096,7 @@ static int hold_treasures(void)
     mem_copy(cutout,g_level.cutout,g_level.nimages);
     mem_zero(glass,images_max);
     if (g_level.glass) { mem_copy(glass,g_level.glass,g_level.nimages); }
-    g_hold_pile_slot = -1;
+    g_hold_pile_slot = -1; g_hold_pile_bytes = 0;
     for (k = 0; k < TREASURE_ICONS; k++) { g_hold_pile_slots[k] = -1; }
     for (i = 0; i < count; i++) {
         if (g_hold_flats[i].file != HOLD_PILE_ARCHIVE) { continue; }
@@ -1079,9 +1111,10 @@ static int hold_treasures(void)
     hold_creature_art(images,cutout,&slot);
     if (!hold_encounter_art(images,cutout,&slot) || !hold_magic_art(images,cutout,&slot)) { return 0; }
     hold_arrow_model(images,cutout,&slot);
-    /* Not all twenty treasure pictures: padded to squares they would take some 470 KB of the card with their mips (eight of them are 128 a side), in every place. A place has the ones its
-     * markers' heaps show (read in the marker loop below), the ones the piles already lying in it were given, and the HOLD_PILE_SPARES smallest for the piles dropped later, which are given
-     * one of what the place has (ground_pictures). */
+    /* Not all twenty treasure pictures: padded to squares they would take some 470 KB of the card with their mips (eight of them are 128 a side), in every place. A place has the
+     * HOLD_PILE_SPARES smallest for the piles dropped later, which are given one of what the place has (ground_pictures), the ones the piles already lying in it were given, and the ones
+     * its markers' heaps show (read in the marker loop below), all under HOLD_PILE_CARD_BYTES of the card: a dungeon of forty markers would else draw nearly all twenty. A heap or pile
+     * whose picture finds no room shows one the place has. */
     for (k = 0; k < HOLD_PILE_SPARES; k++) { hold_pile_picture(images,cutout,&slot,g_hold_pile_spare[k]); }
     for (i = 0; i < object_span(); i++) {
         const ObjectInfo *pile = object_row(i);
@@ -1115,9 +1148,10 @@ static int hold_treasures(void)
             {
                 /* marker_make_loot_pile (objlib.c 486..499): one of the treasure pictures by a draw. FALL.EXE's is the game's dice when the heap is first met and kept on it; ours is the
                  * marker's own seed (the world's seed and the place's frozen epoch), so it is a new game's own, the same at every visit and load, and new again after the place is swept. */
-                int picture = hold_treasure_picture(object_at(WORLD_ROOT)->place_key,((df_u32)(b+1)<<24)|marks[i].pos);
+                df_u32 marker_key = ((df_u32)(b+1)<<24)|marks[i].pos;
+                int picture = hold_treasure_picture(object_at(WORLD_ROOT)->place_key,marker_key);
 
-                if (hold_pile_picture(images,cutout,&slot,picture) < 0) { picture = 0; }
+                if (hold_pile_picture(images,cutout,&slot,picture) < 0) { picture = hold_pile_stand_in(object_at(WORLD_ROOT)->place_key,marker_key); }
                 flat->file = HOLD_PILE_ARCHIVE; flat->image = (df_u16)treasure_icon(picture); flat->slot = (df_u16)g_hold_pile_slots[picture];
             }
             image = images[flat->slot];

@@ -36,6 +36,12 @@ int seam_action_art_pending(void);
 int hold_treasure_picture(df_u32 place, df_u32 key);
 /* How many of the treasure pictures the place loaded whole has on its picture list (not all twenty: the card): a test asks. */
 int seam_pile_pictures(void);
+/* The card bytes a place loaded whole gives its pile pictures at most (padded squares with their mips), an eighth of the 2 MB card: the four spares take some 36 KB, a small picture
+ * 11 KB, a wide one 43 KB. */
+#define HOLD_PILE_CARD_BYTES (256u * 1024u)
+df_u32 seam_pile_card_bytes(void);
+/* Whether the place holds treasure picture n (0..TREASURE_ICONS-1). */
+int seam_pile_has(int n);
 Level *seam_level(void);
 /* A person of a guild hall (their own faction and the hall's) met: promotion, then the menu or talk. For the game and its tests. */
 void seam_hall_enter(int person_faction, int hall_faction);

@@ -24,6 +24,8 @@ int texture_frame_count(int file, int image);
  * record cannot be read.
  */
 int texture_offset(int file, int image, int *x, int *y);
+/* A record's size in pixels from its header, nothing decoded: what a caller needs to know a picture's cost before it loads it. 0 when the record cannot be read. */
+int texture_size(int file, int image, int *w, int *h);
 /* Records in TEXTURE.file, or 0 when the file is missing. */
 int texture_record_count(int file);
 /*

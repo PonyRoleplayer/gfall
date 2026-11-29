@@ -349,6 +349,8 @@ static const Usable *passage(int what)
     return 0;
 }
 
+/* The spares alone are four: a castle's markers must add to them. */
+#define PILE_PICTURES_AT_LEAST 4
 static void check_castle_entry(void)
 {
     /* Main dungeon doors measured in their exterior town's frame. */
@@ -404,6 +406,8 @@ static void check_castle_entry(void)
         check_expect(seam_level()->scene.nentities <= FOES && dungeon_count() <= FOES, "GFALL's world suite: a castle's creatures within FOES");
         /* The creatures' action sheets are not read at the door (every kind's at once were most of a castle's memory): they wait for a creature of the kind to come near. */
         check_expect(seam_action_art_pending() > 0, "GFALL's world suite: a castle's action sheets wait at the door");
+        /* A castle has some thirty treasure markers, which would draw nearly all twenty pictures: its pile pictures stay under their share of the card, and it still has several. */
+        check_expect(seam_pile_card_bytes() <= HOLD_PILE_CARD_BYTES && seam_pile_pictures() > PILE_PICTURES_AT_LEAST, "GFALL's world suite: a castle's pile pictures within their share of the card");
         door = passage(DOOR_EXIT);
         check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,
