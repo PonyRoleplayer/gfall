@@ -251,6 +251,8 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/combat/foegear.c \
 	src/game/dagger/play/combat/weapon.c \
 	src/game/dagger/play/combat/dungeon.c \
+	src/game/dagger/play/combat/blows.c \
+	src/game/dagger/play/combat/motor.c \
 	src/game/dagger/play/combat/ai.c \
 	src/game/dagger/play/travel/actions.c \
 	src/game/dagger/play/character/progress.c \

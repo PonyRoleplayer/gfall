@@ -19,7 +19,7 @@ Done 2026-11-18 (every file of `docs/gfall-constants.md` in the decomp): `kit`, 
 
 Still open: step 12 (screen rectangles in `chargen.c`, `travelmap.c`, `controls.c`, `ui.c`, `possessions/*`, `talkwin.c`), the quest machine's other numbers (`machine.c`, `binding.c`, `journal.c`), the save bounds (`state.c`, `save.c`, `config.c`), and the person-faction tables in `guild.c`.
 
-Read at `260e993` (`main`). The working tree also had uncommitted edits, including `play/combat/dungeon.c`, `play/magic/magic.c` and `play/combat/combat.c`. Line numbers below are that working tree. A clean `260e993` will not match every line in the dirty files.
+Read at `260e993` (`main`); `play/combat/dungeon.c` has since been split (2026-11-29: `dungeon.c`, `blows.c`, `motor.c`), so its line numbers below are that commit's. The working tree also had uncommitted edits, including `play/combat/dungeon.c`, `play/magic/magic.c` and `play/combat/combat.c`. Line numbers below are that working tree. A clean `260e993` will not match every line in the dirty files.
 
 This is a gap list, not a rename. A numeric literal that encodes a rule, a FALL.EXE constant, a record or faction id, a chance, a duration, a price, a stat, a bit, a coefficient, or a screen rectangle, written inline instead of a name. `0`, `1`, `-1`, and a loop bound that is the array's length are not gaps. A literal that is the sole initializer of a `#define` immediately above its use is the pattern to copy, recorded in the last sections, not a gap.
 
