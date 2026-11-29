@@ -99,6 +99,7 @@ Each game is one folder under `src/game/`; today there is one, `src/game/dagger/
 - `docs/gaps-to-fix.md` — the one list of what is open: decisions waiting on the user, code still to do, what to check on the VM (the checklist's rows) and the rules still to ask DOCUMENTER or ENGINE. Read it before choosing the next task, and keep it true.
 - `docs/magic-numbers-gap.md` — unnamed rule numbers in the game layer: a name that already exists and is not used at the call site, classic constants with no name yet, and numbers that do not match a decomp formula.
 - `docs/playtest-checklist.html` — a printable checklist for a session on the real hardware: tick OK or Bad, an FPS table by place, notes. Regenerate or edit it when a feature is added that needs a target check.
+- `docs/game-additions.md` — ideas for additions of our own beyond the original (journey events, autosave, moonlight, shadows, bones, a timedemo): nothing in it is approved or built; each names its switch, its hooks and its cost on the 233. Read it when choosing something to add that FALL.EXE does not have.
 - `daggerfall/DAGGER/ARENA2/` — Game data used at runtime and by hostcheck. Not copied onto the discs. The executables still look for `ARENA2` beside themselves.
 - `third_party/glide2/include/` — Glide 2 headers.
 
