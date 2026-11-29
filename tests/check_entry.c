@@ -79,6 +79,41 @@ void check_entry(void)
     character_state()->skill[16] = 100;
     b.id = 78u;
     check_expect(building_try_enter(&b, &p, noon, 1, &e) ? e.crime == 1 : 1, "entry: a witnessed pick was not a crime");
+    /*
+     * A city wall's door (type 23) has no rule of its own: it takes the steps of a closed house (maplogic.c building_try_enter; DOCUMENTER, 2026-11-29). Shut by day and by night with
+     * the lock's line, and opened by a bash, a spell that opens locks, a quest's mark or a pick in Steal mode.
+     */
+    {
+        int wall_picked = 0;
+
+        entry_reset();
+        memset(&p, 0, sizeof(p));
+        p.brotherhood = p.thieves = p.fighters = p.mages = -1;
+        memset(&b, 0, sizeof(b));
+        b.id = 900u; b.type = BUILDING_CITY_WALL; b.name_seed = 0;
+        p.daytime = 1;
+        check_expect(!building_try_enter(&b, &p, noon, 0, &e) && !e.allow && e.line != 0, "entry: a city wall's door was open by day, or said nothing of its lock");
+        p.daytime = 0;
+        check_expect(!building_try_enter(&b, &p, night, 0, &e) && e.line != 0, "entry: a city wall's door was open at night");
+        b.flags = BUILDING_FLAG_OPEN;
+        check_expect(building_try_enter(&b, &p, night, 0, &e) && e.allow, "entry: a city wall's door bashed open was shut");
+        b.flags = 0;
+        p.lock_spell = 1;
+        check_expect(building_try_enter(&b, &p, night, 0, &e) && e.allow && e.spent_spell, "entry: a spell that opens locks did not open a city wall's door");
+        p.lock_spell = 0;
+        b.quest_open = 1;
+        check_expect(building_try_enter(&b, &p, night, 0, &e) && e.allow, "entry: a city wall's door a quest marked open was shut");
+        b.quest_open = 0;
+        /* Lockpicking 80 against the level 3 lock of name seed 0: a chance of 65, as the house's above. */
+        p.steal = 1;
+        character_state()->skill[13] = 80;
+        for (i = 0; i < 200; i++) {
+            entry_reset();
+            if (building_try_enter(&b, &p, noon, 0, &e)) { wall_picked += e.picked; }
+        }
+        check_expect(wall_picked > 100 && wall_picked < 160, "entry: a city wall's door was not picked at the odds a house's is");
+        entry_reset();
+    }
     /* A visitor's grant expires at closing unless the place grants access for the visit. */
     {
         df_u32 shop = 700u, temple = 701u, house = 702u, tavern = 703u, own = 704u, day = 20u * 1440u;
