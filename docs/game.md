@@ -2129,6 +2129,11 @@ Shop shelves, corrected: in the original a shelf (`shelf_open_stock`) opens the 
 free to take, so theft) when it is closed. Record 37, "private property", with its alarm roll, belongs to the furniture in other people's houses
 (models 418 and 410), not to a shop's shelves. Neither the closed shop nor the house furniture is built yet.
 
+What a shop buys (2026-11-29): while selling, the player's side of the screen lists only the things the shop buys, and nothing else can go on the
+counter (`market_buys`, `market_take`; FALL.EXE's `inv_list_left_item` and `trade_shop_takes_group`). A shop buys the item groups of its building
+type's stock list (`shop_takes_group`, `tables/shopdefs.h` has the lists by type: a pawn shop the most, none everything); the Thieves Guild's fence
+buys enchanted things only, of any group (`ShopState.fence`). Buying and repair are not cut by it.
+
 Not built: guild halls and temples (`guild_service_dispatch`),
 the tavern's panel (`tavern_open`), the quest people, `rumor_pick_news`, the regional search (`talk_find_regional`, so a regional question answers "no one"), the
 copy to the logbook, and the list's horizontal scroll (kept in the state, not painted). Tests: `tests/check_talkwin.c` over a stand-in town, and

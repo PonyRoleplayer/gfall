@@ -26,3 +26,20 @@ int shop_groups(int variant, int building_type, int *groups)
     }
     return n;
 }
+
+int shop_takes_group(int building_type, int group)
+{
+    const df_u8 *list;
+    int i;
+
+    if (building_type < 0 || building_type >= SHOP_TAKES_TYPES) {
+        return 0;
+    }
+    list = g_shop_takes[building_type];
+    for (i = 0; list[i] != SHOP_LIST_END; i += SHOP_LIST_ENTRY) {
+        if (list[i] == group) {
+            return 1;
+        }
+    }
+    return 0;
+}

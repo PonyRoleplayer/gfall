@@ -4,6 +4,7 @@
 #include "engine/core/df.h"
 #include "game/dagger/play/people/trade.h"
 #include "game/dagger/play/people/steal.h"
+#include "game/dagger/play/state.h"
 
 /*
  * A buying, selling or repairing session at a shop: what moves between the shelves, the
@@ -27,7 +28,15 @@ enum { MARKET_NONE, MARKET_BUY, MARKET_SELL, MARKET_REPAIR };
 int market_open(int mode, const ShopState *shop, df_u32 shelves);
 int market_mode(void);
 
-/* Buying: move a shelf item into the pack, unpaid. Selling: put a pack item on the counter. 0 when refused (the carry limit, wrong place). */
+/*
+ * What the shop will buy (inv_list_left_item, src/lifted/inven.c 984..988): while selling, the list of the
+ * player's things shows only these, so nothing else can be put on the counter. A shop buys the item groups
+ * of its building type's stock list (shop_takes_group: an armourer armour and weapons, a bookseller books and
+ * maps, a pawn shop the most, none everything); the Thieves Guild's fence (ShopState.fence) buys enchanted
+ * things only, of any group. 1 for every item when no selling session is open.
+ */
+int market_buys(const ObjectInfo *item);
+/* Buying: move a shelf item into the pack, unpaid. Selling: put a pack item on the counter. 0 when refused (the carry limit, wrong place, a thing the shop does not buy). */
 int market_take(df_u32 item);
 /* The way back: an unpaid item to the shelves, a counter item to the pack. */
 int market_return(df_u32 item);

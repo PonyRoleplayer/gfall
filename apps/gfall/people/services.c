@@ -78,6 +78,7 @@ static int shop_here(ShopState *shop)
     shop->half = 0;
     shop->scale = 256;
     shop->place = place;
+    shop->fence = 0;
     return 1;
 }
 
@@ -838,8 +839,9 @@ static void hall_run(void)
     case SVC_REPAIRS:
     case SVC_FENCE:
         if (shop_here(&shop)) {
-            /* The Fighters mend at a member's price ((10 - rank) / 10); the Thieves buy at half. */
+            /* The Fighters mend at a member's price ((10 - rank) / 10); the Thieves buy at half, and enchanted things only (market_buys). */
             shop.scale = service == SVC_REPAIRS ? guild_price_scale(rank) : 128;
+            shop.fence = service == SVC_FENCE;
             df_u32 counter = sell_counter();
 
             if (counter) {

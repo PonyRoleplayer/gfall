@@ -196,6 +196,11 @@ void inventory_hide_enchanted(df_u32 container) { g_hide_enchanted_in = containe
 
 int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int capacity)
 {
+    return inventory_list_where(parent, tab, first, ids, capacity, 0);
+}
+
+int inventory_list_where(df_u32 parent, int tab, int first, df_u32 *ids, int capacity, int (*shown)(const ObjectInfo *item))
+{
     const ObjectInfo *item;
     int i, count, end;
     count = 0;
@@ -205,6 +210,7 @@ int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int cap
             (tab >= 0 && item_tab(item) != tab)) { continue; }
         if (parent == game_state()->inventory_id && item->group != ITEM_GROUP_USELESS && item_equipped(item->id) >= 0) { continue; }
         if (parent == g_hide_enchanted_in && item_enchanted(item->id)) { continue; }
+        if (shown && !shown(item)) { continue; }
         if (count >= first && count-first < capacity) { ids[count-first] = item->id; }
         count++;
     }

@@ -27,6 +27,8 @@ typedef struct ShopState {
     int scale;
     /* The building's key (town_building_key): what a sale and a purchase are kept under (market.h, Kept), 0 for none. */
     df_u32 place;
+    /* 1 for the Thieves Guild's fence: it buys enchanted things only, of any group, where a shop buys by its type (market_buys). */
+    int fence;
 } ShopState;
 
 /* A quote: the total before the buyer's skills, and the price they pay. */

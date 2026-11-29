@@ -207,6 +207,24 @@ for name, address, width in [('g_shop_v0', 0x186639, 3), ('g_shop_v2', 0x186678,
     for row in rows:
         shop.append('    {' + ', '.join(map(str, row)) + '},\n')
     shop.append('};\n')
+# trade_shop_takes_group (src/lifted/inven_000990F0.c) and shelf_stock_items (equip.c 360): per building
+# type 0..18, the list a sale reads (D_00186503[type], pointers 32..50 of D_00186483): pairs of an item group
+# and its stock chance, ended by 255. Types 14..17 have a null pointer: no list. Rows are padded with 255.
+takes = []
+for t in range(19):
+    pointer = unpack(0x186503 + t * 4, 'I')[0]
+    row = []
+    while pointer:
+        group, chance = unpack(pointer + len(row), '2B')
+        if group == 255:
+            break
+        row += [group, chance]
+    takes.append(row)
+width = max(len(row) for row in takes) + 1
+shop.append('static const df_u8 g_shop_takes[%d][%d] = {\n' % (len(takes), width))
+for row in takes:
+    shop.append('    {' + ', '.join(map(str, row + [255] * (width - len(row)))) + '},\n')
+shop.append('};\n')
 Path('src/game/dagger/tables/shopdata.h').write_text(''.join(shop))
 
 # holiday_today (src/lifted/parse.c 1920): 53 holidays, each a day of the year and a region + 1 (255 for all).

@@ -7,6 +7,7 @@
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/people/steal.h"
 #include "game/dagger/tables/itemdefs.h"
+#include "game/dagger/tables/shopdefs.h"
 
 /* See market.h. */
 
@@ -40,6 +41,17 @@ static int in_pack(const ObjectInfo *item)
     return item->parent == game_state()->inventory_id;
 }
 
+int market_buys(const ObjectInfo *item)
+{
+    if (g_mode != MARKET_SELL || !item) {
+        return 1;
+    }
+    if (g_shop.fence) {
+        return item_enchanted(item->id);
+    }
+    return shop_takes_group(g_shop.type, item->group);
+}
+
 int market_take(df_u32 id)
 {
     const ObjectInfo *item;
@@ -59,7 +71,7 @@ int market_take(df_u32 id)
         return 1;
     }
     /* Selling and repair: from the pack to the counter, never an unpaid thing, never gold. */
-    if (!in_pack(item) || (item->flags & ITEM_UNPAID) || item->group == ITEM_GROUP_CURRENCY) {
+    if (!in_pack(item) || (item->flags & ITEM_UNPAID) || item->group == ITEM_GROUP_CURRENCY || !market_buys(item)) {
         return 0;
     }
     return inventory_transfer(id, g_shelves);

@@ -62,6 +62,8 @@ int inventory_rows(df_u32 parent, int tab, df_u32 *ids, int capacity);
 /* The pack list excludes worn items; ownership queries above include them. */
 /* Returns the total count and fills up to capacity IDs starting at first. */
 int inventory_list_range(df_u32 parent, int tab, int first, df_u32 *ids, int capacity);
+/* The same list with a test of the caller's: only the items shown() answers 1 for are listed and counted (a sale lists what the shop buys); 0 lists all. */
+int inventory_list_where(df_u32 parent, int tab, int first, df_u32 *ids, int capacity, int (*shown)(const ObjectInfo *item));
 int inventory_list(df_u32 parent, int tab, df_u32 *ids, int capacity);
 void inventory_start_spells(df_u32 book);
 df_u32 inventory_book(void);

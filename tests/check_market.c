@@ -13,6 +13,9 @@
 #include "game/dagger/tables/holidaydefs.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/buildingtypes.h"
+#include "game/dagger/play/magic/magicitem.h"
+#include "game/dagger/play/magic/itemmaker.h"
+#include "game/dagger/tables/shopdefs.h"
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/play/ui/screen.h"
 
@@ -114,6 +117,91 @@ static int unpaid_count(void)
     return n;
 }
 
+/*
+ * What a shop buys (trade_shop_takes_group, inv_list_left_item): the item groups of its building type's stock
+ * list and no others; the pack's list while selling shows only those; the Thieves' fence buys enchanted things
+ * of any group. Reported from the VM on 2026-11-29: every shop bought everything.
+ */
+static void check_market_buys(void)
+{
+    ShopState shop = neutral();
+    df_u32 pack = game_state()->inventory_id, counter, sword, plate, book, gem, shirt, herb, charm, ids[8];
+    int before, group, n;
+
+    /* The lists themselves, a group each way for every kind of shop a town has. */
+    check_expect(shop_takes_group(BUILDING_ARMORER, ITEM_GROUP_ARMOR) && shop_takes_group(BUILDING_ARMORER, ITEM_GROUP_WEAPON) && !shop_takes_group(BUILDING_ARMORER, ITEM_GROUP_BOOK) &&
+                 !shop_takes_group(BUILDING_ARMORER, ITEM_GROUP_GEM), "buys: an armourer does not buy armour and weapons alone");
+    check_expect(shop_takes_group(BUILDING_WEAPONS, ITEM_GROUP_WEAPON) && shop_takes_group(BUILDING_WEAPONS, ITEM_GROUP_ARMOR) && !shop_takes_group(BUILDING_WEAPONS, ITEM_GROUP_MENS_CLOTHING),
+                 "buys: a weaponsmith does not buy weapons and armour alone");
+    check_expect(shop_takes_group(BUILDING_BOOKSELLER, ITEM_GROUP_BOOK) && shop_takes_group(BUILDING_BOOKSELLER, ITEM_GROUP_MAP) && !shop_takes_group(BUILDING_BOOKSELLER, ITEM_GROUP_WEAPON),
+                 "buys: a bookseller does not buy books and maps alone");
+    check_expect(shop_takes_group(BUILDING_CLOTHING, ITEM_GROUP_MENS_CLOTHING) && shop_takes_group(BUILDING_CLOTHING, ITEM_GROUP_WOMENS_CLOTHING) && !shop_takes_group(BUILDING_CLOTHING, ITEM_GROUP_ARMOR),
+                 "buys: a clothing store does not buy clothes alone");
+    check_expect(shop_takes_group(BUILDING_GEMS, ITEM_GROUP_GEM) && shop_takes_group(BUILDING_GEMS, ITEM_GROUP_JEWELRY) && !shop_takes_group(BUILDING_GEMS, ITEM_GROUP_WEAPON),
+                 "buys: a gem store does not buy gems and jewellery alone");
+    check_expect(shop_takes_group(BUILDING_FURNITURE, ITEM_GROUP_PAINTING) && !shop_takes_group(BUILDING_FURNITURE, ITEM_GROUP_FURNITURE), "buys: a furniture store does not buy paintings alone");
+    check_expect(shop_takes_group(BUILDING_LIBRARY, ITEM_GROUP_BOOK) && !shop_takes_group(BUILDING_LIBRARY, ITEM_GROUP_MAP), "buys: a library does not buy books alone");
+    /* An alchemist: gems and every ingredient group, nothing made of them. */
+    for (group = ITEM_GROUP_INGREDIENT_FIRST, n = 0; group <= ITEM_GROUP_INGREDIENT_LAST; group++) { n += shop_takes_group(BUILDING_ALCHEMIST, group); }
+    check_expect(n == ITEM_GROUP_INGREDIENT_LAST-ITEM_GROUP_INGREDIENT_FIRST+1 && shop_takes_group(BUILDING_ALCHEMIST, ITEM_GROUP_GEM) && !shop_takes_group(BUILDING_ALCHEMIST, ITEM_GROUP_WEAPON) &&
+                 !shop_takes_group(BUILDING_ALCHEMIST, ITEM_GROUP_DRUGS), "buys: an alchemist does not buy gems and the eight ingredient groups alone");
+    /* A general store: a group of chance 0 in its list (transport, magic items) is still bought; armour and gems are not in it. */
+    check_expect(shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_TRANSPORT) && shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_MAGIC_ITEM) && shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_CURIO) &&
+                 shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_WEAPON) && !shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_ARMOR) && !shop_takes_group(BUILDING_GENERAL, ITEM_GROUP_GEM),
+                 "buys: a general store's list is not the original's");
+    /* A pawn shop buys the most, and still no clothes, ingredients, maps or drugs. */
+    check_expect(shop_takes_group(BUILDING_PAWN, ITEM_GROUP_ARMOR) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_WEAPON) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_MAGIC_ITEM) &&
+                 shop_takes_group(BUILDING_PAWN, ITEM_GROUP_BOOK) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_CURIO) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_PAINTING) &&
+                 shop_takes_group(BUILDING_PAWN, ITEM_GROUP_GEM) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_JEWELRY) && shop_takes_group(BUILDING_PAWN, ITEM_GROUP_RELIGIOUS),
+                 "buys: a pawn shop does not buy its nine groups");
+    check_expect(!shop_takes_group(BUILDING_PAWN, ITEM_GROUP_MENS_CLOTHING) && !shop_takes_group(BUILDING_PAWN, ITEM_GROUP_WOMENS_CLOTHING) && !shop_takes_group(BUILDING_PAWN, ITEM_GROUP_INGREDIENT_FIRST) &&
+                 !shop_takes_group(BUILDING_PAWN, ITEM_GROUP_MAP) && !shop_takes_group(BUILDING_PAWN, ITEM_GROUP_DRUGS), "buys: a pawn shop buys everything");
+    /* No list: a temple, a tavern, a palace, a type past the table, a negative one. */
+    check_expect(!shop_takes_group(BUILDING_TEMPLE, ITEM_GROUP_WEAPON) && !shop_takes_group(BUILDING_TAVERN, ITEM_GROUP_WEAPON) && !shop_takes_group(BUILDING_PALACE, ITEM_GROUP_GEM) &&
+                 !shop_takes_group(SHOP_TAKES_TYPES, ITEM_GROUP_WEAPON) && !shop_takes_group(-1, ITEM_GROUP_WEAPON), "buys: a building with no list buys something");
+
+    /* The session: at an armourer the pack's list shows the sword and the plate only, and nothing else goes on the counter. */
+    sword = item_create(pack, ITEM_GROUP_WEAPON, 0, 0);
+    plate = item_create(pack, ITEM_GROUP_ARMOR, 0, 0);
+    book = item_create(pack, ITEM_GROUP_BOOK, 0, -1);
+    gem = item_create(pack, ITEM_GROUP_GEM, 0, -1);
+    shirt = item_create(pack, ITEM_GROUP_MENS_CLOTHING, 3, -1);
+    herb = item_create(pack, ITEM_GROUP_INGREDIENT_FIRST, 0, -1);
+    charm = magic_item_create(pack, 0);
+    counter = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+    check_expect(sword && plate && book && gem && shirt && herb && charm && counter && item_enchanted(charm), "buys: could not make the things to sell");
+    if (!(sword && plate && book && gem && shirt && herb && charm && counter)) { return; }
+    before = inventory_list_where(pack, -1, 0, ids, 0, market_buys);
+    check_expect(before == inventory_list_range(pack, -1, 0, ids, 0) && market_buys(object_at(book)), "buys: the pack's list is cut outside a sale");
+    shop.type = BUILDING_ARMORER;
+    check_expect(market_open(MARKET_SELL, &shop, counter), "buys: the armourer's sale did not open");
+    check_expect(market_buys(object_at(sword)) && market_buys(object_at(plate)) && !market_buys(object_at(book)) && !market_buys(object_at(gem)) && !market_buys(object_at(shirt)) &&
+                 !market_buys(object_at(herb)), "buys: an armourer's sale lists more than armour and weapons");
+    check_expect(!market_take(book) && !market_take(gem) && !market_take(shirt) && !market_take(herb) && object_at(book)->parent == pack && object_at(herb)->parent == pack &&
+                 market_quote().total == 0, "buys: a thing the armourer does not buy went on the counter");
+    check_expect(market_take(sword) && object_at(sword)->parent == counter && market_quote().total > 0, "buys: the armourer refused a sword");
+    market_close();
+    check_expect(object_at(sword) && object_at(sword)->parent == pack, "buys: the sword did not come back from the counter");
+    /* A bookseller: the book alone. A pawn shop: sword, plate, book and gem, not the shirt or the herb. */
+    shop.type = BUILDING_BOOKSELLER;
+    check_expect(market_open(MARKET_SELL, &shop, counter) && market_buys(object_at(book)) && !market_buys(object_at(sword)) && !market_take(sword) && market_take(book), "buys: a bookseller does not buy the book alone");
+    market_close();
+    shop.type = BUILDING_PAWN;
+    check_expect(market_open(MARKET_SELL, &shop, counter) && market_buys(object_at(sword)) && market_buys(object_at(plate)) && market_buys(object_at(book)) && market_buys(object_at(gem)) &&
+                 !market_buys(object_at(shirt)) && !market_buys(object_at(herb)), "buys: a pawn shop's sale is not sword, plate, book and gem");
+    market_close();
+    /* Repair and buying are not cut by the list: the armourer's repair takes the book's place in the pack list as before. */
+    shop.type = BUILDING_ARMORER;
+    check_expect(market_open(MARKET_REPAIR, &shop, counter) && market_buys(object_at(book)), "buys: a repair's list is cut by what the shop buys");
+    market_close();
+    /* The fence: enchanted things only, of any group, whatever the hall's type. */
+    shop.type = BUILDING_GUILD_HALL; shop.fence = 1;
+    check_expect(market_open(MARKET_SELL, &shop, counter) && market_buys(object_at(charm)) && !market_buys(object_at(sword)) && !market_buys(object_at(book)) && !market_take(sword) &&
+                 market_take(charm) && object_at(charm)->parent == counter, "buys: the fence does not buy enchanted things alone");
+    market_close();
+    object_purge(sword); object_purge(plate); object_purge(book); object_purge(gem); object_purge(shirt); object_purge(herb); object_purge(charm); object_purge(counter);
+}
+
 void check_market(void)
 {
     ShopState shop;
@@ -174,6 +262,8 @@ void check_market(void)
         df_u32 counter;
 
         counter = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+        /* The fixture's goods are clothes: a clothing store buys them (an armourer would not, check_market_buys). */
+        shop.type = BUILDING_CLOTHING;
         check_expect(market_open(MARKET_SELL, &shop, counter), "market: selling did not open");
         check_expect(market_take(a) && object_at(a)->parent == counter, "market: a pack item did not go on the counter");
         q = market_quote();
@@ -191,6 +281,8 @@ void check_market(void)
             df_u32 sold, ledger, counter2;
 
             shop.place = 0xC0000777u;
+            /* A weapon, sold to the armourer the fixture began as. */
+            shop.type = BUILDING_ARMORER;
             sold = item_create(game_state()->inventory_id, 3, 0, 1);
             counter2 = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
             check_expect(sold && counter2 && market_open(MARKET_SELL, &shop, counter2) && market_take(sold) && market_offer() >= 263 && market_confirm(1) > 0, "market: a sale to a keyed shop did not go through");
@@ -203,6 +295,7 @@ void check_market(void)
     }
     check_market_transport();
     check_market_arrows();
+    check_market_buys();
 }
 
 /* The composed 320 x 200 screen, to look at (build/gfall-<name>.ppm). */

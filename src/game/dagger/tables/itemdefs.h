@@ -14,7 +14,8 @@ typedef struct ItemDef {
 
 
 /*
- * The item groups of FALL.EXE (an item's group, with its index inside the group), in Daggerfall Unity's ItemGroups order. The ingredient groups 15..22 have no name here.
+ * The item groups of FALL.EXE (an item's group, with its index inside the group), in Daggerfall Unity's ItemGroups order. The eight ingredient groups have the
+ * range's two names only: plants 15 and 16, creature parts 17..19, miscellaneous 20 and 22, metals 21.
  * A name is for the groups the game's rules name; the numbers are the data's.
  */
 enum {
@@ -33,6 +34,8 @@ enum {
     ITEM_GROUP_WOMENS_CLOTHING = 12,
     ITEM_GROUP_PAINTING = 13,
     ITEM_GROUP_GEM = 14,
+    ITEM_GROUP_INGREDIENT_FIRST = 15,
+    ITEM_GROUP_INGREDIENT_LAST = 22,
     ITEM_GROUP_TRANSPORT = 23,
     ITEM_GROUP_DEED = 24,
     ITEM_GROUP_JEWELRY = 25,

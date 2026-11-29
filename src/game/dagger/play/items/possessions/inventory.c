@@ -368,7 +368,8 @@ int possessions_inventory_rows(int remote, int first, df_u32 *ids, int capacity)
 {
     df_u32 pack = remote ? possessions_view.remote : game_state()->inventory_id;
 
-    return inventory_list_range(pack, remote ? -1 : possessions_view.tab, first, ids, capacity);
+    /* While selling, the player's side lists only what the shop buys (market_buys; it answers 1 for all outside a sale). */
+    return inventory_list_where(pack, remote ? -1 : possessions_view.tab, first, ids, capacity, remote ? 0 : market_buys);
 }
 
 static void inventory_click(int x, int y)
