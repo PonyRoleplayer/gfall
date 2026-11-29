@@ -568,10 +568,10 @@ static void injuries(void)
     int before, i;
     arena(0); g_entity[0].z = 60;
     /* Attacking alerts the rat; it must then use its animation event. */
-    keep_find(g_entity[0].key)->game[1] = 1;
     dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(0);
-    /* The row's flag is ignored without the dungeon's own tag, so the rat is alerted as a noise would (a sleeper that wakes by chance made this test depend on the dice). */
-    dungeon_alert(0);
+    /* The arena's creatures are made passive: this one is turned hostile and alerted as a noise would (a sleeper that wakes by chance made this test depend on the dice). The tests
+     * used to set "awake, not passive" in its keep row before the open; an untouched creature has no row now. */
+    dungeon_set_pacified(0,0); dungeon_alert(0);
     /* A pickpocket's aim: the ray at the rat finds it, the opposite ray or a short reach does not. */
     {
         float vx = g_entity[0].x-g_cam.x, vy = g_entity[0].y+BODY_MIDDLE-g_cam.y, vz = g_entity[0].z-g_cam.z, d = df_sqrt(vx*vx+vy*vy+vz*vz);
@@ -677,14 +677,38 @@ static void god_swing(df_u32 sword)
                  character_state()->magicka == magicka-9,"tgm toggles off and restores ordinary spell costs");
 }
 
+/* Steps stood among sleeping creatures before the keep is asked for rows, and the hurt given to one of them. */
+#define UNTOUCHED_STEPS 20
+#define UNTOUCHED_HURT 1
+
+/*
+ * A creature as its marker made it has no keep row. Its bytes used to be written at its build and at every step, and a row with any byte set is kept: a place entered left a row for
+ * every creature in it, saved with every save until the place was swept. One hurt gets its row and is put back hurt; one untouched is the same creature at the next open, from its seed.
+ */
+static void untouched_rows(void)
+{
+    int health, i;
+
+    arena(0);
+    for (i = 0; i < UNTOUCHED_STEPS; i++) { dungeon_step(&g_scene,&g_cam,0.02f); }
+    check_expect(keep_count() == 0,"untouched: creatures the player did nothing to were given keep rows");
+    health = dungeon_health(1);
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(health > 0 && dungeon_health(1) == health && keep_count() == 0,"untouched: a creature with no row was not the same creature at the next open");
+    dungeon_enchant_damage(1,UNTOUCHED_HURT,-1);
+    check_expect(keep_find(g_entity[1].key) != 0 && dungeon_health(1) == health-UNTOUCHED_HURT,"untouched: a hurt creature was given no row");
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(dungeon_health(1) == health-UNTOUCHED_HURT,"untouched: a hurt creature was not put back hurt");
+}
+
 static void small_creature_floor(void)
 {
     int i;
     arena(0);
     g_entity[0].x = 180; g_entity[0].z = 180;
     g_entity[0].pose[ENTITY_WALK].h[0] = 24;
-    keep_find(g_entity[0].key)->game[1] = 1;
     dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(0);
+    dungeon_set_pacified(0,0); dungeon_alert(0);
     god_set(1); sound_stop_all();
     for (i = 0; i < 600; i++) {
         dungeon_step(&g_scene,&g_cam,0.02f);
@@ -700,8 +724,8 @@ static void flying_creature_floor(void)
     static const int kinds[2] = {3,0};
     int i;
     arena(0); g_entity[0].z = 180; g_entity[0].pose[ENTITY_WALK].h[0] = 24;
-    keep_find(g_entity[0].key)->game[1] = 1;
     dungeon_open(&g_scene,kinds,g_passive,g_rate); dungeon_loaded(0);
+    dungeon_set_pacified(0,0); dungeon_alert(0);
     g_cam.y = -100; god_set(1);
     for (i = 0; i < 200; i++) {
         dungeon_step(&g_scene,&g_cam,0.02f);
@@ -1199,6 +1223,7 @@ void check_combat(const char *root)
     check_doors(root);
     poisoned_weapons();
     rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    untouched_rows();
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
     dungeon_close(); weapon_cancel(); check_restore(&g_before); state_restore_world();
     hold_round_trip(root);

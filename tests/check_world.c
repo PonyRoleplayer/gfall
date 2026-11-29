@@ -475,12 +475,6 @@ static void check_sunk_start(void)
     idle.region = STEER_CENTRE; idle.dt = 0.05f;
     for (i = 0; i < SUNK_START_FRAMES; i++) { move_frame(scene, &idle); }
     check_expect(move_body()->grounded, "sunk start: the player arrived hanging, not on the ground");
-    /* The dungeon's kept rows are let go: the suites after this one save the state, and their fixtures are sized for what the checks before left. */
-    {
-        df_u32 place = travel_place_key();
-
-        for (i = keep_count() - 1; i >= 0; i--) { if (keep_at(i)->key.place == place) { keep_forget(keep_at(i)->key); } }
-    }
 }
 
 static void map_key(int key)

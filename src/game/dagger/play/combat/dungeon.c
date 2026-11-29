@@ -48,6 +48,8 @@ typedef struct FoeState {
     /* A creature the Wabbajack made (character flag 0x1000): another blow of it does not change it again. */
     int transformed;
     int team, target, marker_rolled;
+    /* Whether its marker made it passive, and whether the keep holds its bytes now (store_health): a creature still as its marker made it has no row. */
+    int born_passive, kept;
     float retarget, attack_wait, hurt, knock, knock_yaw, think, voice_time, swing_clock;
     /* Whether it saw its target when it last looked (FOE_SIGHT_PERIOD), whom that was, and the time until it looks again. */
     int sees, sight_target;
@@ -96,13 +98,36 @@ static void write32(df_u8 *p, df_u32 value)
     for (k = 0; k < 4; k++) { p[k] = (df_u8)(value >> (k*8)); }
 }
 
+/*
+ * A creature exactly as its marker makes it: at full health, asleep, on the side and of the temper it was made with, its marker's roll not taken, nothing in its mind. Its health and gear
+ * come from its marker's seed again at every visit, so the keep has nothing to hold for it.
+ */
+static int foe_untouched(const FoeState *f)
+{
+    return f->fighter.health == f->fighter.maximum && !f->awake && (f->passive != 0) == f->born_passive && f->team == TEAM_HOSTILE && !f->marker_rolled &&
+           !f->mind.blocked && !f->mind.direction && !f->mind.turns && !f->mind.give_up && !f->mind.stuck && !f->mind.detected && !f->mind.encountered;
+}
+
+/*
+ * The creature's bytes into its keep row. A row with any of the game's bytes set is kept by the engine (keep.h), and these were written for every creature at its build and at every step:
+ * a place entered left a row for each creature in it, moved or not (76 for a small dungeon), saved with every save until the place was swept. An untouched creature is given none, and
+ * costs no search of the keep a step. A creature the player has come near has its marker's roll taken (the pacify check, which trains a language) and keeps its row from then on.
+ */
 static void store_health(FoeState *f)
 {
     Keep *row;
     /* A person of the street taken into the watch has no key of its own (0, 0): a row for it could never be put back by a save, and would stop the place being restored. */
     if (!f->entity->key.place && !f->entity->key.thing) { return; }
+    if (foe_untouched(f)) {
+        if (!f->kept) { return; }
+        /* Back as its marker made it: the bytes are let go, and keep_save drops the row if nothing else holds it. A creature made by its row (an encounter's, a quest's) keeps it. */
+        row = keep_get(f->entity->key,KEEP_ENTITY);
+        if (row && !row->made) { mem_zero(row->game,sizeof(row->game)); f->kept = 0; }
+        return;
+    }
     row = keep_get(f->entity->key,KEEP_ENTITY);
     if (!row) { return; }
+    f->kept = 1;
     row->game[0] = FOE_ROW_TAG;
     row->game[FOE_ROW_FLAGS] = (df_u8)((f->awake ? FOE_AWAKE : 0) | (f->passive ? FOE_PASSIVE : 0) |
                           (f->team == TEAM_PLAYER ? FOE_ALLIED : 0) | (f->marker_rolled ? FOE_MARKER_ROLLED : 0));
@@ -256,7 +281,7 @@ int dungeon_add(Entity *entity, int kind, int passive, int rate)
     if (index == g_count) { g_count++; }
     f = &g_foe[index]; mem_zero(f,sizeof(*f)); f->entity = entity;
     g_last_added = index;
-    f->kind = kind; f->passive = passive; f->sleeper = passive != 0; f->summoned = g_next_summoned; f->transformed = g_next_transformed; f->rate = rate > 0 ? rate : FOE_RATE_NORMAL;
+    f->kind = kind; f->passive = passive; f->born_passive = passive != 0; f->sleeper = passive != 0; f->summoned = g_next_summoned; f->transformed = g_next_transformed; f->rate = rate > 0 ? rate : FOE_RATE_NORMAL;
     f->target = TARGET_NONE; f->team = TEAM_HOSTILE;
     f->script = foe_script(f->kind);
     f->type = foe_texture_kind(f->kind);
@@ -280,6 +305,7 @@ int dungeon_add(Entity *entity, int kind, int passive, int rate)
     row = keep_find(f->entity->key);
     f->restored = row && row->placed;
     if (row && row->game[0] == FOE_ROW_TAG) {
+        f->kept = 1;
         f->fighter.health = (int)df_ru32(row->game+FOE_ROW_HEALTH); f->fighter.maximum = (int)df_ru32(row->game+FOE_ROW_MAXIMUM);
         f->awake = (row->game[FOE_ROW_FLAGS] & FOE_AWAKE) != 0;
         f->passive = (row->game[FOE_ROW_FLAGS] & FOE_PASSIVE) != 0; f->sleeper = f->passive;
