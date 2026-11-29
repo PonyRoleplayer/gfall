@@ -33,7 +33,7 @@ void daylight_at(float minute, Daylight *out);
 /*
  * The colour of a face at angle f to the key, f = max(0, n . k) cut to
  * DAYLIGHT_STEPS + 1 steps: table[i] is ambient + key * i / STEPS as
- * 0xRRGGBB. draw.c fills it once a frame and looks faces up in it.
+ * 0xRRGGBB. draw.c fills it once a frame and drawmodel.c looks faces up in it.
  */
 #define DAYLIGHT_STEPS 32
 void daylight_table(const Daylight *dl, df_u32 *table);

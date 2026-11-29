@@ -124,7 +124,7 @@ void daylight_at(float minute, Daylight *out)
 }
 
 /*
- * At most 254: pure white is the tint that switches glide.c's colour
+ * At most 254: pure white is the tint that switches glidedraw.c's colour
  * combine back to the plain texture, and a face that turned it on and
  * off would cost two combine changes. 254 of 255 is not visible.
  */

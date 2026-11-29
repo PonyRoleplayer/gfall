@@ -58,6 +58,8 @@ The two of `places/` followed the same day, with ENGINE's leave (nothing of its 
 
 And the last, the same day: `tables/classic.c` (76 KB of data cooked from FALL.EXE) is `classic.c` 5 (the weather's odds, the calendar), `classic_town.c` 17, `classic_items.c` 16, `classic_enemies.c` 14, `classic_quests.c` 13, `classic_magic.c` 11 and `classic_careers.c` 4, each table with its accessor; they share nothing but `classic.h`. No file of the game layer is over 48 KB now (`places/dunstream.c` and `formats/arch3d.c` are the largest).
 
+The engine's five largest files followed, split by ENGINE the same day: `docs/architecture.md`, `src/engine/`.
+
 `tools/` has no script for this; the method was a script cutting the old file by line ranges (or, for `places/`, by its functions, each with the comments and numbers before it), a rename of what became shared, and a pass that drops each `#include` a file compiles without under both the host's and the target's flags.
 
 ## Numbers named in this pass

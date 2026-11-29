@@ -174,7 +174,7 @@ void glide_bind(df_u32 handle);
  * A state left on between draws, for a run of the screen's pictures
  * (docs/pictures.md, Batching): after a draw the caller holds its state
  * with its release instead of putting the card back. The next call
- * into glide.c, any but glide_pic_quad, glide_pic_palette, glide_held
+ * into the glide files, any but glide_pic_quad, glide_pic_palette, glide_held
  * and glide_hold with the same release, calls release first. glide_held
  * says whether release's state is still on; glide_settle releases now.
  */

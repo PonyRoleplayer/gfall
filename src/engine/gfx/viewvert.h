@@ -40,7 +40,7 @@ typedef struct ViewVert {
 } ViewVert;
 
 /*
- * The view's edges for the frame, as draw.c's clipper has them: the far
+ * The view's edges for the frame, as drawmodel.c's clipper has them: the far
  * limit, the side slopes (half the picture and its margin over the focal
  * length), and the focal length itself.
  */

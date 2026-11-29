@@ -22,7 +22,7 @@ struct Image;
  * dungeon 231. It was 512, and entering a castle stopped the game on
  * "texture count". A place past this still opens: the pictures past it
  * are not put on the card, with a warning (docs/memory.md). The card's
- * records (GPU_SLOTS in glide.c, 4608) hold two copies of each on the
+ * records (GPU_SLOTS in glide_internal.h, 4608) hold two copies of each on the
  * residency path, and the screen pictures' tiles beside them.
  */
 #define TEXCACHE_PICTURES 1024

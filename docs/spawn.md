@@ -29,7 +29,7 @@ An origin move shifts the spawns by the chunk amount with everything else (`spaw
 
 The engine walks the pool beside `Scene.entities` and a game's ranges wherever it walks those (`ent_lists`; `spawn_entities(scene, &n)` still hands a game the whole pool, free entries not live):
 
-- `draw.c`'s entity pass: drawn, and their pictures noted for the card's residency in a stream.
+- `drawflat.c`'s entity pass: drawn, and their pictures noted for the card's residency in a stream.
 - `body.c`'s push: a body stops at a solid spawn (`Entity.radius`), and a spawn's own body at the others.
 - `entity_blocked`: solid entities keep apart from them.
 

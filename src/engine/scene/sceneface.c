@@ -1,0 +1,666 @@
+/*
+ * One occluder face into the cells (docs/culling.md, Occlusion): turned
+ * to the view and clipped, its outline checked convex, each cell it
+ * covers wholly marked with its depth, and each cell it covers in part
+ * listed for the seam pass.
+ */
+
+#include "engine/scene/scene_internal.h"
+/*
+ * A face smaller than this on screen is not written. Alone it covers no
+ * cell, but a door jamb or a beam end still closes a seam.
+ */
+#define OCC_FACE_AREA (0.125f * OCC_CELL * OCC_CELL)
+/* Corners closer than this, in pixels, after clipping are one corner. */
+#define OCC_DUP 0.01f
+/*
+ * A corner may turn the wrong way by this much, as sin^2 of the angle,
+ * before the outline counts as notched: float error on a clipped
+ * corner, about 1e-5, not a notch a cell could sit in.
+ */
+#define OCC_BEND 1.0e-8f
+
+typedef struct Cv {
+    float x, y, z;
+} Cv;
+
+static void xf_point(const Xf *x, float lx, float ly, float lz, Cv *o)
+{
+    o->x = x->m[0] * lx + x->m[1] * ly + x->m[2] * lz + x->t[0];
+    o->y = x->m[3] * lx + x->m[4] * ly + x->m[5] * lz + x->t[1];
+    o->z = x->m[6] * lx + x->m[7] * ly + x->m[8] * lz + x->t[2];
+}
+
+/*
+ * Near, then the four picture edges pushed out by OCC_MARGIN. hx and
+ * hy are those slopes. No far plane: a wall that runs past the fog
+ * still hides what is behind it, and that is farther still.
+ */
+static float cv_dist(int plane, float hx, float hy, const Cv *v)
+{
+    switch (plane) {
+    case 0:
+        return v->z - DF_NEAR;
+    case 1:
+        return v->z * hx + v->x;
+    case 2:
+        return v->z * hx - v->x;
+    case 3:
+        return v->z * hy + v->y;
+    default:
+        return v->z * hy - v->y;
+    }
+}
+
+static int cv_clip(const Cv *in, int n, Cv *out, int plane, float hx, float hy)
+{
+    float dist[CV_MAX];
+    int i;
+    int nout;
+
+    if (n > CV_MAX) {
+        n = CV_MAX;
+    }
+    nout = 0;
+    for (i = 0; i < n; i++) {
+        dist[i] = cv_dist(plane, hx, hy, &in[i]);
+    }
+    for (i = 0; i < n; i++) {
+        int j;
+        int ain;
+        int bin;
+        float denom;
+        float t;
+        Cv hit;
+
+        j = i + 1 < n ? i + 1 : 0;
+        ain = dist[i] >= 0.0f;
+        bin = dist[j] >= 0.0f;
+        if (ain && bin) {
+            if (nout < CV_MAX) {
+                out[nout++] = in[j];
+            }
+            continue;
+        }
+        if (!ain && !bin) {
+            continue;
+        }
+        denom = dist[i] - dist[j];
+        if (denom > -1.0e-8f && denom < 1.0e-8f) {
+            continue;
+        }
+        /* Inside end first, as drawmodel.c cuts, so two faces that share
+           this edge get the same corner. */
+        if (ain) {
+            t = dist[i] / denom;
+            hit.x = in[i].x + (in[j].x - in[i].x) * t;
+            hit.y = in[i].y + (in[j].y - in[i].y) * t;
+            hit.z = in[i].z + (in[j].z - in[i].z) * t;
+        } else {
+            t = dist[j] / -denom;
+            hit.x = in[j].x + (in[i].x - in[j].x) * t;
+            hit.y = in[j].y + (in[i].y - in[j].y) * t;
+            hit.z = in[j].z + (in[i].z - in[j].z) * t;
+        }
+        if (nout < CV_MAX) {
+            out[nout++] = hit;
+        }
+        if (bin && nout < CV_MAX) {
+            out[nout++] = in[j];
+        }
+    }
+    return nout;
+}
+
+/*
+ * 1 when the outline, already turning left, is convex: no corner turns
+ * right past OCC_BEND, and x reverses direction at most twice on the
+ * way round. Turning one way alone would still pass a star that winds
+ * twice. The x count refuses it.
+ */
+static int poly_convex(const float *px, const float *py, int n)
+{
+    int first;
+    int last;
+    int flips;
+    int i;
+
+    first = 0;
+    last = 0;
+    flips = 0;
+    for (i = 0; i < n; i++) {
+        float ax, ay, bx, by;
+        float cross;
+        int j;
+        int k;
+        int sx;
+
+        j = i + 1 < n ? i + 1 : 0;
+        k = i + 2 < n ? i + 2 : i + 2 - n;
+        ax = px[j] - px[i];
+        ay = py[j] - py[i];
+        bx = px[k] - px[j];
+        by = py[k] - py[j];
+        cross = ax * by - ay * bx;
+        /*
+         * A point the loader kept along an edge snaps up to 1/32 pixel
+         * off the line, so it can turn the wrong way by a hair. A dent
+         * no deeper than OCC_SNAP from the chord i..k still passes:
+         * occ_fill and the seam pass take an outline as the meet of its
+         * edges' half-planes, which for such a dent is the dented face,
+         * never more. A real notch is far deeper and is still refused.
+         */
+        if (cross < 0.0f &&
+            cross * cross > OCC_BEND * (ax * ax + ay * ay) * (bx * bx + by * by) &&
+            cross * cross > OCC_SNAP * OCC_SNAP *
+                ((ax + bx) * (ax + bx) + (ay + by) * (ay + by))) {
+            return 0;
+        }
+        sx = ax > OCC_DUP ? 1 : (ax < -OCC_DUP ? -1 : 0);
+        if (sx == 0) {
+            continue;
+        }
+        if (first == 0) {
+            first = sx;
+        } else if (sx != last) {
+            flips++;
+        }
+        last = sx;
+    }
+    if (first != 0 && first != last) {
+        flips++;
+    }
+    return flips <= 2;
+}
+
+/* 1 when the cell at origin x, y is inside every edge. */
+static int cell_in(const float *ea, const float *eb, const float *ec, int n,
+                   float x, float y)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (ea[i] * x + eb[i] * y + ec[i] < 0.0f) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Lists face f on cell c, which it only partly covers. A full list keeps the nearest. */
+static void occ_part(int c, int f, float w)
+{
+    int k;
+    int far;
+    int gx;
+    int gy;
+
+    gx = c % OCC_W;
+    gy = c / OCC_W;
+    if (gx < sc_part_x0) {
+        sc_part_x0 = gx;
+    }
+    if (gx > sc_part_x1) {
+        sc_part_x1 = gx;
+    }
+    if (gy < sc_part_y0) {
+        sc_part_y0 = gy;
+    }
+    if (gy > sc_part_y1) {
+        sc_part_y1 = gy;
+    }
+
+    if (sc_npart[c] < OCC_PART) {
+        sc_part_f[c][sc_npart[c]] = (unsigned char)f;
+        sc_part_w[c][sc_npart[c]] = w;
+        sc_npart[c]++;
+        return;
+    }
+    far = 0;
+    for (k = 1; k < OCC_PART; k++) {
+        if (sc_part_w[c][k] < sc_part_w[c][far]) {
+            far = k;
+        }
+    }
+    if (w > sc_part_w[c][far]) {
+        sc_part_f[c][far] = (unsigned char)f;
+        sc_part_w[c][far] = w;
+    }
+}
+
+/*
+ * Writes face f into the cells. The outline turns left.
+ * w(sx, sy) = wa * sx + wb * sy + wc is 1/z of the plane the face sits
+ * on or in front of, and wfar is 1/z of its farthest clipped vertex.
+ * Both are bounds on how far the face can be, so a cell keeps the
+ * larger, nearer, of the two.
+ *
+ * Each edge is a line a * x + b * y + c, positive inside. Over a cell
+ * that is smallest at one corner, picked by the signs of a and b, so a
+ * cell is inside when that one corner is. With that corner baked into
+ * c, "inside" is a * x + r >= 0 for the cell origin x, where r is the
+ * row's b * y + c. An edge with a > 0 bounds the run from the left, one
+ * with a < 0 from the right, so each row's run of covered cells is one
+ * multiply per edge, not a test per cell. The two end cells are then
+ * checked edge by edge, so rounding in that division cannot let in a
+ * cell the outline misses. The same corner rule gives the farthest w
+ * in a cell, and w steps by wa * OCC_CELL along the run.
+ *
+ * The opposite corner, the largest value, gives the run of cells the
+ * face touches at all. A touched cell outside the full run is listed
+ * for the seam pass. That run may include a cell the face only grazes:
+ * the seam pass then cuts nothing from it, which costs time, not cover.
+ */
+static void occ_fill(int f, float wa, float wb, float wc, float wfar)
+{
+    const float *px;
+    const float *py;
+    float ea[CV_MAX];
+    float eb[CV_MAX];
+    float ec[CV_MAX];
+    float et[CV_MAX];
+    float ia[CV_MAX];
+    float minx, miny, maxx, maxy;
+    float wox, woy;
+    int gx0, gy0, gx1, gy1;
+    int tx0, ty0, tx1, ty1;
+    int gy;
+    int i;
+    int n;
+
+    px = sc_face[f].x;
+    py = sc_face[f].y;
+    n = sc_face[f].n;
+    minx = maxx = px[0];
+    miny = maxy = py[0];
+    for (i = 0; i < n; i++) {
+        int j;
+        float a, b, c;
+
+        if (px[i] < minx) {
+            minx = px[i];
+        }
+        if (px[i] > maxx) {
+            maxx = px[i];
+        }
+        if (py[i] < miny) {
+            miny = py[i];
+        }
+        if (py[i] > maxy) {
+            maxy = py[i];
+        }
+        j = i + 1 < n ? i + 1 : 0;
+        a = -(py[j] - py[i]);
+        b = px[j] - px[i];
+        c = -(a * px[i] + b * py[i]);
+        /* Bake in the worst corner of the grown cell, relative to its origin. */
+        ec[i] = c +
+                a * (a > 0.0f ? -OCC_EDGE : (float)OCC_CELL + OCC_EDGE) +
+                b * (b > 0.0f ? -OCC_EDGE : (float)OCC_CELL + OCC_EDGE);
+        /* And the best corner, for the cells it touches. */
+        et[i] = c +
+                a * (a > 0.0f ? (float)OCC_CELL + OCC_EDGE : -OCC_EDGE) +
+                b * (b > 0.0f ? (float)OCC_CELL + OCC_EDGE : -OCC_EDGE);
+        ea[i] = a;
+        eb[i] = b;
+        ia[i] = a != 0.0f ? 1.0f / a : 0.0f;
+    }
+    if (maxx < 0.0f || maxy < 0.0f || minx > (float)df_view_w() || miny > (float)df_view_h()) {
+        return;
+    }
+    /* Cells wholly inside the outline's box can be covered. */
+    gx0 = df_ifloor((clampf(minx, 0.0f, (float)df_view_w()) + (float)OCC_CELL - 0.001f) * OCC_INV);
+    gy0 = df_ifloor((clampf(miny, 0.0f, (float)df_view_h()) + (float)OCC_CELL - 0.001f) * OCC_INV);
+    gx1 = df_ifloor(clampf(maxx, 0.0f, (float)df_view_w()) * OCC_INV) - 1;
+    gy1 = df_ifloor(clampf(maxy, 0.0f, (float)df_view_h()) * OCC_INV) - 1;
+    /* Cells that overlap the box can be touched. */
+    /* Grown like the cells are, or a face that stops just short of a
+       row would never list itself on it. */
+    tx0 = df_ifloor(clampf(minx - OCC_EDGE, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
+    ty0 = df_ifloor(clampf(miny - OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
+    tx1 = df_ifloor(clampf(maxx + OCC_EDGE, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
+    ty1 = df_ifloor(clampf(maxy + OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
+    wox = wa > 0.0f ? 0.0f : (float)OCC_CELL;
+    woy = wb > 0.0f ? 0.0f : (float)OCC_CELL;
+    for (gy = ty0; gy <= ty1; gy++) {
+        float y;
+        float lo, hi;
+        float w, dw;
+        int s, e;
+        int ts, te;
+        int gx;
+
+        y = (float)(gy * OCC_CELL);
+        /* The touched run. */
+        lo = (float)(tx0 * OCC_CELL);
+        hi = (float)(tx1 * OCC_CELL);
+        for (i = 0; i < n && lo <= hi; i++) {
+            float r;
+
+            r = eb[i] * y + et[i];
+            if (ea[i] > 0.0f) {
+                float x;
+
+                x = -r * ia[i];
+                if (x > lo) {
+                    lo = x;
+                }
+            } else if (ea[i] < 0.0f) {
+                float x;
+
+                x = -r * ia[i];
+                if (x < hi) {
+                    hi = x;
+                }
+            } else if (r < 0.0f) {
+                lo = hi + 1.0f;
+            }
+        }
+        if (lo > hi) {
+            continue;
+        }
+        ts = df_ifloor(lo * OCC_INV);
+        if ((float)(ts * OCC_CELL) < lo) {
+            ts++;
+        }
+        te = df_ifloor(hi * OCC_INV);
+        if (ts < tx0) {
+            ts = tx0;
+        }
+        if (te > tx1) {
+            te = tx1;
+        }
+        if (ts > te) {
+            continue;
+        }
+        /* The full run, inside the touched one. */
+        s = te + 1;
+        e = te;
+        if (gy >= gy0 && gy <= gy1 && gx0 <= gx1) {
+            lo = (float)(gx0 * OCC_CELL);
+            hi = (float)(gx1 * OCC_CELL);
+            for (i = 0; i < n && lo <= hi; i++) {
+                float r;
+
+                r = eb[i] * y + ec[i];
+                if (ea[i] > 0.0f) {
+                    float x;
+
+                    x = -r * ia[i];
+                    if (x > lo) {
+                        lo = x;
+                    }
+                } else if (ea[i] < 0.0f) {
+                    float x;
+
+                    x = -r * ia[i];
+                    if (x < hi) {
+                        hi = x;
+                    }
+                } else if (r < 0.0f) {
+                    lo = hi + 1.0f;
+                }
+            }
+            if (lo <= hi) {
+                s = df_ifloor(lo * OCC_INV);
+                if ((float)(s * OCC_CELL) < lo) {
+                    s++;
+                }
+                e = df_ifloor(hi * OCC_INV);
+                if (s < gx0) {
+                    s = gx0;
+                }
+                if (e > gx1) {
+                    e = gx1;
+                }
+                while (s <= e && !cell_in(ea, eb, ec, n, (float)(s * OCC_CELL), y)) {
+                    s++;
+                }
+                while (e >= s && !cell_in(ea, eb, ec, n, (float)(e * OCC_CELL), y)) {
+                    e--;
+                }
+            }
+            if (s > e) {
+                s = te + 1;
+                e = te;
+            }
+        }
+        w = wa * ((float)(ts * OCC_CELL) + wox) + wb * (y + woy) + wc;
+        dw = wa * (float)OCC_CELL;
+        for (gx = ts; gx <= te; gx++) {
+            float v;
+            int c;
+
+            v = w < wfar ? wfar : w;
+            w += dw;
+            c = gy * OCC_W + gx;
+            if (gx >= s && gx <= e) {
+                if (v > sc_occ[c]) {
+                    sc_occ[c] = v;
+                }
+                continue;
+            }
+            /* Only a face nearer than the cell's own cover can improve it. */
+            if (v > sc_occ[c]) {
+                occ_part(c, f, v);
+            }
+        }
+        if (s <= e) {
+            occ_mark(s, gy);
+            occ_mark(e, gy);
+        }
+    }
+}
+
+/*
+ * One ARCH3D plane into the cells. 1 when it was drawn there.
+ *
+ * Only what draw_frame puts on the glass can hide anything:
+ *   - a plane of two or more triangles has to face the eye, by the
+ *     same normal test draw_frame uses. A single triangle is drawn
+ *     from both sides, so it counts from both sides.
+ *   - every triangle needs a texture slot. SLOT_NONE is never drawn.
+ *
+ * The loader fans a plane from its first corner: triangle k is corners
+ * 0, k + 1 and k + 2, each copied from the same file point. So the
+ * polygon comes back exactly when every triangle starts on corner 0
+ * and on the corner the last one ended on. A mesh that is not such a
+ * fan is not used as a cover. The polygon is transformed once per
+ * corner and clipped once, not triangle by triangle.
+ *
+ * The cells need a convex outline, or a notch would be covered. After
+ * clipping and projection the outline has to pass poly_convex.
+ *
+ * The depth is a plane through the polygon, with Newell's normal, to
+ * which every corner contributes. It is pushed back to the farthest
+ * corner, so a slightly bent face is never nearer than its plane. That
+ * plane gives 1/z as a linear function of the pixel: the ray
+ * (x', y', 1), with x' = (sx - 320) / focal, meets n.v + d = 0 at
+ * z = -d / (n . ray).
+ */
+int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
+             float hx, float hy, float focal, int slot)
+{
+    const Tri *tris;
+    const Tri *t0;
+    Cv poly[2][CV_MAX];
+    float px[CV_MAX];
+    float py[CV_MAX];
+    float nx, ny, nz, d, side;
+    float zfar, area;
+    float wa, wb, wc;
+    int t, tend;
+    int n, np, k;
+    int src, plane;
+
+    tris = mesh->tris;
+    tend = face->first + face->ntris;
+    if (face->first < 0 || face->ntris < 1 || tend > mesh->ntris ||
+        face->ntris + 2 > OCC_POLY) {
+        return 0;
+    }
+    t0 = &tris[face->first];
+    xf_point(xf, t0->x[0], t0->y[0], t0->z[0], &poly[0][0]);
+    if (face->ntris >= 2) {
+        float vx, vy, vz;
+
+        vx = xf->m[0] * face->nx + xf->m[1] * face->ny + xf->m[2] * face->nz;
+        vy = xf->m[3] * face->nx + xf->m[4] * face->ny + xf->m[5] * face->nz;
+        vz = xf->m[6] * face->nx + xf->m[7] * face->ny + xf->m[8] * face->nz;
+        if (vx * poly[0][0].x + vy * poly[0][0].y + vz * poly[0][0].z >= 0.0f) {
+            return 0;
+        }
+    }
+    for (t = face->first; t < tend; t++) {
+        const Tri *tri;
+
+        tri = &tris[t];
+        if (tri->slot == SLOT_NONE) {
+            return 0;
+        }
+        if (t > face->first &&
+            (tri->x[0] != t0->x[0] || tri->y[0] != t0->y[0] || tri->z[0] != t0->z[0] ||
+             tri->x[1] != tri[-1].x[2] || tri->y[1] != tri[-1].y[2] ||
+             tri->z[1] != tri[-1].z[2])) {
+            return 0;
+        }
+    }
+
+    /* Corner 0 is already in view space. */
+    n = 1;
+    xf_point(xf, t0->x[1], t0->y[1], t0->z[1], &poly[0][n++]);
+    for (t = face->first; t < tend; t++) {
+        xf_point(xf, tris[t].x[2], tris[t].y[2], tris[t].z[2], &poly[0][n++]);
+    }
+    /* Wholly behind the eye or off one side: no normal, no clip. */
+    for (plane = 0; plane < 5; plane++) {
+        for (k = 0; k < n; k++) {
+            if (cv_dist(plane, hx, hy, &poly[0][k]) >= 0.0f) {
+                break;
+            }
+        }
+        if (k == n) {
+            return 0;
+        }
+    }
+    nx = ny = nz = 0.0f;
+    side = 0.0f;
+    for (k = 0; k < n; k++) {
+        const Cv *p;
+        const Cv *q;
+
+        p = &poly[0][k];
+        q = &poly[0][k + 1 < n ? k + 1 : 0];
+        nx += (p->y - q->y) * (p->z + q->z);
+        ny += (p->z - q->z) * (p->x + q->x);
+        nz += (p->x - q->x) * (p->y + q->y);
+    }
+    if (nx * nx + ny * ny + nz * nz < 1.0e-6f) {
+        return 0;
+    }
+    /* Point the normal at the eye, the view origin, then find the back. */
+    for (k = 0; k < n; k++) {
+        side += nx * poly[0][k].x + ny * poly[0][k].y + nz * poly[0][k].z;
+    }
+    if (side > 0.0f) {
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+    }
+    d = -1.0e30f;
+    for (k = 0; k < n; k++) {
+        float e;
+
+        e = -(nx * poly[0][k].x + ny * poly[0][k].y + nz * poly[0][k].z);
+        if (e > d) {
+            d = e;
+        }
+    }
+    /* The eye has to be clearly in front of the plane. */
+    if (d * d <= 1.0e-6f * (nx * nx + ny * ny + nz * nz)) {
+        return 0;
+    }
+
+    /* Only a plane the polygon crosses cuts it. */
+    src = 0;
+    for (plane = 0; plane < 5; plane++) {
+        int out;
+
+        out = 0;
+        for (k = 0; k < n; k++) {
+            if (cv_dist(plane, hx, hy, &poly[src][k]) < 0.0f) {
+                out++;
+            }
+        }
+        if (out == 0) {
+            continue;
+        }
+        if (out == n) {
+            return 0;
+        }
+        n = cv_clip(poly[src], n, poly[src ^ 1], plane, hx, hy);
+        src ^= 1;
+        if (n < 3) {
+            return 0;
+        }
+    }
+
+    zfar = 0.0f;
+    np = 0;
+    for (k = 0; k < n; k++) {
+        float iz, x, y;
+
+        if (poly[src][k].z > zfar) {
+            zfar = poly[src][k].z;
+        }
+        /* Where the card will put the corner: camera_project's sums,
+           then the snap glidedraw.c applies. See OCC_PART. */
+        iz = 1.0f / poly[src][k].z;
+        x = df_snap16(df_view_cx() + poly[src][k].x * focal * iz);
+        y = df_snap16(df_view_cy() + poly[src][k].y * focal * iz);
+        if (np > 0 && df_absf(x - px[np - 1]) < OCC_DUP && df_absf(y - py[np - 1]) < OCC_DUP) {
+            continue;
+        }
+        px[np] = x;
+        py[np] = y;
+        np++;
+    }
+    if (np > 1 && df_absf(px[0] - px[np - 1]) < OCC_DUP && df_absf(py[0] - py[np - 1]) < OCC_DUP) {
+        np--;
+    }
+    if (np < 3) {
+        return 0;
+    }
+    /* occ_fill wants the outline turning left. A face seen from its back
+       (a single triangle) arrives turning right. */
+    area = poly_area2(px, py, np);
+    if (area < 0.0f) {
+        for (k = 0; k < np / 2; k++) {
+            float x, y;
+
+            x = px[k];
+            y = py[k];
+            px[k] = px[np - 1 - k];
+            py[k] = py[np - 1 - k];
+            px[np - 1 - k] = x;
+            py[np - 1 - k] = y;
+        }
+        area = -area;
+    }
+    /* Twice the area. A sliver of a face still closes a seam, so the
+       bar is a quarter of a cell, not a cell. */
+    if (area < 2.0f * OCC_FACE_AREA || !poly_convex(px, py, np)) {
+        return 0;
+    }
+    wa = -nx / (d * focal);
+    wb = -ny / (d * focal);
+    wc = -(nz - nx * (df_view_cx()) / focal -
+           ny * (df_view_cy()) / focal) / d;
+    for (k = 0; k < np; k++) {
+        sc_face[slot].x[k] = px[k];
+        sc_face[slot].y[k] = py[k];
+    }
+    sc_face[slot].n = np;
+    occ_fill(slot, wa, wb, wc, 1.0f / zfar);
+    return 1;
+}

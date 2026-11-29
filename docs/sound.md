@@ -1,6 +1,6 @@
 # Sound
 
-Music on the card's synthesizer, effects mixed by the CPU, and what each place sounds like. Read this before editing anything in `src/engine/sound/`, `src/engine/platform/winmm.c`, `src/game/dagger/formats/sndfile.c`, `hmi.c` or `sounds.c`, the sound call in `draw.c`, or the sound commands in `console.c`.
+Music on the card's synthesizer, effects mixed by the CPU, and what each place sounds like. Read this before editing anything in `src/engine/sound/`, `src/engine/platform/winmm.c`, `src/game/dagger/formats/sndfile.c`, `hmi.c` or `sounds.c`, the sound call in `draw.c`, or the sound commands in `conworld.c`.
 
 The load is split: the AWE64's EMU8000 plays the music by itself, and the CPU only mixes the effects, at 11025 Hz, a few voices at a time, with MMX.
 
@@ -115,7 +115,7 @@ A movie's sound comes as it is read, not as a clip loaded whole (`docs/video.md`
    - rain by the weather's rain;
    - wind by its snow, × 0.8;
    - the night's crickets by the night × how fair it is (1 − the larger of rain and snow), × 0.7.
-4. **Thunder.** `flash_tick` in `draw.c` raises `g_stroke` on the frame a stroke begins. A thunder clip follows 0.3–2.5 s later (the stroke's distance), from a random side, at 0.6 + 0.4 × the storm. One at a time.
+4. **Thunder.** `dr_flash_tick` in `drawsky.c` raises `dr_stroke` on the frame a stroke begins. A thunder clip follows 0.3–2.5 s later (the stroke's distance), from a random side, at 0.6 + 0.4 × the storm. One at a time.
 5. **The odd noise.** Every `wait_min`..`wait_max` seconds: outdoors on a fair day one of the day list, anywhere else one of the around list, from 400–800 units off in a random direction, heard full within 520.
 6. **Emitters.** Each one within reach is heard. In a streamed world (`Scene.sprite_spans`) only the spans' emitter ranges are walked (`Span.efirst`, `ecount`): its 9680 slots are mostly empty, and reading every one was 390 KB a frame through a 16 KB cache. A loop is kept if it is among the six nearest (`AMBIENCE_LOOPS`); the rest stop. A loop starts where it would be by now (seconds × rate, plus its index × 7919 samples), so no two torches burn in step and one walked back to sounds as if it never stopped. A now-and-then emitter plays with a chance of secs / every each frame, once at a time.
 7. **Walls.** A ray or two from the listener to the positioned voices: see Through walls, below.

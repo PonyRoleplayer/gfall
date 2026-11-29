@@ -110,7 +110,7 @@ static void pic_quad(df_u32 handle, float x0, float y0, float x1, float y1,
     glide_pic_quad(handle, v, 4);
 }
 
-/* The card back as it was before the pictures: called by glide.c when something else comes. */
+/* The card back as it was before the pictures: called by the glide files' SETTLE when something else comes. */
 static void pic_release(void)
 {
     if (g_pic_alpha < 255) {

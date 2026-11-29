@@ -64,9 +64,16 @@ ENGINE_HOST_SRC := \
 	src/engine/assets/loader.c \
 	src/engine/assets/recfile.c \
 	src/engine/scene/scene.c \
+	src/engine/scene/scenecull.c \
+	src/engine/scene/sceneocc.c \
+	src/engine/scene/sceneface.c \
+	src/engine/scene/sceneseam.c \
 	src/engine/scene/pack.c \
 	src/engine/scene/rpg.c \
 	src/engine/scene/light.c \
+	src/engine/scene/lightpic.c \
+	src/engine/scene/lightcut.c \
+	src/engine/scene/lightstream.c \
 	src/engine/scene/clock.c \
 	src/engine/scene/daylight.c \
 	src/engine/scene/weather.c \
@@ -97,13 +104,24 @@ ENGINE_SRC := $(ENGINE_HOST_SRC) \
 	src/engine/platform/input.c \
 	src/engine/platform/winmm.c \
 	src/engine/gfx/glide.c \
+	src/engine/gfx/glideopen.c \
+	src/engine/gfx/glidetex.c \
+	src/engine/gfx/glidedraw.c \
 	src/engine/gfx/texcache.c \
 	src/engine/gfx/draw.c \
+	src/engine/gfx/drawmodel.c \
+	src/engine/gfx/drawflat.c \
+	src/engine/gfx/drawlight.c \
+	src/engine/gfx/drawsky.c \
+	src/engine/gfx/drawdiag.c \
+	src/engine/gfx/drawuse.c \
 	src/engine/gfx/sky.c \
 	src/engine/gfx/gfx.c \
 	src/engine/ui/hud.c \
 	src/engine/ui/font.c \
 	src/engine/ui/console.c \
+	src/engine/ui/concmds.c \
+	src/engine/ui/conworld.c \
 	src/engine/ui/shot.c \
 	src/engine/ui/build.c
 

@@ -6,7 +6,11 @@ The console is three files:
 |---|---|---|
 | `src/engine/core/log.c` | The log: levels, the line ring, the `printf` subset, the file sink. | Every exe and hostcheck. |
 | `src/engine/ui/cmd.c` | The command table, variables, parsing, the typed line, history, Tab completion, and the built-in commands that need nothing from the engine. | Every exe and hostcheck. |
-| `src/engine/ui/console.c` | Win32 and Glide: the panel, its keys, `exec`, `logfile`, and the commands that reach into the engine. | The three exes. |
+| `src/engine/ui/console.c` | Win32 and Glide: the panel, its keys, `exec`, `logfile`. | The three exes. |
+| `src/engine/ui/concmds.c` | The engine's command table (`con_commands`, registered at the first `console_pump`) and the commands that read or set the view, the clock, the weather, the profile, memory and the card. | The three exes. |
+| `src/engine/ui/conworld.c` | The commands that look into the world: `pos`, `setpos`, `tcl`, `stuck`, `uselist`, `mapreveal`, and the sound's (`sndinfo`, `musdev`, `song`, `play`, `sndlist`). | The three exes. |
+
+The three share `console_internal.h`, which no other file includes.
 
 Screenshots are `src/engine/ui/shot.c`. The console calls `shot_save` and `shot_pump`. It does not read the frame buffer or write the file. `GFALL.EXE`, `RENDERFALL.EXE`, and `LEVELFALL.EXE` all get the console, because `draw_frame` presents it, `input_read` / `input_look` pump it, and `win_pump` hands it the keys. A game does not install it. A game may add commands with `cmd_add` or `cmd_var`.
 

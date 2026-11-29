@@ -1,12 +1,12 @@
 # Sprites
 
-Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `worldpics.c` places and paints flats, `wld_make_sheet`, `draw_flat` in `draw.c`, or the frame code in `texture.c`.
+Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `worldpics.c` places and paints flats, `wld_make_sheet`, `draw_flat` in `drawflat.c`, or the frame code in `texture.c`.
 
 ## Upright
 
 A flat faces the camera's yaw and stands upright whatever the pitch, as Daggerfall's flats and Daggerfall Unity's billboards do. Its card is a vertical wall through where it stands, square to the camera's horizontal forward. So its bottom edge is on the floor it stands on, and its depth on the card is where it is: a flat by a wall is drawn in front of the wall, and its feet stay on the floor's line on the glass, at any pitch.
 
-Every flat of a frame faces the same way, so `draw_frame` works the facing out once (`flats_face`, `flat_view_up` in `gfx/flatview.h`: world up turned to the view; the right axis is the view's own x). A flat is its centre turned to the view once, plus and minus half its width along x and half its height along that axis (`flat_view_corners`). Each flat used to take a sine and a cosine for the facing and turn four world corners. The header is where `draw_flat`'s numbers come from, so hostcheck works out the same ones (`check_flat_anchor`).
+Every flat of a frame faces the same way, so `draw_frame` works the facing out once (`dr_flats_face` in `drawflat.c`, `flat_view_up` in `gfx/flatview.h`: world up turned to the view; the right axis is the view's own x). A flat is its centre turned to the view once, plus and minus half its width along x and half its height along that axis (`flat_view_corners`). Each flat used to take a sine and a cosine for the facing and turn four world corners. The header is where `draw_flat`'s numbers come from, so hostcheck works out the same ones (`check_flat_anchor`).
 
 Seen from steeply above, an upright card thins toward a line, as it does in Daggerfall.
 
@@ -14,7 +14,7 @@ Seen from steeply above, an upright card thins toward a line, as it does in Dagg
 
 Up to 2026-11-24 a flat leaned with the view instead: looking up or down tilted its up axis with the camera's (`flat_facing`), up to 50 degrees (`FLAT_LEAN_MAX`), so a steep look still showed the picture square. It tilted about the centre. Looking down, the top went away from the camera, into the wall behind, and the bottom rose off the floor toward the camera: sprites cut into walls and floated (reported in play). Pivoting at the feet instead would have kept them on the floor, but sent the top further into the wall. So the lean is off, and the console's `flatlean 1` (`scene_set_flat_lean`) brings it back as it was, for those who prefer the picture square. While it is on, the cull box is widened by `h/2 * sin(FLAT_LEAN_MAX)` so the leaned top is not dropped (`docs/culling.md`); off, the box is the upright card's.
 
-The near plane cuts a card as it cuts any polygon (`emit_poly`, `clip_view`).
+The near plane cuts a card as it cuts any polygon (`dr_emit_poly`, `clip_view` in `drawmodel.c`).
 
 ## Where a flat stands
 
@@ -37,7 +37,7 @@ A record's frames go into one **sheet** (`wld_make_sheet` in `worldpics.c`): sid
 
 A slot per frame was tried first. Each frame is padded into its own square, so it cost the hold 36 more pictures and 440 KB, and on a 2 MB card the budget would have paid for the torches with blurrier walls. The sheets cost 190 KB, the few wide flames whose frames need the next square up.
 
-The game says how fast (`Flat.rate`): flames 12 frames a second, everything else 5, as Daggerfall Unity runs them. Each flat starts at its own frame (`Flat.phase`, from where it stands), so the candles in a room do not move in step. The frame comes from real seconds (`g_anim_time` in `draw.c`), so a flame moves with the world clock stopped. A record whose frames do not all load, or do not fit a 256 square, stays still.
+The game says how fast (`Flat.rate`): flames 12 frames a second, everything else 5, as Daggerfall Unity runs them. Each flat starts at its own frame (`Flat.phase`, from where it stands), so the candles in a room do not move in step. The frame comes from real seconds (`dr_anim_time` in `drawflat.c`), so a flame moves with the world clock stopped. A record whose frames do not all load, or do not fit a 256 square, stays still.
 
 The sheet's mip levels bring the frames' cells within a texel of each other two levels down, so a flame far off may take a trace of the next frame at its edge.
 

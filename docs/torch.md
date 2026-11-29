@@ -16,7 +16,7 @@ An investigation, 2026-11-24: how a torch the player carries could light the dun
 - **Walls are texture times one colour.** Indoors every model is drawn under one constant colour, the place's ambient (`glide_tint(ambient)` in `draw_frame`, 112 of 255 in a dungeon, `light.c`). Outdoors each face takes its own daylight shade. A triangle carries no colour gradients.
 - **Pools are decals.** They are cut at load and drawn with fog off, blended `dst + dst × src` (`docs/lighting.md`). A pool brightens whatever the wall already is.
 - **The fog is one 64-entry table.**
-  - The card fogs every fogged pixel by its depth (Glide's W, the view-space z in world units, `oow = 1/z` in `draw.c`) through 64 entries at w = 2^(3 + i/4) / (8 - i % 4), four to an octave from 1 to 52,428. Each entry is 8 bits, and the SST-1 blends between the two entries a depth falls between (`df.h`).
+  - The card fogs every fogged pixel by its depth (Glide's W, the view-space z in world units, `oow = 1/z` in `drawmodel.c`) through 64 entries at w = 2^(3 + i/4) / (8 - i % 4), four to an octave from 1 to 52,428. Each entry is 8 bits, and the SST-1 blends between the two entries a depth falls between (`df.h`).
   - It fades toward the background colour, black in GFALL.
   - A dungeon at the default far clip of 1400 is clear to 275 units and black at 1100 (`fog_apply`, `df_fog_far`). So the dungeon already darkens with distance from the eye.
 - **Sprites are tinted one colour each.**
@@ -42,7 +42,7 @@ All costs are estimates from the code and the card's documented behaviour; none 
 
 Fog toward black is not only a darkening. Each pixel comes out as its colour times (1 − f), with f the table's value at that depth: a brightness scale by depth, per pixel, for free. So the torch can be:
 1. **The models' ambient raised** to the torch's brightness near the player: A_t = gain × A_n, with A_n the place's ambient (112). The tint register holds at most 255, so the gain is at most 255 / 112, about 2.3.
-2. **A table carrying the torch's falloff** on top of the place's own distance fog. At depth w it keeps the share (1 + (gain − 1) × T(w / reach)) / gain of A_t, times today's (1 − f_dist(w)). T is the place's torches' own falloff, `LIGHT_GAIN × (1 − d)²` capped at 1 (`falloff` in `light.c`).
+2. **A table carrying the torch's falloff** on top of the place's own distance fog. At depth w it keeps the share (1 + (gain − 1) × T(w / reach)) / gain of A_t, times today's (1 − f_dist(w)). T is the place's torches' own falloff, `LIGHT_GAIN × (1 − d)²` capped at 1 (`falloff` in `light_internal.h`).
    - At the eye the table keeps all of A_t.
    - Past the reach it keeps A_n / A_t of it, which is A_n: **a wall there is exactly what it is today.**
    - In between it follows the torch's curve.
@@ -116,7 +116,7 @@ The first is the place to start: it is exact, and the place's own pools are warm
   4. Upload the place's table before the sprites.
   5. Add the torch's term to each sprite's tint in reach.
   6. Feed it to the eye's light.
-  The table math is plain C beside `fog_upload` (or in `light.c`), so hostcheck can hold it to the model's numbers: far equal to today within 1/255, the gain at the eye, the curve in between.
+  The table math is plain C beside `gld_fog_upload` in `glide.c` (or in `light.c`), so hostcheck can hold it to the model's numbers: far equal to today within 1/255, the gain at the eye, the curve in between.
 - **Game.** Lighting a torch, its burn time, which items give light (the decomp's light items: torch, lantern, candle), and the Light spell. Only the brightness and the reach reach the engine.
 - **On the VM:**
   - the look, neutral against warm;

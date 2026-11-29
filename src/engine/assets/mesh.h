@@ -40,7 +40,7 @@ typedef struct Face {
     int first;
     int ntris;
     /*
-     * draw.c's note, set on the first draw: 0 not checked yet, 1 the
+     * drawmodel.c's note, set on the first draw: 0 not checked yet, 1 the
      * triangles are an exact fan of one polygon (drawn as a polygon),
      * 2 they are not (drawn triangle by triangle). A loader leaves 0.
      */

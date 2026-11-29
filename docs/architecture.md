@@ -30,6 +30,18 @@ The engine never calls up into the game by name. When it needs the game, the gam
 ### `src/engine/`
 Generic. Seven folders: `core`, `platform`, `assets`, `scene`, `gfx`, `sound` and `ui`. AGENTS.md describes each one. A new engine feature gets a doc in `docs/` and, when it can be switched, a console variable (`docs/console.md`).
 
+The engine's five largest files were split on 2026-11-29, as the game's were (`docs/game-performance-audit.md`, Sizes): moves with no change of behaviour, what a family's parts share in a header of its own (`*_internal.h`, which nothing outside the family includes), a static two parts share made extern under the family's prefix. What runs per face or per corner stayed in one file with its callers, so it keeps its inlining; where another part needs such a function, it calls a wrapper (`dr_emit_poly`).
+
+| File | Was | Now |
+|---|---|---|
+| `gfx/draw.c` | 128 KB | `draw.c` 32 (the frame), `drawmodel.c` 32 (faces and models), `drawuse.c` 17, `drawsky.c` 14, `drawflat.c` 12, `drawdiag.c` 11, `drawlight.c` 10; `draw_internal.h` (`docs/glide.md`, Draw's files) |
+| `scene/scene.c` | 83 KB | `scene.c` 17 (instances, meshes, rays), `sceneface.c` 20, `scenecull.c` 16, `sceneocc.c` 14, `sceneseam.c` 11; `scene_internal.h` (`docs/culling.md`, The scene's files) |
+| `scene/light.c` | 66 KB | `light.c` 16, `lightcut.c` 23, `lightstream.c` 20, `lightpic.c` 6; `light_internal.h` (`docs/lighting.md`, The light's files) |
+| `gfx/glide.c` | 65 KB | `glide.c` 9 (the card's state), `glideopen.c` 19, `glidedraw.c` 17, `glidetex.c` 16; `glide_internal.h` (`docs/glide.md`, Glide's files) |
+| `ui/console.c` | 50 KB | `console.c` 13 (the panel), `concmds.c` 26 (the table, the engine's commands), `conworld.c` 12; `console_internal.h` (`docs/console.md`) |
+
+The viewers' own `apps/levelfall/main.c` (134 KB) and `apps/datfall/main.c` (131 KB) are theirs to split.
+
 ### `src/game/dagger/formats/`
 One module per Daggerfall file or family of files. Each turns the bytes into engine types (`Mesh`, `Image`, a `Scene` block, a clip, a song) or a small table of its own.
 

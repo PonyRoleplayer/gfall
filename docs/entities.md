@@ -1,6 +1,6 @@
 # Entities
 
-Things that move about the world on their own, or stand where the game put them: townspeople, a dungeon's creatures; the player later. Read this before editing `src/engine/scene/entity.c`, `src/game/dagger/places/people.c`, `src/game/dagger/tables/enemies.c`, the creatures in `worldfoes.c`, the walking cells in `wildtown.c`, or the entity pass in `draw.c`.
+Things that move about the world on their own, or stand where the game put them: townspeople, a dungeon's creatures; the player later. Read this before editing `src/engine/scene/entity.c`, `src/game/dagger/places/people.c`, `src/game/dagger/tables/enemies.c`, the creatures in `worldfoes.c`, the walking cells in `wildtown.c`, or the entity pass in `drawflat.c`.
 
 The engine does engine things: here is an entity, where it stands, which way it faces, its pictures; it draws it turning as it faces. It does not know friend from foe, or what anything does. That is the game's: the townspeople's walking is `people.c`, a creature's kind is `enemies.c`, and what a creature does about the player is later game logic.
 
@@ -59,7 +59,7 @@ Facing the camera, record 0; a quarter turn to the camera's left, record 2; a qu
 
 ### Drawing
 
-`entity_flat` turns an entity and a camera into a `Flat`: the view's picture slot, that view's size, mirrored or not (`Flat.flip`, which `draw_flat` honours by swapping the texels' left and right), standing on its feet (a flat's point is its middle), and its frames, a sheet of them (`texture_sheet`, `docs/sprites.md`) run at the pose's rate from the entity's own phase. A townsperson walks at 4 frames a second and stands at 1, as DFU runs them; a creature walks at 6, flies at 10, stands at 4 (EnemyBasics). `draw_entities` in `draw.c` draws them after the scene's sprites, each one within the visible far and in the frustum, in daylight's sprite colour outdoors. Where its pictures are on the card by distance (a streamed world, or a place loaded whole: `texcache_resident`) it notes each one's: the view shown at the entity's distance, the others four times farther.
+`entity_flat` turns an entity and a camera into a `Flat`: the view's picture slot, that view's size, mirrored or not (`Flat.flip`, which `draw_flat` honours by swapping the texels' left and right), standing on its feet (a flat's point is its middle), and its frames, a sheet of them (`texture_sheet`, `docs/sprites.md`) run at the pose's rate from the entity's own phase. A townsperson walks at 4 frames a second and stands at 1, as DFU runs them; a creature walks at 6, flies at 10, stands at 4 (EnemyBasics). `draw_entities` in `drawflat.c` draws them after the scene's sprites, each one within the visible far and in the frustum, in daylight's sprite colour outdoors. Where its pictures are on the card by distance (a streamed world, or a place loaded whole: `texcache_resident`) it notes each one's: the view shown at the entity's distance, the others four times farther.
 
 ### Before an entity is drawn
 

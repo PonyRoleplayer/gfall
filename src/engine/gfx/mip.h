@@ -5,7 +5,7 @@
 
 /*
  * Mip chains and the texture budget. No Glide or OS dependencies, so
- * hostcheck tests it; glide.c uploads what it builds. See docs/glide.md.
+ * hostcheck tests it; glidetex.c uploads what it builds. See docs/glide.md.
  *
  * A picture is a square power-of-two index image, 1..256 on a side.
  * drop is how many levels below full size its first level is: 0 is the

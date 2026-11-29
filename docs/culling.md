@@ -1,6 +1,6 @@
 # Culling
 
-`draw_frame` does not walk the scene. It draws the index list from `scene_visible_models` and `scene_visible_sprites`. Those two calls are the cull. Read this before editing `scene.c`, the far clip, or fog.
+`draw_frame` does not walk the scene. It draws the index list from `scene_visible_models` and `scene_visible_sprites`. Those two calls are the cull. Read this before editing `scene.c` or its parts (The scene's files, below), the far clip, or fog.
 
 A null camera lists every stored entity, in storage order. `check_engine` uses that. With a camera, a model or sprite is dropped when its box is wholly outside the view, and then when it is wholly behind nearer walls. Survivors come out in storage order; `draw_frame` then puts the models nearest first (The order they are drawn in, below). `VIS_MAX` (2048, exported as `DRAW_VIS_MAX` in `draw.h`) still truncates the list. A city holds more models than that, so `cull off` there drops the tail; LEVELFALL marks a count at the cap `CAP`. A model with no triangles is omitted, so an empty slot does not consume the cap.
 
@@ -72,8 +72,8 @@ Each rule errs toward drawing:
 
 - A face is a cover only when `draw_frame` draws it. A plane of two or more triangles has to pass the same normal test (`instance_faces`). A single triangle is drawn from both sides, so it counts from both sides. Every triangle needs a texture slot; slot `0xffff` is never drawn, so that face covers nothing.
 - The outline has to be convex. A notched face would cover its notch. The loader fans a plane from corner 0 (triangle k is corners 0, k+1, k+2), so the polygon is rebuilt exactly from the fan. A face whose triangles are not such a fan is not used. After clipping and projection, every corner must turn the same way (to within `OCC_BEND`), and x may reverse direction only twice on the way round, which refuses a polygon that crosses itself.
-- Outline corners are where the card puts them: `camera_project`'s sums, then `df_snap16`, the same 1/16-pixel snap `glide.c` applies (see the clipper below). The clip walks an edge from its inside end, as `draw.c` does.
-- A cell is written whole only when the outline holds the cell grown by `OCC_EDGE` (1/16 pixel) on every side. A corner the clip made can land one snap step from the one `draw.c` sends, so an edge may sit 1/32 pixel off; the margin covers that and the fill rule. Each row's run of cells is solved per edge, and the two end cells are then checked edge by edge, so rounding in that division cannot let in a cell the outline misses.
+- Outline corners are where the card puts them: `camera_project`'s sums, then `df_snap16`, the same 1/16-pixel snap `glidedraw.c` applies (see the clipper below). The clip walks an edge from its inside end, as `drawmodel.c` does.
+- A cell is written whole only when the outline holds the cell grown by `OCC_EDGE` (1/16 pixel) on every side. A corner the clip made can land one snap step from the one `drawmodel.c` sends, so an edge may sit 1/32 pixel off; the margin covers that and the fill rule. Each row's run of cells is solved per edge, and the two end cells are then checked edge by edge, so rounding in that division cannot let in a cell the outline misses.
 - The depth is a lower bound on 1/z. It is the larger of two bounds: the farthest clipped corner, and the face's plane at the cell corner where that plane is farthest. The plane uses Newell's normal and is pushed back to the face's farthest corner, so a slightly bent face is never nearer than its plane. Over a pixel, the plane gives `1/z = -(n . ray) / d` for the ray `((sx - 320) / focal, (sy - 240) / focal, 1)`, which is linear in the pixel. A seam cell takes the farthest bound of the faces that covered it.
 - The box test uses the view-space box around the world box: the center plus half-sizes through the absolute camera rows, the same trick as `instance_world_box`. Its nearest depth and its screen rectangle hold every corner. A box that reaches nearer than the near plane is never hidden. The rectangle is clamped to the glass, because a part off the glass has no pixels.
 - A box has to be `OCC_SLACK` (0.1% of 1/z) farther than a cell, so a sign or a door flush with its wall stays.
@@ -88,7 +88,7 @@ Interiors are made of junctions. A room is one model whose walls, floor and ceil
 - A piece left over is closed only when the card cannot put a pixel in it. Either it is thinner than `OCC_NOISE` (1/4096 pixel), which is only rounding from the cuts, the trace of an edge two faces share: both were snapped to the same 1/16 pixel, and the card's fill rule puts every sample on a shared edge in one of them. Or no sample point lies within `OCC_SNAP` (1/16 pixel) of it. Every half pixel is tried, so this holds whether the SST-1 samples pixel centres or corners. The test walks each half-pixel row of the piece and solves its x run, so a long sliver costs one step per half pixel of its height.
 - A T-junction stays open. Where a wall ends partway along the floor's longer edge, the wall's corner snaps a hair off the floor's line, and the wedge between them is a crack the card leaves, a pixel here and there. Anything behind can show through it. The ARCH3D loader now welds them inside a model (see T-junctions below); one between two placed models is still a T-junction.
 - A loader point that lies along an edge snaps up to 1/32 pixel off it, so an outline can turn the wrong way by a hair. `poly_convex` lets a dent pass when it is no deeper than `OCC_SNAP` (1/16 pixel) from the chord. `occ_fill` and the seam pass treat an outline as the meet of its edges' half-planes, which for such a dent is the dented face itself, never more.
-- The pass is lazy. A cell matters only when a box test lands on it, and a visible box stops at its first open cell, so `occ_hides` resolves a listed cell the first time it meets it, once every face is in, and `g_tried` keeps the answer for the frame. Running it on every listed cell up front cost three times as much.
+- The pass is lazy. A cell matters only when a box test lands on it, and a visible box stops at its first open cell, so `occ_hides` resolves a listed cell the first time it meets it, once every face is in, and `sc_tried` keeps the answer for the frame. Running it on every listed cell up front cost three times as much.
 
 ### What counts as a candidate
 
@@ -101,7 +101,7 @@ Interiors are made of junctions. A room is one model whose walls, floor and ceil
 
 ### Budget
 
-These figures come from a host run of 3000 views beside random models in each place. Each view was drawn into a full 640 x 480 software Z buffer that models `draw.c` and the card: the same clip planes and inside-first cuts, corners snapped to 1/16 pixel, samples at pixel centres, and one side of a shared edge taking a tie. No pixel of any dropped model or sprite would have passed the depth test.
+These figures come from a host run of 3000 views beside random models in each place. Each view was drawn into a full 640 x 480 software Z buffer that models `drawmodel.c`'s clipper and the card: the same clip planes and inside-first cuts, corners snapped to 1/16 pixel, samples at pixel centres, and one side of a shared edge taking a tie. No pixel of any dropped model or sprite would have passed the depth test.
 
 | Place | Frustum kept | Occlusion dropped | Sprites dropped | Lost pixels |
 |---|---|---|---|---|
@@ -168,7 +168,7 @@ What keeps it cheap:
 - Then `weld` looks at every other face of the same model. Where one runs along this face's edge and ends inside it, its corner is inserted into this edge, on the line, with texel coordinates interpolated along the edge. The two faces then share that seam exactly, the card leaves no crack, and the occlusion cells close over it. A corner where a face only touches the edge from another direction is not inserted: it closes no seam.
 - Keeping every file point instead of straightening was tried. It removed three quarters of the in-model T-junctions on its own, but it left corners on a model's outer edges that the next model's face, along the same line, does not have: a new T-junction between models, which opened a row of cells along the stair hall's floor and drew 124 models instead of 79.
 - Faces are fanned from the corner whose first triangle is largest (`fan_apex`), so the face normal comes from a real triangle. An inserted corner next to the apex makes a zero-area triangle that the card skips and that keeps the fan exact. With all points, 2 faces in the archive are not convex, and their fans from that corner still cover them exactly.
-- A face can now have up to 32 corners. `OCC_POLY` is 24, `GLIDE_POLY_MAX` 32, and `draw.c`'s `FACE_MAX` 26.
+- A face can now have up to 32 corners. `OCC_POLY` is 24, `GLIDE_POLY_MAX` 32, and `FACE_MAX` (`draw_internal.h`) 26.
 
 A face looks only at the corners inside its own box (WELD_NEAR wider): the model's corners are sorted by x once (`corners_sort`), the box's run of them found by a binary search, and kept in table order, so the weld is the same to the bit as a scan of every corner. The counting pass keeps each welded face (`g_kpts`, up to 4096 points a model; these tables are about 150 KB more, static) and the emitting pass takes it instead of welding again. All of ARCH3D.BSA loads in 158 ms on the host, 442 before; model 451 in 0.8 ms, 6.8 before (a streamed town parses its meshes one a frame, `docs/streaming.md`).
 
@@ -217,9 +217,9 @@ Rectangles cut from each wall lost polygons. Do not bring these back:
 
 In the seam pass:
 
-- Calling any sliver thinner than 1/32 pixel closed, on the grounds that the card snaps it shut, lost about one pixel in a hundred views. Without the snap in `glide.c` a seam is not watertight on the card, and a T-junction wedge is not a shared edge at all.
+- Calling any sliver thinner than 1/32 pixel closed, on the grounds that the card snaps it shut, lost about one pixel in a hundred views. Without the snap in `glidedraw.c` a seam is not watertight on the card, and a T-junction wedge is not a shared edge at all.
 - Testing for samples with a 1/16-pixel margin on every piece, shared edges included, was sound but kept almost every seam open: the floor line of a room was a column of open cells again.
-- A float reference that rasterized unsnapped vertices reported cracks the card does not have. Check a change against a reference that models `draw.c` and the snap.
+- A float reference that rasterized unsnapped vertices reported cracks the card does not have. Check a change against a reference that models `drawmodel.c`'s clipper and the snap.
 
 ## A game's own models
 
@@ -236,9 +236,9 @@ Tested in `check_extras` (`check_engine.c`): in view, behind the camera, past th
 
 ## The clipper
 
-The clipper in `draw.c` cuts a polygon that crosses the near plane, the far clip, or the picture: a whole ARCH3D face, a sprite quad, or a lone triangle (see `docs/glide.md`). The picture margin is 16 pixels, scaled by `camera_focal()`, and it is computed once per frame. A polygon already inside those six planes is projected directly. A close wall used to be clipped only to a 1600-pixel guard, so a corner was submitted at screen x = -3242. The SST-1 walker then started thousands of pixels off the glass. Distance is the far clip and the fog, not a second test in software.
+The clipper in `drawmodel.c` cuts a polygon that crosses the near plane, the far clip, or the picture: a whole ARCH3D face, a sprite quad, or a lone triangle (see `docs/glide.md`). The picture margin is 16 pixels, scaled by `camera_focal()`, and it is computed once per frame. A polygon already inside those six planes is projected directly. A close wall used to be clipped only to a 1600-pixel guard, so a corner was submitted at screen x = -3242. The SST-1 walker then started thousands of pixels off the glass. Distance is the far clip and the fog, not a second test in software.
 
-`glide.c` snaps every vertex's screen x and y to 1/16 pixel (`df_snap16`) before it reaches the card, as the Glide 2 guide asks. The SST-1 takes 12.4 fixed point. Unsnapped, two triangles that share an edge reach the card a fraction apart, and its edge walker drops pixels along the seam. Snapped, a shared edge is shared exactly and the fill rule leaves no gap. The occlusion seam pass counts on that. `df_snap16` adds 1.5 * 2^19 and subtracts it again through a `volatile` float: on the x87 the sum would otherwise stay in an 80-bit register and keep every bit.
+`glidedraw.c` snaps every vertex's screen x and y to 1/16 pixel (`df_snap16`) before it reaches the card, as the Glide 2 guide asks. The SST-1 takes 12.4 fixed point. Unsnapped, two triangles that share an edge reach the card a fraction apart, and its edge walker drops pixels along the seam. Snapped, a shared edge is shared exactly and the fill rule leaves no gap. The occlusion seam pass counts on that. `df_snap16` adds 1.5 * 2^19 and subtracts it again through a `volatile` float: on the x87 the sum would otherwise stay in an 80-bit register and keep every bit.
 
 A cut edge is always walked from its inside vertex to its outside one. Two triangles that share an edge see it in opposite orders, and a lerp from either end rounds differently. The two cut points then snap to different 1/16 pixels on the card and leave a crack along a wall that crosses the near plane or the glass. The occlusion check found one such crack, a pixel wide, on the diagonal of a wall in the hold. From the inside end, both triangles do the same arithmetic on the same numbers and meet exactly.
 
@@ -249,3 +249,17 @@ Each ARCH3D plane keeps a normal and the triangle range it fanned into. The stor
 Ground is not one 4096-wide mesh. `add_ground` emits 512-unit patches, each with an upward normal, so a patch behind the camera is dropped with the block or the box.
 
 `grCullMode` stays `GR_CULL_DISABLE`. The Voodoo cull would run after the Pentium had already built the triangle.
+
+## The scene's files
+
+`scene.c` was one file of 83 KB until 2026-11-29. It is now five, sharing `scene_internal.h`: the occlusion cells' sizes and state, the view a frame's cull builds, and the calls between them. Only these files include it; `scene.h` is the interface.
+
+| File | What it holds |
+|---|---|
+| `scene.c` | Instances and meshes: the rotation, `mesh_index`, `mesh_measure`, rays into a model (`instance_ray`), the line of sight (`scene_line_blocked`), the water at a point. |
+| `scenecull.c` | The cull's switches, the far limits and the fog, the view's planes, the box tests, `flat_facing`, and `scene_visible_models`, `scene_visible_sprites`, `scene_visible_extras`, `scene_box_visible`. |
+| `sceneocc.c` | Occlusion's cells and state, the occluders chosen (`occ_build`), `occ_hides`, `occ_filter`, the cover counts. |
+| `sceneface.c` | One occluder face into the cells: `occ_face`, `occ_fill`, the clip and the convex test. |
+| `sceneseam.c` | The seam pass (`occ_seam`) and its pieces. |
+
+A model's box and a flat's reach the cull and the occluders through wrappers (`sc_model_box`, `sc_flat_box`), so the line of sight and the sprites call the statics as before. `occ_build` and `occ_face`, once inlined into `scene_visible_models`, are calls now: one a frame, and one an occluder face (at most `OCC_FACES`, 128).

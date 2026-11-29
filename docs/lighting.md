@@ -1,6 +1,6 @@
 # Lighting
 
-Dungeons are lit by the place's own lights. Outdoors, the same decals are the street lamps, lit only at night, and the sun and the moon light the rest: `docs/daylight.md`. Read this before editing `src/engine/scene/light.c`, the light pass in `draw.c`, `glide_tint` or `glide_decal` in `glide.c`, or the light records in `rdb.c`.
+Dungeons are lit by the place's own lights. Outdoors, the same decals are the street lamps, lit only at night, and the sun and the moon light the rest: `docs/daylight.md`. Read this before editing `src/engine/scene/light.c` or its parts (The light's files, below), the light pass in `drawlight.c`, `glide_tint` or `glide_decal` in `glidedraw.c`, or the light records in `rdb.c`.
 
 ## Where the lights come from
 
@@ -113,7 +113,7 @@ A decal is cut only where the light can see it: the line from the light to the d
 
 `light_build` counts the decals, allocates them, then cuts them. The count skips the rays (`seen` runs only when filling), so it is an upper bound (the castle counts 7710 for its 5238) and the rays, three quarters of the cut, are cast once: before, the count cast them too, and the castle's lights were 0.9 s of its load on the 233 (the host's time ×40), 0.57 s now, the same decals.
 
-A shadow ray only asks whether anything is in the way, so it stops at the first triangle it meets (`instance_ray_any`), where `instance_ray` looks on for the nearest: a fifth fewer triangle tests over hostcheck's cuts, the same decals. The test runs once, at load, against the models the light reaches (the ones whose box is within its reach, `g_near`), with their triangles from both sides (`instance_ray`, the use key's test). A model that moves does not shade: it is not in that list. A face partly behind something keeps its whole decal when any one of the five lines is clear. Sprites and moving models still take their colour from every light in reach, through walls (`light_point`).
+A shadow ray only asks whether anything is in the way, so it stops at the first triangle it meets (`instance_ray_any`), where `instance_ray` looks on for the nearest: a fifth fewer triangle tests over hostcheck's cuts, the same decals. The test runs once, at load, against the models the light reaches (the ones whose box is within its reach, `lt_near`), with their triangles from both sides (`instance_ray`, the use key's test). A model that moves does not shade: it is not in that list. A face partly behind something keeps its whole decal when any one of the five lines is clear. Sprites and moving models still take their colour from every light in reach, through walls (`light_point`).
 
 
 ## Cost
@@ -143,10 +143,23 @@ Testing each decal on its own is what keeps the drawn count low: a visible light
 
 ## A streamed world
 
-`light_stream_begin` puts `light.c` in stream mode for a stream's scene (`docs/streaming.md`, Lights): each light's decals in a heap of its slot's, freed with the chunk; `light_corners_of(i)` is the corner array light i's decals index (`light_corners()` is 0 then), and `draw_lights` takes it per light. A light with no decals is skipped before anything else in the pass, as most of a stream's 1936 are. The cutting is queued when a chunk comes or goes and done under a budget by `light_stream_service`; a lamp's neighbours' pools are cut again when a chunk arrives or leaves beside them, and the result is the same as cutting all at once (tested). The rebase moves every decal, its box and its plane (`light_stream_shift`). An outdoor stream's lamp casts no shadow (`seen` passes everything): the rays were 97% of the cut. Daggerfall's middle, 25 chunks: 114 lamps, 4435 decals. A dungeon's stream (not outdoor) keeps the rays, so a torch does not light the next corridor through its wall. Its cut goes a face at a time across the service's calls, given up and queued again when a slot drops or the origin moves. Frames draw between those calls, so `g_count[i]` is only ever decals stored and ready to draw: it is 0 from `cut_start` until `cut_finish` publishes them, and the cut in progress counts by `g_ndecal` in the scratch. `draw_lights` walks what `light_box` and `light_decals` report with no further check, so a count raised during the cut is a null read. A light being cut again therefore shows no pool until its cut is done. Privateer's Hold by block cuts the same 1604 decals as loaded whole (`docs/streaming.md`, Dungeons).
+`light_stream_begin` puts `light.c` in stream mode for a stream's scene (`docs/streaming.md`, Lights): each light's decals in a heap of its slot's, freed with the chunk; `light_corners_of(i)` is the corner array light i's decals index (`light_corners()` is 0 then), and `draw_lights` takes it per light. A light with no decals is skipped before anything else in the pass, as most of a stream's 1936 are. The cutting is queued when a chunk comes or goes and done under a budget by `light_stream_service`; a lamp's neighbours' pools are cut again when a chunk arrives or leaves beside them, and the result is the same as cutting all at once (tested). The rebase moves every decal, its box and its plane (`light_stream_shift`). An outdoor stream's lamp casts no shadow (`seen` passes everything): the rays were 97% of the cut. Daggerfall's middle, 25 chunks: 114 lamps, 4435 decals. A dungeon's stream (not outdoor) keeps the rays, so a torch does not light the next corridor through its wall. Its cut goes a face at a time across the service's calls, given up and queued again when a slot drops or the origin moves. Frames draw between those calls, so `lt_count[i]` is only ever decals stored and ready to draw: it is 0 from `cut_start` until `cut_finish` publishes them, and the cut in progress counts by `lt_ndecal` in the scratch. `draw_lights` walks what `light_box` and `light_decals` report with no further check, so a count raised during the cut is a null read. A light being cut again therefore shows no pool until its cut is done. Privateer's Hold by block cuts the same 1604 decals as loaded whole (`docs/streaming.md`, Dungeons).
 
 ## Not done
 
 - No player light (a carried torch), no light from windows outdoors at night. A carried torch is investigated in `docs/torch.md`: not by decals, which would have to be cut and drawn again every frame, but in the fog table, the models' ambient raised near the eye and the table taking it back to today's past the torch's reach, for tens of microseconds a frame.
 - Models are not lit by distance from the camera; only the place's lights and the ambient.
 - The first two fields of a light record are not understood. Neither says which lights flicker.
+
+## The light's files
+
+`light.c` was one file of 66 KB until 2026-11-29. It is now four, sharing `light_internal.h`: the torch colour, the place's lights and decals, `falloff`, and the calls between them. Only these files include it; `light.h` is the interface.
+
+| File | What it holds |
+|---|---|
+| `light.c` | The switches, a light's flicker, reach and box, the decals' lists, a light's colour, `light_build`, and the colour a sprite, a model or a point takes from the lights. |
+| `lightpic.c` | The falloff pictures, and how far from the centre each is lit (`light_lit`, `light_core`). |
+| `lightcut.c` | The decals cut: the square and the octagon, the line of sight (`seen`), a flat face taken whole (`merge_face`), `store_decal`. |
+| `lightstream.c` | A streamed world's lights: the slots' heaps, the queue, the service, a chunk coming or going, the origin moving. |
+
+What a frame asks (a light's flicker, the colours) stayed in `light.c` beside `light_colour`; the stream reaches it through `lt_light_colour`, and `light_faces` through `lt_light_faces`.
