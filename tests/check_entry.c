@@ -34,6 +34,15 @@ void check_entry(void)
     b.quest_open = 1;
     check_expect(building_try_enter(&b, &p, night, 0, &e) && e.allow, "entry: a building a quest marked open was shut to the quest");
     b.quest_open = 0;
+    /* Ours: a house a running quest expects the player in lets them in at any hour (the quest files' missing op 81); a shop it expects them in keeps its hours. */
+    b.quest_expected = 1;
+    check_expect(!building_try_enter(&b, &p, night, 0, &e) && !e.allow, "entry: an alchemist a quest expects the player in was open at night");
+    b.type = BUILDING_HOUSE1 + 1; b.id = 599u;
+    check_expect(building_try_enter(&b, &p, night, 0, &e) && e.allow && !e.text && !e.picked && !e.crime, "entry: a house a quest expects the player in was shut at night");
+    check_expect(building_try_enter(&b, &p, noon, 0, &e) && e.allow && !e.text, "entry: a house a quest expects the player in, not of the half open by day, was shut at noon");
+    b.quest_expected = 0;
+    check_expect(!building_try_enter(&b, &p, noon, 0, &e) && !e.allow && e.line != 0, "entry: the same house with no quest was open at noon (its id is not of the open half)");
+    b.type = 0; b.id = 500u;
     b.type = 24;
     check_expect(building_try_enter(&b, &p, night, 0, &e), "entry: the ship's cabin (building type 24) was shut at night");
     /* A guild's own door at any hour; the Brotherhood's hall is shut to a stranger. */

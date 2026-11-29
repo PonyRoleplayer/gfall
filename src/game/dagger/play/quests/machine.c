@@ -408,7 +408,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
             if (same_name_blind(q->qbn.name, "L0A01L00") || same_name_blind(q->qbn.name, "O0A0AL00")) {
                 GuildStep joined;
 
-                guild_join(q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? GUILD_DARK_BROTHERHOOD : GUILD_THIEVES, q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? FACTION_DARK_BROTHERHOOD : FACTION_THIEVES_GUILD, game_state()->minutes, &joined);
+                guild_join(quest_family_is(q->qbn.name, QUEST_FAMILY_BROTHERHOOD) ? GUILD_DARK_BROTHERHOOD : GUILD_THIEVES, quest_family_is(q->qbn.name, QUEST_FAMILY_BROTHERHOOD) ? FACTION_DARK_BROTHERHOOD : FACTION_THIEVES_GUILD, game_state()->minutes, &joined);
                 break;
             }
             if (q->qbn.faction) { faction_change_reputation(q->qbn.faction, QUEST_REWARD_REPUTATION); }

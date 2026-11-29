@@ -8,6 +8,7 @@
 #include "engine/platform/fs.h"
 #include "game/dagger/formats/qbn.h"
 #include "game/dagger/play/quests/quest.h"
+#include "game/dagger/play/quests/internal.h"
 #include "game/dagger/play/people/talk.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/people/standing.h"
@@ -1017,6 +1018,20 @@ void check_quest(void)
 
                 check_expect(quest_site_in_use(site->region, site->index, site->block, site->record) && !quest_site_in_use(site->region, site->index, site->block, site->record + 1),
                              "quest site: a bound place's building is not in use, or its neighbour is");
+                /* Ours: the quest expects the player in its building, so a house's door lets them in (quest_building_expected); not while the place is hidden, and not for the
+                 * Thieves Guild's or the Dark Brotherhood's quests, told by the first letter of the quest's name. */
+                check_expect(quest_building_expected(site->region, site->index, site->block, site->record) && !quest_building_expected(site->region, site->index, site->block, site->record + 1) &&
+                             !quest_building_open(site->region, site->index, site->block, site->record), "quest site: the quest does not expect the player in its building (or op 81 had marked it)");
+                quest_runtime.slots[0].qbn.place[0].flags |= QBN_TOPIC_HIDDEN;
+                check_expect(!quest_building_expected(site->region, site->index, site->block, site->record), "quest site: a hidden place's building expects the player");
+                quest_runtime.slots[0].qbn.place[0].flags &= ~QBN_TOPIC_HIDDEN;
+                quest_runtime.slots[0].qbn.name[0] = QUEST_FAMILY_THIEVES;
+                check_expect(!quest_building_expected(site->region, site->index, site->block, site->record), "quest site: a Thieves Guild quest's building lets the thief in");
+                quest_runtime.slots[0].qbn.name[0] = 'l';
+                check_expect(!quest_building_expected(site->region, site->index, site->block, site->record) && quest_family_is("l0b00y00", QUEST_FAMILY_BROTHERHOOD) &&
+                             !quest_family_is("M0B00Y06", QUEST_FAMILY_BROTHERHOOD) && !quest_family_is("M0B00Y06", QUEST_FAMILY_THIEVES), "quest site: a Dark Brotherhood quest's building lets the assassin in");
+                quest_runtime.slots[0].qbn.name[0] = 'T';
+                check_expect(quest_building_expected(site->region, site->index, site->block, site->record), "quest site: the building stopped expecting the player");
             }
             if (slot == 0) {
                 check_expect(quest_people_in(17, quest_at(0)->place[0].index, 3, 7, here, 4) == 0, "quest: the person stood in the building before op 30 put her there");

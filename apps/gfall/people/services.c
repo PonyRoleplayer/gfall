@@ -688,10 +688,10 @@ static void hall_quest(const Membership *m)
     int rank;
 
     letter = 0; rank = m ? m->rank : 0;
-    if (g_hall.kind == 0) { letter = 'L'; }
+    if (g_hall.kind == 0) { letter = QUEST_FAMILY_BROTHERHOOD; }
     else if (g_hall.kind == 1) { letter = 'N'; rank = character_state()->level; }
     else if (g_hall.kind == 2) { letter = 'M'; }
-    else if (g_hall.kind == 3) { letter = 'O'; }
+    else if (g_hall.kind == 3) { letter = QUEST_FAMILY_THIEVES; }
     else if (g_hall.kind >= KIND_KNIGHT + 4 && g_hall.kind <= KIND_KNIGHT + 13) { letter = 'B'; rank = character_state()->level; }
     else if (g_hall.kind >= KIND_TEMPLE + 14 && g_hall.kind <= KIND_TEMPLE + 21) {
         /* guild_temple_quest: the temple's letter (the temples by name: Akatosh D, Arkay E, Dibella F, Julianos 0, Kynareth G, Mara H, Stendarr I, Zen J) or any C quest, a member's by rank. */

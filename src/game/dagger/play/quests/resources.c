@@ -310,6 +310,36 @@ int quest_building_access(int region, int index, int block, int record, df_u32 n
     return best;
 }
 
+int quest_family_is(const char *name, char family)
+{
+    char first = name ? name[0] : 0;
+
+    /* The files' names are capitals; a name typed at the console may not be. */
+    if (first >= 'a' && first <= 'z') { first = (char)(first - 'a' + 'A'); }
+    return first == family;
+}
+
+int quest_building_expected(int region, int index, int block, int record)
+{
+    int s, i;
+
+    for (s = 0; s < QUESTS; s++) {
+        const QuestState *q;
+
+        q = &quest_runtime.slots[s];
+        if (!q->used || quest_family_is(q->qbn.name, QUEST_FAMILY_THIEVES) || quest_family_is(q->qbn.name, QUEST_FAMILY_BROTHERHOOD)) { continue; }
+        for (i = 0; i < q->qbn.n_place; i++) {
+            if (q->place[i].bound && q->place[i].region == region && q->place[i].index == index && q->place[i].block == block && q->place[i].record == record &&
+                !(q->qbn.place[i].flags & QBN_TOPIC_HIDDEN)) { return 1; }
+        }
+        for (i = 0; i < q->qbn.n_person; i++) {
+            if (q->person[i].bound && q->person[i].homed && q->person[i].home_region == region && q->person[i].home_index == index && q->person[i].home_block == block &&
+                q->person[i].home_record == record && !(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN)) { return 1; }
+        }
+    }
+    return 0;
+}
+
 const QuestAccess *quest_access(int i) { return i >= 0 && i < QUEST_ACCESS && quest_runtime.access[i].used ? &quest_runtime.access[i] : 0; }
 
 /* The quest tree's record: what a quest's items hang from until they are given. */

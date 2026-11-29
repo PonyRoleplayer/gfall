@@ -219,6 +219,19 @@ int quest_where_person(unsigned npc, int i, char *name, int cap, int *region, in
 typedef struct QuestAccess { int used, quest_id, region, index, block, record, access; df_u32 until; } QuestAccess;
 /* A building (the town's region and index, the building's block and record) a running quest has marked open to it (op 81's place flag 64 on a place of it, or the flag 0x4000 on a person who stands in it): the door lets the player in. */
 int quest_building_open(int region, int index, int block, int record);
+/*
+ * Ours: 1 when a running quest expects the player in this building: it is a place of the quest, or the home of one of its people, that the quest has not hidden, and the quest was not given by
+ * the Thieves Guild or the Dark Brotherhood, whose work is to get in unasked. FALL.EXE opens a quest's building only by op 81 (quest_building_open), and of the 120 building places in the 232
+ * quest files 102 are never opened: a quest that draws a house (a Fighters Guild's pest in "any building", M0B00Y06; a commoner's errand to a residence) leaves the player at a locked door
+ * unless the house is one of the half open by day. The door's rule (building_try_enter) lets a house in on this; a shop keeps its hours.
+ * The two guilds are told by the quest's family, since a quest's faction is its giver's own (a hall's person), not the guild's.
+ */
+int quest_building_expected(int region, int index, int block, int record);
+/* A quest's family is the first letter of its file's name, the letter its giver's kind picks it by (quest_pick; guild_quest_family in FALL.EXE's hall code): the Dark Brotherhood's and the Thieves Guild's. */
+#define QUEST_FAMILY_BROTHERHOOD 'L'
+#define QUEST_FAMILY_THIEVES 'O'
+/* 1 when the quest named so is of that family, case blind. */
+int quest_family_is(const char *name, char family);
 /* quest_find_site_for_building as the talk window and building_name use it: 1 when a running quest has a place that is this building or a person standing in it; surname the quest person's, or one made from
  * the building when it is a place (a quest residence is "The Surname Residence"). */
 int quest_building_site(int region, int index, int block, int record, char *surname, int cap);

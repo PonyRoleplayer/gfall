@@ -133,6 +133,8 @@ int building_try_enter(const EntryBuilding *b, const EntryPlayer *p, df_u32 now,
     if (b->type < BUILDING_HOUSE1 && (b->flags & BUILDING_FLAG_OPEN)) { return 0; }
     if (b->flags & BUILDING_FLAG_OPEN) { out->allow = 1; return 1; }
     if (b->quest_open) { out->allow = 1; return 1; }
+    /* Ours: a house that is a running quest's site lets the player in, the quest files' missing op 81 (entry.h, quest_building_expected). Under the first house the hours above have answered. */
+    if (b->quest_expected && b->type >= BUILDING_HOUSE1) { out->allow = 1; return 1; }
     if (p->lock_spell) {
         out->spent_spell = 1;
         out->allow = 1;

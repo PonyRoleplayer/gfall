@@ -83,6 +83,7 @@ const char *gfall_building_passage(const Usable *u)
         b.type = t->type; b.faction = t->faction; b.name_seed = t->name_seed;
         b.flags = entry_bashed(b.id) ? BUILDING_FLAG_OPEN : 0;
         b.quest_open = quest_building_open(region, index, t->block, t->record);
+        b.quest_expected = quest_building_expected(region, index, t->block, t->record);
         b.access = quest_building_access(region, index, t->block, t->record, game_state()->minutes);
         mem_zero(&p, sizeof(p));
         p.house = (df_u32)bank_state()->house;

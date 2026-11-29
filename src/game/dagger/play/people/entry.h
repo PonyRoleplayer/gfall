@@ -53,6 +53,8 @@ typedef struct EntryBuilding {
     int flags, access;
     /* A quest has marked the building open to it (op 81's place flag 64 or person flag 0x4000: quest_find_site_for_building). */
     int quest_open;
+    /* Ours: a running quest expects the player in this building (quest_building_expected): a house lets them in at any hour, as op 81 would have; a shop keeps its hours. */
+    int quest_expected;
 } EntryBuilding;
 
 typedef struct EntryPlayer {
