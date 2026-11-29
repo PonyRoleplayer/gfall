@@ -90,7 +90,7 @@ int ground_position(const ObjectInfo *container, float *x, float *y, float *z)
     where = &world_where()->where;
     if (where->kind != WHERE_WORLD || !container || container->type != RECORD_CONTAINER ||
         container->parent != WORLD_ROOT || !(container->place_key & GROUND_KEY_BIT) ||
-        !(container->thing_key & GROUND_KEY_BIT)) { return 0; }
+        !GROUND_PILE_KEY(container->thing_key)) { return 0; }
     pixel = (int)(container->place_key & 0x7fffffffu);
     if (pixel >= WORLDMAP_W*WORLDMAP_H) { return 0; }
     *x = container->x+(pixel%WORLDMAP_W*GROUND_PIXEL_CHUNKS-where->origin_x)*STREAM_CHUNK;

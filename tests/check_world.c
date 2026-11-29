@@ -1876,6 +1876,56 @@ static int tavern_map_name(int region, int index, int tag, char *name, int cap, 
     return found;
 }
 
+/* Rest encounters tried at the start of the hold, each under its own seed. */
+#define REST_ENCOUNTER_TRIES 24
+#define REST_ENCOUNTER_SEED 1000u
+#define REST_ENCOUNTER_SERIALS 100000u
+/*
+ * A rest's encounter in the hold, where the player starts (VM report, 2026-11-30): the creature stands on the player's own level, not on top of the ceiling over them (the floor search
+ * took the highest floor within its climb: 8 of 8 stood 256 or 384 over the feet), and a living creature's gear is not shown as a loot pile where the creature was made (an encounter's
+ * key had the bit a dropped pile is told by).
+ */
+static void check_rest_encounter(void)
+{
+    GameState *state = (GameState *)game_state();
+    df_u32 stream = state->random;
+    const Scene *scene = &seam_level()->scene;
+    df_u32 serial = encounter_state()->serial;
+    int t, made = 0, off_level = 0, piles = 0, geared = 0;
+
+    /* Serials no earlier suite has used: a row left in the keep under a serial to come would put the new creature where that one stood. */
+    encounter_state()->serial += REST_ENCOUNTER_SERIALS;
+    for (t = 0; t < REST_ENCOUNTER_TRIES; t++) {
+        const Entity *e;
+        df_u32 box;
+        int i, k;
+
+        random_seed(REST_ENCOUNTER_SEED + (df_u32)t);
+        g_camera.yaw = (float)t;
+        if (!encounter_try(&g_camera)) { continue; }
+        i = dungeon_last_added(); e = dungeon_entity(i);
+        if (!e || !e->live) { continue; }
+        made++;
+        off_level += df_absf(e->y - move_body()->feet[1]) > ENC_SLOPE_CLIMB;
+        dungeon_loaded(i);
+        box = dungeon_container(i);
+        geared += box && inventory_rows(box, -1, 0, 0) > 0;
+        /* The piles are made again when the game's events move: none may be this living creature's own container. */
+        state->event_serial++;
+        seam_creatures(&g_camera);
+        for (k = 0; box && k < scene->nusables; k++) { piles += scene->usables[k].kind == USE_OTHER && (df_u32)scene->usables[k].tag == object_at(box)->thing_key; }
+        dungeon_remove(i);
+        if (box) { shelf_discard(box); }
+        state->event_serial++;
+        seam_creatures(&g_camera);
+    }
+    check_expect(made > 0 && off_level == 0, "rest encounter: a creature was put on another level than the player's (over the ceiling)");
+    check_expect(geared > 0 && piles == 0, "rest encounter: a living creature's gear was shown as a loot pile, or none carried gear to test with");
+    encounter_state()->serial = serial;
+    random_seed(stream);
+    move_camera(&g_camera);
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -1891,6 +1941,7 @@ void check_world(const char *root)
     check_expect(seam_land(&g_camera,0,0), "world: land in the initial place");
     status_check();
     state_capture_motion(); seam_capture_world(); check_capture(&g_before); move_capture(&g_motion); move_camera(&g_camera);
+    check_rest_encounter();
     fs_set_root("build/ARENA2"); fs_make_dirs("gfall-world-data");
     check_expect(realpath(root,resolved) != 0,"resolve world test assets"); unlink(test_root);
     check_expect(symlink(resolved,test_root) == 0,"isolate world save writes from game data"); vfs_mount(test_root);

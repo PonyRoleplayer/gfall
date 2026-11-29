@@ -41,6 +41,17 @@
 /* Ours: by day outdoors a ghost or a wraith is rerolled up to ENC_DAY_REROLLS times; a creature further than ENC_OUTDOOR_RETIRE is retired; where a creature is put (distances from the player,
  * and how far up to look for a floor): a quest foe on a marker, a summoned one (mplace.c: 96..300), a hidden one (384..768), and one ENC_AHEAD in front of the player (1024). */
 #define ENC_DAY_REROLLS 32
+/* The thing key of a creature an encounter makes: these two bits over its serial (24 bits). The second bit keeps it apart from a dropped pile's key (ground.h, GROUND_PILE_KEY); a
+ * quest foe's has the third too (QUEST_FOE_KEY). It was the first bit alone until 2026-11-30: a creature made
+ * before that, kept in a save, still has the old key, and ENCOUNTER_THING_IS knows both (the bit between is not looked at; a quest foe's third bit is). */
+#define ENCOUNTER_THING 0xC0000000u
+#define ENCOUNTER_THING_MASK 0xbf000000u
+#define ENCOUNTER_THING_IS(thing) (((thing) & ENCOUNTER_THING_MASK) == 0x80000000u)
+/* A creature made round the player (a rest's encounter, a summons) is looked for on the player's own level first: a floor within ENC_LEVEL_CLIMB of the feet, then within
+ * ENC_SLOPE_CLIMB (a ramp, a stair). Only under the open sky away from a settlement is the full climb then tried (hills). The search takes the highest floor in its band, and with the
+ * full climb at once that was the top of the ceiling over the player, or a roof: every rest encounter at the start of Privateer's Hold stood 256 or 384 over the player's feet. */
+#define ENC_LEVEL_CLIMB 96
+#define ENC_SLOPE_CLIMB 192
 #define ENC_OUTDOOR_RETIRE 3072
 #define ENC_AT_OUTER 192
 #define ENC_AT_CLIMB 256

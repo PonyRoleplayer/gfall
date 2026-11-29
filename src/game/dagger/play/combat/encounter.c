@@ -101,7 +101,7 @@ static int retire_looted(void)
     for (i = 0; pool && i < n; i++) {
         corpse = &pool[i];
         if (!corpse->dead || !(corpse->flags & ENT_KEPT) || corpse->key.place != encounter_state()->place ||
-            (corpse->key.thing & 0xff000000u) != 0x80000000u) { continue; }
+            !ENCOUNTER_THING_IS(corpse->key.thing)) { continue; }
         container = loot_container_find(corpse->key.place,corpse->key.thing);
         if (!container || inventory_rows(container,-1,0,0)) { continue; }
         foe = dungeon_index(corpse);
@@ -231,6 +231,19 @@ void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world)
 
 /* A creature put in the dungeon by something other than a rest's table (a quest's foe) or by it: near the player and unseen, or (at != 0) on the floor near a point, where a quest's marker is. It is a kept
  * entity of the place (ENT_KEPT, its key and owner say what it is), a mind joins it to the dungeon's combat. 0 when there is no room or no floor there yet (the chunk is not loaded): the caller tries again. */
+/* spawn_find for a creature made round the player: its own level first, then a slope's reach, and the full climb only where there is nothing overhead to land on (ENC_LEVEL_CLIMB). */
+static int find_near_player(const Camera *camera, SpawnSpot *want, int open_sky, float *x, float *y, float *z)
+{
+    float climb = want->climb;
+    int found = 0;
+
+    if (climb > ENC_LEVEL_CLIMB) { want->climb = ENC_LEVEL_CLIMB; found = spawn_find(g_scene,camera,want,x,y,z); }
+    if (!found && climb > ENC_SLOPE_CLIMB) { want->climb = ENC_SLOPE_CLIMB; found = spawn_find(g_scene,camera,want,x,y,z); }
+    want->climb = climb;
+    if (!found && (open_sky || climb <= ENC_SLOPE_CLIMB)) { found = spawn_find(g_scene,camera,want,x,y,z); }
+    return found;
+}
+
 static int place_actor(const Camera *camera, int kind, df_u32 thing, const float *at, float at_climb, int generated, int summoned, int team)
 {
     Entity entity, *live;
@@ -252,9 +265,10 @@ static int place_actor(const Camera *camera, int kind, df_u32 thing, const float
     if (want.height < FOE_BODY_HEIGHT_MIN) { want.height = FOE_BODY_HEIGHT_MIN; }
     if (want.height > FOE_BODY_HEIGHT_MAX) { want.height = FOE_BODY_HEIGHT_MAX; }
     want.flags = (at || summoned ? 0 : SPAWN_UNSEEN) | ((foe_flags(kind) & FOE_FLAGS_NO_FLOOR) ? 0 : SPAWN_DRY);
-    if (!spawn_find(g_scene,camera,&want,&x,&y,&z)) { return 0; }
+    /* On a marker the floor is the marker's; round the player it is the player's own level (find_near_player). */
+    if (at ? !spawn_find(g_scene,camera,&want,&x,&y,&z) : !find_near_player(camera,&want,0,&x,&y,&z)) { return 0; }
     if (kept_here() >= ENCOUNTERS && !retire_looted()) { return 0; }
-    if (generated) { thing = 0x80000000u | ++encounter_state()->serial; }
+    if (generated) { thing = ENCOUNTER_THING | ++encounter_state()->serial; }
     entity.key.place = encounter_state()->place; entity.key.thing = thing;
     entity.x = x; entity.y = y; entity.z = z;
     entity.live = 1; entity.homed = 0;
@@ -336,7 +350,8 @@ static int outdoor_spawn(const Camera *camera, int kind, int settlement)
         spot.x += ENC_AHEAD*df_sin(camera->yaw); spot.z += ENC_AHEAD*df_cos(camera->yaw);
         spot.outer = ENC_AHEAD_RING; spot.climb = ENC_AHEAD_CLIMB;
     }
-    if (spawn_find(g_scene,camera,&spot,&entity.x,&entity.y,&entity.z)) {
+    /* In a settlement a roof is overhead; in the wilds the land may rise as far as the full climb. */
+    if (find_near_player(camera,&spot,!settlement,&entity.x,&entity.y,&entity.z)) {
         entity.live = 1; entity.flags |= ENT_MOVES;
         actor->id = spawn_add(g_scene,&entity,0);
         live = spawn_get(actor->id);

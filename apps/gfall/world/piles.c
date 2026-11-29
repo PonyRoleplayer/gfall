@@ -235,7 +235,7 @@ void hold_dropped_piles(void)
     if (g_hold_pile_slot >= 0 && g_hold_boxes_whole) {
         /* The table is in the objects' order, so the piles keep the order the walk below gave them. */
         for (i = 0; i < g_hold_boxes; i++) {
-            if (!(g_hold_box[i].thing & GROUND_KEY_BIT) || !g_hold_box[i].items) { continue; }
+            if (!GROUND_PILE_KEY(g_hold_box[i].thing) || !g_hold_box[i].items) { continue; }
             if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
             container = object_at(g_hold_box[i].id);
             changed |= hold_pile_put(n,uses++,container);
@@ -245,7 +245,7 @@ void hold_dropped_piles(void)
         for (i = 0; i < object_span() && g_hold_pile_slot >= 0; i++) {
             container = object_row(i);
             if (!container->id || container->type != RECORD_CONTAINER || container->parent != WORLD_ROOT ||
-                container->place_key != object_at(WORLD_ROOT)->place_key || !(container->thing_key & GROUND_KEY_BIT) ||
+                container->place_key != object_at(WORLD_ROOT)->place_key || !GROUND_PILE_KEY(container->thing_key) ||
                 !inventory_rows(container->id,-1,0,0)) { continue; }
             if (n == g_hold_flat_limit+g_hold_pile_capacity && !hold_pile_reserve(n,uses)) { break; }
             changed |= hold_pile_put(n,uses++,container);
@@ -424,7 +424,7 @@ int hold_treasures(void)
         const ObjectInfo *pile = object_row(i);
 
         /* A pile emptied stays as a container with no rows and shows nothing: only one that holds something needs its picture. */
-        if (pile->id && pile->type == RECORD_CONTAINER && pile->parent == WORLD_ROOT && pile->place_key == object_at(WORLD_ROOT)->place_key && (pile->thing_key & GROUND_KEY_BIT) &&
+        if (pile->id && pile->type == RECORD_CONTAINER && pile->parent == WORLD_ROOT && pile->place_key == object_at(WORLD_ROOT)->place_key && GROUND_PILE_KEY(pile->thing_key) &&
             inventory_rows(pile->id,-1,0,0)) {
             hold_pile_picture(images,cutout,&slot,ground_picture(pile));
         }

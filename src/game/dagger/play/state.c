@@ -1027,7 +1027,7 @@ static int encounters_valid(const EncounterState *state)
         if (!actor->key.thing) { continue; }
         serial = actor->key.thing & 0xffffffu;
         if (!state->place || !actor->key.place || !serial || serial > state->serial ||
-            actor->key.thing != (0x80000000u | serial) || !encounter_kind_valid(actor->kind) ||
+            !ENCOUNTER_THING_IS(actor->key.thing) || !encounter_kind_valid(actor->kind) ||
             !position_valid(actor->x) || !position_valid(actor->y) || !position_valid(actor->z)) { return 0; }
         archive = foe_archive(actor->kind);
         if (actor->archive != archive &&

@@ -11,6 +11,7 @@
 
 #include "internal.h"
 #include "game/dagger/play/ui/canvas.h"
+#include "game/dagger/play/items/ground.h"
 #include "pages.h"
 /*
  * The pages of what the player has and is (split from possessions.c on 2026-11-29): the bank, the inventory (and a shop's lists over it), the character sheet with its skill list, and
@@ -115,7 +116,7 @@ void paint_inventory(void)
     }
     /* The right header is the original slot 32, x 261..319 and y 10..47. Reserve its lower strip for weight. */
     container = object_at(view->remote);
-    icon = cif_frame(&page_container_icons,container && !(container->thing_key & 0x80000000u) ? 5 : 2);
+    icon = cif_frame(&page_container_icons,container && !GROUND_PILE_KEY(container->thing_key) ? 5 : 2);
     if (icon) {
         int w = icon->w, h = icon->h;
 
