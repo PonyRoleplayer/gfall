@@ -63,13 +63,13 @@ static void qwire_quest(QWire *w, QuestState *q, int read)
     for (i = 0; i < q->qbn.n_place; i++) {
         QI(q->qbn.place[i].flags);
         QI(q->place[i].bound); QI(q->place[i].marker); QI(q->place[i].block); QI(q->place[i].record);
-        if (q->place[i].bound) { QI(q->place[i].ordinal); QI(q->place[i].region); QI(q->place[i].index); QI(q->place[i].type); QI(q->place[i].px); QI(q->place[i].py); qbytes(w, q->place[i].name, 33, read); }
+        if (q->place[i].bound) { QI(q->place[i].ordinal); QI(q->place[i].region); QI(q->place[i].index); QI(q->place[i].type); QI(q->place[i].px); QI(q->place[i].py); qbytes(w, q->place[i].name, (int)sizeof(q->place[i].name), read); }
     }
     for (i = 0; i < q->qbn.n_person; i++) {
         QI(q->qbn.person[i].flags);
         QI(q->person[i].bound);
         QI(q->person[i].at); QI(q->person[i].female); QI(q->person[i].homed); QI(q->person[i].takeover); QI(q->person[i].home_region); QI(q->person[i].home_index); QI(q->person[i].home_block); QI(q->person[i].home_record);
-        if (q->person[i].bound) { QI(q->person[i].who); QI(q->person[i].faction); qbytes(w, q->person[i].name, 40, read); qbytes(w, q->person[i].town, 33, read); }
+        if (q->person[i].bound) { QI(q->person[i].who); QI(q->person[i].faction); qbytes(w, q->person[i].name, (int)sizeof(q->person[i].name), read); qbytes(w, q->person[i].town, (int)sizeof(q->person[i].town), read); }
     }
 #undef QI
 #undef QU
@@ -88,22 +88,22 @@ int quest_pack(df_u8 *out, int cap)
     qput(&w, (df_u32)used);
     for (i = 0; i < LOG_SLOTS; i++) {
         if (!quest_runtime.log[i].used) { continue; }
-        qput(&w, (df_u32)i); qput(&w, (df_u32)quest_runtime.log[i].quest_id); qbytes(&w, quest_runtime.log[i].name, 9, 0);
-        for (k = 0; k < 10; k++) { qput(&w, (df_u32)quest_runtime.log[i].message[k]); qput(&w, quest_runtime.log[i].minutes[k]); qbytes(&w, quest_runtime.log[i].place[k], 32, 0); }
+        qput(&w, (df_u32)i); qput(&w, (df_u32)quest_runtime.log[i].quest_id); qbytes(&w, quest_runtime.log[i].name, (int)sizeof(quest_runtime.log[i].name), 0);
+        for (k = 0; k < 10; k++) { qput(&w, (df_u32)quest_runtime.log[i].message[k]); qput(&w, quest_runtime.log[i].minutes[k]); qbytes(&w, quest_runtime.log[i].place[k], (int)sizeof(quest_runtime.log[i].place[k]), 0); }
     }
     used = 0;
     for (s = 0; s < QUESTS; s++) { if (quest_runtime.slots[s].used) { used++; } }
     qput(&w, (df_u32)used);
     for (s = 0; s < QUESTS; s++) {
         if (!quest_runtime.slots[s].used) { continue; }
-        qput(&w, (df_u32)s); qbytes(&w, quest_runtime.slots[s].qbn.name, 9, 0); qput(&w, (df_u32)quest_runtime.slots[s].qbn.id); qput(&w, (df_u32)quest_runtime.slots[s].qbn.faction);
+        qput(&w, (df_u32)s); qbytes(&w, quest_runtime.slots[s].qbn.name, (int)sizeof(quest_runtime.slots[s].qbn.name), 0); qput(&w, (df_u32)quest_runtime.slots[s].qbn.id); qput(&w, (df_u32)quest_runtime.slots[s].qbn.faction);
         qwire_quest(&w, &quest_runtime.slots[s], 0);
     }
     for (i = 0; i < RUMOURS; i++) {
         qput(&w, (df_u32)quest_runtime.rumours[i].used);
         if (!quest_runtime.rumours[i].used) { continue; }
         qput(&w, (df_u32)quest_runtime.rumours[i].quest_id); qput(&w, (df_u32)quest_runtime.rumours[i].message); qput(&w, (df_u32)quest_runtime.rumours[i].flags); qput(&w, (df_u32)quest_runtime.rumours[i].target); qput(&w, quest_runtime.rumours[i].expires);
-        qbytes(&w, quest_runtime.rumours[i].name, 9, 0); qbytes(&w, quest_runtime.rumours[i].text, 200, 0);
+        qbytes(&w, quest_runtime.rumours[i].name, (int)sizeof(quest_runtime.rumours[i].name), 0); qbytes(&w, quest_runtime.rumours[i].text, (int)sizeof(quest_runtime.rumours[i].text), 0);
     }
     for (i = 0; i < QUEST_ACCESS; i++) { qput(&w, (df_u32)quest_runtime.access[i].used); qput(&w, (df_u32)quest_runtime.access[i].quest_id); qput(&w, (df_u32)quest_runtime.access[i].region); qput(&w, (df_u32)quest_runtime.access[i].index); qput(&w, (df_u32)quest_runtime.access[i].block); qput(&w, (df_u32)quest_runtime.access[i].record); qput(&w, (df_u32)quest_runtime.access[i].access); qput(&w, quest_runtime.access[i].until); }
     for (i = 0; i < QUEST_FACES; i++) { qput(&w, (df_u32)quest_runtime.faces[i].used); qput(&w, (df_u32)quest_runtime.faces[i].quest_id); qput(&w, (df_u32)quest_runtime.faces[i].kind); qput(&w, (df_u32)quest_runtime.faces[i].index); qput(&w, (df_u32)quest_runtime.faces[i].face); }
@@ -132,8 +132,8 @@ int quest_unpack(const df_u8 *in, int len)
     for (k = 0; k < n && !w.bad; k++) {
         i = (int)qget(&w);
         if (i < 0 || i >= LOG_SLOTS) { w.bad = 1; break; }
-        quest_runtime.log[i].used = 1; quest_runtime.log[i].quest_id = (int)qget(&w); qbytes(&w, quest_runtime.log[i].name, 9, 1);
-        for (s = 0; s < 10; s++) { quest_runtime.log[i].message[s] = (int)qget(&w); quest_runtime.log[i].minutes[s] = qget(&w); qbytes(&w, quest_runtime.log[i].place[s], 32, 1); quest_runtime.log[i].place[s][31] = 0; }
+        quest_runtime.log[i].used = 1; quest_runtime.log[i].quest_id = (int)qget(&w); qbytes(&w, quest_runtime.log[i].name, (int)sizeof(quest_runtime.log[i].name), 1);
+        for (s = 0; s < 10; s++) { quest_runtime.log[i].message[s] = (int)qget(&w); quest_runtime.log[i].minutes[s] = qget(&w); qbytes(&w, quest_runtime.log[i].place[s], (int)sizeof(quest_runtime.log[i].place[s]), 1); quest_runtime.log[i].place[s][sizeof(quest_runtime.log[i].place[s]) - 1] = 0; }
     }
     n = w.bad ? 0 : (int)qget(&w);
     if (n < 0 || n > QUESTS) { w.bad = 1; }
@@ -143,7 +143,7 @@ int quest_unpack(const df_u8 *in, int len)
 
         s = (int)qget(&w);
         if (s < 0 || s >= QUESTS || quest_runtime.slots[s].used) { w.bad = 1; break; }
-        qbytes(&w, name, 9, 1); name[8] = 0;
+        qbytes(&w, name, (int)sizeof(name), 1); name[sizeof(name) - 1] = 0;
         q = &quest_runtime.slots[s];
         mem_zero(q, sizeof(*q));
         if (w.bad || !qbn_load(name, &q->qbn)) { w.bad = 1; break; }
@@ -154,8 +154,8 @@ int quest_unpack(const df_u8 *in, int len)
         quest_runtime.rumours[i].used = (int)qget(&w);
         if (!quest_runtime.rumours[i].used) { continue; }
         quest_runtime.rumours[i].quest_id = (int)qget(&w); quest_runtime.rumours[i].message = (int)qget(&w); quest_runtime.rumours[i].flags = (int)qget(&w); quest_runtime.rumours[i].target = (int)qget(&w); quest_runtime.rumours[i].expires = qget(&w);
-        qbytes(&w, quest_runtime.rumours[i].name, 9, 1); qbytes(&w, quest_runtime.rumours[i].text, 200, 1);
-        quest_runtime.rumours[i].name[8] = 0; quest_runtime.rumours[i].text[199] = 0;
+        qbytes(&w, quest_runtime.rumours[i].name, (int)sizeof(quest_runtime.rumours[i].name), 1); qbytes(&w, quest_runtime.rumours[i].text, (int)sizeof(quest_runtime.rumours[i].text), 1);
+        quest_runtime.rumours[i].name[sizeof(quest_runtime.rumours[i].name) - 1] = 0; quest_runtime.rumours[i].text[sizeof(quest_runtime.rumours[i].text) - 1] = 0;
     }
     for (i = 0; i < QUEST_ACCESS && !w.bad; i++) { quest_runtime.access[i].used = (int)qget(&w); quest_runtime.access[i].quest_id = (int)qget(&w); quest_runtime.access[i].region = (int)qget(&w); quest_runtime.access[i].index = (int)qget(&w); quest_runtime.access[i].block = (int)qget(&w); quest_runtime.access[i].record = (int)qget(&w); quest_runtime.access[i].access = (int)qget(&w); quest_runtime.access[i].until = qget(&w); }
     for (i = 0; i < QUEST_FACES && !w.bad; i++) { quest_runtime.faces[i].used = (int)qget(&w); quest_runtime.faces[i].quest_id = (int)qget(&w); quest_runtime.faces[i].kind = (int)qget(&w); quest_runtime.faces[i].index = (int)qget(&w); quest_runtime.faces[i].face = (int)qget(&w); }

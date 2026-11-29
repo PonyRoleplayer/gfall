@@ -45,7 +45,7 @@ void quest_end(int slot)
     }
     for (i = 0; i < RUMOURS; i++) {
         Rumour *rumour = &quest_runtime.rumours[i];
-        if (rumour->used && (rumour->flags & 4) && rumour->quest_id == q->qbn.id) { rumour->used = 0; }
+        if (rumour->used && (rumour->flags & RUMOUR_START) && rumour->quest_id == q->qbn.id) { rumour->used = 0; }
     }
     /* quest_remove_objects also takes the quest's foes and their copies. */
     for (i = 0; i < q->qbn.n_foe; i++) { quest_forget_foe(&q->foe[i]); }
@@ -63,30 +63,30 @@ static int start_with(const char *name, const df_u8 *bytes, df_u32 size, int fac
 
     for (slot = 0; slot < QUESTS && quest_runtime.slots[slot].used; slot++) { }
     if (slot == QUESTS) { return -1; }
-    for (id = 1; id < 256; id++) {
+    for (id = 1; id < QUEST_IDS; id++) {
         taken = 0;
         for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && quest_runtime.slots[k].qbn.id == id) { taken = 1; } }
         if (!taken) { break; }
     }
-    if (id == 256) { return -1; }
+    if (id == QUEST_IDS) { return -1; }
     q = &quest_runtime.slots[slot];
     mem_zero(q, sizeof(*q));
     if (bytes ? !qbn_parse(bytes, size, &q->qbn) : !qbn_load(name, &q->qbn)) {
         log_print(LOG_WARN, "quest: %s does not read", name);
         return -1;
     }
-    if (bytes) { for (k = 0; k < 8 && name[k]; k++) { q->qbn.name[k] = name[k]; } q->qbn.name[k] = 0; }
+    if (bytes) { for (k = 0; k < QBN_NAME_CHARS && name[k]; k++) { q->qbn.name[k] = name[k]; } q->qbn.name[k] = 0; }
     q->used = 1;
     q->qbn.id = id; q->qbn.faction = faction;
     if (!quest_bind_resources(slot)) {
         /* Any failure ends the quest and says TEXT.RSC 600 (binding logged why). */
         log_print(LOG_WARN, "quest: %s does not start, minute %u", name, (unsigned)game_state()->minutes);
         mem_zero(q, sizeof(*q));
-        if (quest_text_hooks.read && quest_text_hooks.say) { char text[256]; text[0] = 0; if (quest_text_hooks.read("", 600, 1, text, sizeof(text)) > 0) { quest_text_hooks.say(text); } }
+        if (quest_text_hooks.read && quest_text_hooks.say) { char text[256]; text[0] = 0; if (quest_text_hooks.read("", QUEST_TEXT_NO_SITE, 1, text, sizeof(text)) > 0) { quest_text_hooks.say(text); } }
         return -1;
     }
     log_print(LOG_INFO, "quest: %s starts in slot %d, minute %u", q->qbn.name, slot, (unsigned)game_state()->minutes);
-    quest_rumour_add(slot, 1005, 0, 4);
+    quest_rumour_add(slot, QUEST_TEXT_STARTED, 0, RUMOUR_START);
     return slot;
 }
 
@@ -95,7 +95,7 @@ int quest_start_bytes(const char *name, const df_u8 *bytes, df_u32 size, int fac
 
 int quest_pick(char letter, char letter2, char membership, int rank, char *name)
 {
-    return quest_pick_seeded(letter, letter2, membership, rank, 0xffffffffu, name);
+    return quest_pick_seeded(letter, letter2, membership, rank, QUEST_PICK_BY_CHANCE, name);
 }
 
 /* quest_pick_file with the pick made by a seed (func_0004CD10 seeds rand with the person's id, so a person offers the same quest each time); 0xffffffff draws at random. */
@@ -107,14 +107,14 @@ int quest_pick_seeded(char letter, char letter2, char membership, int rank, unsi
     count = 0;
     for (i = 0; i < (int)(sizeof(g_quest_name) / sizeof(g_quest_name[0])); i++) {
         q = g_quest_name[i];
-        if ((q[0] == letter || (letter2 && q[0] == letter2)) && q[1] == '0' && q[2] == membership && q[3] - '0' <= rank) { count++; }
+        if ((q[0] == letter || (letter2 && q[0] == letter2)) && q[1] == '0' && q[QBN_NAME_MEMBERSHIP] == membership && q[QBN_NAME_RANK] - '0' <= rank) { count++; }
     }
     if (!count) { return 0; }
-    pick = seed == 0xffffffffu ? random_range(0, count - 1) : (int)(seed % (unsigned)count); n = 0;
+    pick = seed == QUEST_PICK_BY_CHANCE ? random_range(0, count - 1) : (int)(seed % (unsigned)count); n = 0;
     for (i = 0; i < (int)(sizeof(g_quest_name) / sizeof(g_quest_name[0])); i++) {
         q = g_quest_name[i];
-        if (!((q[0] == letter || (letter2 && q[0] == letter2)) && q[1] == '0' && q[2] == membership && q[3] - '0' <= rank)) { continue; }
-        if (n++ == pick) { int k; for (k = 0; k < 8; k++) { name[k] = q[k]; } name[8] = 0; return 1; }
+        if (!((q[0] == letter || (letter2 && q[0] == letter2)) && q[1] == '0' && q[QBN_NAME_MEMBERSHIP] == membership && q[QBN_NAME_RANK] - '0' <= rank)) { continue; }
+        if (n++ == pick) { int k; for (k = 0; k < QBN_NAME_CHARS; k++) { name[k] = q[k]; } name[QBN_NAME_CHARS] = 0; return 1; }
     }
     return 0;
 }
@@ -125,8 +125,8 @@ int quest_active(const char *name)
 
     for (i = 0; i < QUESTS; i++) {
         if (!quest_runtime.slots[i].used) { continue; }
-        for (k = 0; k < 8 && name[k] && name[k] == quest_runtime.slots[i].qbn.name[k]; k++) { }
-        if (k == 8 || (!name[k] && !quest_runtime.slots[i].qbn.name[k])) { return 1; }
+        for (k = 0; k < QBN_NAME_CHARS && name[k] && name[k] == quest_runtime.slots[i].qbn.name[k]; k++) { }
+        if (k == QBN_NAME_CHARS || (!name[k] && !quest_runtime.slots[i].qbn.name[k])) { return 1; }
     }
     return 0;
 }
@@ -152,7 +152,7 @@ static void offer_answer(int yes)
     g_offer_slot = -1;
     if (slot < 0 || !quest_runtime.slots[slot].used) { return; }
     text[0] = 0; said[0] = 0;
-    if (quest_text_hooks.read && quest_text_hooks.read(quest_runtime.slots[slot].qbn.name, yes ? 1002 : 1001, 0, text, sizeof(text)) > 0 && text[0]) {
+    if (quest_text_hooks.read && quest_text_hooks.read(quest_runtime.slots[slot].qbn.name, yes ? QUEST_TEXT_ACCEPTED : QUEST_TEXT_REFUSED, 0, text, sizeof(text)) > 0 && text[0]) {
         quest_expand(slot, text, said, sizeof(said), game_state()->minutes, 0);
     }
     /* The words are made before the quest goes (they name its places); a no ends it at once. */
@@ -176,16 +176,16 @@ int quest_begin(const char *name, int faction)
         static const char refused[] = "N0C00Y01";
         int k;
 
-        for (k = 0; k < 8 && name[k] == refused[k]; k++) { }
-        if (k == 8) { return -1; }
+        for (k = 0; k < QBN_NAME_CHARS && name[k] == refused[k]; k++) { }
+        if (k == QBN_NAME_CHARS) { return -1; }
     }
-    slot = quest_start(name, name[5] == 'Y' ? faction : 0);
+    slot = quest_start(name, name[QBN_NAME_ASKED] == 'Y' ? faction : 0);
     if (slot < 0) { return -1; }
     if (name[0] == 'S' || name[0] == 's') { return slot; }
     /* The Daedra's offers (T..Z, 1..9) and a Y quest ask; a prince's in his scene. Anything else is accepted silently. */
     text[0] = 0;
-    asked = name[5] == 'Y' || prince_code(name[0]);
-    if (asked && quest_text_hooks.read && quest_text_hooks.ask && quest_text_hooks.read(quest_runtime.slots[slot].qbn.name, 1000, 0, text, sizeof(text)) > 0 && text[0]) {
+    asked = name[QBN_NAME_ASKED] == 'Y' || prince_code(name[0]);
+    if (asked && quest_text_hooks.read && quest_text_hooks.ask && quest_text_hooks.read(quest_runtime.slots[slot].qbn.name, QUEST_TEXT_OFFER, 0, text, sizeof(text)) > 0 && text[0]) {
         quest_expand(slot, text, said, sizeof(said), game_state()->minutes, 0);
         g_offer_slot = slot;
         g_offer_code = 0;
@@ -215,7 +215,7 @@ static void quests_command(int argc, char **argv)
         for (k = 0; k < q->qbn.n_state; k++) { if (q->qbn.state[k].value) { set++; } }
         log_print(LOG_PRINT, "%d %s%s: %d of %d states set", i, q->qbn.name, q->ended ? " (ended)" : "", set, q->qbn.n_state);
         for (k = 0; k < q->qbn.n_timer; k++) {
-            if (q->timer[k].flags & 64) {
+            if (q->timer[k].flags & QTIMER_RUNNING) {
                 log_print(LOG_PRINT, "  timer %d runs from %u for %u minutes (%d left)", k, (unsigned)q->timer[k].start, (unsigned)q->timer[k].delay,
                           (int)(q->timer[k].start + q->timer[k].delay) - (int)game_state()->minutes);
             }

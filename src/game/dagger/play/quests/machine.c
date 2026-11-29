@@ -8,6 +8,8 @@
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/people/guild.h"
+#include "game/dagger/formats/factionfile.h"
+#include "game/dagger/formats/worldmap.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/play/items/inventory.h"
@@ -32,7 +34,7 @@ static df_u32 travel_delay(const QuestPlace *a, const QuestPlace *b)
     return delay;
 }
 
-static int far_kind(int type) { return type == 4 || type == 7 || type == 10 || type == 12 || type == 14; }
+static int far_kind(int type) { return type == WORLDMAP_DUNGEON_LABYRINTH || type == WORLDMAP_DUNGEON_KEEP || type == WORLDMAP_DUNGEON_RUIN || type == WORLDMAP_GRAVEYARD || type == WORLDMAP_HOME_YOUR_SHIPS; }
 
 void quest_timer_start(QuestState *q, int t)
 {
@@ -44,19 +46,19 @@ void quest_timer_start(QuestState *q, int t)
     tm = &q->qbn.timer[t]; rt = &q->timer[t];
     l1 = (tm->flags & QBN_TIMER_NO_LINKS) ? -1 : tm->link1; l2 = (tm->flags & QBN_TIMER_NO_LINKS) ? -1 : tm->link2;
     delay = 0;
-    if (tm->type == 0) { delay = (df_u32)random_range((int)tm->minimum, (int)tm->maximum); }
-    else if (tm->type == 1) { delay = (df_u32)tm->minimum; }
-    else if (tm->type == 2 || tm->type == 4) {
+    if (tm->type == QTIMER_KIND_RANDOM) { delay = (df_u32)random_range((int)tm->minimum, (int)tm->maximum); }
+    else if (tm->type == QTIMER_KIND_FIXED) { delay = (df_u32)tm->minimum; }
+    else if (tm->type == QTIMER_KIND_TO_PLACE || tm->type == QTIMER_KIND_TO_PLACE_AGAIN) {
         if (l1 >= 0 && l1 < q->qbn.n_place && q->place[l1].bound) {
             delay = travel_delay(0, &q->place[l1]);
             if (far_kind(q->place[l1].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
         }
-    } else if (tm->type == 3) {
+    } else if (tm->type == QTIMER_KIND_BETWEEN) {
         if (l1 >= 0 && l2 >= 0 && l1 < q->qbn.n_place && l2 < q->qbn.n_place && q->place[l1].bound && q->place[l2].bound) {
             delay = travel_delay(&q->place[l1], &q->place[l2]);
             if (far_kind(q->place[l1].type) || far_kind(q->place[l2].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
         }
-    } else if (tm->type == 5) {
+    } else if (tm->type == QTIMER_KIND_THERE_AND_ON) {
         if (l1 >= 0 && l2 >= 0 && l1 < q->qbn.n_place && l2 < q->qbn.n_place && q->place[l1].bound && q->place[l2].bound) {
             delay = travel_delay(0, &q->place[l1]) + travel_delay(&q->place[l1], &q->place[l2]);
             if (far_kind(q->place[l1].type)) { delay += QUEST_FAR_PLACE_MINUTES; }
@@ -213,14 +215,14 @@ static int town_here(void)
     if (region == seen_region && here == seen_here) { return seen_answer; }
     seen_region = region; seen_here = here; seen_answer = 0;
     for (n = 0; n < quest_world->count(); n++) {
-        if (quest_world->location(n, &lo) && lo.region == region && lo.index == here) { seen_answer = lo.type != 4 && lo.type != 7 && lo.type <= 9; break; }
+        if (quest_world->location(n, &lo) && lo.region == region && lo.index == here) { seen_answer = lo.type != WORLDMAP_DUNGEON_LABYRINTH && lo.type != WORLDMAP_DUNGEON_KEEP && lo.type <= WORLDMAP_RELIGION_CULT; break; }
     }
     return seen_answer;
 }
 
 static int same_name_blind(const char *a, const char *b)
 {
-    while (*a && ((*a ^ *b) & ~32) == 0) { a++; b++; }
+    while (*a && ((*a ^ *b) & ~ASCII_CASE_BIT) == 0) { a++; b++; }
     return *a == *b;
 }
 
@@ -302,10 +304,10 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         break;
     case QOP_SPAWN_REPEAT:
         /* A foe placed again and again: every `interval` minutes, with a chance in a hundred, `count` more (a count of -1 never runs out; 0 is a no-op). */
-        if (quest_arg_state(q, op, 0) && op->arg[4].value != 0 && op->arg[1].value >= 0 && op->arg[1].value < q->qbn.n_foe &&
+        if (quest_arg_state(q, op, 0) && op->arg[QARG_SPAWN_COUNT].value != 0 && op->arg[1].value >= 0 && op->arg[1].value < q->qbn.n_foe &&
             game_state()->minutes - op->last_minutes >= (df_u32)op->arg[2].value) {
             op->last_minutes = game_state()->minutes;
-            if (random_range(0, RAND_MAX_WATCOM) % PERCENT <= op->arg[3].value) {
+            if (random_range(0, RAND_MAX_WATCOM) % PERCENT <= op->arg[QARG_SPAWN_CHANCE].value) {
                 QuestFoe *foe;
                 int made;
 
@@ -315,7 +317,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                     foe->next++;
                     foe->live++;
                 }
-                if (made && op->arg[4].value > 0) { op->arg[4].value--; }
+                if (made && op->arg[QARG_SPAWN_COUNT].value > 0) { op->arg[QARG_SPAWN_COUNT].value--; }
             }
         }
         break;
@@ -349,7 +351,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 }
             } else {
                 n = op->arg[1].value;
-                if (n >= 0 && n < q->qbn.n_person && q->person[n].bound && q->qbn.person[n].kind != -8 && op->arg[2].value >= 0 && op->arg[2].value < q->qbn.n_place) {
+                if (n >= 0 && n < q->qbn.n_person && q->person[n].bound && q->qbn.person[n].kind != QBN_PERSON_KIND_FACTION && op->arg[2].value >= 0 && op->arg[2].value < q->qbn.n_place) {
                     int pl = op->arg[2].value;
 
                     q->person[n].at = pl + 1;
@@ -389,7 +391,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 LocationInfo lo;
 
                 for (n = 0; n < quest_world->count(); n++) {
-                    if (quest_world->location(n, &lo) && lo.region == op->arg[2].value && lo.py * 1000 + lo.px == op->arg[3].value) { quest_world->go(lo.region, lo.index); break; }
+                    if (quest_world->location(n, &lo) && lo.region == op->arg[2].value && lo.py * WORLDMAP_W + lo.px == op->arg[3].value) { quest_world->go(lo.region, lo.index); break; }
                 }
             }
             op->flags |= 1;
@@ -406,7 +408,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
             if (same_name_blind(q->qbn.name, "L0A01L00") || same_name_blind(q->qbn.name, "O0A0AL00")) {
                 GuildStep joined;
 
-                guild_join(q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? 0 : 3, q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? 108 : 42, game_state()->minutes, &joined);
+                guild_join(q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? GUILD_DARK_BROTHERHOOD : GUILD_THIEVES, q->qbn.name[0] == 'L' || q->qbn.name[0] == 'l' ? FACTION_DARK_BROTHERHOOD : FACTION_THIEVES_GUILD, game_state()->minutes, &joined);
                 break;
             }
             if (q->qbn.faction) { faction_change_reputation(q->qbn.faction, QUEST_REWARD_REPUTATION); }
@@ -475,7 +477,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         /* Once the item has been used (flag 512): the result is set. */
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
             n = op->arg[2].value;
-            if (n >= 0 && n < q->qbn.n_item && q->item[n].object && object_at(q->item[n].object) && (object_at(q->item[n].object)->flags & 512)) { quest_arg_set(q, op, 1, 1); quest_op_done(q, op); }
+            if (n >= 0 && n < q->qbn.n_item && q->item[n].object && object_at(q->item[n].object) && (object_at(q->item[n].object)->flags & ITEM_USED)) { quest_arg_set(q, op, 1, 1); quest_op_done(q, op); }
         }
         break;
     case QOP_CARRIES_ALL:
@@ -646,7 +648,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
             /* The question's QRC id is the op's fourth operand, a number (the files hold -1 in the message field of this op); a message field, when set, is a TEXT.RSC or QRC id as the others. */
             message = op->message >= 0 ? op->message : op->argc > QOP_ASK_MESSAGE_ARG && op->arg[QOP_ASK_MESSAGE_ARG].literal ? op->arg[QOP_ASK_MESSAGE_ARG].value : -1;
             text[0] = 0;
-            if (message >= 0 && quest_text_hooks.read(q->qbn.name, message & 0x7fff, (message & 0x8000) != 0, text, sizeof(text)) > 0 && text[0]) {
+            if (message >= 0 && quest_text_hooks.read(q->qbn.name, message & QBN_MESSAGE_ID, (message & QBN_MESSAGE_TEXT_RSC) != 0, text, sizeof(text)) > 0 && text[0]) {
                 quest_expand(slot, text, said, sizeof(said), game_state()->minutes, 0);
                 g_prompt_slot = slot; g_prompt_op = (int)(op - q->qbn.op);
                 if (!quest_text_hooks.ask(said, prompt_answer)) { g_prompt_slot = -1; }
@@ -662,7 +664,7 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
             faction = person_faction(q, op->arg[2].value);
             rep = faction_rep(faction);
             def = faction_def(faction);
-            if (def && def->social_group >= 0 && def->social_group < 5) { rep += character_state()->reputation[def->social_group]; }
+            if (def && def->social_group >= 0 && def->social_group < SOCIAL_COUNT) { rep += character_state()->reputation[def->social_group]; }
             quest_arg_set(q, op, 1, rep >= op->arg[3].value);
             quest_op_done(q, op);
         }
@@ -732,17 +734,17 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         break;
     case QOP_RESPAWN_FOE:
         /* Every run while the gate holds (qaction_op87_respawn): the count (-1 endless) not spent, the interval passed, the earlier copies gone, then the chance of a hundred decides whether it comes back. */
-        if (quest_arg_state(q, op, 0) && op->arg[4].value != 0 && op->arg[1].value >= 0 && op->arg[1].value < q->qbn.n_foe &&
+        if (quest_arg_state(q, op, 0) && op->arg[QARG_SPAWN_COUNT].value != 0 && op->arg[1].value >= 0 && op->arg[1].value < q->qbn.n_foe &&
             game_state()->minutes - op->last_minutes >= (df_u32)op->arg[2].value) {
             QuestFoe *foe;
 
             op->last_minutes = game_state()->minutes;
             foe = &q->foe[op->arg[1].value];
             quest_remove_foe(foe);
-            if (random_range(0, RAND_MAX_WATCOM) % PERCENT <= op->arg[3].value) {
+            if (random_range(0, RAND_MAX_WATCOM) % PERCENT <= op->arg[QARG_SPAWN_CHANCE].value) {
                 int made;
 
-                if (op->arg[4].value != -1) { op->arg[4].value--; }
+                if (op->arg[QARG_SPAWN_COUNT].value != -1) { op->arg[QARG_SPAWN_COUNT].value--; }
                 for (made = 0; quest_world && quest_world->spawn_foe && made < q->qbn.foe[op->arg[1].value].count && made < QUEST_FOES_AT_ONCE; made++) {
                     if (!quest_world->spawn_foe(q->qbn.foe[op->arg[1].value].type, QUEST_FOE_THING(foe->number, (foe->next++) & QUEST_FOE_COPY_MASK))) { break; }
                     foe->live++;
@@ -793,7 +795,7 @@ static void invitations(void)
     int kind;
 
     if (!quest_world || !quest_world->outdoors || !quest_world->outdoors()) { return; }
-    if (guild_invitation(game_state()->minutes, 1, &kind)) { quest_start(kind == 3 ? "O0A0AL00" : "L0A01L00", 0); }
+    if (guild_invitation(game_state()->minutes, 1, &kind)) { quest_start(kind == GUILD_THIEVES ? "O0A0AL00" : "L0A01L00", 0); }
 }
 
 void quest_run(void)

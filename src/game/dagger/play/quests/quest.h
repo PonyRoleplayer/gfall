@@ -235,7 +235,7 @@ const QuestAccess *quest_access(int i);
 typedef struct QuestHere { int slot, person, female, faction, takeover; unsigned seed; int has_point; float x, y, z; } QuestHere;
 int quest_people_in(int region, int index, int block, int record, QuestHere *out, int cap);
 #define QUEST_PERSON_MARK 0x7000
-#define QUEST_PERSON_TAG(slot, person) (QUEST_PERSON_MARK + (slot) * 16 + (person))
+#define QUEST_PERSON_TAG(slot, person) (QUEST_PERSON_MARK + (slot) * QBN_PERSONS + (person))
 /* The person a flat's tag names: their id, faction, sex and name; 0 when it names none. */
 int quest_person_of_tag(int tag, int *who, int *faction, int *female, char *name, int cap);
 

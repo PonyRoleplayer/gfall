@@ -233,9 +233,20 @@ static int quest_region_name(int region, char *out, int cap)
  * for an unseen marker on the player's floor. GFALL checks clearance and
  * can also use a quest marker if the entrances are too close or blocked. */
 #define BUILDING_SPAWN_FLOOR 64.0f
+/* A quest foe made in a building stands on one of the house's markers (the way in, record 8, then the quest's own): three passes over them, the same floor out of the player's view
+ * first, then another floor, then any; never within BUILDING_SPAWN_NEAR of the player. In view is within the cone whose cosine is BUILDING_SPAWN_VIEW_COS (some 70 degrees to a side)
+ * of a point BUILDING_SPAWN_CHEST over the marker. */
+#define BUILDING_SPAWN_ENTER_MARKER 8
+#define BUILDING_SPAWN_PASSES 3
+#define BUILDING_SPAWN_NEAR 80.0f
+#define BUILDING_SPAWN_CHEST 24.0f
+#define BUILDING_SPAWN_VIEW_COS 0.34f
+/* A quest's person with no flat of their faction's is drawn as TEXTURE.182's first; those with no marker stand this far apart from the building's first person. */
+#define QUEST_PERSON_FLAT 182
+#define QUEST_PERSON_SPACING 48.0f
 static int quest_spawn_in_building(const Camera *cam, int kind, df_u32 thing)
 {
-    static const int records[] = { 8, 11 };
+    static const int records[] = { BUILDING_SPAWN_ENTER_MARKER, QUEST_MARKER_PERSON };
     const World *world = travel_whole_world();
     const Body *body = move_body();
     const Level *level = seam_level();
@@ -247,21 +258,21 @@ static int quest_spawn_in_building(const Camera *cam, int kind, df_u32 thing)
         for (count = 0; world_marker_nth(world, records[r], count, &x, &y, &z); count++) { }
         if (!count) { continue; }
         first = (int)(thing % (unsigned)count);
-        for (pass = 0; pass < 3; pass++) {
+        for (pass = 0; pass < BUILDING_SPAWN_PASSES; pass++) {
             for (i = 0; i < count; i++) {
                 float dx, dy, dz, dist;
                 UseHit hit;
 
                 world_marker_nth(world, records[r], (first + i) % count, &x, &y, &z);
                 dx = x - body->feet[0]; dz = z - body->feet[2];
-                if (dx * dx + dz * dz <= 80.0f * 80.0f) { continue; }
+                if (dx * dx + dz * dz <= BUILDING_SPAWN_NEAR * BUILDING_SPAWN_NEAR) { continue; }
                 if (pass < 2) {
                     int same_floor = df_absf(y - body->feet[1]) < BUILDING_SPAWN_FLOOR;
 
                     if (same_floor != (pass == 0)) { continue; }
-                    dx = x - cam->x; dy = y + 24.0f - cam->y; dz = z - cam->z;
+                    dx = x - cam->x; dy = y + BUILDING_SPAWN_CHEST - cam->y; dz = z - cam->z;
                     dist = df_sqrt(dx * dx + dy * dy + dz * dz);
-                    if (dist > 1.0f && dx * df_sin(cam->yaw) + dz * df_cos(cam->yaw) > dist * 0.34f) {
+                    if (dist > 1.0f && dx * df_sin(cam->yaw) + dz * df_cos(cam->yaw) > dist * BUILDING_SPAWN_VIEW_COS) {
                         interact_cast(&level->scene, cam->x, cam->y, cam->z, dx / dist, dy / dist, dz / dist, dist, &hit);
                         if (hit.wall >= dist) { continue; }
                     }
@@ -324,7 +335,7 @@ static int quest_marker_at(int marker, int record, unsigned seed, float *x, floa
 
         while (world_marker_nth(world, record, count, &point[0], &point[1], &point[2])) { count++; }
         if (!count) {
-            record = record == 11 ? 18 : 11;
+            record = record == QUEST_MARKER_PERSON ? QUEST_MARKER_ITEM : QUEST_MARKER_PERSON;
             while (world_marker_nth(world, record, count, &point[0], &point[1], &point[2])) { count++; }
         }
         return count && world_marker_nth(world, record, (int)(seed % (unsigned)count), x, y, z);
@@ -353,7 +364,7 @@ static int building_sites(const TownBuilding *building, int type, int site)
 {
     if (type >= BUILDING_HOUSE1 && type <= BUILDING_HOUSE4) {
         if (building->type < BUILDING_HOUSE1 || building->type > BUILDING_HOUSE4) { return 0; }
-    } else if (type >= 0 && (building->type != type || (type == BUILDING_GUILD_HALL && building->faction != 40))) {
+    } else if (type >= 0 && (building->type != type || (type == BUILDING_GUILD_HALL && building->faction != FACTION_MAGES_GUILD))) {
         return 0;
     }
     return building->sites[site < 0 ? SITE_ANY : site == 1 ? SITE_ITEM : SITE_QUEST];
@@ -386,8 +397,8 @@ static int site_matches(const TownBuilding *b, int mode, int value)
 {
     const FactionDef *f;
 
-    if (mode == 0) { return value == 11 ? (b->type == 11 && b->faction == 40) : (b->type == value || (value >= 17 && value <= 20 && b->type >= 17 && b->type <= 20)); }
-    if (mode == 1) { return b->type < 17; }
+    if (mode == 0) { return value == BUILDING_GUILD_HALL ? (b->type == BUILDING_GUILD_HALL && b->faction == FACTION_MAGES_GUILD) : (b->type == value || (value >= BUILDING_HOUSE1 && value <= BUILDING_HOUSE4 && b->type >= BUILDING_HOUSE1 && b->type <= BUILDING_HOUSE4)); }
+    if (mode == 1) { return b->type < BUILDING_HOUSE1; }
     if (mode == 2) { return b->faction == value; }
     f = b->faction ? faction_def(faction_index(b->faction)) : 0;
     return f && f->type == value;
@@ -419,7 +430,7 @@ static void quest_person_name(int who, int faction, int female, char *out, int c
     mem_zero(&npc, sizeof(npc));
     f = faction ? faction_def(faction_index(faction)) : 0;
     npc.type = 8; npc.region = travel_region(); npc.id = (unsigned)who; npc.female = female;
-    npc.faction = faction; npc.faction_is_individual = f && f->type == 4; npc.faction_name = f ? f->name : 0;
+    npc.faction = faction; npc.faction_is_individual = f && f->type == FACTION_INDIVIDUAL; npc.faction_name = f ? f->name : 0;
     npc_name(&npc, out, cap);
 }
 
@@ -450,7 +461,7 @@ static int quest_people_change(const EntBuild *b, Entity *e)
         if (!g_here[i].takeover || g_here_done[i] || b->count < 1 || (int)(g_here[i].seed % (unsigned)b->count) != b->nth) { continue; }
         f = factionfile_open() && g_here[i].faction ? faction_find(g_here[i].faction) : 0;
         if (!f || !f->flat_archive[g_here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[g_here[i].female] : 182;
+        file = f ? f->flat_archive[g_here[i].female] : QUEST_PERSON_FLAT;
         image = f ? f->flat_record[g_here[i].female] : 0;
         if (!entbuild_slot(file, image, &slot, &w, &h)) { continue; }
         /* The NPC site (8.5 of quest-places-and-start.md): the picture is the quest person's, the faction kept, the tag theirs, the place the NPC's own. */
@@ -489,7 +500,7 @@ static int quest_dungeon_people(const EntBuild *b, Entity *out, int cap)
         }
         f = factionfile_open() && here[i].faction ? faction_find(here[i].faction) : 0;
         if (!f || !f->flat_archive[here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[here[i].female] : 182;
+        file = f ? f->flat_archive[here[i].female] : QUEST_PERSON_FLAT;
         image = f ? f->flat_record[here[i].female] : 0;
         if (entbuild_person(&out[made], file, image, QUEST_PERSON_TAG(here[i].slot, here[i].person), lx, here[i].y, lz)) { made++; }
     }
@@ -513,10 +524,10 @@ static int quest_people_add(const EntBuild *b, Entity *out, int cap)
         if (g_here_done[i]) { continue; }
         f = factionfile_open() && g_here[i].faction ? faction_find(g_here[i].faction) : 0;
         if (!f || !f->flat_archive[g_here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[g_here[i].female] : 182;
+        file = f ? f->flat_archive[g_here[i].female] : QUEST_PERSON_FLAT;
         image = f ? f->flat_record[g_here[i].female] : 0;
-        if (entbuild_marker_nth(11, made, &mx, &my, &mz)) { x = mx; y = my; z = mz; }
-        else if (b->has_first) { x = b->first_x + 48.0f * (float)(made + 1); y = b->first_y; z = b->first_z; }
+        if (entbuild_marker_nth(QUEST_MARKER_PERSON, made, &mx, &my, &mz)) { x = mx; y = my; z = mz; }
+        else if (b->has_first) { x = b->first_x + QUEST_PERSON_SPACING * (float)(made + 1); y = b->first_y; z = b->first_z; }
         else { continue; }
         if (entbuild_person(&out[made], file, image, QUEST_PERSON_TAG(g_here[i].slot, g_here[i].person), x, y, z)) { made++; }
     }

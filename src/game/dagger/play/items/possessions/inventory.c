@@ -262,7 +262,7 @@ int possessions_use(df_u32 id)
         return 1;
     }
     /* An item used is marked (item flag 512), which a quest's op 57 looks for. */
-    object_edit(id)->flags |= 512;
+    object_edit(id)->flags |= ITEM_USED;
     /* inv_use_item: an enchanted item's powers fire first; an item with nothing else to use is then used. */
     if (item_enchanted(id) && item->parent == game_state()->inventory_id) {
         int used, pending;

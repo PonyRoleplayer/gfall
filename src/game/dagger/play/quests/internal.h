@@ -69,6 +69,110 @@ extern const QuestWorld *quest_world;
 #define QTIMER_RUNNING 64
 #define QTIMER_EXPIRED 128
 #define QBN_TIMER_NO_LINKS 0x300
+/* A timer's kind (the QBN timer's type byte, quest-machine.md 2.8): its delay is a draw between its two numbers, its first number, or a journey's time: to its first place (2, and 4 the
+ * same), between its two places, or to the first and on to the second. */
+enum { QTIMER_KIND_RANDOM = 0, QTIMER_KIND_FIXED = 1, QTIMER_KIND_TO_PLACE = 2, QTIMER_KIND_BETWEEN = 3, QTIMER_KIND_TO_PLACE_AGAIN = 4, QTIMER_KIND_THERE_AND_ON = 5 };
+/* The operands of the spawn ops (QOP_SPAWN_REPEAT and its kin): the chance in a hundred at each period, and how many more are to come (-1 without end). */
+#define QARG_SPAWN_CHANCE 3
+#define QARG_SPAWN_COUNT 4
+/* A QBN person of kind -8 is a faction with no body (quest_init_person, quest-machine.md 2.4): nobody to stand anywhere. */
+#define QBN_PERSON_KIND_FACTION (-8)
+/* The other kinds of a QBN person (quest_init_person, quest-machine.md 2.4): the questor (the NPC who offered the quest); one of a faction (-1); a person linked to another of the quest:
+ * of its gender (-7), of its building's faction (-5), an enemy (-4) or an ally (-3) of it; anyone in a building below a house (-6); 0 and up a building type, 40 never. */
+#define QBN_PERSON_KIND_QUESTOR 21
+#define QBN_PERSON_KIND_OF_FACTION (-1)
+#define QBN_PERSON_KIND_ALLY (-3)
+#define QBN_PERSON_KIND_ENEMY (-4)
+#define QBN_PERSON_KIND_LIKE_FACTION (-5)
+#define QBN_PERSON_KIND_ANYONE (-6)
+#define QBN_PERSON_KIND_LIKE_GENDER (-7)
+#define QBN_PERSON_KIND_NEVER 40
+/* Kind -4 with this faction number: a faction the player stands badly with. */
+#define QBN_FACTION_DISLIKED 10000
+/* A QBN person's flags beside the ones above: the low byte says the town (0 this one, 255 this or another by a coin, else another), the sex asked for, and what is kept of the word at
+ * the quest's start. */
+#define QBN_PERSON_TOWN 0xff
+#define QBN_PERSON_TOWN_EITHER 255
+#define QBN_PERSON_FEMALE 0x200
+#define QBN_PERSON_MALE 0x400
+#define QBN_PERSON_FLAGS_KEPT 0x0fff
+/* A QBN place's p2 is read as an unsigned word (a marker's kind; 2 is taken as 1). */
+#define QBN_PLACE_P2_WORD 0xffff
+/* A timer's flag bit 10 of the file, cleared with the expired bit as a quest starts. */
+#define QTIMER_FILE_BIT_10 1024
+/* Binding the persons: the passes over them while some wait for a linked person, the towns tried for one, and the numbers our seeds are mixed with (ours: a person is the same person at
+ * every load). */
+#define QUEST_PERSON_PASSES 21
+#define QUEST_PERSON_TRIES 50
+#define QUEST_SEED_PER_QUEST 977
+#define QUEST_SEED_PER_PERSON 131
+#define QUEST_SEED_PER_TRY 7919u
+#define QUEST_SEED_PERSON_MARKER 200
+#define QUEST_SEED_PER_PLACE 31
+#define QUEST_SEED_PER_EXTRA 7
+#define QUEST_SEED_ITEM_MARKER 100
+/* A place's marker number as the binding keeps it starts here (the file's id word); below it the place has no marker of its own. */
+#define QBN_PLACE_MARKER_FIRST 0xFA01
+/* A resident of a quest's house is named from this seed, the block and the record (ours: the same name at every visit). */
+#define QUEST_HOUSE_NAME_SEED 0x50000000
+#define QUEST_HOUSE_NAME_PER_BLOCK 251
+/* A quest's items: group 100 names one of the four item templates op 75 sets (quest-machine.md 2.10); a group left to chance is drawn this many times at most for one that exists. */
+#define QBN_ITEM_GROUP_TEMPLATE 100
+#define QUEST_TEMPLATES 4
+#define QUEST_ITEM_GROUP_TRIES 200
+/* A bound person's id (QuestPerson.who): this bit, the quest's slot above the person's index. */
+#define QUEST_PERSON_WHO 0x40000000u
+#define QUEST_PERSON_WHO_SLOT 8
+/* The reward's gold (quest_reward_gold): the questor's level counted to 10 at most, the faction's power (50 with none) plus 50, the region's price by half plus 500, a draw of 150 to
+ * 200 a level, over 1000 and a hundred. */
+#define QUEST_GOLD_LEVEL_MOST 10
+#define QUEST_GOLD_POWER_PLAIN 50
+#define QUEST_GOLD_POWER_ADD 50
+#define QUEST_GOLD_PRICE_ADD 500
+#define QUEST_GOLD_LEVEL_LOW 150
+#define QUEST_GOLD_LEVEL_HIGH 200
+#define QUEST_GOLD_PRICE_DIV 1000
+/* A symbol in a quest's text (quest_symbol_text): its form is the count of its lead characters, a step for each '_' after the first; from the third step a place or a person gives
+ * its region's name, from the first a person gives the town. A name runs to this many characters. */
+#define QSYMBOL_FORM_STEP 16
+#define QSYMBOL_FORM_REGION 48
+#define QSYMBOL_NAME_MOST 20
+/* A rumour's flags and how long each kind is told (quest.h, Rumours): the questor's own (2) for 180 days, the news (4 a start, 8 an end) for 30. The questor's two lines. */
+#define RUMOUR_QUESTOR 2
+#define RUMOUR_START 4
+#define RUMOUR_NEWS 12
+#define RUMOUR_QUESTOR_DAYS 180u
+#define RUMOUR_NEWS_DAYS 30u
+#define QUEST_TEXT_QUESTOR_PLEASED 1008
+#define QUEST_TEXT_QUESTOR_LET_DOWN 1009
+/* A quest face's byte (quest-hooks.md 3.11): a woman, the second bank of faces (by region), a child (faction 514's people), and one of ten pictures in the low bits. */
+#define QFACE_WOMAN 0x80
+#define QFACE_SECOND_BANK 0x40
+#define QFACE_CHILD 0x10
+#define QFACE_PICTURES 10
+#define QFACE_BANK_RUN_FIRST 43
+#define QFACE_BANK_RUN_LAST 56
+#define FACTION_CHILDREN 514
+/* A quest's file name has eight characters (S0000977, M0B00Y16); a running quest has an id of its own below this; a quest picked with this for a seed is picked by the game's dice. */
+#define QBN_NAME_CHARS 8
+#define QUEST_IDS 256
+#define QUEST_PICK_BY_CHANCE 0xffffffffu
+/* More of a quest's own lines (QRC ids the machine says itself): the rumour of its start, and what the questor says to a no and to a yes. */
+#define QUEST_TEXT_STARTED 1005
+#define QUEST_TEXT_OFFER 1000
+/* TEXT.RSC's line for a quest that found no place for one of its sites and ended at its start. */
+#define QUEST_TEXT_NO_SITE 600
+/* The characters of a quest's file name that say who may be offered it (quest-machine.md 1.x): the membership asked, the rank at the least, and 'Y' for a quest asked yes or no. */
+#define QBN_NAME_MEMBERSHIP 2
+#define QBN_NAME_RANK 3
+#define QBN_NAME_ASKED 5
+#define QUEST_TEXT_REFUSED 1001
+#define QUEST_TEXT_ACCEPTED 1002
+/* An op's message word: bit 15 set names a TEXT.RSC record in the low 15 bits, clear a record of the quest's own QRC (quest_show_message). */
+#define QBN_MESSAGE_ID 0x7fff
+#define QBN_MESSAGE_TEXT_RSC 0x8000
+/* The bit that tells an ASCII letter's case: two names compared without it are the same name. */
+#define ASCII_CASE_BIT 32
 /* A quest's journey estimate (quest_travel_minutes): the route's minutes plus QUEST_TRAVEL_PAD, times QUEST_TRAVEL_NUM over 2^QUEST_TRAVEL_SHIFT (a half more), and a week more for each end that is a far kind. */
 #define QUEST_TRAVEL_PAD 2880
 #define QUEST_TRAVEL_NUM 384

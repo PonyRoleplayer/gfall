@@ -4,12 +4,13 @@
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/tables/itemdefs.h"
+#include "game/dagger/places/dunstream.h"
 #include "engine/core/log.h"
 #include "engine/scene/ent.h"
 #include "engine/scene/keep.h"
 
 /* Op 75's templates for the quest op 8 starts this run: the group and index of up to four items (-1 none). */
-static int g_tpl_group[4] = { -1, -1, -1, -1 }, g_tpl_index[4];
+static int g_tpl_group[QUEST_TEMPLATES] = { -1, -1, -1, -1 }, g_tpl_index[QUEST_TEMPLATES];
 static void lay_items(QuestState *q, int region, int index);
 
 /* ---- Foes in the world (quest_place_object) and the events they raise ---- */
@@ -53,7 +54,7 @@ int quest_foe_at_site(const QuestState *q, int foe, int region, int index, int b
         if (op->arg[1].literal || op->arg[1].value != foe) { continue; }
         if ((op->opcode == QOP_PLACE_FOE || op->opcode == QOP_PLACE_FOE_2) && !(op->flags & 1) &&
             !op->arg[2].literal && site_target(q, op->arg[2].value, region, index, block, record)) { return 1; }
-        if (op->opcode == QOP_SPAWN_REPEAT && op->arg[4].value &&
+        if (op->opcode == QOP_SPAWN_REPEAT && op->arg[QARG_SPAWN_COUNT].value &&
             site_target(q, quest_repeat_place(q, op), region, index, block, record)) { return 1; }
     }
     return 0;
@@ -65,11 +66,11 @@ int quest_marker_point(const QuestState *q, int place, int record, int extra, fl
     int marker;
 
     if (!quest_world || !quest_world->marker_at || place < 0 || place >= q->qbn.n_place || !q->place[place].bound) { return 0; }
-    marker = q->place[place].marker >= 0xFA01 ? q->place[place].marker - 0xFA01 : -1;
+    marker = q->place[place].marker >= QBN_PLACE_MARKER_FIRST ? q->place[place].marker - QBN_PLACE_MARKER_FIRST : -1;
     if (q->place[place].block >= 0 && q->qbn.place[place].p3 >= 0) {
-        record = q->qbn.place[place].p3 == 1 ? 18 : 11;
+        record = q->qbn.place[place].p3 == 1 ? QUEST_MARKER_ITEM : QUEST_MARKER_PERSON;
     }
-    return quest_world->marker_at(marker, record, (unsigned)(q->qbn.id * 977 + place * 31 + extra * 7), x, y, z);
+    return quest_world->marker_at(marker, record, (unsigned)(q->qbn.id * QUEST_SEED_PER_QUEST + place * QUEST_SEED_PER_PLACE + extra * QUEST_SEED_PER_EXTRA), x, y, z);
 }
 
 /* Whether the player is where the foe was placed: in its place's location, or in any dungeon when it has none. */
@@ -102,8 +103,8 @@ void quest_spawn_foe(QuestState *q, int f)
     int on_marker, made;
 
     if (!quest_world || !q->foe[f].placed || q->foe[f].made >= q->qbn.foe[f].count || !foe_here(q, f)) { return; }
-    on_marker = quest_marker_point(q, q->foe[f].place, 11, f, &x, &y, &z) && quest_world->spawn_foe_at;
-    for (made = q->foe[f].made; made < q->qbn.foe[f].count && made < 16; made++) {
+    on_marker = quest_marker_point(q, q->foe[f].place, QUEST_MARKER_PERSON, f, &x, &y, &z) && quest_world->spawn_foe_at;
+    for (made = q->foe[f].made; made < q->qbn.foe[f].count && made < QUEST_FOES_AT_ONCE; made++) {
         df_u32 thing;
 
         thing = QUEST_FOE_THING(q->foe[f].number, made);
@@ -170,7 +171,7 @@ void quest_forget_foe(const QuestFoe *foe)
     for (i = dungeon_count() - 1; i >= 0; i--) {
         Entity *entity = dungeon_entity(i);
 
-        if ((entity->flags & ENT_KEPT) && (entity->key.thing & ~15u) == thing) {
+        if ((entity->flags & ENT_KEPT) && (entity->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == thing) {
             EntId id = ent_id(entity);
 
             forget_foe_row(entity->key);
@@ -181,7 +182,7 @@ void quest_forget_foe(const QuestFoe *foe)
     for (i = keep_count() - 1; i >= 0; i--) {
         const Keep *row = keep_at(i);
 
-        if (row->kind == KEEP_ENTITY && row->made && (row->key.thing & ~15u) == thing) { forget_foe_row(row->key); }
+        if (row->kind == KEEP_ENTITY && row->made && (row->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == thing) { forget_foe_row(row->key); }
     }
 }
 
@@ -205,7 +206,7 @@ void quest_set_foe_pacified(QuestFoe *foe, int pacified)
     foe->pacified = pacified != 0;
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~15u) == key) { dungeon_set_pacified(i,pacified); }
+        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key) { dungeon_set_pacified(i,pacified); }
     }
 }
 
@@ -217,7 +218,7 @@ void quest_cast_on_foe(const QuestFoe *foe, int spell)
 
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~15u) == key && dungeon_entity(i)->live && !dungeon_entity(i)->dead) { magic_apply(spell, QUEST_CASTER_PLAYER, i, character_state()->level, 0); }
+        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live && !dungeon_entity(i)->dead) { magic_apply(spell, QUEST_CASTER_PLAYER, i, character_state()->level, 0); }
     }
 }
 
@@ -229,7 +230,7 @@ void quest_remove_foe(const QuestFoe *foe)
 
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~15u) == key && dungeon_entity(i)->live) { dungeon_remove(i); }
+        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live) { dungeon_remove(i); }
     }
 }
 
@@ -245,10 +246,10 @@ int quest_building_open(int region, int index, int block, int record)
         q = &quest_runtime.slots[s];
         if (!q->used) { continue; }
         for (i = 0; i < q->qbn.n_place; i++) {
-            if ((q->qbn.place[i].flags & 64) && q->place[i].bound && q->place[i].region == region && q->place[i].index == index && q->place[i].block == block && q->place[i].record == record) { return 1; }
+            if ((q->qbn.place[i].flags & QBN_PLACE_OPENED) && q->place[i].bound && q->place[i].region == region && q->place[i].index == index && q->place[i].block == block && q->place[i].record == record) { return 1; }
         }
         for (i = 0; i < q->qbn.n_person; i++) {
-            if ((q->qbn.person[i].flags & 0x4000) && q->person[i].bound && q->person[i].homed && q->person[i].home_region == region && q->person[i].home_index == index &&
+            if ((q->qbn.person[i].flags & QBN_PERSON_OPENS_BUILDING) && q->person[i].bound && q->person[i].homed && q->person[i].home_region == region && q->person[i].home_index == index &&
                 q->person[i].home_block == block && q->person[i].home_record == record) { return 1; }
         }
     }
@@ -278,7 +279,7 @@ int quest_building_site(int region, int index, int block, int record, char *surn
         if (!q->used) { continue; }
         for (i = 0; i < q->qbn.n_person; i++) {
             if (q->person[i].bound && q->person[i].homed && q->person[i].home_region == region && q->person[i].home_index == index && q->person[i].home_block == block &&
-                q->person[i].home_record == record && !(q->qbn.person[i].flags & 0x8000)) {
+                q->person[i].home_record == record && !(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN)) {
                 if (surname) { last_word(q->person[i].name, surname, cap); }
                 return 1;
             }
@@ -288,7 +289,7 @@ int quest_building_site(int region, int index, int block, int record, char *surn
                 if (surname && quest_world && quest_world->person_name) {
                     char made[40];
 
-                    quest_world->person_name(0x50000000 + block * 251 + record, 0, 0, made, (int)sizeof(made));
+                    quest_world->person_name(QUEST_HOUSE_NAME_SEED + block * QUEST_HOUSE_NAME_PER_BLOCK + record, 0, 0, made, (int)sizeof(made));
                     last_word(made, surname, cap);
                 }
                 return 1;
@@ -329,20 +330,20 @@ void quest_make_item(QuestState *q, int i)
 
     it = &q->qbn.item[i];
     group = it->group; index = it->index;
-    if (group == 100 && index >= 0 && index < 4 && g_tpl_group[index] >= 0) { group = g_tpl_group[index]; index = g_tpl_index[index]; }
-    if (group == 100 || group > 27 || !quest_root()) { return; }
+    if (group == QBN_ITEM_GROUP_TEMPLATE && index >= 0 && index < QUEST_TEMPLATES && g_tpl_group[index] >= 0) { group = g_tpl_group[index]; index = g_tpl_index[index]; }
+    if (group == QBN_ITEM_GROUP_TEMPLATE || group > ITEM_GROUP_MISC || !quest_root()) { return; }
     if (group < 0) {
         int tries;
 
-        for (tries = 0; tries < 200; tries++) { group = random_range(0, 27); if (item_def(group, 0)) { break; } }
+        for (tries = 0; tries < QUEST_ITEM_GROUP_TRIES; tries++) { group = random_range(0, ITEM_GROUP_MISC); if (item_def(group, 0)) { break; } }
     }
-    if (group != 4 && group != 5 && !item_def(group, 0)) { return; }
-    if (index < 0 && group != 4 && group != 5) {
+    if (group != ITEM_GROUP_MAGIC_ITEM && group != ITEM_GROUP_ARTIFACT && !item_def(group, 0)) { return; }
+    if (index < 0 && group != ITEM_GROUP_MAGIC_ITEM && group != ITEM_GROUP_ARTIFACT) {
         for (count = 0; item_def(group, count); count++) { }
         index = random_range(0, count - 1);
     }
     q->item[i].object = item_create(quest_root(), group, index, -1);
-    if (q->item[i].object && group == 9 && index == 5 && it->message[1] > 0) { object_edit(q->item[i].object)->message = it->message[1]; }
+    if (q->item[i].object && group == ITEM_GROUP_CURIO && index == CURIO_LETTER && it->message[1] > 0) { object_edit(q->item[i].object)->message = it->message[1]; }
 }
 
 /* Whether the player has the object: up its parents to the player's pack (the quest tree hangs from the same entity, and is not the pack). */
@@ -386,7 +387,7 @@ void quest_put_item_down(QuestState *q, int i)
 
     if (!q->item[i].object || !quest_world || !quest_world->place_item) { return; }
     /* On the item marker (199.18) of its place when the dungeon has one, else at the player's feet. */
-    if (q->item[i].place >= 0 && quest_world->place_item_at && quest_marker_point(q, q->item[i].place, 18, 100 + i, &x, &y, &z)) { pile = quest_world->place_item_at(x, y, z); }
+    if (q->item[i].place >= 0 && quest_world->place_item_at && quest_marker_point(q, q->item[i].place, QUEST_MARKER_ITEM, QUEST_SEED_ITEM_MARKER + i, &x, &y, &z)) { pile = quest_world->place_item_at(x, y, z); }
     else { pile = quest_world->place_item(); }
     if (pile) { object_reparent(q->item[i].object, pile); }
 }
@@ -423,5 +424,5 @@ void quest_item_templates_clear(void)
 {
     int i;
 
-    for (i = 0; i < 4; i++) { g_tpl_group[i] = -1; }
+    for (i = 0; i < QUEST_TEMPLATES; i++) { g_tpl_group[i] = -1; }
 }

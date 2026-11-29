@@ -43,8 +43,8 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
         if (q->qbn.place[i].symbol != hash) { continue; }
         /* A building says its sign (0), the surrounding town (16, 32) or the region (48). */
         if (q->place[i].bound) {
-            if (form >= 48 && quest_world && quest_world->region_name) { return quest_world->region_name(q->place[i].region, out, cap) > 0; }
-            if (form < 16 && q->place[i].block >= 0 && g_names && g_names->place &&
+            if (form >= QSYMBOL_FORM_REGION && quest_world && quest_world->region_name) { return quest_world->region_name(q->place[i].region, out, cap) > 0; }
+            if (form < QSYMBOL_FORM_STEP && q->place[i].block >= 0 && g_names && g_names->place &&
                 g_names->place(slot, i, form, out, cap)) { return 1; }
             return log_format(out, cap, "%s", q->place[i].name) > 0;
         }
@@ -53,9 +53,9 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
     for (i = 0; i < q->qbn.n_person; i++) {
         if (q->qbn.person[i].symbol != hash) { continue; }
         /* A person bound to someone says their name (0), their town (32) or the region (48); the building (16) is the town's here. */
-        if (q->person[i].bound && q->qbn.person[i].kind == 21) {
-            if (form >= 48 && quest_world && quest_world->region_name) { int region, here, px, py; quest_world->here(&region, &here, &px, &py); return quest_world->region_name(region, out, cap) > 0; }
-            return log_format(out, cap, "%s", form >= 16 ? q->person[i].town : q->person[i].name) > 0;
+        if (q->person[i].bound && q->qbn.person[i].kind == QBN_PERSON_KIND_QUESTOR) {
+            if (form >= QSYMBOL_FORM_REGION && quest_world && quest_world->region_name) { int region, here, px, py; quest_world->here(&region, &here, &px, &py); return quest_world->region_name(region, out, cap) > 0; }
+            return log_format(out, cap, "%s", form >= QSYMBOL_FORM_STEP ? q->person[i].town : q->person[i].name) > 0;
         }
         return g_names && g_names->person && g_names->person(slot, i, form, out, cap);
     }
@@ -92,7 +92,7 @@ int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, c
             lead = *in; n = 0;
             while (in[n] == lead) { n++; }
             k = 0; second = 0;
-            while (in[n + k] && in[n + k] != '_' && in[n + k] != ' ' && in[n + k] != '\n' && k < 20) {
+            while (in[n + k] && in[n + k] != '_' && in[n + k] != ' ' && in[n + k] != '\n' && k < QSYMBOL_NAME_MOST) {
                 if (in[n + k] == '`') { second = k + 1; }
                 k++;
             }
@@ -102,7 +102,7 @@ int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, c
                 for (j = 0; j < k && (!second || j < second - 1); j++) { name[j] = in[n + j]; }
                 name[j] = 0; name2[0] = 0;
                 if (second) { int m; for (m = 0; second + m < k; m++) { name2[m] = in[n + second + m]; } name2[m] = 0; }
-                form = lead == '_' ? (n - 1) * 16 : n;
+                form = lead == '_' ? (n - 1) * QSYMBOL_FORM_STEP : n;
                 said[0] = 0;
                 symbol_text(slot, qbn_hash(name), form, name2[0] ? qbn_hash(name2) : 0, said, sizeof(said));
                 at = put(stage, sizeof(stage), at, said);
@@ -375,7 +375,7 @@ void quest_rumour_add(int slot, int message, int target, int flags)
     r = &quest_runtime.rumours[i];
     mem_zero(r, sizeof(*r));
     r->used = 1; r->quest_id = quest_runtime.slots[slot].qbn.id; r->message = message; r->flags = flags; r->target = target;
-    r->expires = game_state()->minutes + (flags & 2 ? 180u : 30u) * MINUTES_PER_DAY;
+    r->expires = game_state()->minutes + (flags & RUMOUR_QUESTOR ? RUMOUR_QUESTOR_DAYS : RUMOUR_NEWS_DAYS) * MINUTES_PER_DAY;
     log_format(r->name, sizeof(r->name), "%s", quest_runtime.slots[slot].qbn.name);
     log_format(r->text, sizeof(r->text), "%s", said);
 }
@@ -386,7 +386,7 @@ void quest_rumour_questor(int slot, int rewarded)
     int i;
 
     for (i = 0; i < quest_runtime.slots[slot].qbn.n_person; i++) {
-        if (quest_runtime.slots[slot].qbn.person[i].kind == 21 && quest_runtime.slots[slot].person[i].bound) { quest_rumour_add(slot, rewarded ? 1008 : 1009, quest_runtime.slots[slot].person[i].who, 2); return; }
+        if (quest_runtime.slots[slot].qbn.person[i].kind == QBN_PERSON_KIND_QUESTOR && quest_runtime.slots[slot].person[i].bound) { quest_rumour_add(slot, rewarded ? QUEST_TEXT_QUESTOR_PLEASED : QUEST_TEXT_QUESTOR_LET_DOWN, quest_runtime.slots[slot].person[i].who, RUMOUR_QUESTOR); return; }
     }
 }
 
@@ -398,11 +398,11 @@ int quest_news(int faction, char *out, int cap)
 
     (void)faction;
     n = 0;
-    for (i = 0; i < RUMOURS; i++) { if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & 12) && quest_runtime.rumours[i].expires > game_state()->minutes) { n++; } }
+    for (i = 0; i < RUMOURS; i++) { if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes) { n++; } }
     if (!n) { return 0; }
     pick = random_range(0, n - 1);
     for (i = 0; i < RUMOURS; i++) {
-        if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & 12) && quest_runtime.rumours[i].expires > game_state()->minutes && pick-- == 0) { log_format(out, cap, "%s", quest_runtime.rumours[i].text); return 1; }
+        if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes && pick-- == 0) { log_format(out, cap, "%s", quest_runtime.rumours[i].text); return 1; }
     }
     return 0;
 }
@@ -430,13 +430,13 @@ static int topic_find(int n, int *quest, int *section, int *index)
         q = &quest_runtime.slots[s];
         if (!q->used) { continue; }
         for (i = 0; i < q->qbn.n_item; i++) {
-            if (!(q->qbn.item[i].flags & 128) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 0; *index = i; return 1; }
+            if (!(q->qbn.item[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 0; *index = i; return 1; }
         }
         for (i = 0; i < q->qbn.n_person; i++) {
-            if (!(q->qbn.person[i].flags & 0x8000) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 3; *index = i; return 1; }
+            if (!(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 3; *index = i; return 1; }
         }
         for (i = 0; i < q->qbn.n_place; i++) {
-            if (!(q->qbn.place[i].flags & 128) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 4; *index = i; return 1; }
+            if (!(q->qbn.place[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 4; *index = i; return 1; }
         }
     }
     return 0;
@@ -457,7 +457,7 @@ static int where_find(unsigned npc, int n, int *quest, int *person)
         for (i = 0; i < q->qbn.n_person; i++) {
             const QuestPerson *p = &q->person[i];
 
-            if ((q->qbn.person[i].flags & 0x8000) || !p->bound || !p->homed || p->who == (int)npc) { continue; }
+            if ((q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) || !p->bound || !p->homed || p->who == (int)npc) { continue; }
             if (p->home_region != region || p->home_index != index) { continue; }
             if (n-- == 0) { *quest = s; *person = i; return 1; }
         }
@@ -497,9 +497,9 @@ int quest_topic_count(void)
 
         q = &quest_runtime.slots[s];
         if (!q->used) { continue; }
-        for (i = 0; i < q->qbn.n_item; i++) { if (!(q->qbn.item[i].flags & 128) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0)) { n++; } }
-        for (i = 0; i < q->qbn.n_person; i++) { if (!(q->qbn.person[i].flags & 0x8000) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0)) { n++; } }
-        for (i = 0; i < q->qbn.n_place; i++) { if (!(q->qbn.place[i].flags & 128) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0)) { n++; } }
+        for (i = 0; i < q->qbn.n_item; i++) { if (!(q->qbn.item[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0)) { n++; } }
+        for (i = 0; i < q->qbn.n_person; i++) { if (!(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0)) { n++; } }
+        for (i = 0; i < q->qbn.n_place; i++) { if (!(q->qbn.place[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0)) { n++; } }
     }
     return n;
 }
@@ -555,6 +555,17 @@ int quest_item_text(df_u32 item, char *out, int cap)
 const QuestFace *quest_face(int i) { return i >= 0 && i < QUEST_FACES && quest_runtime.faces[i].used ? &quest_runtime.faces[i] : 0; }
 
 /* quest_face_add and its removal: one slot a person or foe of a quest; a full list takes none. */
+/* The regions whose people are drawn from the second bank of faces (D_001841E3): the south and east. */
+static int face_second_bank(int region)
+{
+    static const df_u8 regions[] = { 0, 1, 7, 8, 10, 11, 14, 20, 22, 25, 28, 29, 61 };
+    int k;
+
+    if (region >= QFACE_BANK_RUN_FIRST && region <= QFACE_BANK_RUN_LAST) { return 1; }
+    for (k = 0; k < (int)sizeof(regions); k++) { if (regions[k] == region) { return 1; } }
+    return 0;
+}
+
 void quest_face_set(const QuestState *q, int kind, int index, int on)
 {
     int i, free_slot;
@@ -572,14 +583,13 @@ void quest_face_set(const QuestState *q, int kind, int index, int on)
 
         /* quest_face_add: the sex (a person's by their flag, a foe's male here), the region's name bank (D_001841E3), a child's face for faction 514, else a picture of the bank 0..9 at random. */
         woman = kind == 1 && q->person[index].female;
-        child = kind == 1 && q->person[index].faction == 514;
+        child = kind == 1 && q->person[index].faction == FACTION_CHILDREN;
         region = 0;
         if (quest_world && quest_world->here) { quest_world->here(&region, &here, &px, &py); }
         /* The regions of the second bank (D_001841E3): 0, 1, 7, 8, 10, 11, 14, 20, 22, 25, 28, 29, 43..56 and 61. */
-        bank = region == 0 || region == 1 || region == 7 || region == 8 || region == 10 || region == 11 || region == 14 || region == 20 || region == 22 || region == 25 || region == 28 || region == 29 ||
-               (region >= 43 && region <= 56) || region == 61;
+        bank = face_second_bank(region);
         quest_runtime.faces[free_slot].used = 1; quest_runtime.faces[free_slot].quest_id = q->qbn.id; quest_runtime.faces[free_slot].kind = kind; quest_runtime.faces[free_slot].index = index;
-        quest_runtime.faces[free_slot].face = (woman ? 0x80 : 0) | (bank ? 0x40 : 0) | (child ? 0x10 : 0) | (child ? (woman ? 1 : 0) + bank * 2 : random_range(0, 9));
+        quest_runtime.faces[free_slot].face = (woman ? QFACE_WOMAN : 0) | (bank ? QFACE_SECOND_BANK : 0) | (child ? QFACE_CHILD : 0) | (child ? (woman ? 1 : 0) + bank * 2 : random_range(0, QFACE_PICTURES - 1));
     }
 }
 
@@ -603,8 +613,8 @@ void quest_show_message(const QuestState *q, int message)
 
     if (message == -1 || !quest_text_hooks.read || !quest_text_hooks.say) { return; }
     text[0] = 0;
-    if (quest_text_hooks.read(q->qbn.name, message & 0x7fff, (message & 0x8000) != 0, text, sizeof(text)) > 0 && text[0]) {
-        log_print(LOG_INFO, "quest: %s says %s %d", q->qbn.name, (message & 0x8000) ? "TEXT.RSC" : "QRC", message & 0x7fff);
+    if (quest_text_hooks.read(q->qbn.name, message & QBN_MESSAGE_ID, (message & QBN_MESSAGE_TEXT_RSC) != 0, text, sizeof(text)) > 0 && text[0]) {
+        log_print(LOG_INFO, "quest: %s says %s %d", q->qbn.name, (message & QBN_MESSAGE_TEXT_RSC) ? "TEXT.RSC" : "QRC", message & QBN_MESSAGE_ID);
         quest_expand((int)(q - quest_runtime.slots), text, said, sizeof(said), game_state()->minutes, 0);
         join_lines(said);
         quest_text_hooks.say(said);

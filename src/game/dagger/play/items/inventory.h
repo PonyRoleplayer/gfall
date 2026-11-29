@@ -17,6 +17,8 @@
 #define STACK_MAX 199
 /* The original's record flag 32, held on a shop item until the basket is paid. */
 #define ITEM_UNPAID 32
+/* The original's record flag 0x200, set on an item once the player has used it: what a quest's op 57 waits for (quest-machine.md 3.x). */
+#define ITEM_USED 512
 #define SHIELD_INDEX_BASE 6
 #define SHIELD_ARMOR_PER_SIZE 5
 #define ARMOR_RATING_CAP 200
