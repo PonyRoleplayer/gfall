@@ -349,6 +349,14 @@ static const Usable *passage(int what)
     return 0;
 }
 
+/* How far before an exit the check stands, and the report's own place in Wayrest's palace (location 50033): the camera's point and its yaw and pitch in degrees. */
+#define EXIT_STAND_BACK 64.0f
+#define CASTLE_WAYREST 50033
+#define WAYREST_STUCK_X 1466.0f
+#define WAYREST_STUCK_Y 68.0f
+#define WAYREST_STUCK_Z 1216.0f
+#define WAYREST_STUCK_YAW 136.0f
+#define WAYREST_STUCK_PITCH (-9.0f)
 /* The spares alone are four: a castle's markers must add to them. */
 #define PILE_PICTURES_AT_LEAST 4
 static void check_castle_entry(void)
@@ -408,6 +416,30 @@ static void check_castle_entry(void)
         check_expect(seam_action_art_pending() > 0, "GFALL's world suite: a castle's action sheets wait at the door");
         /* A castle has some thirty treasure markers, which would draw nearly all twenty pictures: its pile pictures stay under their share of the card, and it still has several. */
         check_expect(seam_pile_card_bytes() <= HOLD_PILE_CARD_BYTES && seam_pile_pictures() > PILE_PICTURES_AT_LEAST, "GFALL's world suite: a castle's pile pictures within their share of the card");
+        {
+            /* The ways out answer the use key (VM, 2026-11-29, Wayrest's palace: "I can't get out"): standing before each exit and looking at it, the ray takes that exit, not an action
+             * record whose model's box happens to hold the player (one of reach 0 in Wayrest's and Daggerfall's, a hollow model's of reach 128 in Sentinel's). */
+            const Scene *inside = &seam_level()->scene;
+            int q, exits = 0, deaf = 0;
+
+            for (q = 0; q < inside->nusables; q++) {
+                const Usable *out = &inside->usables[q];
+
+                if (out->kind != USE_PASSAGE || out->what != DOOR_EXIT || out->reach <= 0) { continue; }
+                exits++;
+                camera_set(&aim,out->cx+EXIT_STAND_BACK*out->nx,out->cy,out->cz+EXIT_STAND_BACK*out->nz,df_atan2(-out->nx,-out->nz),0);
+                if (!interact_aim(inside,&aim,&hit) || hit.usable != q) { deaf++; }
+            }
+            check_expect(exits > 0 && !deaf, "castle: an exit in front of the player does not answer the use key");
+        }
+        if (cases[i].castle == CASTLE_WAYREST) {
+            /* The very spot and look of the report. */
+            const Scene *inside = &seam_level()->scene;
+
+            camera_set(&aim,WAYREST_STUCK_X,WAYREST_STUCK_Y,WAYREST_STUCK_Z,WAYREST_STUCK_YAW*(DF_TAU/360.0f),WAYREST_STUCK_PITCH*(DF_TAU/360.0f));
+            check_expect(interact_aim(inside,&aim,&hit) && hit.usable >= 0 && inside->usables[hit.usable].kind == USE_PASSAGE && inside->usables[hit.usable].what == DOOR_EXIT,
+                         "castle: Wayrest's exit does not answer from where the player stood");
+        }
         door = passage(DOOR_EXIT);
         check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,
