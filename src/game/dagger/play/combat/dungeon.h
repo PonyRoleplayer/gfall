@@ -121,6 +121,8 @@ void dungeon_wake_sleepers(void);
 void dungeon_next_summoned(int on);
 /* A creature's own knockback weight (0 goes back to its kind's). */
 void dungeon_set_weight(int index, int weight);
+/* A creature that strikes two ways: its second blow's pictures are in the pose a caster casts with (ENTITY_CAST), and each blow draws which is shown. Ours, for the street's riders. */
+void dungeon_set_second_swing(int index, int on);
 /* A street person became creature index at the swing that is being resolved: it takes that blow too (dungeon_strike). */
 void dungeon_turned(int index);
 /* The Wabbajack: creatures added from now are its work (not changed again); whether one is, and a creature's most health. */

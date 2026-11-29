@@ -24,6 +24,9 @@
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/skyfile.h"
 #include "game/dagger/formats/climate.h"
+/* The region and the towns the class folk's draw is tried over. */
+#define PEOPLE_TEST_REGION 17
+#define PEOPLE_TEST_TOWNS 12
 #include "game/dagger/tables/forecast.h"
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/calendar.h"
@@ -2402,6 +2405,22 @@ static void check_stream(void)
             printf("stream: landed at noon: %d people, %d of them ahead within sight\n", people_count(), ahead);
             check_expect(people_count() == PEOPLE_MAX && people_pictures() >= PEOPLE_SLOTS - 46 && people_pictures() <= PEOPLE_SLOTS && ahead > 10,
                          "landing at noon, Daggerfall's 96 people are not out, ahead too, before the first frame");
+            /* A town's own draw of class folk (ours): three looks of seven and two riders of five by the town's number, so its chunk holds as many pictures as before the armoured
+             * looks and the other riders were added, the same town always draws the same, and towns differ. */
+            {
+                static df_u16 mine[PEOPLE_SLOTS], again[PEOPLE_SLOTS], other[PEOPLE_SLOTS];
+                int n_mine, n_again, n_other, town, differs = 0;
+
+                n_mine = people_slots(CLIMATE_WOODLANDS, PEOPLE_TOWN(PEOPLE_TEST_REGION, 1), mine, PEOPLE_SLOTS);
+                n_again = people_slots(CLIMATE_WOODLANDS, PEOPLE_TOWN(PEOPLE_TEST_REGION, 1), again, PEOPLE_SLOTS);
+                for (town = 2; town < PEOPLE_TEST_TOWNS && !differs; town++) {
+                    n_other = people_slots(CLIMATE_WOODLANDS, PEOPLE_TOWN(PEOPLE_TEST_REGION, town), other, PEOPLE_SLOTS);
+                    differs = n_other == n_mine && memcmp(mine, other, (size_t)n_mine * sizeof(mine[0])) != 0;
+                }
+                check_expect(n_mine > 0 && n_mine <= PEOPLE_SLOTS && n_again == n_mine && !memcmp(mine, again, (size_t)n_mine * sizeof(mine[0])),
+                             "folk: a town's draw of class folk is not the same twice, or holds more pictures than a chunk has room for");
+                check_expect(differs, "folk: every town draws the same class folk");
+            }
             /* About one in five is a class folk or a rider (never the guards): men and women, each with the class it turns into when struck. */
             {
                 int folk = 0, women = 0, men = 0, classed = 0;

@@ -450,6 +450,11 @@ void dungeon_set_weight(int index, int weight)
     if (index >= 0 && index < dg_count) { dg_foe[index].weight = weight; }
 }
 
+void dungeon_set_second_swing(int index, int on)
+{
+    if (index >= 0 && index < dg_count) { dg_foe[index].second_swing = on != 0; }
+}
+
 void dungeon_set_pacified(int index, int passive)
 {
     FoeState *f;

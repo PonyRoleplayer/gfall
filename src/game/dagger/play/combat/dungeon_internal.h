@@ -35,6 +35,8 @@ typedef struct FoeState {
     int team, target, marker_rolled;
     /* Whether its marker made it passive, and whether the keep holds its bytes now (dg_store_health): a creature still as its marker made it has no row. */
     int born_passive, kept;
+    /* A creature with two ways to strike (ours: a street rider turned, records 5..9 and 10..14): each blow draws one, and swing_pose is the pose of the blow now on (0: the first). */
+    int second_swing, swing_pose;
     float retarget, attack_wait, hurt, knock, knock_yaw, think, voice_time, swing_clock;
     /* Whether it saw its target when it last looked (FOE_SIGHT_PERIOD), whom that was, and the time until it looks again. */
     int sees, sight_target;

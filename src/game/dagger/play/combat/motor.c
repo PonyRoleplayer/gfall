@@ -315,7 +315,7 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
                 sound_at(6,shot.x,shot.y,shot.z); dg_launch_arrow(&shot,index,0,16,0);
             }
         }
-        pose = f->anim.record == RECORD_SHOOT_2 ? ENTITY_SHOOT : f->anim.record == RECORD_CAST ? ENTITY_CAST : ENTITY_ATTACK;
+        pose = f->anim.record == RECORD_SHOOT_2 ? ENTITY_SHOOT : f->anim.record == RECORD_CAST ? ENTITY_CAST : f->swing_pose ? f->swing_pose : ENTITY_ATTACK;
         e->act = (df_u8)pose; e->hold = 1; e->frame = (df_u8)f->anim.frame;
     } else {
         e->hold = 0; e->act = 0;
@@ -329,6 +329,8 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
                 /* The roll failed: it stands this step (monster_set_action 48). */
             } else if (sight && ai_angle(facing,angle) < FOE_ATTACK_ARC) {
                 anim_start(&f->anim,f->script,distance > FOE_RANGED_REACH_MUL*reach ? ANIM_ACTION_SHOOT : ANIM_ACTION_ATTACK);
+                /* A creature with two ways to strike draws one for this blow. */
+                f->swing_pose = f->second_swing && random_range(0,1) ? ENTITY_CAST : 0;
                 if (f->voice_time < 2) { foe_voice(f,2); f->voice_time = 2; }
                 /* Newly initialized monsters have reflexes zero in the original. */
                 f->attack_wait = (float)(random_range(FOE_ATTACK_WAIT_MIN,FOE_ATTACK_WAIT_MAX)-(character_state()->level-FOE_ATTACK_WAIT_LEVEL_PIVOT)*FOE_ATTACK_WAIT_PER_LEVEL-REFLEXES_NORMAL*FOE_ATTACK_WAIT_PER_REFLEX)/1000;

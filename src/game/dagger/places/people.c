@@ -79,8 +79,9 @@ typedef struct Set {
     int slot[SET_PICTURES];
     int next;
     int ready;
-    /* Records 5..9, the melee views, once someone of the set is called to a fight (arm_set). */
+    /* Records 5..9, the melee views, once someone of the set is called to a fight (arm_set); a rider's second swing, records 10..14, beside them. */
     int attack[5];
+    int attack2[5];
     int armed;
 } Set;
 
@@ -224,9 +225,18 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 #define FOLK_ARCHIVE_FIRST 475
 #define FOLK_ARCHIVE_LAST 495
 #define RIDER_ARCHIVE_FIRST 491
+/* A town shows FOLK_LOOKS of the FOLK_LOOKS_ALL looks and FOLK_RIDERS of the FOLK_RIDERS_ALL riders, drawn by the town's own number (folk_of_town): its chunks hold the pictures of
+ * eight folk archives, as before the armoured looks and the three other riders were added (2026-11-29), and towns differ. */
 #define FOLK_LOOKS 3
+#define FOLK_LOOKS_ALL 7
 #define FOLK_CLASSES_MOST 4
 #define FOLK_RIDERS 2
+#define FOLK_RIDERS_ALL 5
+/* A rider's second swing: records 10..14 of its archive, where another class creature keeps its hurt pose (the rider has none). */
+#define RIDER_SECOND_SWING_RECORD 10
+/* The mix of a town's number into its draw of folk. */
+#define FOLK_TOWN_MIX 2654435761u
+#define FOLK_TOWN_SHIFT 15
 #define FOLK_IDLE_RECORD 15
 /*
  * A horse's pace against a walker's, as the player's own: a ride is the walk plus HORSE_SPEED_ADD (play/input/move.h: WALK_ADD + (SPD - 50) + 225; Daggerfall Unity's PlayerSpeedChanger,
@@ -235,13 +245,34 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 #define RIDER_WALK 200.0f
 #define RIDER_HORSE_ADD 225.0f
 #define RIDER_SPEED_FACTOR ((RIDER_WALK + RIDER_HORSE_ADD) / RIDER_WALK)
-static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_folk_look[FOLK_LOOKS] = {
+static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_folk_look[FOLK_LOOKS_ALL] = {
     { 485, 486, 2, { 0, 4, 0, 0 } },      /* Mage, Healer: robed, with a staff */
     { 483, 484, 4, { 6, 7, 9, 10 } },     /* Bard, Burglar, Acrobat, Thief: hooded, in light clothes */
-    { 489, 490, 2, { 2, 5, 0, 0 } }       /* Battlemage, Nightblade: a hood and a cape over light armour */
+    { 489, 490, 2, { 2, 5, 0, 0 } },      /* Battlemage, Nightblade: a hood and a cape over light armour */
+    /* The armoured looks (texture kinds 45, 47, 49 and 55; class-folk.md): in FALL.EXE the class creatures of dungeons and the wilds alone. */
+    { 477, 478, 1, { 3, 0, 0, 0 } },      /* Sorcerer */
+    { 479, 480, 2, { 8, 11, 0, 0 } },     /* Rogue, Assassin: leather */
+    { 481, 482, 2, { 13, 14, 0, 0 } },    /* Archer, Ranger: chain */
+    { 487, 488, 4, { 12, 15, 16, 17 } }   /* Monk, Barbarian, Warrior, Knight: plate */
 };
-/* The two riders put on the street: a woman and a man (491 and 492), warriors when they turn. */
-static const int g_rider_archive[FOLK_RIDERS] = { 491, 492 };
+/* The riders (491..495: a woman, a man, a woman, a man, a woman), warriors when they turn. */
+static const int g_rider_archive[FOLK_RIDERS_ALL] = { 491, 492, 493, 494, 495 };
+/* The draw of the town the camera is near, for the people made on its streets: the looks' and the riders' places in the tables above. */
+static int g_town_look[FOLK_LOOKS] = { 0, 1, 2 };
+static int g_town_rider[FOLK_RIDERS] = { 0, 1 };
+
+/* A town's own looks and riders: no look twice (7 is prime, so any stride below it visits each once), the riders two that follow each other in the table (a woman and a man, or the
+ * last and the first, two women). Town 0 is the first three looks and the first two riders. */
+static void folk_of_town(unsigned town, int look[FOLK_LOOKS], int rider[FOLK_RIDERS])
+{
+    unsigned h;
+    int k;
+
+    h = town * FOLK_TOWN_MIX;
+    h ^= h >> FOLK_TOWN_SHIFT;
+    for (k = 0; k < FOLK_LOOKS; k++) { look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> 8) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
+    for (k = 0; k < FOLK_RIDERS; k++) { rider[k] = town ? (int)(((h >> 16) + (unsigned)k) % FOLK_RIDERS_ALL) : k; }
+}
 /* The warrior (CLASS16.CFG): FALL.EXE's rider, creature 147, is class 16 (func_00078566.c 57..60). */
 #define RIDER_CLASS 16
 
@@ -266,7 +297,7 @@ static int folk_class_of(int archive)
     int l;
 
     if (archive_is_rider(archive)) { return RIDER_CLASS; }
-    for (l = 0; l < FOLK_LOOKS; l++) {
+    for (l = 0; l < FOLK_LOOKS_ALL; l++) {
         if (archive == g_folk_look[l].woman || archive == g_folk_look[l].man) {
             return g_folk_look[l].class_of[pick(g_folk_look[l].classes)];
         }
@@ -274,11 +305,11 @@ static int folk_class_of(int archive)
     return -1;
 }
 
-/* The class folk's archives in a fixed order: each look's woman and man, then the riders (FOLK_ARCHIVES in all). */
+/* The town's class folk archives in a fixed order: each of its looks' woman and man, then its riders (FOLK_ARCHIVES in all). */
 #define FOLK_ARCHIVES (FOLK_LOOKS * 2 + FOLK_RIDERS)
-static int folk_archive_at(int a)
+static int folk_archive_at(const int look[FOLK_LOOKS], const int rider[FOLK_RIDERS], int a)
 {
-    return a < FOLK_LOOKS * 2 ? (a & 1 ? g_folk_look[a / 2].man : g_folk_look[a / 2].woman) : g_rider_archive[a - FOLK_LOOKS * 2];
+    return a < FOLK_LOOKS * 2 ? (a & 1 ? g_folk_look[look[a / 2]].man : g_folk_look[look[a / 2]].woman) : g_rider_archive[rider[a - FOLK_LOOKS * 2]];
 }
 
 /* 1 for an archive of a woman's outfit, in any climate's list; of a class folk's, the odd one. */
@@ -310,8 +341,8 @@ static int choose_archive(int climate)
         return GUARD_ARCHIVE;
     }
     if (pick(100) < FOLK_PERCENT) {
-        if (pick(100) < FOLK_RIDER_PERCENT) { return g_rider_archive[pick(FOLK_RIDERS)]; }
-        woman = pick(FOLK_LOOKS);
+        if (pick(100) < FOLK_RIDER_PERCENT) { return g_rider_archive[g_town_rider[pick(FOLK_RIDERS)]]; }
+        woman = g_town_look[pick(FOLK_LOOKS)];
         return pick(2) ? g_folk_look[woman].woman : g_folk_look[woman].man;
     }
     woman = pick(2);
@@ -327,13 +358,16 @@ static int set_record(int archive, int k)
     return archive == GUARD_ARCHIVE || archive_is_folk(archive) ? FOLK_IDLE_RECORD : 5;
 }
 
-int people_slots(int climate, df_u16 *out, int cap)
+int people_slots(int climate, unsigned town, df_u16 *out, int cap)
 {
     const int (*folk)[4];
     int n;
     int a;
     int k;
+    int look[FOLK_LOOKS], rider[FOLK_RIDERS];
 
+    /* The chunk's own town's draw, whatever town the camera is near. */
+    folk_of_town(town, look, rider);
     folk = people_of(climate);
     n = 0;
     for (a = 0; a < 9; a++) {
@@ -353,7 +387,7 @@ int people_slots(int climate, df_u16 *out, int cap)
     for (a = 0; a < FOLK_ARCHIVES; a++) {
         int archive;
 
-        archive = folk_archive_at(a);
+        archive = folk_archive_at(look, rider, a);
         for (k = 0; k < SET_PICTURES; k++) {
             int slot;
 
@@ -716,6 +750,18 @@ static int town_near(const Camera *cam, double *x0, double *z0, int *most, int *
         || !(cwx > *x0 - TOWN_REACH && cwx < x1 + TOWN_REACH && cwz > *z0 - TOWN_REACH && cwz < z1 + TOWN_REACH)) {
         return 0;
     }
+    /* The town's own folk, asked of the map only when the town changes (its corner tells it). */
+    {
+        static double corner_x, corner_z;
+        static int known;
+        double ox, oz;
+        int region, index;
+
+        if (!known || corner_x != *x0 || corner_z != *z0) {
+            known = 1; corner_x = *x0; corner_z = *z0;
+            folk_of_town(wild_location_at((*x0 + x1) * 0.5, (*z0 + z1) * 0.5, &region, &index, &ox, &oz) ? PEOPLE_TOWN(region, index) : 0, g_town_look, g_town_rider);
+        }
+    }
     /* Daggerfall Unity's: 24 for every 16 blocks, 1 to 4 sixteens. */
     *most = blocks / 16;
     *most = (*most < 1 ? 1 : (*most > 4 ? 4 : *most)) * PER_16_BLOCKS;
@@ -740,7 +786,7 @@ void people_fill(const Camera *cam)
         set_of(a < 8 ? people_of(climate)[a / 4][a % 4] : GUARD_ARCHIVE);
     }
     for (a = 0; a < FOLK_ARCHIVES; a++) {
-        set_of(folk_archive_at(a));
+        set_of(folk_archive_at(g_town_look, g_town_rider, a));
     }
     while (load_one()) {
     }
@@ -1116,8 +1162,32 @@ static void arm_set(Entity *e, int set)
                 spins++;
             }
         }
+        /* A rider strikes two ways (records 5..9 and 10..14, both weapon blows by their pictures; ASCR0145, which would say when, is not in MONSTER.BSA): the second is kept in the
+         * pose a spellcaster casts with, which a rider never does, and the game draws one or the other for each blow. */
+        for (k = 0; k < 5; k++) {
+            int spins;
+
+            s->attack2[k] = archive_is_rider(s->archive) ? wres_slot(s->archive, RIDER_SECOND_SWING_RECORD + k, WRES_SPRITE) : -1;
+            if (s->attack2[k] < 0) {
+                continue;
+            }
+            wres_hold(s->attack2[k]);
+            spins = 0;
+            while (wres_load(s->attack2[k]) && spins < 16) {
+                spins++;
+            }
+        }
         s->armed = 1;
     }
+    for (k = 0; k < 5; k++) {
+        e->pose[ENTITY_CAST].slot[k] = s->attack2[k] >= 0 ? (df_u16)s->attack2[k] : 0xffff;
+        e->pose[ENTITY_CAST].w[k] = 0;
+        e->pose[ENTITY_CAST].h[k] = 0;
+        if (s->attack2[k] >= 0) {
+            size_of(s->attack2[k], &e->pose[ENTITY_CAST].w[k], &e->pose[ENTITY_CAST].h[k]);
+        }
+    }
+    e->pose[ENTITY_CAST].rate = 4;
     for (k = 0; k < 5; k++) {
         e->pose[ENTITY_ATTACK].slot[k] = s->attack[k] >= 0 ? (df_u16)s->attack[k] : 0xffff;
         e->pose[ENTITY_ATTACK].w[k] = 0;

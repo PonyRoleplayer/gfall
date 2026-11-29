@@ -69,7 +69,9 @@ void people_fill(const Camera *cam);
  * stream's budget when the town first comes in range (wild.c).
  */
 #define PEOPLE_SLOTS 102
-int people_slots(int climate, df_u16 *out, int cap);
+int people_slots(int climate, unsigned town, df_u16 *out, int cap);
+/* A town's number for its own draw of class folk (which three looks of seven, which two riders of five): from its region and its index in the region; 0 is no town's. */
+#define PEOPLE_TOWN(region, index) ((unsigned)(region) * 65536u + (unsigned)(index) + 1u)
 /* 1 for a location type (WORLDMAP_*) whose streets have walkers: a city, a hamlet, a village. */
 int people_settle(int type);
 /* The origin moved (the stream's rebase): everyone moves back with it. */

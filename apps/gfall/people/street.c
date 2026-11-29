@@ -243,7 +243,7 @@ static int street_turn(int index)
         return 0;
     }
     people_set_hostile(e, 1);
-    if (people_is_rider(e)) { dungeon_set_weight(foe, RIDER_WEIGHT); }
+    if (people_is_rider(e)) { dungeon_set_weight(foe, RIDER_WEIGHT); dungeon_set_second_swing(foe, 1); }
     dungeon_loaded(foe);
     dungeon_wake(foe);
     dungeon_turned(foe);

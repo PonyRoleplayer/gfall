@@ -339,7 +339,7 @@ void wl_hold_flats(Chunk *c)
     }
     /* A settlement's people, while the engine lets walkers come (docs/entities.md). */
     if (people_settle(c->town_type) && entity_population()) {
-        c->nfolk = people_slots(c->dun->climate, c->folk, PEOPLE_SLOTS);
+        c->nfolk = people_slots(c->dun->climate, PEOPLE_TOWN(c->dun->region, c->dun->index), c->folk, PEOPLE_SLOTS);
         for (i = 0; i < c->nfolk; i++) {
             wres_hold((int)c->folk[i]);
         }

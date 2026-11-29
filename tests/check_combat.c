@@ -721,6 +721,27 @@ static void untouched_rows(void)
     check_expect(dungeon_health(1) == health-UNTOUCHED_HURT,"untouched: a hurt creature was not put back hurt");
 }
 
+/* Steps a hostile creature beside the player is given to strike in, for both of a rider's blows to be seen. */
+#define TWO_SWINGS_STEPS 3000
+/* Ours: a creature with two ways to strike (a street rider turned) shows one or the other at each blow, the second in the pose a caster casts with; one with a single way never shows it. */
+static void two_swings(void)
+{
+    int i, pass, first, second;
+
+    for (pass = 0; pass < 2; pass++) {
+        arena(0); g_entity[0].z = 60;
+        dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(0);
+        dungeon_set_pacified(0,0); dungeon_alert(0); dungeon_set_second_swing(0,pass);
+        god_set(1); first = second = 0;
+        for (i = 0; i < TWO_SWINGS_STEPS; i++) {
+            dungeon_step(&g_scene,&g_cam,0.02f);
+            first |= g_entity[0].act == ENTITY_ATTACK; second |= g_entity[0].act == ENTITY_CAST;
+        }
+        god_set(0);
+        check_expect(first && second == pass, pass ? "two swings: a creature with two ways to strike showed only one" : "two swings: a creature with one way to strike showed a second");
+    }
+}
+
 static void small_creature_floor(void)
 {
     int i;
@@ -1244,6 +1265,7 @@ void check_combat(const char *root)
     poisoned_weapons();
     rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     untouched_rows();
+    two_swings();
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
     dungeon_close(); weapon_cancel(); check_restore(&g_before); state_restore_world();
     hold_round_trip(root);
