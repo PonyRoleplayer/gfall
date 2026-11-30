@@ -1,0 +1,340 @@
+# Region events in the towns: a design (2026-11-30, not built)
+
+War, plague, famine, witch burnings, crime waves and persecuted temples, seen and lived in the towns. FALL.EXE rolls them for every region and only writes about them: a line on a notice board, a piece of news. This design makes them visible in the streets, makes each last days, not years, and makes them come often enough to be met.
+
+None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, durations and texts, which GFALL already has (`play/people/politics.c`). It is the user's design, written by DOCUMENTER from the user's choices of 2026-11-30, for GAME to build. It replaces entry 40 of `docs/game-additions.md`, "The news in the streets". Every number marked "proposal" is a starting value to tune: built, each is a named constant in `play/people/events.h` with this comment's reason.
+
+## 1. In short
+
+- **Six events**: war, plague, famine, witch burnings, a crime wave and a persecuted temple. They are FALL.EXE's region flags (`REGION_*` in `politics.h`), set and cleared through `region_flag_set` and `region_flag_clear`, so the notice board, `%prg`/`%ptm`, the factions' powers and the prices go on reading the same flags.
+- **Days, not years.** An event lasts the countdown FALL.EXE writes for its flag and never reads, taken as days and capped at 30. Each day takes a day off. At 0 it moves to its next stage or ends.
+- **Often enough to be met.** Each region rolls for new events once a month, with FALL.EXE's own odds (a few raised), and one event can lead to another: famine to plague, plague to its neighbours, plague and famine to scapegoats and thieves.
+- **In the streets.** Each event gives the town a mood: how many people walk, how many of them are the watch, and a set of props from ARENA2's flats (the dead, fires, carts, crosses, graves, heads on pikes, a stake in the square), placed where they belong and the same on every visit while the event lasts.
+- **A few rules**, all behind one switch: some shops shut in a plague, the Plague can be caught there, thieves walk by night in a crime wave.
+- **No new prose.** The words are FALL.EXE's notice texts and its seven gossip records that it never writes.
+- **Not the new rulers.** The user's word: a ruler's death or fall in the streets would break the lore of the courts. FALL.EXE's own ruler news stays as it is, text only.
+
+## 2. The user's decisions
+
+| Asked | The user's words (2026-11-30) |
+|---|---|
+| A plague's look | "reducing the amount of inhabitants outdoor, closed stores, and adding props like cut heads or stuff on cities" |
+| A war's look | "War could spawn crosses outside, and change the proportion of guards to 80/20 to make it look like a warzone." |
+| How long | "Ingame YEARS? No way, maybe 30 days at most lol. Same with plagues, if it takes too much time it gets boring." |
+| How many | "There are SO many events, none of them were implemented? Those would make cities more fun" |
+| The system | "Document a WELL DOCUMENTED system for all of this, making it dynamic and good. Don't do the new ruler ones since they will break lore probably. The others are probably good." |
+
+The others the user called good were DOCUMENTER's proposals of the same day: famine's empty carts, the witch burnings' stake, the crime wave's heads at the gate, the persecuted temple's gallows, festive streets after a war won, the gossip in "any news", and the monthly roll.
+
+## 3. What FALL.EXE does, and what GFALL has
+
+From the decomp (`docs/world-economy-politics.md`, `docs/quest-hooks.md` 6):
+
+| Event | FALL.EXE's flags | How it comes | How long | What the player gets |
+|---|---|---|---|---|
+| War | 0 beginning, 1 ongoing, 2 won, 3 lost (group 0) | Two bordering regional rulers become enemies; then a battle a round until a rout, or 5 in 100 it fizzles | Rounds of 266 days: years | Board 1479; news 1407, 1408; powers |
+| Plague | 4, 5, 6 (group 1) | 2 in 100 a round, then a roll against the ruler's politics factor and allies | At least 3 rounds: 2 to 3 years | Board 1478; the ruler and the region's temple lose power |
+| Famine | 7, 8, 9 (group 2) | As the plague | As the plague | Board 1477; The Merchants lose power |
+| Witch burnings | 10 (group 6) | A coven in the region out-powers the ruler | Re-rolled each round | Board 1475 |
+| Crime wave | 11 (group 7) | The Thieves Guild and the Dark Brotherhood out-power the ruler | Re-rolled each round | News 1410; the two guilds gain power |
+| Persecuted temple | 18 (group 10) | The ruler turns on the region's temple | Re-rolled each round | Board 1476; the temple loses power; `%ptm` |
+
+- **The round** is `faction_politics_update(2)`, every 383,040 minutes (266 days), and twelve rounds before a new game starts. Its part D is the regional events, its part B the wars.
+- **The countdown nobody reads.** `region_flag_set` writes `values[flag] = rand_range(min, max)` from the table at `0x178EAF`, and nothing counts it down or reads it. Its ranges are what this design uses: war 5..10, plague and famine 5..30, witch burnings 5..10, crime wave 1..10, persecution 10..100.
+- **Nothing in the streets.** The flags reach the player only as notice boards (model 417 variant 39), news when asked, the persecuted temple's name in quest texts, and prices.
+
+GFALL has all of the above built (`play/people/politics.c`, main `7ce319c`), without FALL.EXE's bugs that `politics.h` lists, and it keeps no `values` (it saves the flags, groups, persecuted temples, factors, seeds and rumours, schema 20).
+
+## 4. The switch
+
+One switch, `region_events` in `gfall\settings.cfg`, on by default (Config flag `CONFIG_FLAG_NO_REGION_EVENTS`, bit 5: set means off, so an older settings file keeps it on). Ground rule 1 of `docs/game-additions.md`: it changes rules, so off must be FALL.EXE's behaviour.
+
+- **Off**: FALL.EXE exactly, as GFALL plays it today. The round's part D and its wars set and clear the flags; nothing shows in the streets; no shop shuts; no gossip.
+- **On**: everything below. The round still runs every 266 days for the factions' drift, alliances, enmities and rulers (parts A, B 2..4 and 6, C, E); its part D and its war steps (B 1 and 5) are left to the monthly roll and the day's countdown (section 6).
+- **Switched off in play**: the events in progress keep their flags; FALL.EXE's next round decides them, as it would have.
+- **Switched on in play**, or a game whose flags FALL.EXE's rounds set: the next day, every set flag with no length is given one (section 6.1), so it ends within 30 days.
+
+When an Additions page of the options exists (`docs/game-additions.md`, ground rule 1), the switch moves there.
+
+## 5. The events
+
+| Event | Flags used | Stages and their days (proposal, from FALL.EXE's ranges) | The street | Rules | Words |
+|---|---|---|---|---|---|
+| **War** | 0, 1, 2, 3 on both regions | Beginning 5..10, ongoing 5..10, then won or lost 5..10: 15..30 in all | Beginning: the watch 40 in 100 of the walkers. Ongoing: the watch 80 in 100 (the user's 80/20), crosses and graves outside the walls. Won: festive streets, the crosses stay. Lost: thin streets, more graves | The battle at the end of the ongoing stage (6.2) | 1479 on both boards; 1407, 1408 as FALL.EXE writes them |
+| **Plague** | 4, 5, 6 | 5..30 in all: the first quarter beginning, the middle half ongoing, the last quarter ending | Thin streets. Bodies, heaps of the dead, fires burning them, burial carts; ash and fresh graves as it ends | Some shops shut while ongoing; the Plague can be caught (8.2) | 1478 |
+| **Famine** | 7, 8, 9 | 5..30, split as the plague | Thin streets; empty carts, sacks and pens | None | 1477 |
+| **Witch burnings** | 10 | 5..10 | A stake in the square: burning for the first half of the days, ash below an empty cross after | None | 1475 |
+| **Crime wave** | 11 | 1..10 | Heads on pikes and hanging cages at the gates, the stocks in the square | Thieves walk by night (8.3) | 1410 |
+| **Persecuted temple** | 18 | 10..30 (FALL.EXE's 10..100, capped) | A hanged figure and an empty noose by the persecuted temple's door. The temple stays open | None | 1476 |
+
+Prices high and low (19, 20) stay FALL.EXE's daily drift, unchanged.
+
+## 6. The clock
+
+All of it runs from `politics_minute`, which already sees every game minute that passes, rest and travel included. It is cheap: at most 62 regions times six events, once a day.
+
+### 6.1 The day
+
+At each day's minute (`minute % MINUTES_PER_DAY == 0`, beside `politics_prices`), for each region and each of the six events:
+
+1. A flag set with no length (from FALL.EXE's twelve rounds at a new game, or from before the switch was on) is given one: its stage's days drawn from section 5, as if it began today.
+2. A running event takes one day off.
+3. At 0 it moves on: beginning to ongoing to ending to clear for the plague and the famine; beginning to ongoing, then the battle, for a war; the others clear. Each step goes through `region_flag_set`, so FALL.EXE's groups clear the stage before.
+4. An event that clears starts its rest: the same event cannot start again in that region for `EVENTS_REST_DAYS` (proposal 30).
+5. If the player's region changed state, the street is told (7.1).
+
+How long each stage is, for the plague and the famine: the event's whole length is drawn once (5..30), then cut in quarters: a quarter beginning (at least 1 day), half ongoing, the rest ending. So a 5-day plague is 1, 3 and 1 days; a 30-day plague is 7, 15 and 8.
+
+### 6.2 The month's roll
+
+Every `EVENTS_ROLL_DAYS` (proposal 30) days, at the day's minute, each region with a regional ruler (a type 7 faction, as FALL.EXE's part D asks) rolls for each event that is not running and not resting. The rolls are FALL.EXE's part D (GFALL's `events` in `politics.c`), with these changes:
+
+| Event | FALL.EXE's start | Ours |
+|---|---|---|
+| Plague, famine | `rand_range(1, 100) <= 2`, then `rand_range(0, 100) > politics factor + allies` | The first gate is `EVENTS_GATE` (proposal 10) in 100, plus the chains (6.3). The second roll is FALL.EXE's |
+| Witch burnings | with a coven, `rand_range(0, 100) < (coven power − ruler power + 5) / 5` | The same, plus `EVENTS_TROUBLE_BONUS` (proposal 2) and the chains |
+| Crime wave | `rand_range(0, 100) < (thieves' and Brotherhood's mean power − ruler power + 5) / 5` | The same, plus `EVENTS_TROUBLE_BONUS` and the chains |
+| Persecuted temple | with a temple, `rand_range(0, 100) < (temple power − ruler power + 5) / 5` and the temple under twice the ruler's power | The same, plus `EVENTS_TROUBLE_BONUS` and the chains |
+| War | when two bordering regional rulers newly become enemies (part B 6) | Also: two bordering regional rulers who are already enemies (FALL.EXE's relations, `standing.h`), both at peace and not resting, start a war 1 in `EVENTS_WAR_ONE_IN` (proposal 12) a month |
+
+- **Power changes stay FALL.EXE's**: a plague's start and each of its stages takes 1 power from the ruler and the region's temple, a persecution 1 from the temple each roll it holds, a crime wave 1 from the ruler, witch burnings 1 from the coven, as part D does. So the events still move the politics.
+- **The battle.** When a war's ongoing stage ends, one battle is fought with FALL.EXE's formula (part B 5, GFALL's code in `politics.c`): the strengths, the losses, and a rout if the gap passes the weaker side's strength. A rout sets won and lost and writes 1408. No rout writes 1407 and the war ends in a truce: both regions' war flags clear, the enmity stays, and both rest. FALL.EXE's 5 in 100 fizzle is part of the truce.
+- **Why these odds.** With FALL.EXE's 2 in 100 once in 266 days, a region sees a plague about once in 70 years. With 10 in 100 a month and the second roll passing about half the time, a region starts one about every 20 months. Over the six events, by this estimate a town is in some trouble about one visit in ten, more where the chains run: met, not always. Tune in play; a host test that runs years of rolls over the 62 regions and counts the days in trouble gives the real figure (13.1).
+
+### 6.3 The chains (ours)
+
+One trouble feeds another. Each is a named constant added to a roll in section 6.2, all proposals:
+
+| While | Then | Added |
+|---|---|---|
+| Famine ongoing in the region | Plague's gate | `EVENTS_CHAIN_FAMINE_PLAGUE` +10 |
+| Plague ongoing in a bordering region (`regions_border`) | Plague's gate | `EVENTS_CHAIN_SPREAD` +5 for each such region |
+| War lost by the region, until its rest ends | Famine's gate | `EVENTS_CHAIN_WAR_FAMINE` +10 |
+| Plague or famine in the region | Witch burnings and persecution | `EVENTS_CHAIN_SCAPEGOAT` +3 |
+| Famine in the region | Crime wave | `EVENTS_CHAIN_HUNGER_CRIME` +3 |
+
+These are ours, not FALL.EXE's or the lore's. They are what makes the map move: a plague crosses borders, a lost war is followed by hunger, and a frightened town looks for someone to blame.
+
+### 6.4 A new game, a load, a death
+
+- **A new game**: FALL.EXE's twelve rounds run as today. Under the switch, the next day's step gives every flag they left a length (6.1), and the first monthly roll comes `EVENTS_ROLL_DAYS` after the start.
+- **A load**: the events' state comes from the save (section 10).
+- **A death**: as FALL.EXE, `game_reset` leaves the regions as they were (`docs/quest-hooks.md` 8.8).
+
+## 7. The street
+
+### 7.1 The mood, and the layer rule
+
+The flags live in `play/`; the street and the town's blocks in `places/`, which may not include `play/` (`docs/architecture.md`). So `places/` asks through a hook the app installs, as the engine does:
+
+```c
+/* places/wild.h: what a town shows of its region's events. 0 for an ordinary day. */
+typedef struct TownMood {
+    unsigned char people_percent;  /* of the town's usual day count (people.c's most) */
+    unsigned char watch_percent;   /* of the walkers drawn, how many are the watch (0: FALL.EXE's 1 in 32) */
+    unsigned char festive;         /* 1: the count may pass the usual, up to PEOPLE_MAX */
+    unsigned short props;          /* PROPS_* bits: which prop sets the town's blocks place */
+    unsigned char stage;           /* 0 beginning, 1 middle, 2 end: how many props of each set */
+    df_u32 seed;                   /* the props' places: from the location and the event's start day */
+    short temple_faction;          /* the persecuted temple's faction, 0 for none */
+} TownMood;
+typedef int (*TownMoodFn)(int region, int index, TownMood *out);
+void wild_set_mood(TownMoodFn fn);
+void wild_mood_changed(void);   /* the day changed a region's events: the people re-read it now */
+```
+
+- `play/people/events.c` answers `events_town_mood(region, index, &mood)`. The app installs it at boot (`apps/gfall/world/`), and calls `wild_mood_changed()` when the day's step changed the player's region.
+- When the switch is off, or the region has no event, the answer is 0 and every caller does exactly what it does today.
+- Several events at once combine: the smallest `people_percent`, the largest `watch_percent`, every prop set, festive only with nothing else.
+
+### 7.2 Who walks
+
+In `places/people.c`:
+
+- **How many.** `town_near` works out `most`, Daggerfall Unity's 24 for every 16 blocks (1 to 4 sixteens, at most `PEOPLE_MAX`). The mood scales it by `people_percent`. When it falls, walkers are not removed: they leave as they always do, out of sight, and fewer come.
+- **Who.** `choose_archive` makes 1 in 32 a guard (`pick(32) == 0`, to be named `PEOPLE_GUARD_ONE_IN` on the way). With a mood, the guard is drawn `watch_percent` in 100 instead. The rest are drawn as today: townspeople, and the class folk's share of them (`FOLK_PERCENT`). The guard's pictures (archive 399) are always held by a town's chunks, so the watch costs no picture.
+- **The numbers** (proposals):
+
+| Mood | `people_percent` | `watch_percent` |
+|---|---|---|
+| War beginning | 100 | 40 |
+| War ongoing | 100 | 80 (the user's 80/20) |
+| War won | 125, festive | FALL.EXE's |
+| War lost | 60 | 40 |
+| Plague beginning, ending | 70 | FALL.EXE's |
+| Plague ongoing | 40 | FALL.EXE's |
+| Famine | 60 | FALL.EXE's |
+| Witch burnings, crime wave, persecution | 100 | FALL.EXE's |
+
+- **What follows on its own.** More watch in the street means a crime is seen by a guard more often and the watch is nearer, with no rule changed (`apps/gfall/people/street.c`, `play/people/law.c`). A war is a bad time to steal.
+- **By night** nothing changes for the townspeople: the street is empty after 18:00 as today. The crime wave's thieves are creatures, not townspeople (8.3).
+
+### 7.3 The props
+
+ARENA2's flats only (ground rule 2). The sets, by stage: beginning / middle / end. "Block" is per town block with room; "town" is once for the town. The pictures are in `daggerfall-decomp/docs/plague-props-sheet.png`.
+
+| Set (`PROPS_*`) | Pictures (TEXTURE.archive / record) | Where | How many (proposal) |
+|---|---|---|---|
+| `PROPS_PLAGUE_DEAD` | 400/0, 400/6, 206/14, 206/35 | street | per block 1 / 3 / 1 |
+| `PROPS_PLAGUE_HEAPS` | 206/22, 206/23, 206/24, 206/25 | street | per block 0 / 1 / 0 |
+| `PROPS_PLAGUE_FIRES` | 210/1 (a fire ring) on 212/11 or 212/12 (woodpiles) | street | per block 0 / 1 / 1 |
+| `PROPS_PLAGUE_ASH` | 212/7, 200/17 | street | per block 0 / 0 / 2 |
+| `PROPS_CARTS` | 205/27, 205/28 | street | per block 1 / 1 / 1 (plague); 2 / 3 / 2 with 205/19, 205/20 (sacks) for a famine |
+| `PROPS_PENS` | 212/15, 212/16 (empty pens) | street | per block 1 / 1 / 1, famine |
+| `PROPS_GRAVES` | 206/19, 206/20, 206/21, and 214/0 (a shovel) by one | outside | per outer block 0 / 2 / 4 (plague); war: 0 / 2 / 2 won, 4 lost |
+| `PROPS_CROSSES` | 211/32 (empty), 206/15, 206/16 (bodies) | outside | per outer block, war: 0 / 2 / 1 won, 3 lost |
+| `PROPS_STAKE` | 211/32 standing in 212/11 with 210/1 at its foot; after half its days, 212/7 beside the empty 211/32 | square | town: 1 |
+| `PROPS_GATE_HEADS` | 206/7, 206/9, 206/2, 206/17, 206/18 (heads on pikes); 206/26, 211/34 (hanging cages) | gate | per gate: 2 heads, 1 cage |
+| `PROPS_STOCKS` | 211/18 | square | town: 1 |
+| `PROPS_TEMPLE_GALLOWS` | 206/36 (a hanged figure), 211/22 (an empty noose) | temple | town: 1 each |
+
+- The witch's stake corrects `docs/game-additions.md`'s "Considered and dropped", which left the pyre out for want of art: the cross, the woodpiles, the fire and the ash are all in ARENA2.
+- 206/10 (a standing skeleton) and 206/8 (bones) are left out: they read as a dungeon's, not a town's.
+
+### 7.4 Where they stand
+
+A prop is a `Flat` like the block's own, added by the town's chunk steps in `places/wildtown.c` (`wl_hold_flats`, `wl_place_flats`), with its point at its base (`docs/sprites.md`). The places:
+
+- **Street**: a walkable cell of the block's `nav` (64 × 64 cells of 64 units, weight above 0) whose eight neighbours are walkable too, so open ground, not a lane, and not where something stands. Not within two cells of a building's door (`town_buildings` gives each building's place; unverified that it is the door's).
+- **Outside**: a point in one of the block's `outside` tiles (16 × 16 tiles of 256 units, the wilderness inside the block beyond the walls), at the town's level, which the land under a town is flattened to (`places/terrain.c`). A town without walls has no such tiles: there, the outer ring of cells of its edge blocks.
+- **Gate**: either side of a gate model of the block (`wl_gate_mesh_id`), on walkable cells. Which side is outside is unverified: the cells nearest an `outside` tile. A town without gates uses its edge blocks' outer cells where a street meets them.
+- **Square**: in the town's middle block, the walkable cell with the most walkable cells round it.
+- **Temple**: the building of `temple_faction` in `town_buildings`, two cells from its place on open ground. A town without that temple puts the gallows in the square.
+
+**The same every visit.** Each choice draws from the mood's `seed`, the location's region and index and the event's start day hashed, with a generator of its own (not the game's `random_range`, which saves and quests share). A block comes in range, leaves and comes back: the same props in the same places. The event ends: they are gone the next time the block comes in.
+
+**The budget.** A chunk holds at most `CAP_SPRITES` (272) flats. The props come after the block's own and stop at the cap. The pictures are held by the chunk (`wl_hold`) and read under the stream's budget when the block first comes in range (`docs/streaming.md`), at most 30 records over 8 archives for every set together.
+
+**Mid-visit.** The chunks in range keep the props they were built with. A change made by the day's step shows in the people at once (`wild_mood_changed`) and in the props as blocks come in again. Nobody watches a body appear.
+
+### 7.5 Light and sound
+
+Nothing new: a prop is a flat, so a fire from TEXTURE.210 glows (`rmb.c` sets `glow` for archive 210) and crackles (`sounds_flat`) as the town's own fires do. Its light is counted in the chunk's `CAP_LIGHTS`. Props are not solid and not usable, as a town's flats are not.
+
+## 8. The rules (behind the switch)
+
+### 8.1 Shut shops in a plague
+
+While a plague is ongoing in the region, 1 in `EVENTS_SHUT_ONE_IN` (proposal 3) of the town's shops is shut, all day. The choice is by the building's key and the plague's start day, so the same shops stay shut for the stage.
+
+- **Which can shut**: the shops (the alchemist, the armourer, the bookseller, the clothier, the gem seller, the general store, the pawnshop, the weaponsmith, the furniture store). Never a temple, a tavern, a bank, a guild hall, a palace or a house: the sick need the temple, the traveller a bed.
+- **How**: the play side answers `events_building_shut(region, key, type)`, and `building_open` (`play/people/hours.h`) is asked through it, so the door says what it says for a shop out of hours, and the shelves are not for sale.
+- The persecuted temple does not shut: `docs/game-additions.md` dropped that as a rule too many, and this design keeps it out.
+
+### 8.2 Catching the Plague (the user's to decide)
+
+While a plague is ongoing, each game hour outdoors in a town of the region rolls `EVENTS_PLAGUE_CATCH` (proposal 2) in 100 for the disease Plague (`DISEASE_PLAGUE`, `disease_infect` with resistance). Never at level 1 (`AILMENT_PROTECTED_LEVEL`). The temples already cure it.
+
+It makes the plague a danger, not a picture. Whether it is wanted is open (section 15).
+
+### 8.3 Thieves by night in a crime wave
+
+While a crime wave holds, the outdoor encounter roll in a settlement by night (`combat/encounter.c`, `EncounterOutdoors.site`) draws from the Thief (138), the Burglar (135) and the Rogue (136) in the player's level band, at twice the night's chance (`ENC_CHANCE_NIGHT`, proposal ×2). It is entry 35's hook of `docs/game-additions.md` with another list. Their pictures are read when the player arrives in the town, never when one appears.
+
+## 9. The words
+
+No new prose (ground rule 4). Only:
+
+- **The notice board**: FALL.EXE's regional rumours, as `politics_board` shows them now. Under the switch, the event writes its text when it starts (the same records part D writes: 1475..1479), and **its rumour goes when it clears**, so the board never tells of a plague that ended last week. FALL.EXE keeps a regional rumour until the next round's purge; with events of days, that would be wrong.
+- **On arrival**: when the player comes into a town of a region with an event, the board's line is said as a notice, as `apps/gfall/world/world.c` says the holiday's (after it, when both). Once a visit.
+- **"Any news?"**: FALL.EXE's seven gossip records, 1450..1456 (witches, vampires, Daedra, artifacts, the Thieves Guild, the Brotherhood, small talk), which it never writes because they name no faction (`docs/world-economy-politics.md` 4). Under the switch, `politics_news` answers one of them when it has no faction news to tell, and 1 time in 4 when it has. Their macros are to be checked against `words.c` before they are said.
+- **Labels**: `region_events` in the settings file. Nothing else.
+
+## 10. The save
+
+A new block of the save, and a schema bump (ground rule 5; no older save is ported):
+
+```c
+typedef struct RegionEvent {
+    df_u32 start_day;      /* the day it began: the props' seed */
+    unsigned char days;    /* days left in the stage; 0 not running */
+    unsigned char total;   /* the whole length drawn (plague, famine), for the quarters */
+    unsigned char stage;   /* 0 beginning, 1 middle, 2 end */
+    unsigned char pad;
+    df_u32 rest_until;     /* the day it may start again */
+} RegionEvent;            /* 12 bytes */
+typedef struct EventsState {
+    df_u32 last_roll;      /* the day of the last month's roll */
+    RegionEvent ev[REGIONS][EVENTS_KINDS];
+} EventsState;            /* 4 + 62 * 6 * 12 = 4468 bytes */
+```
+
+The flags themselves stay where they are, in `PoliticsState`. A save's events with no flag set are cleared on load (`events_valid`), as `politics_valid` checks its own.
+
+## 11. On the 233
+
+| What | When | Cost |
+|---|---|---|
+| The day's step | once a game day | 62 × 6 small records |
+| The month's roll | once a game month | part D's rolls for 62 regions |
+| The mood | when a town's corner changes (`town_near` already caches it), when a block's chunk is planned | one call, no file |
+| The props | in the chunk's own steps, under the stream's budget | up to some 30 more flats a block; their pictures held as the block's |
+| Shut shops | at a door | one hash |
+| The Plague | once a game hour outdoors | one roll |
+| The thieves | the night's encounter roll | a list swapped |
+
+Nothing reads a file or walks the world in a frame (`docs/game-performance-audit.md`). What a town full of props costs the card and the frame is a VM check: the checklist gains a row (13.2).
+
+## 12. Modules
+
+| File | What it gets |
+|---|---|
+| `play/people/events.c`, `events.h` (new) | The clock (6.1), the roll (6.2), the chains (6.3), the stages, the mood (`events_town_mood`), shut shops (`events_building_shut`), the Plague's roll, the rumours added and removed, the state and its constants |
+| `play/people/politics.c` | Under the switch, `politics_round` skips part D and the war steps; `politics_minute` calls the day's step; `politics_news` adds the gossip; a rumour can be removed by its flag and region; the war's battle callable alone |
+| `play/config.c`, `config.h` | `CONFIG_FLAG_NO_REGION_EVENTS`, `region_events=off` |
+| `play/save/save.c` | The events' block, the schema bump |
+| `play/combat/encounter.c` | The crime wave's night list |
+| `play/people/hours.c`, its callers | `building_open` asked through `events_building_shut` |
+| `places/wild.h`, `wild.c` | `TownMood`, `wild_set_mood`, `wild_mood_changed` |
+| `places/people.c` | `most` scaled, the guard's share, festive; `pick(32)` named |
+| `places/wildtown.c`, `places/props.c` (new) | The prop sets as a table, their pictures held and placed (7.3, 7.4) |
+| `apps/gfall/world/` | The hook installed; the arrival line; `wild_mood_changed` when the player's region changed |
+| `play/cheats.c` | The console command (13.3) |
+
+## 13. Checking it
+
+### 13.1 Host tests (`make gfall-host`, a new `tests/check_events.c`)
+
+- A plague of 5 days is 1, 3 and 1; of 30 days 7, 15 and 8; every event ends within 30 days of its start; persecution's 10..100 is held to 30.
+- The month's roll with a fixed seed starts the same events; the chains raise exactly their constants; a resting event does not start.
+- A war's battle: a rout sets won and lost on the two regions; no rout clears both and both rest.
+- A flag with no length gets one the next day; with the switch off, the day's step and the roll do nothing and `politics_round` is today's (the politics tests pass unchanged).
+- The board: an event's rumour is there while it runs and gone the day it clears.
+- The mood: each event's numbers (7.2); events at once combine as 7.1 says.
+- The props: the same seed places the same props; every one on a walkable cell or an outside tile of its block; none past `CAP_SPRITES`; none with the switch off.
+- Shut shops: only the shop types, 1 in 3 over many keys, none outside a plague.
+- How often: years of month's rolls over the 62 regions, the share of region-days with an event printed, to tune 6.2 against.
+- The save: a round trip keeps every field; a save's event with no flag is cleared.
+
+### 13.2 On the VM (`docs/playtest-checklist.html`)
+
+- A plague town by day: the props, the thin street, a shut shop's door, the FPS against the same town on an ordinary day.
+- A war town: the watch in the street, the crosses outside the walls.
+- A stake burning in the square, its light and its sound.
+
+### 13.3 The console
+
+`event <war|plague|famine|witches|crime|temple> [days]` starts one in the player's region (a war with the first bordering region that has a ruler), `event clear` ends them, `events` lists the region's with their days left. For tests and the VM: the month's roll is too slow to wait for.
+
+## 14. Left out
+
+- **New rulers.** The user's word. FALL.EXE's news of them (1406, 1480) is untouched.
+- **Alliances and outlawed enemies** (1481, 1482): text only, nothing to show.
+- **The noble quests by event.** FALL.EXE asks for `R` + a letter for the event + `C` and no such quest ships (`docs/quest-hooks.md` 6.3). They would be new quests, new prose.
+- **The 16 flags FALL.EXE never sets** (12..17, 21..28): they have groups and countdowns and no setter or text. What they were for is lost.
+- **Prices.** FALL.EXE's daily drift and flags 19 and 20 already change them; an event does not.
+- **A persecuted temple's shut doors**: `docs/game-additions.md` dropped it, a rule too many.
+
+## 15. Open questions for the user
+
+1. **Catching the Plague** in a plague town (8.2): yes, and at 2 in 100 an hour?
+2. **Shut shops**: 1 shop in 3 while the plague is ongoing (8.1)?
+3. **80/20**: read here as 80 walkers in 100 being the watch while a war is ongoing (7.2). Or the armoured class folk too?
+4. **How often**: a town in trouble about one visit in ten, more where the chains run (6.2). More, or less?
+5. **Festive streets after a war won** (ours): keep?
+
+## 16. Sources
+
+- FALL.EXE: the decomp's `docs/world-economy-politics.md` (the round, part D, the tables, the board, the gossip), `docs/quest-hooks.md` 6 (the region record, the flags, `values`, noble quests), `docs/class-folk.md` (the street's looks), `docs/plague-props-sheet.png` (the props).
+- GFALL (main `764fba9`): `play/people/politics.c` and `.h`, `places/people.c` (`choose_archive`, `town_near`), `places/wildtown.c` and `wild_internal.h` (`nav`, `outside`, `CAP_SPRITES`, `wl_place_flats`), `places/town.h` (`town_buildings`), `play/people/hours.h`, `play/character/ailments.h`, `play/combat/encounter.h`, `apps/gfall/world/world.c` (the holiday's arrival line), `play/config.h`.
+- Daggerfall Unity: the street's count (`PopulationManager`), as `people.c` already follows it.

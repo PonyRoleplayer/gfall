@@ -43,7 +43,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 | 5 | 34 | Festival streets | The street full on a feast, empty on a day of fear | S | GAME | None |
 | 6 | 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
 | 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
-| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told | M | GAME | None |
+| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told (now `docs/game-events.md`) | M | GAME | None |
 | 9 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams as it flees | S | GAME | One sound at a blow; the clips read when a place opens |
 | 10 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
 | 11 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
@@ -399,6 +399,8 @@ FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEX
 
 ### 40. The news in the streets
 
+- **Superseded** (2026-11-30) by `docs/game-events.md`, the user's design of the whole system: the events last days, come monthly, and show as a town's mood and props, with the plague's shut shops and the war's 80/20 watch. What follows is the first idea, kept for the record.
+
 - **What you see.** A region's troubles show in its towns. At war: more of the street's folk are the armoured looks and the riders. In plague or famine: the streets are thin. In a crime wave: thieves and burglars are abroad in its towns by night. On arrival, one line of the region's notice board is said as a notice, so the player knows why.
 - **The lore.** The game's own. FALL.EXE rolls war, plague, famine, witch burnings, crime waves and persecuted temples for each region and tells them only as rumours and on notice boards (`play/people/politics.c`; the decomp's `docs/world-economy-politics.md`).
 - **How.** `region_flag` reads `REGION_WAR_ONGOING`, `REGION_PLAGUE_ONGOING`, `REGION_FAMINE_ONGOING` and `REGION_CRIME_WAVE`. The flags live in play/ and the street in places/, so the app passes a mood down, the same hook as entry 34. The street's looks are drawn in `places/people.c` (`folk_of_town`); a war leans the draw to the armoured ones. The thieves are the night roll of entry 35 with Thief, Burglar and Rogue. The line is `politics_board`'s first.
@@ -617,7 +619,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 - **A minimap, quest arrows, health bars.** They break the period's look. The worded versions above (the thread, how hurt is it, the watcher's eye) do the work.
 - **Addiction to the drugs.** The quests' texts speak of addicts, but FALL.EXE's drugs have no such effect, and a craving is a penalty system of the kind dropped above.
 - **The Emperor's Birthday carnival and the Goblin Chase.** The day's own text says the traditions "have fallen into neglect" (TEXT.RSC 8394): in 3E 405 there is nothing to show.
-- **A persecuted temple's shut doors, a pyre for the witch burnings.** The first denies services, a rule too many; the second has no art.
+- **A persecuted temple's shut doors.** It denies services, a rule too many. (The pyre for the witch burnings, once here for want of art, has its art after all: a cross, the woodpiles, a fire and the ash, `docs/game-events.md` 7.3.)
 - **Your horse waiting at a dungeon's mouth.** It needs a standing horse's picture, and which ARENA2 file has one was not verified.
 - **The moons called Jone and Jode in Hammerfell.** The book The Alik'r names them so, but which is which is later canon; left out.
 
