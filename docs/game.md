@@ -1089,8 +1089,8 @@ rolling left and right, growing, 0.6 s), then falls (the eye drops to 20 units o
 its side, 0.8 s; the body's fall, DAGGER.SND 17, as it lands), then lies there: free to look about with the mouse, nothing else, while the world
 goes on (the creatures, which take no dead player for a target, the street, the clock). After a short grace a key or a button fades the frame to
 black (1 s), the funeral plays (ANIM0012), and the choice screen follows. The weapon's hand and the crosshair go from the first frame. The music
-is cut and the death song plays from the first frame through the choice (`D8.HMI`, FM `D8FM.HMI`: the eighth special dungeon song, which
-FALL.EXE never reaches; ours, as FALL.EXE has none). `play_dead()` is the choice screen only; `death_dying()` the sequence before it. The roll
+is cut and the death song plays from the first frame through the choice (`GCURSE.HMI`, FM `FCURSE.HMI`: the user's choice, "it sounds
+pretty final"; ours, as FALL.EXE has none). `play_dead()` is the choice screen only; `death_dying()` the sequence before it. The roll
 goes to the engine through `move_roll` and `gfx_set_roll` (a true roll of the view since ENGINE's 8bf45e6: the world, the sky and the sprites roll,
 the HUD does not); the fade through `death_fade` and `gfx_set_fade`, set every frame (the engine holds it), 0 again from the funeral on.
 

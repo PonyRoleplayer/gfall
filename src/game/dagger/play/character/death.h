@@ -22,8 +22,8 @@
  *   6. DEATH_CHOICE: the choice screen (load, a new game, quit): play_dead() is 1 from here only.
  *
  * From the first frame of the death the music is cut and the death song plays (death_song), through the choice: ours, as
- * FALL.EXE has no death song; DEATH_SONG is the eighth special dungeon song, which FALL.EXE never reaches (its table
- * names Castle Daggerfall twice), slow strings alone.
+ * FALL.EXE has no death song. DEATH_SONG is GCURSE (FM FCURSE), one of the night's songs, the user's choice (2026-11-30:
+ * "it sounds pretty final"): tubular bells, harp, slow strings, trombone, horn, oboe and flute, under two minutes.
  */
 enum { DEATH_NONE, DEATH_STAGGER, DEATH_FALL, DEATH_DOWN, DEATH_FADE, DEATH_FUNERAL, DEATH_CHOICE };
 
@@ -41,8 +41,8 @@ enum { DEATH_NONE, DEATH_STAGGER, DEATH_FALL, DEATH_DOWN, DEATH_FADE, DEATH_FUNE
 #define DEATH_ROLL_DOWN 1.5707963f
 /* DAGGER.SND's body falling (BodyFall), the sound FALL.EXE plays as a creature dies. */
 #define DEATH_BODY_FALL 17
-#define DEATH_SONG "D8.HMI"
-#define DEATH_SONG_FM "D8FM.HMI"
+#define DEATH_SONG "GCURSE.HMI"
+#define DEATH_SONG_FM "FCURSE.HMI"
 
 /* The phase now (DEATH_*). */
 int death_phase(void);
