@@ -23,6 +23,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 |---|---|
 | Events | "There should be modifiers during city-wide or region-wide events." |
 | A killing remembered | "Yes, 3 days" |
+| An assault | "No, killings only" |
 | The order | "I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
 
 ## 3. What it needs first
@@ -93,7 +94,7 @@ When the player kills a person in a town's street and someone sees it (`street_k
 
 - **What is kept**: the town (region and index), the hour, and the victim's name, made with `npc_name` from their number at the moment they fell, so the name the town says is the one the talk window would have given.
 - **The topic** (weight 60, proposal, above any event's): 1410 variant 2, someone killed in broad daylight and the guards doing nothing, with `%n` the victim's name. The line never names the killer, so the town talks of the deed, not of the player.
-- **Only a killing.** An assault noted (`CRIME_ASSAULT`) has no line of FALL.EXE's that fits, and no new prose is written.
+- **Only a killing** (the user's choice). An assault noted (`CRIME_ASSAULT`) has no line of FALL.EXE's that fits, and no new prose is written, so the town does not talk of it.
 - **How many**: the last `TALK_CRIMES_KEPT` (proposal 8) towns, the oldest forgotten first. Not saved: a load forgets, as it forgets the street.
 
 ### 6.3 The watch out hunting
@@ -149,7 +150,7 @@ Nothing in a frame. The modifiers are worked out at a town's door, at a day's tu
 
 ## 11. Open questions for the user
 
-1. **The killing remembered**: answered, 3 game days (the user, 2026-11-30). Still open: should an assault be talked of, given that FALL.EXE has no line for it (so it stays silent)?
+1. **The killing remembered**: answered, 3 game days, and killings only: an assault is not talked of (the user, 2026-11-30).
 2. **Feast days**: half again as much talk, one more at once?
 3. **The hunt**: stop all new talk in the town, or only near the player?
 4. **Plague**: half the talk while it is at its worst?
