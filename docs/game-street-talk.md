@@ -26,6 +26,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 | Facing | "Entities have an orientation. 'Facing each other' means that they're like this -> <- when you look at them from the side." |
 | Why | "It should make towns more lively." |
 | Who talks | "Guards are people, they also talk. Also, the adventurers should also talk." |
+| How far | "Yes, 16 m": read in full to 10 m, fading out by 16 m |
 | Events | "There should be modifiers during city-wide or region-wide events. I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
 
 ## 3. What there is to build on
@@ -152,7 +153,7 @@ At its speaker's sprite centre: the entity's feet raised by half its picture's h
 
 - **Wrapped** to `TALK_WRAP` (proposal a quarter of the view's width, `df_view_w() / 4`: 160 pixels at 640), by words, at most `TALK_PAGE_LINES` (proposal 3) lines. A longer line is shown in pages, one after another, each with its own time.
 - **Drawn** with `ui_string_shadow`: the talk window's text colour, a black shadow one pixel right and below, in the font the HUD's notices use. Size does not change with distance: the face is a pixel font, and a smaller one would not read on a 640 × 480 screen.
-- **Faded** by distance: full to `READ_FULL` (proposal 384 units, about 10 m), nothing at `READ_FAR` (proposal 640 units, 16 m), linear between. FALL.EXE's sounds fade out at 768: reading reaches a little less far than hearing would.
+- **Faded** by distance: full to `READ_FULL` (384 units, about 10 m), nothing at `READ_FAR` (640 units, 16 m), linear between: the user's choice. FALL.EXE's sounds fade out at 768: reading reaches a little less far than hearing would.
 
 ### 7.2 When it shows
 
@@ -259,7 +260,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 
 ## 15. Open questions for the user
 
-1. **How far**: lines read up to 16 m, fading from 10 m (7.1)?
+1. **How far**: answered, up to 16 m, fading from 10 m (the user, 2026-11-30).
 2. **How many**: two talks at once in a town (4.1)?
 3. **The watch**: answered, guards talk, and so do the adventurers (the user, 2026-11-30).
 4. **The logbook**: should an overheard rumour be copied to the logbook's notes, as the talk window can copy a comment (TEXT 7210)?
