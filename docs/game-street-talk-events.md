@@ -14,7 +14,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 - **Two kinds of event.** Region-wide: the six region events. City-wide: what happens in one town, which is a killing its people saw and the watch out after the player. Holidays change nothing (6.1).
 - **One way in.** Everything goes through the talk's modifiers (`docs/game-street-talk.md` 8): how likely a talk is to start, how many may run at once, and extra topics. No new path in either system.
 - **A town talks about itself.** A plague town talks of the plague, a town at war of the war, a town that saw a killing of the victim, each in FALL.EXE's own words.
-- **Some events quiet the street.** A plague keeps people apart. The watch's hunt stops new talk.
+- **Some events quiet the street.** A plague keeps people apart. While the watch hunts the player, those who can see the player stop talking.
 - **Some liven it.** A war won: more talk, more at once.
 
 ## 2. The user's words
@@ -24,6 +24,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 | Events | "There should be modifiers during city-wide or region-wide events." |
 | A killing remembered | "Yes, 3 days" |
 | An assault | "No, killings only" |
+| The hunt | "The whole town means the people that can see you. If they're fleeing they will not talk, right?" |
 | A war won | "Keep the boost": half again as much talk, one more at once |
 | Holidays | "Feast days aren't positive? Why change the rate? Holidays should talk the same as usual." |
 | The order | "I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
@@ -50,12 +51,11 @@ The two "built" rows of the events and the talk are the only things either desig
 - the town's remembered killing is noted or forgotten (6.2);
 - the watch's hunt starts or ends (6.3).
 
-Never in a frame. The rules, in order:
+Never in a frame. The rules (the watch's hunt is not one: it is a rule of sight, pair by pair, section 6.3):
 
-1. **A stop wins.** The watch hunting the player (6.3): `chance_percent` 0. No talk starts.
-2. **Otherwise the factors multiply**: `chance_percent` is 100 times every running factor, held to 0..200 (the talk's own limit).
-3. **The extras add**: `most_extra` is the sum, held by the talk to `TALKS_MOST_CAP`.
-4. **The topics join**: each running event's topic and the town's remembered killing, each at its weight, drawn with the basic system's three (factions' news 35, quests' news 35, gossip 30) and renormalised. A town that saw a killing during a plague talks of both, the killing more.
+1. **The factors multiply**: `chance_percent` is 100 times every running factor, held to 0..200 (the talk's own limit).
+2. **The extras add**: `most_extra` is the sum, held by the talk to `TALKS_MOST_CAP`.
+3. **The topics join**: each running event's topic and the town's remembered killing, each at its weight, drawn with the basic system's three (factions' news 35, quests' news 35, gossip 30) and renormalised. A town that saw a killing during a plague talks of both, the killing more.
 
 ## 5. Region-wide: the six events
 
@@ -94,13 +94,24 @@ When the player kills a person in a town's street and someone sees it (`street_k
 
 ### 6.3 The watch out hunting
 
-While the watch is after the player in this town (`guards_present` with the player wanted, `law_wanted`):
+While the watch is after the player in this town (`guards_present` with the player wanted, `law_wanted`), **the people who can see the player** stop talking. The user's word (2026-11-30): "The whole town means the people that can see you." Those out of sight talk on.
 
-- no new talk starts (a stop, section 4);
-- a talk with a guard in it ends at once: the guard has somewhere to be (`people_talk_end`);
-- the other talks finish their lines.
+- **No talk starts** between two people when either can see the player: a sight ray from each to the player's eye (`street_sees`'s cast), made only for a pair the street has found, twice a second at most.
+- **A talk ends** when one of its talkers comes to see the player. The talk's own sight check (`docs/game-street-talk.md` 7.2, 4 times a second) is also made from each talker to the player while the hunt lasts.
+- **A talk with a guard in it ends at once** when the hunt starts: the guard joins the hunt. The guards the game holds for the chase are already out of the street's pairs (`people.c`'s `held`).
 
-When the hunt ends, the modifiers are worked out again.
+Already so by the basic rules: people running from a fight do not talk, and a scare ends a talk (`docs/game-street-talk.md` 4.1, 4.4). After a killing or an assault (`people_scare`, `apps/gfall/people/street.c`), most of those who saw it are running.
+
+But the watch also comes for crimes that scare no one:
+- a pocket picked or a shop robbed (`play/people/steal.c`);
+- a lock picked or a house broken into (`play/travel/doors.c`, `apps/gfall/buildings/hooks.c`);
+- sleeping rough (`play/character/rest.c`);
+- a beast form in town (`play/character/curse.c`);
+- the law's own rolls (`play/people/law.c`).
+
+For those, nobody runs, and this rule is what quiets the street that sees it.
+
+When the hunt ends, the sight rule is off again.
 
 ## 7. Records added
 
@@ -113,12 +124,12 @@ The talk's kept set (`docs/game-street-talk.md` 9) gains 1476, 1477, 1478 and 14
 | `play/people/talkevents.c`, `talkevents.h` (new) | Section 4's rules; the region table (5); the killings remembered (6.2); the two extra topics' callbacks (the trouble, the killing) with their macros. Plain C, host-tested |
 | `play/people/events.h` | `events_running`, and the war's `other` (section 3), if the region events were built without them |
 | `play/people/chatter.c` | Nothing: the modifiers and the topic list are already its own (`docs/game-street-talk.md` 8) |
-| `apps/gfall/people/overheard.c` | Asks `talkevents` again on the changes of section 4 and passes the result on; ends a guard's talk when the hunt starts |
+| `apps/gfall/people/overheard.c` | Asks `talkevents` again on the changes of section 4 and passes the result on. While the watch hunts: drops a pair either of whom sees the player, ends a talk whose talker comes to see the player, and ends a guard's talk when the hunt starts (6.3) |
 | `apps/gfall/people/street.c` | Tells `talkevents` of a witnessed killing, with the victim's name |
 
 ## 9. On the 233
 
-Nothing in a frame. The modifiers are worked out at a town's door, at a day's turn, at a killing, at the hunt's start and end: a few table lookups each. The topics are drawn when a line starts, as the basic talk's are.
+Nothing in a frame but the hunt's sight rays. The modifiers are worked out at a town's door, at a day's turn, at a killing, at the hunt's start and end: a few table lookups each. While the watch hunts, a found pair costs two rays (twice a second at most), and a talk's sight check gains a ray from each talker to the player. The topics are drawn when a line starts, as the basic talk's are.
 
 ## 10. Checking it
 
@@ -126,7 +137,7 @@ Nothing in a frame. The modifiers are worked out at a town's door, at a day's tu
 
 - Each event and stage gives section 5's factor, extra and topic; a town with no event gives the neutral modifiers.
 - Several at once: factors multiply, held to 0..200; extras add, held to the cap; topics join and renormalise.
-- A stop wins: the hunt gives 0, whatever else runs.
+- The hunt: a pair where either sees the player is not started, a pair out of sight is; a talker who comes to see the player ends the talk; a guard's talk ends when the hunt starts; with the hunt over, nothing is dropped.
 - No holiday changes the modifiers: every one of the 53 gives the same as an ordinary day.
 - A killing seen is a topic for 72 hours and then not; its line names the victim and never the player; an assault adds nothing; the ninth town forgets the first.
 - The war's line names both sides; the persecution's names the temple; a notice's signature is never said.
@@ -146,7 +157,7 @@ Nothing in a frame. The modifiers are worked out at a town's door, at a day's tu
 
 1. **The killing remembered**: answered, 3 game days, and killings only: an assault is not talked of (the user, 2026-11-30).
 2. **Feast days**: answered, holidays talk the same as usual: no holiday modifier (the user, 2026-11-30).
-3. **The hunt**: stop all new talk in the town, or only near the player?
+3. **The hunt**: answered, only the people who can see the player stop talking (the user, 2026-11-30).
 4. **Plague**: half the talk while it is at its worst?
 
 ## 12. Sources
