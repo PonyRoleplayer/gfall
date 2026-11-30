@@ -2594,6 +2594,157 @@ static void svc_inn(const char *where)
     svc_clear();
 }
 
+
+/* The makers' buttons and fields, where their screens draw them (alchemist.c potion_click, makers.c maker_click and itemmaker_click). */
+#define POTION_RECIPES_X 186
+#define POTION_RECIPES_Y 33
+#define POTION_MIX_X 186
+#define POTION_MIX_Y 49
+#define MAKER_EFFECTS_X 257
+#define MAKER_EFFECTS_Y 129
+#define MAKER_PANEL_CLOSE_X 292
+#define MAKER_PANEL_CLOSE_Y 101
+#define MAKER_NAME_X 100
+#define MAKER_NAME_Y 187
+#define MAKER_BUY_X 256
+#define MAKER_BUY_Y 155
+#define ITEMMAKER_TAB_X 215
+#define ITEMMAKER_TAB_Y 10
+#define ITEMMAKER_TAB_STEP 9
+#define ITEMMAKER_ROW_X 287
+#define ITEMMAKER_ROW_Y 67
+#define ITEMMAKER_ROW_STEP 37
+#define SVC_IM_ROWS 4
+#define ITEMMAKER_DOWN_X 257
+#define ITEMMAKER_DOWN_Y 150
+#define ITEMMAKER_ADD_X 46
+#define ITEMMAKER_ADD_Y 187
+#define ITEMMAKER_RESET_X 225
+#define ITEMMAKER_RESET_Y 86
+#define ITEMMAKER_ENCHANT_X 225
+#define ITEMMAKER_ENCHANT_Y 122
+/* How many of the item maker's powers the sweep tries before it gives up on a weapon (one that costs more points than the weapon holds is put back). */
+#define ITEMMAKER_KINDS_TRIED 16
+/* The sweep's spell's name, typed where the player types it. */
+#define SVC_SPELL_NAME "Sweep"
+
+/* Words the screen says over itself, read away (Enter, as the player clicks them off). */
+static void svc_read_notice(void)
+{
+    int k;
+
+    for (k = 0; k < SVC_PROMPTS_MOST && possessions_state()->notice[0]; k++) { type_char(13); }
+}
+
+static void svc_type(const char *text)
+{
+    for (; *text; text++) { type_char(*text); }
+    type_char(13);
+}
+
+/* How many things of a kind the pack holds. */
+static int svc_pack_kind(int group, int index)
+{
+    df_u32 ids[LIST_MOST * 4];
+    int n = inventory_list(game_state()->inventory_id, -1, ids, (int)(sizeof(ids) / sizeof(ids[0]))), k, held = 0;
+
+    for (k = 0; k < n; k++) { held += object_at(ids[k])->group == group && object_at(ids[k])->index == index; }
+    return held;
+}
+
+/* The potion maker: a recipe and its ingredients given, Recipes pressed (one recipe loads its ingredients into the cauldron), Mix pressed; that potion in the pack, one of each ingredient gone. */
+static int svc_make_potion(const char **why)
+{
+    df_u32 ids[LIST_MOST];
+    int groups[RECIPE_INGREDIENTS], indexes[RECIPE_INGREDIENTS], before[RECIPE_INGREDIENTS], recipe, n, k, potions = 0, used = 0;
+
+    possessions_close();
+    for (recipe = 0; recipe < potion_count(); recipe++) { if (potion_ingredients(recipe, groups, indexes, RECIPE_INGREDIENTS) > 0) { break; } }
+    if (recipe == potion_count()) { *why = "no recipe has ingredients"; return 0; }
+    n = potion_ingredients(recipe, groups, indexes, RECIPE_INGREDIENTS);
+    recipe_create(game_state()->inventory_id, recipe);
+    for (k = 0; k < n; k++) { item_create(game_state()->inventory_id, groups[k], indexes[k], 0); before[k] = svc_pack_kind(groups[k], indexes[k]); }
+    if (!possessions_potion() || possessions_state()->page != VIEW_POTION) { *why = "the potion maker did not open with a recipe and its ingredients"; return 0; }
+    click_at(POTION_RECIPES_X, POTION_RECIPES_Y);
+    if (possessions_state()->prompt == PROMPT_LIST) { svc_pick(0); }
+    if (cauldron_count() != n) { *why = possessions_state()->notice[0] ? possessions_state()->notice : "Recipes did not load the ingredients"; return 0; }
+    click_at(POTION_MIX_X, POTION_MIX_Y);
+    n = inventory_list(game_state()->inventory_id, -1, ids, LIST_MOST);
+    for (k = 0; k < n; k++) { potions += potion_of(ids[k]) == recipe; }
+    n = potion_ingredients(recipe, groups, indexes, RECIPE_INGREDIENTS);
+    for (k = 0; k < n; k++) { used += svc_pack_kind(groups[k], indexes[k]) == before[k] - 1; }
+    *why = potions ? "the ingredients were not used up" : "Mix made no potion of the recipe";
+    return potions > 0 && used == n;
+}
+
+/* The spell maker: an effect from its list (and its kind, if it has kinds), its numbers' panel closed, a name typed, Buy; the gold paid and the spell in the book. */
+static int svc_make_spell(const char **why)
+{
+    int gold, spells;
+
+    character_state()->gold = SVC_SPELL_GOLD;
+    gold = gold_total(); spells = svc_spell_count();
+    click_at(MAKER_EFFECTS_X, MAKER_EFFECTS_Y);
+    if (possessions_state()->prompt != PROMPT_LIST) { *why = "the effects' list did not open"; return 0; }
+    svc_pick(0);
+    if (possessions_state()->prompt == PROMPT_LIST) { svc_pick(0); }
+    /* The numbers' panel is priced on the frames it is open (spellmaker_settings_update; possessions_spellmaker_frame): one frame shown, then closed, as the player sees it. */
+    if (maker_state()->kind) { PlayIn idle; memset(&idle, 0, sizeof(idle)); possessions_frame(&idle); click_at(MAKER_PANEL_CLOSE_X, MAKER_PANEL_CLOSE_Y); }
+    click_at(MAKER_NAME_X, MAKER_NAME_Y);
+    if (possessions_state()->prompt != PROMPT_SPELL_NAME) { *why = "the name field took no name"; return 0; }
+    svc_type(SVC_SPELL_NAME);
+    click_at(MAKER_BUY_X, MAKER_BUY_Y);
+    *why = possessions_state()->notice[0] ? possessions_state()->notice : "Buy made no spell";
+    return svc_spell_count() == spells + 1 && gold_total() < gold;
+}
+
+/* The item maker: a weapon picked from its tab, a power added (its parameter picked), Enchant; the gold paid and the weapon holding the power. */
+static int svc_make_enchantment(const char **why)
+{
+    df_u32 blade = 0, ids[LIST_MOST];
+    int tab, at, n, kind, gold, material, index, best = 0;
+
+    /* The weapon with the most room for powers (a plain iron dagger holds 150 points and every power costs more), as a player brings one worth enchanting. */
+    for (material = 0; material < MATERIALS; material++) {
+        for (index = 0; index < WEAPON_SHORT_BOW; index++) {
+            df_u32 w = item_create(game_state()->inventory_id, ITEM_GROUP_WEAPON, index, material);
+
+            if (!w) { continue; }
+            if (itemmaker_capacity(w) > best) { if (blade) { object_delete(blade); } blade = w; best = itemmaker_capacity(w); } else { object_delete(w); }
+        }
+    }
+    if (!blade) { *why = "no weapon to enchant"; return 0; }
+    character_state()->gold = SVC_SPELL_GOLD;
+    gold = gold_total();
+    tab = item_tab(object_at(blade));
+    for (kind = 0; kind < ITEMMAKER_KINDS_TRIED; kind++) {
+        int said;
+
+        /* The weapon picked from its tab, unless it is in the maker already (Reset keeps it). */
+        if (itemmaker_state()->item != blade) {
+            click_at(ITEMMAKER_TAB_X, ITEMMAKER_TAB_Y + tab * ITEMMAKER_TAB_STEP);
+            n = possessions_im_list(ids, LIST_MOST);
+            for (at = 0; at < n && ids[at] != blade; at++) { }
+            if (at == n) { *why = "the weapon is not in the item maker's list"; return 0; }
+            while (at >= SVC_IM_ROWS + possessions_state()->im_scroll && possessions_state()->im_scroll + SVC_IM_ROWS < n) { click_at(ITEMMAKER_DOWN_X, ITEMMAKER_DOWN_Y); }
+            click_at(ITEMMAKER_ROW_X, ITEMMAKER_ROW_Y + (at - possessions_state()->im_scroll) * ITEMMAKER_ROW_STEP);
+            if (itemmaker_state()->item != blade) { *why = possessions_state()->notice[0] ? possessions_state()->notice : "the weapon did not go into the maker"; return 0; }
+        }
+        click_at(ITEMMAKER_ADD_X, ITEMMAKER_ADD_Y);
+        if (possessions_state()->prompt != PROMPT_LIST || kind >= possessions_state()->list_count) { *why = "no power to add"; return 0; }
+        svc_pick(kind);
+        if (possessions_state()->prompt == PROMPT_LIST) { svc_pick(0); }
+        svc_read_notice();
+        click_at(ITEMMAKER_ENCHANT_X, ITEMMAKER_ENCHANT_Y);
+        said = itemmaker_row(blade) != 0;
+        if (said) { break; }
+        svc_read_notice();
+        click_at(ITEMMAKER_RESET_X, ITEMMAKER_RESET_Y);
+    }
+    *why = possessions_state()->notice[0] ? possessions_state()->notice : "Enchant did not enchant the weapon";
+    return itemmaker_row(blade) != 0 && itemmaker_row(blade)->type[0] >= 0 && gold_total() < gold;
+}
+
 /* What a hall's service did: the player's state before and after. */
 typedef struct SvcState { int gold, pack, spells, skills, diseases, quests, blessing, rank, page, members; df_u32 minutes; } SvcState;
 
@@ -2694,9 +2845,18 @@ static void svc_hall(const char *where, int hall, int person, int service, int m
             ok = n > 0 && b.gold < a.gold && b.pack > a.pack; why = n ? "nothing could be bought" : "the hall had nothing for sale";
         }
         break;
-    case SVC_POTION_MAKER: ok = possessions_state()->page == VIEW_POTION; why = "the potion maker did not open"; break;
-    case SVC_SPELL_MAKER: ok = possessions_state()->page == VIEW_MAKER; why = "the spell maker did not open"; break;
-    case SVC_ITEM_MAKER: ok = possessions_state()->page == VIEW_ITEMMAKER; why = "the item maker did not open"; break;
+    case SVC_POTION_MAKER:
+        /* The hall's maker opens on what the pack holds (34 when there is nothing to mix); the sweep's recipe and ingredients go in and it is opened again. */
+        ok = svc_make_potion(&why);
+        break;
+    case SVC_SPELL_MAKER:
+        why = "the spell maker did not open";
+        ok = possessions_state()->page == VIEW_MAKER && svc_make_spell(&why);
+        break;
+    case SVC_ITEM_MAKER:
+        why = "the item maker did not open";
+        ok = possessions_state()->page == VIEW_ITEMMAKER && svc_make_enchantment(&why);
+        break;
     case SVC_SPELLS:
         /* The shop's Buy button, then yes to the price. */
         if (possessions_state()->page == VIEW_SPELLSHOP) { click_at(44, 174); svc_accept(); }

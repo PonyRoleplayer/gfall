@@ -313,6 +313,6 @@ Treasure pictures (2026-11-28; DOCUMENTER, FALL.EXE objlib.c marker_make_loot_pi
 ## The service sweep (2026-11-30)
 
 `check_every_service` (`check_world.c`) drives every service of Daggerfall's buildings through the use path and the panels' buttons and judges it by its effect (gold, the thing, condition, skill, spell, disease, blessing, membership, the account, a house or ship); the Thieves Guild, the Dark Brotherhood, the other temples and orders, and the covens have no hall in Daggerfall and are run through the hall's code from inside the Fighters Guild, nobody of theirs standing there. What it does not judge:
-- The potion maker, the spell maker and the item maker are judged by opening; making a potion, a spell or an enchantment is the unit tests' (`check_potion.c`, `check_magic.c`, `check_magicitem.c`), not through their screens.
+- The makers are judged by one thing made through their screens (2026-11-30): a potion from a recipe and its ingredients (Recipes, Mix), a spell of the first effect in the list (its numbers' panel shown a frame, named, Buy), a power on the weapon with the most room (picked from its tab, a power and its parameter, Enchant; a plain iron dagger holds 150 points and every power costs more). Not judged: an unknown brew, a spell of three effects, side effects and souls in the item maker.
 - A library (type 10), the palace and the houses are not visited; the horse and cart (bought off a general store's shelf) are not bought.
 - A summoning is judged by its answer (no prince today, or the price asked), not by paying it.
