@@ -2087,6 +2087,79 @@ static void check_stranded_creature(void)
     random_seed(stream);
 }
 
+/* Castle Wayrest, where the court stands (region and index of its dungeon). */
+#define WAYREST_REGION 23
+#define CASTLE_WAYREST_INDEX 132
+
+/* King Eadwyre's faction in FACTION.TXT (a named one, type 4). */
+#define KING_EADWYRE_FACTION 390
+
+/* Whether some thing a running quest made is named in the text (quest_symbol_text's item); *made whether any quest has made one at all. */
+static int offer_names_quest_item(const char *text, int *made)
+{
+    int qs, qi;
+    char name[64];
+
+    *made = 0;
+    for (qs = 0; qs < QUESTS; qs++) {
+        const QuestState *q = &quest_runtime.slots[qs];
+
+        if (!q->used) { continue; }
+        for (qi = 0; qi < q->qbn.n_item; qi++) {
+            if (q->item[qi].gold || !q->item[qi].object || !object_at(q->item[qi].object)) { continue; }
+            *made = 1;
+            item_name(object_at(q->item[qi].object), name, (int)sizeof(name));
+            if (name[0] && strstr(text, name)) { return 1; }
+        }
+    }
+    return 0;
+}
+
+/*
+ * Talking to everyone in Castle Wayrest, King Eadwyre among them, the way the player does: the use ray in talk mode, the screen painted, the window or the offer shut. A VM report (2026-11-29) had
+ * the game stop on talking to the King, not reproduced here: this keeps the whole court talked to. The King's offer names the thing his quest made (it read blank: no item namer was set).
+ */
+static void check_court_talk(void)
+{
+    EntList lists[ENT_LISTS];
+    const Scene *scene;
+    int nl, l, k, met = 0, opened = 0, king = 0, king_offered = 0, king_named = 0, made = 0, before[QUESTS];
+
+    if (!travel_go_into_dungeon(WAYREST_REGION, CASTLE_WAYREST_INDEX, 0) || !change() || world_where()->where.kind != WHERE_DUNGEON) {
+        check_expect(0, "court: Castle Wayrest did not open");
+        return;
+    }
+    for (k = 0; k < QUESTS; k++) { before[k] = quest_runtime.slots[k].used; }
+    scene = &seam_level()->scene;
+    ent_place((Scene *)scene);
+    nl = ent_lists((Scene *)scene, lists, ENT_LISTS);
+    for (l = 0; l < nl; l++) {
+        for (k = 0; k < lists[l].n; k++) {
+            const Entity *e = &lists[l].first[k];
+            Camera aim;
+
+            if (!(e->flags & ENT_USABLE) || e->use.kind != USE_TALK) { continue; }
+            camera_set(&aim, e->x, e->y, e->z - 60, 0, 0);
+            activate(scene, &aim, MODE_TALK, 0, 0, 1, 160, 100);
+            seam_present();
+            met++;
+            opened += talkwin_state()->open || possessions_state()->prompt != 0;
+            if (e->use.what == KING_EADWYRE_FACTION) { king = talkwin_state()->open || possessions_state()->prompt != 0; }
+            if (e->use.what == KING_EADWYRE_FACTION && possessions_state()->prompt == PROMPT_ASK) {
+                king_offered = 1;
+                king_named = offer_names_quest_item(possessions_state()->offer, &made);
+            }
+            talkwin_close();
+            possessions_close();
+        }
+    }
+    /* The aim stands a little south of each: one of the two knights who share a flat is then behind a wall. Most answer, and the King. */
+    check_expect(met > 0 && opened * 2 > met && king, "court: Castle Wayrest's people, or the King, would not talk");
+    check_expect(!king_offered || !made || king_named, "court: the King's offer leaves the quest's item blank");
+    for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && !before[k]) { quest_end(k); } }
+    printf("court: talked to %d in Castle Wayrest, %d answered; the King %s\n", met, opened, king_offered ? (king_named ? "offered work, its item named" : "offered work") : "did not offer work today");
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -2731,6 +2804,7 @@ void check_world(const char *root)
     check_wading();
     check_stranded_creature();
     check_sunk_start();
+    check_court_talk();
     check_curse_arrival();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();

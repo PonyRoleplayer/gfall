@@ -1,5 +1,6 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/possessions.h"
+#include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -193,6 +194,22 @@ static int quest_building_name(int slot, int i, int form, char *out, int cap)
     if (!building) { return 0; }
     gfall_building_name(building, p->region, p->index, out, cap);
     random_seed(seed);
+    return out[0] != 0;
+}
+
+/* quest_symbol_text's item (qkey.c 127..145): the thing the quest made says its own name (gold its amount is the quest machine's); blank before it is made or once it is forgotten.
+ * The hook was missing until 2026-11-29: every item in an offer or a letter read blank ("to purvey a special  to an acquaintance"). */
+static int quest_item_name(int slot, int i, int form, char *out, int cap)
+{
+    const QuestState *q = quest_at(slot);
+    const ObjectInfo *item;
+
+    (void)form;
+    out[0] = 0;
+    if (!q || i < 0 || i >= q->qbn.n_item || !q->item[i].object) { return 0; }
+    item = object_at(q->item[i].object);
+    if (!item) { return 0; }
+    item_name(item, out, cap);
     return out[0] != 0;
 }
 
@@ -578,7 +595,7 @@ void gfall_quests_install_text(void)
         quest_spawn_foe_at, quest_place_item_at, quest_pick_building, quest_pick_site, quest_person_name, quest_outdoors, quest_creatures,
         quest_inside, quest_fixed_here, quest_region_table, quest_dungeon_has_site
     };
-    static const QuestNames names = { 0, quest_building_name, 0 };
+    static const QuestNames names = { quest_item_name, quest_building_name, 0 };
     static const CurseWorld curse = { curse_haunt, curse_clan, curse_region, curse_in_town };
 
     quest_set_text(quest_text);
