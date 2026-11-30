@@ -2,7 +2,7 @@
 
 Ideas only. Nothing here is approved, scheduled or built, and none of it is FALL.EXE's: these are things the original does not have that would make the game better to play on the machine it is built for. Written for fun, after the moons were tied to the night the same day. Every number below is a proposal to tune; built, each would be a named constant in the header of the module that owns the rule. A function or file named here was checked in the tree on 2026-11-29; what could not be checked says "unverified".
 
-Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. An entry keeps its number for good; the table gives the rank.
+Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. An entry keeps its number for good; the table gives the rank.
 
 The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Those met on the way are at the end.
 
@@ -44,60 +44,61 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 | 6 | 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
 | 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
 | 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told | M | GAME | None |
-| 9 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
-| 10 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
-| 11 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
-| 12 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
-| 13 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
-| 14 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
-| 15 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
-| 16 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
-| 17 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
-| 18 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
-| 19 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
-| 20 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
-| 21 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
-| 22 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
-| 23 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
-| 24 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
-| 25 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
-| 26 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
-| 27 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
-| 28 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
-| 29 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
-| 30 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
-| 31 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
-| 32 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
-| 33 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
-| 34 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
-| 35 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
-| 36 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
-| 37 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
-| 38 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
-| 39 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
-| 40 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
-| 41 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
-| 42 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
-| 43 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
-| 44 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
-| 45 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
-| 46 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
-| 47 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
-| 48 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
-| 49 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
-| 50 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
-| 51 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
-| 52 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
-| 53 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
-| 54 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
-| 55 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
-| 56 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
-| 57 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
-| 58 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
-| 59 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
-| 60 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
-| 61 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
-| 62 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
+| 9 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams as it flees | S | GAME | One sound at a blow; the clips read when a place opens |
+| 10 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
+| 11 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
+| 12 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
+| 13 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
+| 14 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
+| 15 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
+| 16 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
+| 17 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
+| 18 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
+| 19 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
+| 20 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
+| 21 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
+| 22 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
+| 23 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
+| 24 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
+| 25 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
+| 26 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
+| 27 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
+| 28 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
+| 29 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
+| 30 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
+| 31 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
+| 32 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
+| 33 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
+| 34 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
+| 35 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
+| 36 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
+| 37 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
+| 38 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
+| 39 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
+| 40 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
+| 41 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
+| 42 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
+| 43 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
+| 44 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
+| 45 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
+| 46 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
+| 47 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
+| 48 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
+| 49 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
+| 50 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
+| 51 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
+| 52 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
+| 53 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
+| 54 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
+| 55 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
+| 56 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
+| 57 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
+| 58 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
+| 59 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
+| 60 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
+| 61 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
+| 62 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
+| 63 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
 
 ## The road
 
@@ -506,6 +507,21 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 - **Cost.** One walk of a table at a key press, never in a frame.
 - **Watch for.** The byte's layout is to be had from DOCUMENTER first. A bit says a temple, not whose: the god needs the town's buildings (`places/town.c`), asked only for the few towns listed.
 
+### 63. Voices in a fight
+
+- **What you hear.** A foe cries out once, when a blow leaves it near death: a man's or a woman's cry from a human foe, its own bark from a creature. The sound comes to mean one or two blows more. In a street, the people running from a blow gasp as they go, the one struck cries out, and a killing seen draws a scream.
+- **The original.** DAGGER.SND ships 48 pain cries, three for each race and sex (ids 243 to 290), a man's and a woman's gasp (239, 240), a high scream (80) and a groan (10212). FALL.EXE plays one of them: the player's death cry, a Wood Elf man's for everyone through a bug (GFALL plays the player's own, `combat/combat.c`). Its human foes have voices of their own in the file, ids 11280 to 11452, and for every class, man or woman, they are two of a Breton man's cries; FALL.EXE skips them (`monster_ambient_sound`), and Daggerfall Unity mutes them as too poor. In FALL.EXE a hit is a thud, a death the body's fall (17), and no one cries out. The decomp's `docs/sound-and-music.md` has it all (6.1, 6.2), and its `docs/voice-clips` has the clips to listen to. Daggerfall Unity's combat voices are another rule: a cry on 40 hits in 100 and a grunt on 20 blows in 100, at random, its heavy cry for a big blow and not for what is left.
+- **How.**
+  - **Foes**, in the blow (`play/combat/`, beside `foe_voice` in `combat/motor.c`): when a hit takes a foe from a quarter of its health or more to under it, once for each foe (proposal: the quarter is entry 24's "near death" and entry 27's). A class foe cries the heavy cry of its sex and of a race from the region's people. The sex is its picture's (the woman's archive is the odd one). The race is Nord, Breton or Redguard, the townspeople's group for the climate (the decomp's `docs/class-folk.md`, section 4), so the voice fits the face. The player's own cries already take the third clip as the heavy one (`PAIN_PER_RACE`, `combat/combat.h`). A creature gives its bark, `ENEMY_VOICE_BASE + kind * ENEMY_VOICE_STRIDE + 1`.
+  - **The street**, where `people_scare` starts a flight (`apps/gfall/people/street.c`, at an assault and at a killing): the person struck cries one of the first two cries of their race and sex, both read from their picture (`archive_is_woman` in `places/people.c`; the archive's group gives the race). Up to two of the runners gasp, a man's or a woman's. A killing with witnesses (`street_witnesses`) draws one scream. At most one street voice a second (proposal), so a crowd does not take the mixer's sixteen.
+  - **A switch** on the Additions page: the near-death cry tells the player something FALL.EXE never does.
+- **Cost.** One sound at a blow or at a flight's start. Clips load on first ask (`formats/sndfile.h`), 4 to 14 KB each from DAGGER.SND, so the few used here are asked for when a place opens: the region's race's six cries, the two gasps, the scream and the barks of the place's creatures. No blow reads the file.
+- **Watch for.**
+  - The cry must mean one thing: near death, never an ordinary hit, or it is noise. Daggerfall Unity's random cries are the reverse.
+  - Some clips are poor or shared. Daggerfall Unity swaps the High Elf man's for a Wood Elf's, as it sounds wrong from others. Two pairs are one recording: a Redguard woman's second cry is a Breton woman's first, and a Nord woman's first is a Redguard woman's first.
+  - No Khajiit or Argonian voice: the region's people are human, and no picture in ARENA2 shows a beast-race foe or townsperson (the decomp's `docs/class-folk.md`, section 1).
+  - The watch's quiet "Halt" (id 46, unused by FALL.EXE) as the offer to surrender opens is not here: the user sent it to GAME on its own.
+
 ## More for the classes
 
 ### 50. Casing a house
@@ -619,7 +635,7 @@ These are not additions. They are candidates for `docs/game-roadmap.md`.
 - **An evening of small ones.** Autosave, rest until dawn, take all, the moons on the Status box, arrows recovered, rumours overheard, the telescope, the hunter's share, bandages.
 - **The calendar, in one piece of work.** Festival streets and the news in the streets share one hook, a mood the app hands the street. The night the dead walk, the Witches' Festival, graveyards by night and regional menaces share another, a table of kinds chosen by the occasion. Built in that order they are a week, and they are the most lore for the least machine.
 - **A week.** Journey events with the campfire and the events at sea, quick slots, the chronicle with the library.
-- **What FALL.EXE left unsaid.** The bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, and the nearest of its kind.
+- **What FALL.EXE left unsaid.** Voices in a fight, the bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, and the nearest of its kind.
 - **With ENGINE.** The light hook for moonlight and eclipses, blob shadows, the torch and with it the lantern's oil and a dungeon's own light, water that moves, rain on the roof, sand in the Alik'r, the ray for the wild harvest.
 - **For the shelf.** The timedemo first, since everything after it can then be measured; attract mode on its camera; bones.
 - **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42). ENGINE: whether the sky can take a tint (32, 54), whether a placed model can (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55).
