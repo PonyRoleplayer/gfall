@@ -374,6 +374,15 @@ void quest_make_item(QuestState *q, int i)
     }
     q->item[i].object = item_create(quest_root(), group, index, -1);
     if (q->item[i].object && group == ITEM_GROUP_CURIO && index == CURIO_LETTER && it->message[1] > 0) { object_edit(q->item[i].object)->message = it->message[1]; }
+    quest_item_keep_name(q, i);
+}
+
+void quest_item_keep_name(QuestState *q, int i)
+{
+    const ObjectInfo *made = q->item[i].object ? object_at(q->item[i].object) : 0;
+
+    q->item[i].said[0] = 0;
+    if (made) { item_name(made, q->item[i].said, (int)sizeof(q->item[i].said)); }
 }
 
 /* Whether the player has the object: up its parents to the player's pack (the quest tree hangs from the same entity, and is not the pack). */

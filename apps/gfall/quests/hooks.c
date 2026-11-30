@@ -25,6 +25,7 @@
 #include "engine/scene/stream.h"
 
 #include "game/dagger/formats/factionfile.h"
+#include "game/dagger/formats/faces.h"
 #include "game/dagger/places/doors.h"
 #include "game/dagger/play/ui/words.h"
 #include "game/dagger/places/town.h"
@@ -210,6 +211,57 @@ static int quest_item_name(int slot, int i, int form, char *out, int cap)
     item = object_at(q->item[i].object);
     if (!item) { return 0; }
     item_name(item, out, cap);
+    return out[0] != 0;
+}
+
+static int quest_region_name(int region, char *out, int cap);
+
+/* quest_symbol_text's no-faction word for a person's ==name_ (FALL.EXE's string at 0x17090D). */
+#define QUEST_PERSON_NO_FACTION "an unknown"
+
+/*
+ * quest_symbol_text's person (qkey.c 170..204) for a person the quest bound who is not its giver (the giver the quest machine says itself): _name_ their name (binding made it, a named faction's
+ * own), __name_ the building they stand in, ___name_ its town, ____name_ the region; =name_ what their flat is; ==name_ their faction, or "an unknown". Missing until 2026-11-29: every such
+ * person read blank. Not built: __name_ of a named person who stands in no building (a castle's: the original names the castle by the person's location).
+ */
+static int quest_person_words(int slot, int i, int form, char *out, int cap)
+{
+    const QuestState *q = quest_at(slot);
+    const QuestPerson *p;
+
+    out[0] = 0;
+    if (!q || i < 0 || i >= q->qbn.n_person || !q->person[i].bound) { return 0; }
+    p = &q->person[i];
+    if ((form & QSYMBOL_FORM_EQUALS) > 1) {
+        const FactionDef *f = p->faction ? faction_def(faction_index(p->faction)) : 0;
+
+        df_copy(out, f ? f->name : QUEST_PERSON_NO_FACTION, cap);
+        return out[0] != 0;
+    }
+    if (form & QSYMBOL_FORM_EQUALS) {
+        /* =name_: what their flat is (FLATS.CFG's caption). Ours: the flat their faction shows them as, a man's or a woman's; the original reads their own person object's. */
+        const Faction *f = p->faction ? faction_find(p->faction) : 0;
+
+        return f && f->flat_archive[p->female ? 1 : 0] && faces_caption(f->flat_archive[p->female ? 1 : 0], f->flat_record[p->female ? 1 : 0], out, cap);
+    }
+    if (form >= QSYMBOL_FORM_REGION) { return p->homed ? quest_region_name(p->home_region, out, cap) : quest_region_name(travel_region(), out, cap); }
+    if (form >= QSYMBOL_FORM_TOWN) {
+        Dungeon town;
+
+        if (!p->homed || !exterior_load_at(p->home_region, p->home_index, &town)) { return 0; }
+        df_copy(out, town.title, cap);
+        return out[0] != 0;
+    }
+    if (form >= QSYMBOL_FORM_STEP) {
+        const TownBuilding *building = p->homed ? town_building(p->home_region, p->home_index, p->home_block, p->home_record) : 0;
+        df_u32 seed = game_state()->random;
+
+        if (!building) { return 0; }
+        gfall_building_name(building, p->home_region, p->home_index, out, cap);
+        random_seed(seed);
+        return out[0] != 0;
+    }
+    df_copy(out, p->name, cap);
     return out[0] != 0;
 }
 
@@ -595,7 +647,7 @@ void gfall_quests_install_text(void)
         quest_spawn_foe_at, quest_place_item_at, quest_pick_building, quest_pick_site, quest_person_name, quest_outdoors, quest_creatures,
         quest_inside, quest_fixed_here, quest_region_table, quest_dungeon_has_site
     };
-    static const QuestNames names = { quest_item_name, quest_building_name, 0 };
+    static const QuestNames names = { quest_item_name, quest_building_name, quest_person_words };
     static const CurseWorld curse = { curse_haunt, curse_clan, curse_region, curse_in_town };
 
     quest_set_text(quest_text);

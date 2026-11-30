@@ -134,10 +134,13 @@ enum { QTIMER_KIND_RANDOM = 0, QTIMER_KIND_FIXED = 1, QTIMER_KIND_TO_PLACE = 2, 
 #define QUEST_GOLD_LEVEL_LOW 150
 #define QUEST_GOLD_LEVEL_HIGH 200
 #define QUEST_GOLD_PRICE_DIV 1000
-/* A symbol in a quest's text (quest_symbol_text): its form is the count of its lead characters, a step for each '_' after the first; from the third step a place or a person gives
- * its region's name, from the first a person gives the town. A name runs to this many characters. */
-#define QSYMBOL_FORM_STEP 16
-#define QSYMBOL_FORM_REGION 48
+/* The made thing's name into QuestItem.said: when it is made, and at a load. */
+void quest_item_keep_name(QuestState *q, int i);
+/* A foe's =foe_ name: one of this many banks for a creature (journal.c), and the seed it is drawn from, by quest and foe (ours: the original seeds it by the foe's object). */
+#define QUEST_FOE_NAME_BANKS 3
+#define QUEST_FOE_NAME_SEED 0x464F45u
+#define QUEST_FOE_NAME_PER_QUEST 64u
+/* A symbol's name runs to this many characters (its forms are quest.h's QSYMBOL_FORM_*). */
 #define QSYMBOL_NAME_MOST 20
 /* A rumour's flags and how long each kind is told (quest.h, Rumours): the questor's own (2) for 180 days, the news (4 a start, 8 an end) for 30. The questor's two lines. */
 #define RUMOUR_QUESTOR 2

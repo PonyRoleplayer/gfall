@@ -31,6 +31,9 @@ enum {
 
 /* The face FLATS.CFG gives a flat, in FACE_FILE_TOWN; 0 for none, as FALL.EXE takes it (flats_cfg_find, a face of 0 or no flat). */
 int faces_of_flat(int archive, int record);
+/* What FLATS.CFG says the flat is (its caption line, "beautiful maiden"), into out; 0 when it does not name the flat. */
+#define FACE_CAPTION_MAX 24
+int faces_caption(int archive, int record, char *out, int cap);
 /* 1 when FLATS.CFG says the flat is a woman (its gender 2), 0 a man, -1 when it does not name the flat. */
 int faces_female(int archive, int record);
 /* A face's pixels into out, FACE_W x FACE_H, from one of the FACE_FILE_*. 0 when it does not read. */

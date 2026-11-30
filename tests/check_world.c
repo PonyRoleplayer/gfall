@@ -40,6 +40,9 @@
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/quests/quest.h"
 #include "game/dagger/play/quests/internal.h"
+#include "game/dagger/tables/questdata.h"
+#include "game/dagger/formats/factionfile.h"
+#include "engine/core/log.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/items/inventory.h"
@@ -2160,6 +2163,80 @@ static void check_court_talk(void)
     printf("court: talked to %d in Castle Wayrest, %d answered; the King %s\n", met, opened, king_offered ? (king_named ? "offered work, its item named" : "offered work") : "did not offer work today");
 }
 
+/* The quest sweep: every quest file begun as a giver would, its offer taken, its machine run SWEEP_DAYS days an hour at a time. */
+#define SWEEP_DAYS 3
+#define SWEEP_STEP_MINUTES 60
+#define SWEEP_GIVER 0x5E000000u
+/* Quests refused by name (N0C00Y01), and those still with a blank symbol (nine =person_ of a faction with no flat, S0000500's queen): docs/game-later.md. */
+#define SWEEP_REFUSED 1
+#define SWEEP_BLANK_KNOWN 10
+/* Daggerfall's region and its castle's location number, whose outside is the town (dungeon_outside). */
+#define DAGGERFALL_REGION 17
+#define CASTLE_DAGGERFALL_LOCATION 50026
+
+/* Every QBN in ARENA2, begun, accepted and run: a quest that will not start, a warning it logs, a symbol of its text that says nothing, or a crash under the sanitizers. Its findings are
+ * printed one line a quest ("sweep:"), and the checks are that each starts and the run ends with the game whole. */
+static void check_every_quest(void)
+{
+    const char *const *names = g_quest_name;
+    const Faction *people;
+    int n, started = 0, failed = 0, warned = 0, blanked = 0, town;
+
+    /* In Daggerfall's streets, where a quest's local places (scope 1) have the town to bind in. */
+    town = dungeon_outside(DAGGERFALL_REGION, CASTLE_DAGGERFALL_LOCATION);
+    if (town < 0 || !travel_go_to_town(DAGGERFALL_REGION, town) || !change()) { check_expect(0, "sweep: could not go to Daggerfall"); return; }
+    people = faction_people_of(travel_region());
+
+    for (n = 0; n < (int)(sizeof(g_quest_name) / sizeof(g_quest_name[0])); n++) {
+        int before[QUESTS], k, slot, steps, ended_alone = 0, warnings = 0;
+        unsigned blanks0, blanks1, serial0;
+        const char *last;
+        char first_warning[160];
+
+        for (k = 0; k < QUESTS; k++) { before[k] = quest_runtime.slots[k].used; }
+        blanks0 = quest_blank_symbols(0);
+        serial0 = log_serial();
+        first_warning[0] = 0;
+        quest_set_questor((int)(SWEEP_GIVER + (unsigned)n), people ? people->id : 0, "Sweep Giver", "Daggerfall");
+        slot = quest_begin(names[n], people ? people->id : 0);
+        if (slot < 0) {
+            /* Why: the lines binding logged, oldest first, before "does not start". */
+            failed++;
+            printf("sweep: %s does not start:", names[n]);
+            for (k = (int)(log_serial() - serial0) - 1; k >= 0; k--) { if (k < log_count() && log_get_level(k) <= LOG_WARN && log_get(k)) { printf(" [%s]", log_get(k)); } }
+            printf("\n");
+            possessions_close();
+            continue;
+        }
+        started++;
+        /* The offer taken: each page of the parchment, then yes. */
+        for (k = 0; possessions_state()->prompt == PROMPT_ASK && k < 8; k++) { click_ask(0); }
+        possessions_close();
+        for (steps = 0; steps < (int)(SWEEP_DAYS * MINUTES_PER_DAY / SWEEP_STEP_MINUTES); steps++) {
+            state_pass_minutes(SWEEP_STEP_MINUTES);
+            quest_run();
+            possessions_close();
+            if (!quest_runtime.slots[slot].used) { ended_alone = 1; break; }
+        }
+        for (k = 0; k < (int)(log_serial() - serial0) && k < log_count(); k++) { /* newest first */
+            const char *line = log_get(k);
+
+            if ((log_get_level(k) == LOG_WARN || log_get_level(k) == LOG_ERROR) && line) { warnings++; df_copy(first_warning, line, (int)sizeof(first_warning)); }
+        }
+        blanks1 = quest_blank_symbols(&last);
+        warned += warnings != 0; blanked += blanks1 != blanks0;
+        if (warnings || blanks1 != blanks0) printf("sweep: %s %s, %d warnings%s%s, %u blank%s%s\n", names[n], ended_alone ? "ended in the run" : "ran", warnings, warnings ? ": " : "", first_warning,
+               blanks1 - blanks0, blanks1 != blanks0 ? ", last " : "", blanks1 != blanks0 ? last : "");
+        for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && !before[k]) { quest_end(k); } }
+        possessions_close();
+    }
+    printf("sweep: %d quests, %d started, %d did not, %d warned, %d with blank words\n", n, started, failed, warned, blanked);
+    /* N0C00Y01 alone is refused (quest_start's own refusal); the quests with blank words are the known ones (docs/game-later.md, Quest text): more is a regression. */
+    check_expect(failed <= SWEEP_REFUSED && started == n - failed, "sweep: a quest will not start in Daggerfall");
+    check_expect(blanked <= SWEEP_BLANK_KNOWN, "sweep: more quests say nothing for a symbol than the known ones");
+    check_expect(warned == 0, "sweep: a quest logged a warning in its run");
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -2806,6 +2883,7 @@ void check_world(const char *root)
     check_sunk_start();
     check_court_talk();
     check_curse_arrival();
+    check_every_quest();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

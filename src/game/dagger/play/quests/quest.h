@@ -62,12 +62,17 @@ typedef struct QuestFoe {
     int made, pacified;
 } QuestFoe;
 
+/* How long a quest item's kept name may be (QuestItem.said). */
+#define QUEST_ITEM_SAID 32
 /* An item a quest names: gold's amount is rolled when the quest starts (quest_init_item); a reward is given once. Other items wait for step 9. */
 typedef struct QuestItem {
     int gold, amount, given;
     /* The item made when the quest began (0 for gold, none made, or one forgotten, given away or deleted); op 0's place (-1 none) not yet laid there, the foe (+1) that carries it. */
     df_u32 object;
     int place, laid, carrier;
+    /* The made thing's name, kept when it is made and read again at a load, not saved: the quest's text still says it once the thing is given away or deleted (quest_symbol_text reads the
+     * object the original keeps). A thing given away before a save says nothing after the load. */
+    char said[QUEST_ITEM_SAID];
 } QuestItem;
 
 typedef struct QuestState {
@@ -132,6 +137,15 @@ void quest_set_world(const QuestWorld *world);
 /* The text of a message of a quest's QRC (id, or a TEXT.RSC id when asked): the game fills it in; 0 when there is none. And what shows it (a message box). */
 void quest_set_text(int (*read)(const char *quest, int message, int in_text_rsc, char *out, int cap));
 void quest_set_say(void (*say)(const char *text));
+
+/*
+ * A symbol's form in a quest's text (quest_symbol_text, qkey.c 101): _name_ is 0 and each '_' more a step (16 the building or town, 32 the town, 48 the region); =name_ is the count of its
+ * '=' instead, under QSYMBOL_FORM_EQUALS (1 a flat's caption, 2 and up a faction's name).
+ */
+#define QSYMBOL_FORM_STEP 16
+#define QSYMBOL_FORM_TOWN 32
+#define QSYMBOL_FORM_REGION 48
+#define QSYMBOL_FORM_EQUALS 15
 
 /* What the world says of a resource a quest names (3.2 of the document): the text of its item, place or person in a form (0 the first of its kinds, 16 and 32 one more, 48 the last; 1 and up for `=`), 0
  * when it has none to give (a resource not bound yet reads blank). Set by the game as the steps that bind them are built. */
@@ -277,6 +291,8 @@ void quest_global_set(int state);
 
 /* Run the minute-based quest ops. Only live clock ticks play timed sounds. */
 void quest_run_minute(int realtime);
+/* How many symbols in a quest's text have said nothing since the start (a resource unbound, or no words for it), and in *last the quest and symbol of the latest: a test's sweep counts them. */
+unsigned quest_blank_symbols(const char **last);
 /* How many minute runs the quests have had: a test counts a pass's. */
 unsigned quest_minute_runs(void);
 /*

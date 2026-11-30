@@ -2,6 +2,8 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/tables/combatdefs.h"
+#include "game/dagger/tables/enemies.h"
+#include "game/dagger/play/people/names.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
 
@@ -18,6 +20,9 @@ void quest_set_names(const QuestNames *names) { g_names = names; }
 void quest_set_macros(int (*fill)(const char *in, char *out, int cap)) { g_macros = fill; }
 void quest_set_place(const char *(*current)(void)) { g_place = current; }
 /* ---- Text (parse_expand, quest_symbol_text) ---- */
+
+/* D_0017A144: the name banks a creature foe's =foe_ name is drawn from, by the quest's id modulo QUEST_FOE_NAME_BANKS (FALL.EXE, qkey.c 217). */
+static const df_u8 g_foe_name_bank[QUEST_FOE_NAME_BANKS] = { 8, 9, 10 };
 
 static int put(char *out, int cap, int at, const char *s)
 {
@@ -37,7 +42,9 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
     for (i = 0; i < q->qbn.n_item; i++) {
         if (q->qbn.item[i].symbol != hash) { continue; }
         if (q->item[i].gold) { return log_format(out, cap, "%d", q->item[i].amount) > 0; }
-        return g_names && g_names->item && g_names->item(slot, i, form, out, cap);
+        if (q->item[i].object && g_names && g_names->item && g_names->item(slot, i, form, out, cap)) { return 1; }
+        /* Given away or deleted: the name it had. */
+        return log_format(out, cap, "%s", q->item[i].said) > 0;
     }
     for (i = 0; i < q->qbn.n_place; i++) {
         if (q->qbn.place[i].symbol != hash) { continue; }
@@ -62,9 +69,23 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
     for (i = 0; i < q->qbn.n_foe; i++) {
         if (q->qbn.foe[i].symbol == hash) {
             const FoeDef *def;
+            const EnemyKind *kind;
+            int type = q->qbn.foe[i].type;
 
-            def = foe_def(q->qbn.foe[i].type);
-            return log_format(out, cap, "%s", def ? def->name : "");
+            /* =foe_ (qkey.c 213..218): a name of their own, a class foe's from the region's names, a creature's from one of three banks by the quest's id; the original seeds it by
+             * the foe's object, ours by the quest and the foe, so it reads the same each time. */
+            if (form & QSYMBOL_FORM_EQUALS) {
+                int region = 0, here, px, py;
+                df_u32 seed = QUEST_FOE_NAME_SEED + (df_u32)q->qbn.id * QUEST_FOE_NAME_PER_QUEST + (df_u32)i;
+
+                if (quest_world && quest_world->here) { quest_world->here(&region, &here, &px, &py); }
+                name_seeded(type >= ENEMY_FIRST_CLASS ? region_bank(region) : g_foe_name_bank[q->qbn.id % QUEST_FOE_NAME_BANKS], 0, seed, out, cap);
+                return out[0] != 0;
+            }
+            /* _foe_: a creature's name, a class foe's class (D_0017CCFA, kinds ENEMY_FIRST_CLASS and up). */
+            def = foe_def(type);
+            kind = def ? 0 : enemy_kind(type);
+            return log_format(out, cap, "%s", def ? def->name : kind ? kind->name : "") > 0;
         }
     }
     for (i = 0; i < q->qbn.n_timer; i++) {
@@ -76,6 +97,29 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
         }
     }
     return 0;
+}
+
+/* Which resource a symbol is, for a test's report: item, person, place, foe, timer, or '?' for none of the quest's. */
+static char symbol_kind(int slot, df_i32 hash)
+{
+    const QuestState *q = &quest_runtime.slots[slot];
+    int i;
+
+    for (i = 0; i < q->qbn.n_item; i++) { if (q->qbn.item[i].symbol == hash) { return q->item[i].object ? 'I' : 'i'; } }
+    for (i = 0; i < q->qbn.n_place; i++) { if (q->qbn.place[i].symbol == hash) { return q->place[i].bound ? 'L' : 'l'; } }
+    for (i = 0; i < q->qbn.n_person; i++) { if (q->qbn.person[i].symbol == hash) { return q->person[i].bound ? 'P' : 'p'; } }
+    for (i = 0; i < q->qbn.n_foe; i++) { if (q->qbn.foe[i].symbol == hash) { return 'f'; } }
+    for (i = 0; i < q->qbn.n_timer; i++) { if (q->qbn.timer[i].hash == hash) { return 't'; } }
+    return '?';
+}
+
+/* The symbols a text named that said nothing (quest_blank_symbols), and the last of them. */
+static unsigned g_blank_count;
+static char g_blank_last[48];
+unsigned quest_blank_symbols(const char **last)
+{
+    if (last) { *last = g_blank_last; }
+    return g_blank_count;
 }
 
 int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, const char *place)
@@ -104,7 +148,10 @@ int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, c
                 if (second) { int m; for (m = 0; second + m < k; m++) { name2[m] = in[n + second + m]; } name2[m] = 0; }
                 form = lead == '_' ? (n - 1) * QSYMBOL_FORM_STEP : n;
                 said[0] = 0;
-                symbol_text(slot, qbn_hash(name), form, name2[0] ? qbn_hash(name2) : 0, said, sizeof(said));
+                if (!symbol_text(slot, qbn_hash(name), form, name2[0] ? qbn_hash(name2) : 0, said, sizeof(said)) || !said[0]) {
+                    g_blank_count++;
+                    log_format(g_blank_last, (int)sizeof(g_blank_last), "%s %s(%c%d)", quest_runtime.slots[slot].qbn.name, name, symbol_kind(slot, qbn_hash(name)), form);
+                }
                 at = put(stage, sizeof(stage), at, said);
                 in += n + k + 1;
                 continue;

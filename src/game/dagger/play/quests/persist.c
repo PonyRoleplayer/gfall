@@ -149,6 +149,7 @@ int quest_unpack(const df_u8 *in, int len)
         if (w.bad || !qbn_load(name, &q->qbn)) { w.bad = 1; break; }
         q->used = 1; q->qbn.id = (int)qget(&w); q->qbn.faction = (int)qget(&w);
         qwire_quest(&w, q, 1);
+        { int it; for (it = 0; it < q->qbn.n_item; it++) { quest_item_keep_name(q, it); } }
     }
     for (i = 0; i < RUMOURS && !w.bad; i++) {
         quest_runtime.rumours[i].used = (int)qget(&w);

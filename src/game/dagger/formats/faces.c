@@ -17,8 +17,11 @@ typedef struct FlatFace {
     df_u16 face;
     /* FLATS.CFG's gender: 2 a woman (DFU's FlatsFile), else a man. */
     df_u8 female;
+    /* The block's second line, what the flat is ("beautiful maiden"): a quest's =person_ (qkey.c 184). */
+    char caption[FACE_CAPTION_MAX];
 } FlatFace;
-/* The block's third line: the gender. */
+/* The block's second line: the caption; its third: the gender. */
+#define CAPTION_LINE 1
 #define GENDER_LINE 2
 
 static FlatFace *g_flats;
@@ -66,6 +69,7 @@ static void read_flats(void)
     int line;
     int id;
     int female;
+    char caption[FACE_CAPTION_MAX];
 
     if (g_tried) {
         return;
@@ -107,6 +111,12 @@ static void read_flats(void)
             archive = line_int(start, stop, &after);
             id = flat_id(archive, line_int(after, stop, 0));
             female = 0;
+            caption[0] = 0;
+        } else if (line == CAPTION_LINE) {
+            int n;
+
+            for (n = 0; start + n < stop && n < FACE_CAPTION_MAX - 1; n++) { caption[n] = start[n]; }
+            caption[n] = 0;
         } else if (line == GENDER_LINE) {
             female = line_int(start, stop, 0) == 2;
         } else if (line == BLOCK_LINES - 1) {
@@ -121,6 +131,7 @@ static void read_flats(void)
                 g_flats[g_nflats].id = (df_u16)id;
                 g_flats[g_nflats].face = (df_u16)line_int(start, stop, 0);
                 g_flats[g_nflats].female = (df_u8)female;
+                df_copy(g_flats[g_nflats].caption, caption, (int)sizeof(g_flats[g_nflats].caption));
                 g_nflats++;
             }
         }
@@ -174,4 +185,24 @@ int faces_read(int which, int record, df_u8 *out)
          && vfs_read_at(file, (df_u32)record * (FACE_W * FACE_H), out, FACE_W * FACE_H);
     vfs_close(file);
     return ok;
+}
+
+int faces_caption(int archive, int record, char *out, int cap)
+{
+    int id;
+    int i;
+
+    read_flats();
+    out[0] = 0;
+    id = flat_id(archive, record);
+    for (i = 0; i < g_nflats; i++) {
+        if (g_flats[i].id == (df_u16)id) {
+            int n;
+
+            for (n = 0; g_flats[i].caption[n] && n < cap - 1; n++) { out[n] = g_flats[i].caption[n]; }
+            out[n] = 0;
+            return n > 0;
+        }
+    }
+    return 0;
 }
