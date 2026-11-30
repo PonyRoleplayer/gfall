@@ -1019,6 +1019,72 @@ static void street_arrival_check(void)
     seed_stream_end();
 }
 
+/* Talk in the street (docs/game-street-talk.md 4.1, 4.2, 4.4): every pair the street offers is two walkers on foot within TALK_MEET, near the camera, none a rider, held, hostile or
+ * running; started, the two stand turned to each other, the walk frame held; they stay put; a scare ends it; ended, both walk. */
+#define TALK_TEST_FRAMES 10
+#define TALK_TEST_STEP 0.1f
+/* A half turn, within a hundredth of a radian: the two face each other. */
+#define TALK_TEST_FACING 0.01f
+static int g_offers, g_offer_bad;
+static int offer_none(int a, int b, void *user)
+{
+    Entity *ea = people_at(a), *eb = people_at(b);
+    float dx = ea->x - eb->x, dz = ea->z - eb->z;
+
+    (void)user;
+    g_offers++;
+    if (dx * dx + dz * dz > TALK_MEET * TALK_MEET || people_is_rider(ea) || people_is_rider(eb) || dungeon_index(ea) >= 0 || dungeon_index(eb) >= 0 ||
+        people_hostile(ea) || people_hostile(eb) || people_fleeing(ea) || people_fleeing(eb)) { g_offer_bad++; }
+    return 0;
+}
+static void street_talk_check(void)
+{
+    Camera view;
+    Entity *ea = 0, *eb = 0, *rider = 0;
+    int i, a = -1, b = -1, pa = -1, pb = -1, frame;
+    float x, z, turn;
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); change();
+    state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
+    people_fill(&g_camera);
+    move_camera(&view);
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+
+        if (!e || !(people_is_citizen(e) || people_is_guard(e)) || dungeon_index(e) >= 0 || people_fleeing(e)) { continue; }
+        if (people_is_rider(e)) { if (!rider) { rider = e; } continue; }
+        if (a < 0) { a = i; } else if (b < 0) { b = i; }
+    }
+    check_expect(a >= 0 && b >= 0, "street talk: two walkers are needed");
+    if (a < 0 || b < 0) { seed_stream_end(); return; }
+    ea = people_at(a); eb = people_at(b);
+    /* The two a step apart before the camera; a rider beside them, never to be offered. */
+    ea->x = view.x + TALK_MEET * df_sin(view.yaw); ea->z = view.z + TALK_MEET * df_cos(view.yaw);
+    eb->x = ea->x + TALK_MEET * 0.5f; eb->z = ea->z;
+    if (rider) { rider->x = ea->x - TALK_MEET * 0.5f; rider->z = ea->z; }
+    g_offers = g_offer_bad = 0;
+    people_pair(&g_camera, offer_none, 0, &pa, &pb);
+    check_expect(g_offers > 0 && !g_offer_bad, "street talk: a pair offered was too far apart, or a rider, held, hostile or running");
+    check_expect(people_pair(&g_camera, 0, 0, &pa, &pb), "street talk: two walkers a step apart before the camera were no pair");
+    check_expect(people_talk_start(a, b) && people_talking(a) == b && people_talking(b) == a, "street talk: a talk did not start");
+    turn = df_absf(ea->yaw - eb->yaw);
+    while (turn > DF_TAU) { turn -= DF_TAU; }
+    check_expect(df_absf(turn - DF_TAU * 0.5f) < TALK_TEST_FACING && ea->moving && eb->moving && ea->hold && eb->hold && ea->frame == TALK_FRAME && eb->frame == TALK_FRAME,
+                 "street talk: the two are not turned to each other in their walk pose, its frame held");
+    x = ea->x; z = ea->z;
+    for (frame = 0; frame < TALK_TEST_FRAMES; frame++) { people_update(&g_camera, TALK_TEST_STEP); }
+    check_expect(ea->x == x && ea->z == z && people_talking(a) == b, "street talk: a talker walked off, or the talk ended by itself");
+    people_scare(ea->x, ea->z, TALK_MEET, TALK_TEST_STEP * TALK_TEST_FRAMES);
+    check_expect(people_talking(a) < 0 && people_talking(b) < 0 && !ea->hold && !eb->hold, "street talk: a scare did not end the talk");
+    for (frame = 0; frame < TALK_TEST_FRAMES; frame++) { people_update(&g_camera, TALK_TEST_STEP); }
+    if (people_talk_start(a, b)) {
+        people_talk_end(a);
+        check_expect(people_talking(a) < 0 && people_talking(b) < 0 && !ea->hold && !eb->hold && ea->moving && eb->moving, "street talk: an ended talk did not let both walk on");
+    }
+    seed_stream_end();
+}
+
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
 /* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, alone (in peace nothing noted, no watch); killed,
  * murder, the folk in sight turn and the watch comes. A guard of the street struck fights back alone (docs/game-events.md 8.4). */
@@ -4163,6 +4229,7 @@ void check_world(const char *root)
     street_props_check();
     street_plague_check();
     street_arrival_check();
+    street_talk_check();
     check_castle_entry();
     check_palace_music();
     check_noise_rules();

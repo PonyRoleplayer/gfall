@@ -42,8 +42,11 @@
 enum {
     SEEK,
     MOVE,
-    IDLE
+    IDLE,
+    /* Talking to another walker (docs/game-street-talk.md 4.2): standing, turned to the other, a walking picture held. */
+    TALK
 };
+/* The street talk's distances and its held frame: people.h. */
 
 /* North, south, east, west: a step in world units, and the facing yaw. */
 static const int g_step_x[4] = { 0, 0, 1, -1 };
@@ -78,7 +81,11 @@ typedef struct Person {
     float flee;
     double flee_x;
     double flee_z;
+    /* The one it talks to (docs/game-street-talk.md 4.2), plus one; 0 for none. */
+    int talk;
 } Person;
+
+static void talk_end(int i);
 
 typedef struct Set {
     int archive;
@@ -966,11 +973,18 @@ void people_update(const Camera *cam, float secs)
          */
         if ((d2 > PEOPLE_RECYCLE * PEOPLE_RECYCLE || !day || !in_town || (!p->held && p->seeks > STUCK))
             && out_of_sight(cam, e->x, e->z)) {
+            /* Recycled: its talk ends, the other walks on (4.4). */
+            talk_end(i);
             e->live = 0;
             continue;
         }
         if (p->held) {
             continue;
+        }
+        /* Talking: standing where they met, turned to each other, the walk frame held; the close camera does not stop them. The camera far off ends it unseen, as does a partner gone. */
+        if (p->state == TALK) {
+            if (d2 > TALK_DROP_RANGE * TALK_DROP_RANGE || people_talking(p->talk - 1) != i) { talk_end(i); }
+            if (p->state == TALK) { continue; }
         }
         if (p->flee > 0.0f) { p->flee -= secs; }
         /* A close, still camera: they stop and face it. */
@@ -1010,6 +1024,101 @@ static int living(int i)
     return i >= 0 && i < PEOPLE_MAX && g_ent[i].live && !g_ent[i].dead;
 }
 
+/* ---- Talk in the street (docs/game-street-talk.md 4) ---- */
+
+/* A walker that may talk: a living person of the street on foot, not held, hostile, running, a corpse, a splash or a rider (a held gallop would hang mid-stride: it has no standing picture). */
+static int may_talk(int i)
+{
+    const Person *p = &g_per[i];
+
+    return living(i) && !g_ent[i].dead && !p->held && !p->hostile && !p->corpse && !p->effect && p->flee <= 0.0f && !p->talk && !archive_is_rider(g_set[p->set].archive);
+}
+
+/* Back to walking, as leaving IDLE does: to the cell it was making for, or a new one. */
+static void talk_release(int i)
+{
+    Person *p = &g_per[i];
+
+    p->talk = 0;
+    g_ent[i].hold = 0;
+    if (!living(i) || p->held || p->state != TALK) { return; }
+    p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK;
+    g_ent[i].moving = 1;
+    g_ent[i].yaw = g_dir_yaw[p->dir];
+}
+
+/* Ends i's talk, and the other's. */
+static void talk_end(int i)
+{
+    int other;
+
+    if (i < 0 || i >= PEOPLE_MAX || !g_per[i].talk) { return; }
+    other = g_per[i].talk - 1;
+    talk_release(i);
+    if (other >= 0 && other < PEOPLE_MAX && g_per[other].talk == i + 1) { talk_release(other); }
+}
+
+int people_talk_start(int a, int b)
+{
+    float dx, dz;
+
+    if (!g_on || a < 0 || b < 0 || a >= PEOPLE_MAX || b >= PEOPLE_MAX || a == b || !may_talk(a) || !may_talk(b)) { return 0; }
+    dx = g_ent[b].x - g_ent[a].x; dz = g_ent[b].z - g_ent[a].z;
+    g_per[a].talk = b + 1; g_per[b].talk = a + 1;
+    g_per[a].state = g_per[b].state = TALK;
+    /* Each turned to the other and fixed there: from the side the two stand ->  <- , and the camera walks round them (4.2). */
+    g_ent[a].yaw = df_atan2(dx, dz);
+    g_ent[b].yaw = df_atan2(-dx, -dz);
+    g_ent[a].moving = g_ent[b].moving = 1;
+    g_ent[a].hold = g_ent[b].hold = 1;
+    g_ent[a].frame = g_ent[b].frame = TALK_FRAME;
+    return 1;
+}
+
+void people_talk_end(int i) { talk_end(i); }
+
+int people_talking(int i)
+{
+    return i >= 0 && i < PEOPLE_MAX && living(i) && g_per[i].talk && g_per[i].state == TALK ? g_per[i].talk - 1 : -1;
+}
+
+int people_talk_point(int i, float *out)
+{
+    if (i < 0 || i >= PEOPLE_MAX || !living(i)) { return 0; }
+    out[0] = g_ent[i].x;
+    out[1] = g_ent[i].y + entity_height(&g_ent[i]) * 0.5f;
+    out[2] = g_ent[i].z;
+    return 1;
+}
+
+int people_pair(const Camera *cam, PeoplePairOk ok, void *user, int *a, int *b)
+{
+    double x0, z0;
+    int most, climate, day, i, j;
+
+    if (!g_on || !cam || !town_near(cam, &x0, &z0, &most, &climate, &day) || !day) { return 0; }
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        float ci, ei;
+
+        if (!may_talk(i)) { continue; }
+        ci = (g_ent[i].x - cam->x) * (g_ent[i].x - cam->x) + (g_ent[i].z - cam->z) * (g_ent[i].z - cam->z);
+        for (j = i + 1; j < PEOPLE_MAX; j++) {
+            float dx, dz, cj;
+
+            if (!may_talk(j)) { continue; }
+            dx = g_ent[j].x - g_ent[i].x; dz = g_ent[j].z - g_ent[i].z;
+            if (dx * dx + dz * dz > TALK_MEET * TALK_MEET) { continue; }
+            cj = (g_ent[j].x - cam->x) * (g_ent[j].x - cam->x) + (g_ent[j].z - cam->z) * (g_ent[j].z - cam->z);
+            ei = ci < cj ? ci : cj;
+            if (ei > TALK_START_RANGE * TALK_START_RANGE) { continue; }
+            if (ok && !ok(i, j, user)) { continue; }
+            *a = i; *b = j;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int people_scare(float x, float z, float radius, float seconds)
 {
     double wx, wz;
@@ -1025,6 +1134,8 @@ int people_scare(float x, float z, float radius, float seconds)
         if (!living(i) || p->held || p->hostile || p->corpse || p->effect || g_set[p->set].archive == GUARD_ARCHIVE) { continue; }
         dx = g_ent[i].x - x; dz = g_ent[i].z - z;
         if (dx * dx + dz * dz > radius * radius) { continue; }
+        /* A talk broken off: both run, or the other walks on (4.4). */
+        talk_end(i);
         p->flee = seconds; p->flee_x = wx; p->flee_z = wz;
         if (p->state == IDLE) { p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK; g_ent[i].moving = 1; }
         n++;
@@ -1103,6 +1214,7 @@ void people_set_hostile(Entity *e, int on)
 
     i = slot_of(e);
     if (living(i) && !g_per[i].effect) {
+        if (on) { talk_end(i); }
         g_per[i].hostile = on ? 1 : 0;
     }
 }
@@ -1125,6 +1237,7 @@ void people_fell(Entity *e)
     if (i < 0) {
         return;
     }
+    talk_end(i);
     g_ent[i].dead = 1;
     g_ent[i].radius = 0.0f;
     g_ent[i].live = 0;
@@ -1141,6 +1254,8 @@ int people_lay_corpse(Entity *e)
     float fy;
 
     i = slot_of(e);
+    /* Its talk ends first: the corpse holds its own frame. */
+    if (i >= 0) { talk_end(i); }
     if (i < 0 || !e->live || g_per[i].effect || (g_set[g_per[i].set].archive != GUARD_ARCHIVE && g_per[i].cls <= 0)) {
         return 0;
     }
@@ -1341,6 +1456,8 @@ int people_hold_guard(int index)
     if (!living(index) || g_per[index].effect) {
         return 0;
     }
+    /* Called to a fight: its talk ends (docs/game-street-talk.md 4.4). */
+    talk_end(index);
     p = &g_per[index];
     e = &g_ent[index];
     if (g_set[p->set].archive != GUARD_ARCHIVE) {
@@ -1398,6 +1515,7 @@ int people_hold_folk(int index)
     if (!living(index) || g_per[index].effect || g_per[index].cls <= 0) {
         return 0;
     }
+    talk_end(index);
     p = &g_per[index];
     if (!g_set[p->set].ready) { load_set(p->set); }
     arm_set(&g_ent[index], p->set);

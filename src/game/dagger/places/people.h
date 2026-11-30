@@ -144,4 +144,27 @@ int people_archive(const Entity *e);
 int people_is_rider(const Entity *e);
 int people_hold_folk(int index);
 
+/*
+ * Talk in the street (docs/game-street-talk.md 4): two walkers who stop and talk to each other. people_pair finds two that may (on foot, not held, hostile, running or a rider, not
+ * talking already; within TALK_MEET of each other, the nearer within TALK_START_RANGE of the camera, by day in a town), asking ok of each pair the street allows (the game's rests, its
+ * pairs noted and its roll); 1 and the two pool indices when one passes. people_talk_start stands them turned to each other, their walk pose held on TALK_FRAME; people_talk_end lets both
+ * walk on. A talk ends by itself when either is scared, called to a fight, killed, recycled, made hostile, or the camera goes past TALK_DROP_RANGE: people_talking then says -1.
+ * people_talk_point is the sprite's centre, where its line is read.
+ */
+/*
+ * Proposals (4.1, 4.2): 2 m between the two, about 26 m from the camera to start, 51 m to end unseen. A talker stands in its walk pose (its five views by the camera's angle) held on
+ * TALK_FRAME, frame 3 of every look's walking records: the passing pose with the feet nearest (DOCUMENTER, from the side views of ten looks, the decomp's docs/walk-side-sheet.png).
+ */
+#define TALK_MEET 80.0f
+#define TALK_START_RANGE 1024.0f
+#define TALK_DROP_RANGE 2048.0f
+#define TALK_FRAME 3
+typedef int (*PeoplePairOk)(int a, int b, void *user);
+int people_pair(const Camera *cam, PeoplePairOk ok, void *user, int *a, int *b);
+int people_talk_start(int a, int b);
+void people_talk_end(int i);
+/* The one i talks to, -1 for none. */
+int people_talking(int i);
+int people_talk_point(int i, float *out);
+
 #endif
