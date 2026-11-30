@@ -142,8 +142,8 @@ void gfall_service_act(int what)
 
 /*
  * Guild halls and temples (people and law, slice 9): guild_service_dispatch (src/hand/run_0006DC35.c 191..949). The hall's person offers the
- * menu (GILD0xI0.IMG: Join, Talk, their service, Exit); the service by the guild, the person and the player's rank is guild.c's gating. The
- * services built are a donation (a temple), the Fighters' repairs and the Thieves' fence; the rest answer that they are not built yet.
+ * menu (GILD0xI0.IMG: Join, Talk, their service, Exit); the service by the guild, the person and the player's rank is guild.c's gating. Every
+ * service of guild_service's table is built; check_every_service (check_world.c) drives each one and judges what it did.
  * A promotion's message is shown in place of the menu (the original shows it, then the menu: one page at a time here).
  */
 static struct { int kind, faction, person; } g_hall;
@@ -665,7 +665,17 @@ static void hall_heal_answer(int yes)
     hall_run();
 }
 
-/* 1 when a question is up (the service waits for its answer). */
+/* hall_text, then after: msgbox_show_rsc is modal in FALL.EXE and the service goes on once it is read; here the service's own page cannot open over the message, so it waits for it to close. */
+static void hall_text_then(int text, void (*after)(void))
+{
+    static char line[600];
+    const Membership *member = guild_find_faction(g_hall.faction);
+
+    gfall_person_say_text(text, member ? guild_rank_name(member->kind, member->rank) : 0, line, (int)sizeof(line));
+    if (!possessions_message_then(line, after)) { after(); }
+}
+
+/* 1 when the service waits on what the heal shows (a question, or words it follows). */
 static int hall_heal(void)
 {
     int i, lowered;
@@ -675,7 +685,8 @@ static int hall_heal(void)
     for (i = 0; i < 8; i++) {
         if (character_state()->attribute[i] < game_state()->base_attribute[i]) { lowered++; }
     }
-    if (!lowered) { hall_text(350); return 0; }
+    /* The healing's words, then the service (before 2026-11-30 the service's page could not open over them: a temple's member got no spells, no spell maker, no donation). */
+    if (!lowered) { hall_text_then(350, hall_run); return 1; }
     /* guild_heal: TEXT 350 is always said first, then 403 is asked when attributes are down: two boxes in a row. */
     {
         static char first[200], ask[200];
@@ -832,7 +843,13 @@ static void hall_run(void)
         hall_blessing(g_hall.kind, rank);
         break;
     case SVC_QUEST:
+    case SVC_TEMPLE_QUEST:
+        /* A temple's quest giver (PERSON_TEMPLE_QUEST) is guild_temple_quest, the temple's branch of hall_quest; it answered "not built" until 2026-11-30. */
         hall_quest(m);
+        break;
+    case SVC_SPYMASTER:
+        /* The Brotherhood's (842, rank 7) and the Thieves' (806, rank 4) spymaster: TEXT.RSC 402, then the talk window (run_0006DC35.c 288..289, 439..440). */
+        hall_text_then(TEXT_SPYMASTER, gfall_start_talk);
         break;
     case SVC_NONE:
         break;
@@ -875,7 +892,8 @@ static void hall_service(void)
         /* run_0006DC35.c:306..309: a Mages Guild member whose class cannot regain magicka and is short of it has it filled; the Mages' hall gives no healing of health. */
         if ((game_state()->career.flags & CLASS_NO_MAGICKA_REGEN) && character_state()->magicka < character_state()->max_magicka) {
             character_state()->magicka = character_state()->max_magicka;
-            hall_text(TEXT_MAGICKA_FILLED);
+            hall_text_then(TEXT_MAGICKA_FILLED, hall_run);
+            return;
         }
     } else if (heal && hall_heal()) {
         return;

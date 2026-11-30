@@ -213,6 +213,8 @@ enum {
     SVC_MEMBERS_ONLY, SVC_RANK_REFUSED, SVC_NONE
 };
 #define TEXT_RANK_REFUSED 3100
+/* The spymaster's words before the talk window (guild_service_dispatch: msgbox_show_rsc(402) then npc_talk). */
+#define TEXT_SPYMASTER 402
 /* *heal is set when a member is healed first (guild_heal at the temple's ranks, the Mages' magicka restored for a caster). */
 int guild_service(int kind, int person_faction, int rank, int *heal);
 /* The label a person's menu row carries ("Buy Spells", "Training"); 0 when the person has no service (they talk). */

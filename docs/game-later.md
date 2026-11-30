@@ -309,3 +309,10 @@ Treasure pictures (2026-11-28; DOCUMENTER, FALL.EXE objlib.c marker_make_loot_pi
 - S0000500's `_queen_`: a person bound with no name (the link that never resolves, `quest_bind_resources`).
 - `__person_` of a named person who stands in no building (a castle's court): the original says the castle by the person's location (Castle Daggerfall, Wayrest, Sentinel, Orsinium Castle, Scourg Barrow); ours says nothing. Not met by the sweep.
 - An item given away before a save says nothing after the load (`QuestItem.said` is not saved).
+
+## The service sweep (2026-11-30)
+
+`check_every_service` (`check_world.c`) drives every service of Daggerfall's buildings through the use path and the panels' buttons and judges it by its effect (gold, the thing, condition, skill, spell, disease, blessing, membership, the account, a house or ship); the Thieves Guild, the Dark Brotherhood, the other temples and orders, and the covens have no hall in Daggerfall and are run through the hall's code from inside the Fighters Guild, nobody of theirs standing there. What it does not judge:
+- The potion maker, the spell maker and the item maker are judged by opening; making a potion, a spell or an enchantment is the unit tests' (`check_potion.c`, `check_magic.c`, `check_magicitem.c`), not through their screens.
+- A library (type 10), the palace and the houses are not visited; the horse and cart (bought off a general store's shelf) are not bought.
+- A summoning is judged by its answer (no prince today, or the price asked), not by paying it.

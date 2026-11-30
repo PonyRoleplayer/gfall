@@ -32,7 +32,8 @@ int possessions_list(const char names[][LIST_NAME], int count, void (*pick)(int 
 {
     int i;
 
-    if (!names || count < 1 || count > LIST_MOST || !pick || !dialog_ready()) { return 0; }
+    /* Over the bank too: its Buy House and Buy Ship lists (bank_buy_house_click, bank_buy_ship_click) opened nowhere until 2026-11-30, and nothing could be bought. */
+    if (!names || count < 1 || count > LIST_MOST || !pick || (!dialog_ready() && !(possessions_view.page == VIEW_BANK && !possessions_view.prompt))) { return 0; }
     for (i = 0; i < count; i++) { df_copy(possessions_view.list[i],names[i],LIST_NAME); }
     possessions_view.list_count = count; possessions_view.list_top = 0; possessions_view.list_hover = 0; possessions_view.prompt = PROMPT_LIST; g_list_cb = pick; possessions_view.revision++;
     return 1;
@@ -178,7 +179,9 @@ static void prompt_accept(void)
     }
     if (possessions_view.prompt == PROMPT_ASK) {
         if (possessions_view.page == VIEW_COURT) { possessions_court_answer(1); return; }
-        if (possessions_view.page == VIEW_MESSAGE && g_ask_cb) {
+        /* A question of possessions_ask is answered by its own callback on whatever page it was asked over (the spell shop's price, a maker's): until 2026-11-30 only over a message, and
+         * over another page the yes ran the bank's last action instead, so the spell shop's Buy button bought nothing. The bank's own questions (possessions_bank_run) set no callback. */
+        if (possessions_view.page != VIEW_BANK && g_ask_cb) {
             void (*cb)(int);
 
             cb = g_ask_cb; g_ask_cb = 0;
@@ -214,7 +217,7 @@ static void prompt_reject(void)
     if (possessions_view.prompt == PROMPT_ANSWER) { submit_answer(0); return; }
     if (possessions_view.prompt == PROMPT_OFFER) { possessions_trade_answer(0); }
     if (possessions_view.prompt == PROMPT_ASK && possessions_view.page == VIEW_COURT) { possessions_court_answer(0); return; }
-    if (possessions_view.prompt == PROMPT_ASK && possessions_view.page == VIEW_MESSAGE && g_ask_cb) {
+    if (possessions_view.prompt == PROMPT_ASK && possessions_view.page != VIEW_BANK && g_ask_cb) {
         void (*cb)(int);
 
         cb = g_ask_cb; g_ask_cb = 0;

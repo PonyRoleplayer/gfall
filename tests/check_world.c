@@ -42,6 +42,7 @@
 #include "game/dagger/play/quests/internal.h"
 #include "game/dagger/tables/questdata.h"
 #include "game/dagger/formats/factionfile.h"
+#include "game/dagger/play/magic/magicitem.h"
 #include "engine/core/log.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/play/input/activate.h"
@@ -2237,6 +2238,648 @@ static void check_every_quest(void)
     check_expect(warned == 0, "sweep: a quest logged a warning in its run");
 }
 
+/*
+ * The service sweep (2026-11-30, the user's request after the repair service was found broken): every service of Daggerfall's buildings driven the way the player drives it, and judged by
+ * what it does, not by its screen opening. A shop's shopkeeper, a bank's clerk, an inn's keeper and each person of each hall are talked to through the use path (gfall_talk_used); the panel's
+ * buttons are pressed as the panel presses them (closed, then the action); prompts are answered by the keys and clicks the player uses. Each service prints a line ("service:"), and a broken one
+ * (nothing happened, or "not built") fails the check.
+ */
+/* Enough for every service, light enough to carry (gold weighs: a purse of 200000 is half a ton and nothing more fits in the pack). */
+#define SVC_GOLD 5000
+/* Over the joining minimum (JOIN_PRIMARY_MIN) and under the trainers' ceiling (TRAINING_SKILL_MOST). */
+#define SVC_SKILL 30
+/* A purse for buying a spell (four times its cost: spellshop_price). */
+#define SVC_SPELL_GOLD 60000
+#define SVC_LEVEL 10
+#define SVC_REPUTATION 80
+#define SVC_DONATION 100
+#define SVC_PROMPTS_MOST 12
+/* The most days the sweep waits for a repair (a shop's is a day and the damage's share; the test's bound, not a rule). */
+#define SVC_REPAIR_DAYS_MOST 30
+/* Bought, the pack is heavier by the thing though lighter by the gold paid: the gold is at most this many pieces to a unit of weight (the test's bound, not a rule). */
+#define GOLD_PER_WEIGHT_UNIT_MOST 1
+/* An account rich enough for a ship and a house (Daggerfall's one house for sale is 900680), and the ship list's first row where the bank draws it (dialogs.c's SHIP_LIST_X0..X1, SHIP_LIST_Y, a row of SHIP_LIST_ROW). */
+#define SVC_BANK_BALANCE 2000000
+#define SVC_SHIP_LIST_X 100
+#define SVC_SHIP_LIST_Y 41
+/* What the sweep's things are worth: a thing worth 2 gold sells for nothing after the shop's cut and costs nothing to mend. */
+#define SVC_VALUE 400
+#define SVC_NOON (12u * 60u)
+#define SVC_OPEN_FIRST (9u * 60u)
+#define SVC_OPEN_LAST (16u * 60u)
+static int g_svc_ok, g_svc_bad;
+
+static void svc_report(const char *where, const char *what, int ok, const char *why)
+{
+    if (!ok) { printf("service: %s, %s: BROKEN: %s\n", where, what, why); }
+    if (ok) { g_svc_ok++; } else { g_svc_bad++; }
+}
+
+/* The words of whatever the game says now: the message's, else the question's. */
+static const char *svc_words(void)
+{
+    const Possessions *v = possessions_state();
+
+    return v->notice[0] ? v->notice : v->offer;
+}
+
+/* Enter on whatever is asked or said, page after page, until it is answered. */
+static void svc_accept(void)
+{
+    int k;
+
+    for (k = 0; k < SVC_PROMPTS_MOST && (possessions_state()->prompt || possessions_state()->notice[0]); k++) { type_char(13); }
+}
+
+static void svc_number(int amount)
+{
+    char digits[16];
+    int k;
+
+    log_format(digits, (int)sizeof(digits), "%d", amount);
+    /* What the box already holds erased first (the donation's starts at 1000). */
+    for (k = 0; k < (int)sizeof(possessions_state()->input); k++) { type_char(8); }
+    for (k = 0; digits[k]; k++) { type_char(digits[k]); }
+    type_char(13);
+}
+
+/* A row of a pick list, clicked where it is drawn. */
+static void svc_pick(int row)
+{
+    click_at(POPUP_X + 4, POPUP_Y + row * POPUP_ROW + POPUP_ROW / 2);
+}
+
+/* A panel's button as the panel presses it (possessions_service_frame): the panel closed, then its action. */
+static void svc_press(int what)
+{
+    possessions_close();
+    gfall_service_act(what);
+}
+
+static void svc_clear(void)
+{
+    int k;
+
+    for (k = 0; k < SVC_PROMPTS_MOST && possessions_state()->page; k++) { type_char(27); possessions_close(); }
+    msg_clear();
+}
+
+/* The pack as it was before the sweep: what each service handed out is taken away before the next building, so the pack never fills. */
+static df_u32 g_svc_pack[LIST_MOST * 4];
+static int g_svc_pack_n;
+
+static void svc_pack_reset(void)
+{
+    df_u32 ids[LIST_MOST * 4];
+    int n = inventory_list(game_state()->inventory_id, -1, ids, (int)(sizeof(ids) / sizeof(ids[0]))), i, k;
+
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < g_svc_pack_n && g_svc_pack[k] != ids[i]; k++) { }
+        if (k == g_svc_pack_n && ids[i] != inventory_book()) { object_delete(ids[i]); }
+    }
+    character_state()->gold = SVC_GOLD;
+}
+
+/* Into a building of the town the player stands in, by its street door, at noon of a day it is open. */
+static int svc_enter(const TownBuilding *b)
+{
+    const Scene *scene;
+    const Usable *door = 0;
+    int region, index, block, record, i;
+    float x, z;
+    df_u32 minute;
+
+    if (world_where()->where.kind == WHERE_INSIDE) {
+        const Usable *out = passage(2);
+
+        if (!out || !travel_passage(out) || !change()) { return 0; }
+    }
+    if (!travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) { return 0; }
+    move_place(g_camera.x + b->x - x, g_camera.y, g_camera.z + b->z - z, 0);
+    move_camera(&g_camera);
+    seam_world_step(&g_camera, 0.05f);
+    scene = &seam_level()->scene;
+    for (i = 0; i < scene->nusables && !door; i++) {
+        const Usable *u = &scene->usables[i];
+
+        if (u->kind == USE_PASSAGE && u->what == DOOR_ENTER && u->reach > 0 && u->tag == ((b->block << 8) | b->record)) { door = u; }
+    }
+    if (!door) { return 0; }
+    minute = game_state()->minutes % MINUTES_PER_DAY;
+    if (minute < SVC_OPEN_FIRST || minute > SVC_OPEN_LAST) { state_pass_minutes((SVC_NOON + MINUTES_PER_DAY - minute) % MINUTES_PER_DAY); }
+    if (!travel_passage(door) || !change() || world_where()->where.kind != WHERE_INSIDE) { return 0; }
+    seam_creatures(&g_camera);
+    svc_pack_reset();
+    return 1;
+}
+
+/* The person of a faction standing in the building, as the use path takes them; 0 when nobody of it stands there. */
+static int svc_person(int faction, Usable *out)
+{
+    EntList lists[ENT_LISTS];
+    Scene *scene = &seam_level()->scene;
+    int nl, l, k;
+
+    ent_place(scene);
+    nl = ent_lists(scene, lists, ENT_LISTS);
+    for (l = 0; l < nl; l++) {
+        for (k = 0; k < lists[l].n; k++) {
+            const Entity *e = &lists[l].first[k];
+
+            if ((e->flags & ENT_USABLE) && e->use.kind == USE_TALK && (faction < 0 || e->use.what == faction)) { doors_entity_usable(e, out); return 1; }
+        }
+    }
+    return 0;
+}
+
+/* The shopkeeper: whoever opens the building's panel when talked to. */
+static int svc_panel(int kind)
+{
+    EntList lists[ENT_LISTS];
+    Scene *scene = &seam_level()->scene;
+    int nl, l, k;
+
+    ent_place(scene);
+    nl = ent_lists(scene, lists, ENT_LISTS);
+    for (l = 0; l < nl; l++) {
+        for (k = 0; k < lists[l].n; k++) {
+            const Entity *e = &lists[l].first[k];
+            Usable u;
+
+            if (!(e->flags & ENT_USABLE) || e->use.kind != USE_TALK) { continue; }
+            doors_entity_usable(e, &u);
+            svc_clear();
+            gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera);
+            if (possessions_state()->page == VIEW_SERVICE && possessions_state()->service == kind) { return 1; }
+        }
+    }
+    svc_clear();
+    return 0;
+}
+
+/* The trade screen's pay: the offer's words, then yes (market_offer, market_confirm, as the screen's Accept does). */
+static void svc_pay(void)
+{
+    Quote q = market_quote();
+    int offer = market_offer(), paid = offer ? market_confirm(1) : -9;
+
+    (void)q; (void)paid;
+}
+
+static int svc_pack_count(void) { return inventory_rows(game_state()->inventory_id, -1, 0, 0); }
+/* The spells in the book: its children (spells are no items, inventory_rows does not list them). */
+static int svc_spell_count(void)
+{
+    df_u32 book = inventory_book();
+    int i, n = 0;
+
+    for (i = 0; book && i < object_span(); i++) { n += object_row(i)->id && object_row(i)->parent == book; }
+    return n;
+}
+
+/* A shop's shelves: the first thing with a price bought (a shelf may hold only things worth nothing: FALL.EXE's Parchment is worth 0). */
+static void svc_shelf_buy(const char *where)
+{
+    const Scene *scene = &seam_level()->scene;
+    df_u32 ids[LIST_MOST], bought = 0;
+    int u, i, n, gold, weight, opened = 0;
+
+    gold = gold_total(); weight = inventory_weight(game_state()->inventory_id);
+    for (u = 0; u < scene->nusables && !bought; u++) {
+        if (scene->usables[u].kind != USE_OTHER || scene->usables[u].what != OTHER_SHELF) { continue; }
+        svc_clear();
+        if (!gfall_shelf_used(u, scene->usables[u].tag) || possessions_state()->trade != MARKET_BUY) { continue; }
+        opened++;
+        n = inventory_list(possessions_state()->remote, -1, ids, LIST_MOST);
+        for (i = 0; i < n && !bought; i++) {
+            if (!market_take(ids[i])) { continue; }
+            if (market_quote().price > 0) { bought = ids[i]; } else { market_return(ids[i]); }
+        }
+        if (bought) { svc_pay(); }
+    }
+    if (!bought) { svc_report(where, "buy from a shelf", 0, opened ? "no shelf had a thing with a price that could be taken" : "no shelf opened to buy from"); svc_clear(); return; }
+    svc_report(where, "buy from a shelf", gold_total() < gold && inventory_weight(game_state()->inventory_id) > weight - (gold - gold_total()) / GOLD_PER_WEIGHT_UNIT_MOST &&
+               (!object_at(bought) || (object_at(bought)->parent == game_state()->inventory_id && !(object_at(bought)->flags & ITEM_UNPAID))),
+               "paid, and the thing is not the player's or no gold was taken");
+    svc_clear();
+}
+
+/* A thing the shop buys, sold on its counter. */
+static void svc_sell(const char *where, int kind, int group, int index)
+{
+    df_u32 thing = item_create(game_state()->inventory_id, group, index, 0);
+    int gold;
+
+    if (thing) { object_edit(thing)->value = SVC_VALUE; }
+    if (!thing || !svc_panel(kind)) { svc_report(where, "sell", 0, "no one opened the shop's panel"); return; }
+    svc_press(SERVICE_SELL_ITEMS);
+    if (possessions_state()->trade != MARKET_SELL) { svc_report(where, "sell", 0, "Sell did not open the counter"); svc_clear(); return; }
+    gold = gold_total();
+    if (!market_take(thing)) { svc_report(where, "sell", 0, "the shop would not take a thing of its trade"); svc_clear(); return; }
+    svc_pay();
+    svc_report(where, "sell", gold_total() > gold && (!object_at(thing) || object_at(thing)->parent != game_state()->inventory_id), "no gold paid, or the thing stayed in the pack");
+    svc_clear();
+}
+
+/* A damaged weapon left for repair, a few days, then taken back whole. */
+static void svc_repair(const char *where, int kind, int person)
+{
+    df_u32 blade = item_create(game_state()->inventory_id, ITEM_GROUP_WEAPON, 0, 0);
+    df_u32 pile;
+    ObjectInfo *b;
+    int gold, opened;
+    Usable u;
+
+    if (!blade) { svc_report(where, "repair", 0, "no weapon to damage"); return; }
+    b = object_edit(blade); b->condition = b->max_condition / 4; b->value = SVC_VALUE;
+    svc_clear();
+    if (person >= 0) { opened = svc_person(person, &u) && (gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera), possessions_state()->page == VIEW_SERVICE); if (opened) { svc_press(SERVICE_DO); } }
+    else { opened = svc_panel(kind); if (opened) { svc_press(SERVICE_REPAIR_ITEM); } }
+    if (!opened || possessions_state()->trade != MARKET_REPAIR) { svc_report(where, "repair", 0, opened ? "Repair did not open the repair counter" : "no one opened the repair panel"); svc_clear(); return; }
+    pile = possessions_state()->remote; gold = gold_total();
+    if (!market_take(blade)) { svc_report(where, "repair", 0, "the counter would not take a damaged weapon"); svc_clear(); return; }
+    svc_pay();
+    svc_clear();
+    if (gold_total() >= gold || !object_at(blade) || object_at(blade)->parent != pile || !market_in_repair(object_at(blade))) { svc_report(where, "repair", 0, "paid, and the weapon is not left in repair"); return; }
+    /* A day and the damage's share, or more (trade_schedule_repair): waited out a day at a time until the cell says DONE. */
+    { int days; for (days = 0; days < SVC_REPAIR_DAYS_MOST && market_repair_days(object_at(blade)) > 0; days++) { state_pass_minutes(MINUTES_PER_DAY); } }
+    if (person >= 0) { opened = svc_person(person, &u) && (gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera), possessions_state()->page == VIEW_SERVICE); if (opened) { svc_press(SERVICE_DO); } }
+    else { opened = svc_panel(kind); if (opened) { svc_press(SERVICE_REPAIR_ITEM); } }
+    /* Taken back off the counter (market_return, the counter's right click), whole once due. */
+    if (!opened || !market_return(blade)) { svc_report(where, "repair", 0, market_repair_days(object_at(blade)) ? "still in repair after a month" : "the mended weapon could not be taken back"); svc_clear(); return; }
+    svc_report(where, "repair", object_at(blade)->parent == game_state()->inventory_id && object_at(blade)->condition == object_at(blade)->max_condition, "taken back, and not whole");
+    svc_clear();
+}
+
+static void svc_bank(const char *where)
+{
+    BankState before;
+    int gold;
+
+    if (!svc_panel(SERVICE_BANK)) { svc_report(where, "bank", 0, "no clerk opened the bank's panel"); return; }
+    svc_press(SERVICE_DO);
+    if (possessions_state()->page != VIEW_BANK) { svc_report(where, "bank", 0, "the panel's button did not open the bank"); svc_clear(); return; }
+    before = *bank_state(); gold = gold_total();
+    /* Deposit, the first of the ten buttons, then the amount. */
+    click_at(191, 67); svc_number(SVC_DONATION); svc_accept();
+    svc_report(where, "deposit", gold_total() == gold - SVC_DONATION, "the gold did not leave the purse");
+    gold = gold_total();
+    click_at(242, 67); svc_number(SVC_DONATION); svc_accept();
+    svc_report(where, "withdraw", gold_total() == gold + SVC_DONATION, svc_words()[0] ? svc_words() : "the gold did not come back");
+    gold = gold_total();
+    /* A loan is paid into the account (bank_borrow), not the purse; it is repaid from the purse. */
+    {
+        const BankAccount *a = &bank_state()->account[travel_region()];
+        int balance = a->balance, owed;
+
+        click_at(242, 103); svc_number(SVC_DONATION); svc_accept();
+        svc_report(where, "borrow", a->balance == balance + SVC_DONATION && a->loan_owed > 0, svc_words()[0] ? svc_words() : "no loan was paid into the account");
+        owed = a->loan_owed; gold = gold_total();
+        click_at(190, 103); svc_number(SVC_DONATION); svc_accept();
+        svc_report(where, "repay", a->loan_owed < owed, svc_words()[0] ? svc_words() : "nothing was repaid");
+    }
+    gold = gold_total();
+    click_at(242, 85); svc_number(SVC_DONATION); svc_accept();
+    svc_report(where, "letter of credit", gold_total() < gold || svc_pack_count() > 0, "no letter was written");
+    (void)before;
+    /* A house and a ship, bought from the balance and sold back to it (the account filled for them: a ship is 100000, a house tens of thousands). */
+    {
+        BankAccount *acct = &bank_state()->account[travel_region()];
+
+        acct->balance = SVC_BANK_BALANCE;
+        if (!bank_state()->house) {
+            click_at(190, 121); svc_pick(0); svc_accept();
+            svc_report(where, "buy a house", bank_state()->house != 0 && acct->balance < SVC_BANK_BALANCE, svc_words()[0] ? svc_words() : "no house was bought");
+            if (bank_state()->house) {
+                int balance = acct->balance;
+
+                click_at(242, 121); svc_accept();
+                svc_report(where, "sell the house", !bank_state()->house && acct->balance > balance, svc_words()[0] ? svc_words() : "the house was not sold");
+            }
+        }
+        if (!bank_state()->ship && bank_in_port()) {
+            int balance;
+
+            acct->balance = SVC_BANK_BALANCE;
+            click_at(190, 139); click_at(SVC_SHIP_LIST_X, SVC_SHIP_LIST_Y); svc_accept();
+            svc_report(where, "buy a ship", bank_state()->ship != 0 && acct->balance < SVC_BANK_BALANCE, svc_words()[0] ? svc_words() : "no ship was bought");
+            balance = acct->balance;
+            if (bank_state()->ship) {
+                click_at(242, 139); svc_accept();
+                svc_report(where, "sell the ship", !bank_state()->ship && acct->balance > balance, svc_words()[0] ? svc_words() : "the ship was not sold");
+            }
+        }
+        acct->balance = 0;
+    }
+    svc_clear();
+}
+
+static void svc_inn(const char *where)
+{
+    int gold, type, faction, quality;
+    unsigned place;
+
+    if (!svc_panel(SERVICE_TAVERN)) { svc_report(where, "inn", 0, "no keeper opened the inn's panel"); return; }
+    travel_building(&type, &faction, &quality, &place);
+    gold = gold_total();
+    svc_press(SERVICE_ROOM); svc_number(1); svc_accept();
+    svc_report(where, "rent a room", room_rented(place, game_state()->minutes) && gold_total() < gold, "no room was rented, or nothing paid");
+    svc_clear();
+    lodging_state()->last_meal = 0;
+    if (!svc_panel(SERVICE_TAVERN)) { svc_report(where, "food", 0, "no keeper opened the inn's panel again"); return; }
+    gold = gold_total();
+    svc_press(SERVICE_FOOD); svc_pick(0); svc_accept();
+    svc_report(where, "food", gold_total() < gold && lodging_state()->last_meal != 0, "nothing was eaten, or nothing paid");
+    svc_clear();
+}
+
+/* What a hall's service did: the player's state before and after. */
+typedef struct SvcState { int gold, pack, spells, skills, diseases, quests, blessing, rank, page, members; df_u32 minutes; } SvcState;
+
+static void svc_state(SvcState *s, int hall_faction)
+{
+    const Membership *m = guild_find_faction(hall_faction);
+    int i;
+
+    s->gold = gold_total(); s->pack = svc_pack_count(); s->spells = svc_spell_count(); s->minutes = game_state()->minutes;
+    for (s->skills = i = 0; i < SKILLS; i++) { s->skills += (int)character_state()->skill[i] * 1000 + (int)(game_state()->skill_uses[i] & 0x3ff); }
+    s->diseases = ailments_disease_count(-1); s->quests = quest_count(); s->blessing = guilds_state()->blessing.active; s->rank = m ? m->rank : -1;
+    s->page = possessions_state()->page;
+    for (s->members = i = 0; i < MEMBERSHIPS; i++) { s->members += guilds_state()->m[i].used; }
+}
+
+static const char *const g_svc_name[] = {
+    "talk", "training", "potions", "potion maker", "soul gems", "spymaster", "quest", "buy spells", "spell maker", "magic items", "item maker", "summon daedra", "teleport",
+    "identify", "repairs", "fence", "armor", "house", "donate", "cure diseases", "blessing", "temple quest", "members only", "rank refused", "none"
+};
+
+/* One hall service, as a member of the top rank (or a stranger, for a temple's open services): the person talked to, the service row pressed, its prompts answered, the change judged. */
+static void svc_hall(const char *where, int hall, int person, int service, int member)
+{
+    SvcState a, b;
+    Usable u;
+    char what[64];
+    int kind = guild_kind_of_faction(hall), standing = svc_person(person, &u), ok = 0;
+    const char *why = "nothing changed";
+
+    int quests_before[QUESTS], q;
+
+    for (q = 0; q < QUESTS; q++) { quests_before[q] = quest_runtime.slots[q].used; }
+    log_format(what, (int)sizeof(what), "%s (%d%s)", g_svc_name[service], person, member ? "" : ", a stranger");
+    character_state()->gold = SVC_GOLD;
+    guilds_clear();
+    if (member) {
+        GuildStep step;
+        Membership *m;
+
+        guild_join(kind, hall, game_state()->minutes, &step);
+        m = guild_find_faction(hall);
+        if (m) { m->rank = MAX_RANK; m->rank_time = game_state()->minutes; }
+    }
+    faction_add_reputation(hall, SVC_REPUTATION - faction_rep(hall));
+    svc_clear();
+    if (service == SVC_IDENTIFY) { magic_item_create(game_state()->inventory_id, -1); }
+    if (service == SVC_CURE) { disease_infect(-1, 0, 1); }
+    if (service == SVC_REPAIRS) { svc_repair(where, 0, person); return; }
+    if (service == SVC_FENCE) {
+        df_u32 charm = magic_item_create(game_state()->inventory_id, -1);
+        int gold = gold_total();
+
+        if (standing) { gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera); } else { gfall_hall_enter(person, hall); }
+        svc_accept();
+        if (possessions_state()->page == VIEW_SERVICE) { svc_press(SERVICE_DO); }
+        ok = possessions_state()->trade == MARKET_SELL && charm && market_take(charm);
+        if (ok) { svc_pay(); }
+        svc_report(where, what, ok && gold_total() > gold, ok ? "the fence paid nothing" : "the fence would not take an enchanted thing");
+        svc_clear();
+        return;
+    }
+    if (standing) { gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera); } else { gfall_hall_enter(person, hall); }
+    /* A promotion's box lies over the menu: taken away first. */
+    if (possessions_state()->page == VIEW_SERVICE && possessions_state()->notice[0]) { type_char(13); }
+    if (possessions_state()->page != VIEW_SERVICE || possessions_state()->service != SERVICE_GUILD) { svc_report(where, what, 0, "the person opened no guild menu"); svc_clear(); return; }
+    /* A spell may cost more than the purse the sweep carries elsewhere. */
+    if (service == SVC_SPELLS) { character_state()->gold = SVC_SPELL_GOLD; }
+    svc_state(&a, hall);
+    svc_press(SERVICE_DO);
+    if (strstr(svc_words(), "not built")) { svc_report(where, what, 0, svc_words()); svc_clear(); return; }
+    /* A member's healing comes first (guild_heal): its words read, then the service shows. */
+    {
+        int heal;
+
+        guild_service(kind, person, member ? MAX_RANK : -1, &heal);
+        if (heal && kind != GUILD_MAGES && possessions_state()->page == VIEW_MESSAGE && !possessions_state()->prompt) { type_char(13); }
+    }
+    switch (service) {
+    case SVC_TRAINING:
+        type_char(13); svc_pick(0); svc_accept();
+        svc_state(&b, hall);
+        ok = b.gold < a.gold && b.skills > a.skills && b.minutes > a.minutes; why = "no lesson was paid for and learnt";
+        break;
+    case SVC_POTIONS: case SVC_MAGIC_ITEMS: case SVC_SOULGEMS:
+        {
+            df_u32 ids[LIST_MOST];
+            int n, i;
+
+            n = possessions_state()->trade == MARKET_BUY ? inventory_list(possessions_state()->remote, -1, ids, LIST_MOST) : 0;
+            /* The first thing the purse can pay for (a filled soul gem costs half a million). */
+            for (i = 0; i < n; i++) {
+                if (!market_take(ids[i])) { continue; }
+                if (market_quote().price > 0 && market_quote().price <= gold_total()) { break; }
+                market_return(ids[i]);
+            }
+            if (i < n) { svc_pay(); }
+            svc_state(&b, hall);
+            ok = n > 0 && b.gold < a.gold && b.pack > a.pack; why = n ? "nothing could be bought" : "the hall had nothing for sale";
+        }
+        break;
+    case SVC_POTION_MAKER: ok = possessions_state()->page == VIEW_POTION; why = "the potion maker did not open"; break;
+    case SVC_SPELL_MAKER: ok = possessions_state()->page == VIEW_MAKER; why = "the spell maker did not open"; break;
+    case SVC_ITEM_MAKER: ok = possessions_state()->page == VIEW_ITEMMAKER; why = "the item maker did not open"; break;
+    case SVC_SPELLS:
+        /* The shop's Buy button, then yes to the price. */
+        if (possessions_state()->page == VIEW_SPELLSHOP) { click_at(44, 174); svc_accept(); }
+        svc_state(&b, hall);
+        ok = b.spells > a.spells && b.gold < a.gold; why = svc_words()[0] ? svc_words() : b.page == VIEW_SPELLSHOP ? "Buy took no spell" : "no spell was bought";
+        break;
+    case SVC_IDENTIFY:
+        svc_pick(0); svc_accept();
+        svc_state(&b, hall);
+        ok = b.gold < a.gold; why = "nothing was identified";
+        break;
+    case SVC_DAEDRA:
+        /* The day may have no prince (480), or the price is asked; either is the original's answer. */
+        ok = possessions_state()->prompt == PROMPT_ASK || possessions_state()->page == VIEW_MESSAGE; why = "no answer about a summoning";
+        break;
+    case SVC_TELEPORT: ok = maps_up(); why = "the map to teleport by did not open"; if (ok) { map_key(27); } break;
+    case SVC_ARMOR: svc_state(&b, hall); ok = b.pack > a.pack; why = "no armour was given"; break;
+    /* A house given (462), or the rank asked for (460); with a house already owned the original says nothing (run_0006DC35.c 482). */
+    case SVC_HOUSE: ok = possessions_state()->page == VIEW_MESSAGE || bank_state()->house != 0; why = "no word about a house"; break;
+    case SVC_CURE:
+        svc_accept(); svc_state(&b, hall);
+        ok = a.diseases > 0 && b.diseases == 0 && b.gold < a.gold; why = a.diseases ? "the disease is not cured" : "the test gave no disease";
+        break;
+    case SVC_BLESSING: svc_accept(); svc_state(&b, hall); ok = b.blessing && b.gold < a.gold; why = "no blessing was given"; break;
+    case SVC_DONATE: svc_number(SVC_DONATION); svc_accept(); svc_state(&b, hall); ok = b.gold == a.gold - SVC_DONATION; why = "the donation was not taken"; break;
+    case SVC_QUEST: case SVC_TEMPLE_QUEST:
+        svc_state(&b, hall);
+        ok = b.quests > a.quests || possessions_state()->page == VIEW_TALK || possessions_state()->prompt == PROMPT_ASK; why = "no quest offered and no talk";
+        break;
+    case SVC_SPYMASTER: ok = possessions_state()->page != VIEW_NONE; why = "the spymaster said nothing"; break;
+    default: ok = possessions_state()->page != VIEW_NONE; break;
+    }
+    if (!standing) { log_format(what + strlen(what), (int)(sizeof(what) - strlen(what)), ", nobody of it stands here"); }
+    svc_report(where, what, ok, why);
+    svc_clear();
+    /* The quest a quest giver began is not the next service's. */
+    { int k; for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && !quests_before[k]) { quest_end(k); } } }
+}
+
+/* Joining: a stranger asks, says yes, and is a member. */
+static void svc_join(const char *where, int hall, int person)
+{
+    Usable u;
+
+    guilds_clear();
+    faction_add_reputation(hall, SVC_REPUTATION - faction_rep(hall));
+    svc_clear();
+    if (svc_person(person, &u)) { gfall_talk_used(&u, MODE_TALK, 0.0f, &g_camera); } else { gfall_hall_enter(person, hall); }
+    if (possessions_state()->page != VIEW_SERVICE) { svc_report(where, "join", 0, "no guild menu"); svc_clear(); return; }
+    svc_press(SERVICE_JOIN); svc_accept();
+    svc_report(where, "join", guild_find_faction(hall) != 0, svc_words()[0] ? svc_words() : "the stranger is no member");
+    svc_clear();
+}
+
+static void check_every_service(void)
+{
+    static int done[KIND_GUILD_MASK + 1 + TEMPLES * 2][SVC_NONE + 1];
+    const TownBuilding *rows;
+    int count, i, region, index, block, record, town, person, shop_types = 0, halls = 0;
+    float x, z;
+    char where[80];
+    CharacterState *me = character_state();
+
+    town = dungeon_outside(DAGGERFALL_REGION, CASTLE_DAGGERFALL_LOCATION);
+    if (town < 0 || !travel_go_to_town(DAGGERFALL_REGION, town) || !change()) { check_expect(0, "services: could not go to Daggerfall"); return; }
+    if (!travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) { check_expect(0, "services: Daggerfall's blocks are not here"); return; }
+    rows = town_buildings(region, index, &count);
+    me->gold = SVC_GOLD; me->level = SVC_LEVEL;
+    g_svc_pack_n = inventory_list(game_state()->inventory_id, -1, g_svc_pack, (int)(sizeof(g_svc_pack) / sizeof(g_svc_pack[0])));
+    for (i = 0; i < SKILLS; i++) { me->skill[i] = SVC_SKILL; }
+    mem_zero(done, sizeof(done));
+    for (i = 0; rows && i < count; i++) {
+        const TownBuilding *b = &rows[i];
+        char name[64];
+        int t = b->type, s;
+
+        /* One of each kind of shop; every hall and temple. */
+        if (t == BUILDING_HOUSE_FOR_SALE || t >= BUILDING_PALACE || t == BUILDING_LIBRARY) { continue; }
+        if (t != BUILDING_GUILD_HALL && t != BUILDING_TEMPLE) {
+            if (shop_types & (1 << t)) { continue; }
+            shop_types |= 1 << t;
+        }
+        if (!svc_enter(b)) { log_format(where, (int)sizeof(where), "building type %d", t); svc_report(where, "enter", 0, "its street door did not let the player in at noon"); continue; }
+        gfall_building_name(b, region, index, name, (int)sizeof(name));
+        log_format(where, (int)sizeof(where), "%s (type %d, faction %d)", name, t, b->faction);
+        if (t == BUILDING_TAVERN) { svc_inn(where); continue; }
+        if (t == BUILDING_BANK) { svc_bank(where); continue; }
+        if (t == BUILDING_GUILD_HALL || t == BUILDING_TEMPLE) {
+            int kind = guild_kind_of_faction(b->faction), slot;
+
+            if (kind < 0) { svc_report(where, "a hall", 0, "its faction is no guild's"); continue; }
+            slot = kind >= TEMPLE_AKATOSH ? KIND_GUILD_MASK + 1 + (kind - TEMPLE_AKATOSH) : (kind & KIND_GUILD_MASK);
+            halls++;
+            /* Every person faction the hall's table gives a service to, as a member of the top rank and as a stranger. */
+            for (person = 0; person < FACTION_ID_SCAN; person++) {
+                int heal, member;
+
+                for (member = 1; member >= 0; member--) {
+                    s = guild_service(kind, person, member ? MAX_RANK : -1, &heal);
+                    if (s == SVC_TALK || s == SVC_MEMBERS_ONLY || s == SVC_RANK_REFUSED || s == SVC_NONE || done[slot][s]) { continue; }
+                    done[slot][s] = 1;
+                    svc_hall(where, b->faction, person, s, member);
+                }
+            }
+            /* Joining, where a stranger may ask (the Brotherhood and the Thieves invite instead): at the first person of the hall who has a menu. */
+            if (kind != GUILD_DARK_BROTHERHOOD && kind != GUILD_THIEVES) {
+                EntList lists[ENT_LISTS];
+                Scene *scene = &seam_level()->scene;
+                int nl, l, k, joiner = -1;
+
+                ent_place(scene);
+                nl = ent_lists(scene, lists, ENT_LISTS);
+                for (l = 0; l < nl && joiner < 0; l++) {
+                    for (k = 0; k < lists[l].n && joiner < 0; k++) {
+                        const Entity *e = &lists[l].first[k];
+
+                        if ((e->flags & ENT_USABLE) && e->use.kind == USE_TALK && guild_service_label(e->use.what)) { joiner = e->use.what; }
+                    }
+                }
+                if (joiner < 0) { svc_report(where, "join", 0, "nobody in the hall has a menu to join by"); } else { svc_join(where, b->faction, joiner); }
+            }
+            continue;
+        }
+        svc_shelf_buy(where);
+        /* The panel's own service: a smith's repair, or the shop's counter to sell on. */
+        if (t == BUILDING_WEAPONS || t == BUILDING_ARMORER) { svc_repair(where, SERVICE_REPAIR, -1); }
+        if (t == BUILDING_WEAPONS || t == BUILDING_ARMORER) { svc_sell(where, SERVICE_REPAIR, ITEM_GROUP_WEAPON, 0); }
+        else if (t == BUILDING_GEMS) { svc_sell(where, SERVICE_SELL, ITEM_GROUP_GEM, 0); }
+        else if (t == BUILDING_ALCHEMIST) { svc_sell(where, SERVICE_SELL, ITEM_GROUP_INGREDIENT_FIRST, 0); }
+        else if (t == BUILDING_GENERAL || t == BUILDING_PAWN) { svc_sell(where, t == BUILDING_GENERAL ? SERVICE_REPAIR : SERVICE_SELL, ITEM_GROUP_WEAPON, 0); }
+    }
+    /*
+     * The guilds, temples and orders Daggerfall's streets have no hall of (the Thieves, the Brotherhood, the other temples and orders): each service of their table run through the hall's code from
+     * inside a hall that is here (nobody of them stands in it, so the menu is opened as the person's click opens it, gfall_hall_enter). And the covens' menu (gfall_coven_enter).
+     */
+    for (i = 0; rows && i < count; i++) { if (rows[i].type == BUILDING_GUILD_HALL && guild_kind_of_faction(rows[i].faction) == GUILD_FIGHTERS) { break; } }
+    if (rows && i < count && svc_enter(&rows[i])) {
+        int hall, seen_kind[KIND_GUILD_MASK + 1 + TEMPLES * 2];
+
+        mem_zero(seen_kind, sizeof(seen_kind));
+        for (hall = 1; hall < FACTION_ID_SCAN; hall++) {
+            int kind = guild_kind_of_faction(hall), slot, s, used = 0;
+
+            if (kind < 0) { continue; }
+            slot = kind >= TEMPLE_AKATOSH ? KIND_GUILD_MASK + 1 + (kind - TEMPLE_AKATOSH) : (kind & KIND_GUILD_MASK);
+            for (s = 0; s <= SVC_NONE; s++) { used |= done[slot][s]; }
+            if (used || seen_kind[slot]) { continue; }
+            seen_kind[slot] = 1;
+            log_format(where, (int)sizeof(where), "hall of faction %d (none in Daggerfall)", hall);
+            for (person = 0; person < FACTION_ID_SCAN; person++) {
+                int heal, member;
+
+                for (member = 1; member >= 0; member--) {
+                    s = guild_service(kind, person, member ? MAX_RANK : -1, &heal);
+                    if (s == SVC_TALK || s == SVC_MEMBERS_ONLY || s == SVC_RANK_REFUSED || s == SVC_NONE || done[slot][s]) { continue; }
+                    /* The hall's own goods and the Fighters' repairs need that hall's building: the stock is the building's, run in the hall that is here. */
+                    done[slot][s] = 1;
+                    svc_hall(where, hall, person, s, member);
+                    svc_pack_reset();
+                }
+            }
+        }
+        for (hall = FACTION_COVEN_FIRST; hall <= FACTION_COVEN_LAST; hall++) {
+            int quests = quest_count();
+
+            log_format(where, (int)sizeof(where), "coven of faction %d", hall);
+            svc_clear(); character_state()->gold = SVC_GOLD;
+            gfall_coven_enter(hall);
+            if (possessions_state()->page != VIEW_SERVICE || possessions_state()->service != SERVICE_COVEN) { svc_report(where, "menu", 0, "the coven's menu did not open"); continue; }
+            svc_press(SERVICE_SUMMON);
+            svc_report(where, "summon", possessions_state()->prompt == PROMPT_ASK || possessions_state()->page == VIEW_MESSAGE, "no answer about a summoning");
+            svc_clear();
+            gfall_coven_enter(hall);
+            svc_press(SERVICE_QUEST);
+            svc_report(where, "quest", quest_count() > quests || possessions_state()->prompt == PROMPT_ASK || possessions_state()->page == VIEW_TALK, "no quest and no talk");
+            svc_clear();
+            { int k; for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && quest_runtime.slots[k].qbn.name[0] == COVEN_QUEST_LETTER) { quest_end(k); } } }
+        }
+    }
+    svc_clear();
+    printf("services: %d worked, %d broken, %d halls and temples in Daggerfall\n", g_svc_ok, g_svc_bad, halls);
+    check_expect(g_svc_ok > 0 && g_svc_bad == 0, "services: a service of Daggerfall's buildings does nothing (the \"service:\" lines say which)");
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -2884,6 +3527,7 @@ void check_world(const char *root)
     check_court_talk();
     check_curse_arrival();
     check_every_quest();
+    check_every_service();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");
