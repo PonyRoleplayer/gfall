@@ -104,7 +104,7 @@ static int faction_greeting(TalkState *talk, const TalkPlayer *player, int facti
     return g_greeting[relation][2];
 }
 
-int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int rumour, int *text)
+int talk_open(TalkState *talk, const TalkPlayer *player, int rumour, int *text)
 {
     const FactionDef *own, *speaks;
     int greeting, id, social;
@@ -113,11 +113,6 @@ int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int rumo
     own = faction_def(faction_index(talk->own));
     speaks = faction_def(faction_index(talk->faction));
     if (!own || !speaks) {
-        return TALK_REFUSED;
-    }
-    if (speaks->social_group == SOCIAL_UNDERWORLD && witnessed) {
-        law_note(CRIME_CONSPIRACY);
-        guards_summon(0);
         return TALK_REFUSED;
     }
     talk->open = 1;

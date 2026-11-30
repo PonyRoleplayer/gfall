@@ -548,8 +548,7 @@ void gfall_start_talk(void)
     talkwin_world(&world);
     met_face(&face);
     gfall_screen_talk_face(face.file, face.record);
-    /* A guard who sees the player talk with the underworld calls the watch (func_00014AE8.c 76..81). */
-    if (!possessions_talk(&target, &player, (guards_witnesses() & WITNESS_GUARD) != 0, &text) && text) {
+    if (!possessions_talk(&target, &player, &text) && text) {
         talk_say_text(text, line, (int)sizeof(line));
         possessions_message(line, 0);
     }

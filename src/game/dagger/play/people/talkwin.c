@@ -370,7 +370,7 @@ static void refresh(void)
 
 /* ---- Opening ---- */
 
-int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, int *text)
+int talkwin_open(const TalkWho *who, const TalkPlayer *player, int *text)
 {
     TalkState talk;
     int r, n, rumour;
@@ -383,7 +383,7 @@ int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, in
     }
     /* talk_open (func_00014AE8.c 117, 138..139): a person with a quest's rumour says it, and the faction's greeting is not rolled at all. */
     rumour = g_world.rumour_for && g_world.rumour_for(who->npc, greeting, (int)sizeof(greeting)) && greeting[0];
-    r = talk_open(&talk, player, witnessed, rumour, text);
+    r = talk_open(&talk, player, rumour, text);
     if (r == TALK_REFUSED || r == TALK_HOSTILE) {
         return 0;
     }

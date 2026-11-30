@@ -142,7 +142,7 @@ void check_talk(void)
             if (social < 5) {
                 character_state()->reputation[social] = 0;
             }
-            check_expect(talk_open(&talk, &player, 0, 0, &text) == TALK_OPEN && text == want[k], "talk: a regional person's word does not follow the disposition");
+            check_expect(talk_open(&talk, &player, 0, &text) == TALK_OPEN && text == want[k], "talk: a regional person's word does not follow the disposition");
         }
     }
 
@@ -150,9 +150,9 @@ void check_talk(void)
     who.faction = person;
     standing_state()->rep[faction_index(group)] = 50;
     talk_start(&talk, &who, &player, &text);
-    check_expect(talk_open(&talk, &player, 0, 0, &text) == TALK_OPEN && text == 8570, "talk: a friendly group's greeting to a stranger is not 8570");
+    check_expect(talk_open(&talk, &player, 0, &text) == TALK_OPEN && text == 8570, "talk: a friendly group's greeting to a stranger is not 8570");
     /* A person with a quest's rumour says it: no greeting is rolled (func_00014AE8.c 138). */
-    check_expect(talk_open(&talk, &player, 0, 1, &text) == TALK_OPEN && text == 0, "talk: a quest's rumour did not skip the faction's greeting");
+    check_expect(talk_open(&talk, &player, 1, &text) == TALK_OPEN && text == 0, "talk: a quest's rumour did not skip the faction's greeting");
     {
         int members[1];
 
@@ -160,7 +160,7 @@ void check_talk(void)
         player.members = members;
         player.member_count = 1;
         talk_start(&talk, &who, &player, &text);
-        talk_open(&talk, &player, 0, 0, &text);
+        talk_open(&talk, &player, 0, &text);
         check_expect(text >= 8550 && text <= 8552, "talk: a fellow member's greeting is not from relation 0");
         player.members = none;
         player.member_count = 0;
@@ -171,14 +171,14 @@ void check_talk(void)
     hostile = 0;
     for (i = 0; i < 100; i++) {
         talk_start(&talk, &who, &player, &text);
-        hostile += talk_open(&talk, &player, 0, 0, &text) == TALK_HOSTILE && text == 8571;
+        hostile += talk_open(&talk, &player, 0, &text) == TALK_HOSTILE && text == 8571;
     }
     check_expect(hostile == 100, "talk: a hated group's greeting was not always hostile");
     standing_state()->rep[faction_index(group)] = -5;
     hostile = 0;
     for (i = 0; i < 400; i++) {
         talk_start(&talk, &who, &player, &text);
-        hostile += talk_open(&talk, &player, 0, 0, &text) == TALK_HOSTILE;
+        hostile += talk_open(&talk, &player, 0, &text) == TALK_HOSTILE;
     }
     check_expect(hostile > 200 && hostile < 300, "talk: at -5 the greeting was not hostile ten times in sixteen");
     standing_state()->rep[faction_index(group)] = 0;
@@ -188,7 +188,7 @@ void check_talk(void)
     character_state()->attribute[5] = 50;
     character_state()->skill[1] = 100;
     talk_start(&talk, &who, &player, &text);
-    talk_open(&talk, &player, 0, 0, &text);
+    talk_open(&talk, &player, 0, &text);
     check_expect(talk.cache[1] == 10 + 10, "talk: the neutral tone's first attitude is not 10 + Personality / 5");
     uses = (int)game_state()->skill_uses[1];
     talk_tone(&talk, TONE_POLITE);
@@ -200,7 +200,7 @@ void check_talk(void)
 
     /* Knowing: always for factions 806 and 842; else a seeded roll the same each time, about (the table + 10) in 20 for this person's style. */
     talk_start(&talk, &who, &player, &text);
-    talk_open(&talk, &player, 0, 0, &text);
+    talk_open(&talk, &player, 0, &text);
     talk.mode = 1;
     talk.tab = 0;
     talk.row = 3;
@@ -252,7 +252,7 @@ void check_talk(void)
         who.person = 1; who.blocked = 0; who.npc = 777u; who.faction = person;
         character_state()->reputation[0] = character_state()->reputation[1] = character_state()->reputation[2] = character_state()->reputation[3] = character_state()->reputation[4] = 0;
         check_expect(talk_start(&talk, &who, &player, &text), "talk: a person would not talk for the answers");
-        talk_open(&talk, &player, 0, 0, &text);
+        talk_open(&talk, &player, 0, &text);
         ask.mode = 1; ask.tab = 0; ask.category = 2; ask.row = 1; ask.news = 0; ask.no_work = 0;
         answer = talk_answer(&talk, &ask, &text);
         check_expect(answer == ANSWER_TEXT && text >= 7250 && text <= 7290, "talk: a where-is answer is not one of the table's");

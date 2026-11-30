@@ -122,7 +122,7 @@ void possessions_set_court(int (*say)(int text, const Court *court, char *out, i
  * The talk window (talk_start, talk_open) over the world, painted by the seam from talkwin_state(). 1 when it opens;
  * 0 when the person will not talk, with *text the record to show as a message (the caller shows it).
  */
-int possessions_talk(const TalkWho *who, const TalkPlayer *player, int witnessed, int *text);
+int possessions_talk(const TalkWho *who, const TalkPlayer *player, int *text);
 /*
  * A shopkeeper's panel (repair_menu_open, service_menu_open, src/lifted/click.c 1150..1200, 710..800): over the world, a few
  * buttons. SERVICE_REPAIR is REPR01I0 (Repair item, Talk, Sell, Exit); the other two are GNRC01I0 (Talk, the service row,

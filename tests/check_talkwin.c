@@ -117,7 +117,7 @@ void check_talkwin(void)
     if (!person) { return; }
     who.npc = 555u; who.faction = person; who.person = 1; who.blocked = 0;
 
-    check_expect(talkwin_open(&who, &player, 0, &text) && talkwin_state()->open, "talkwin: a person would not talk");
+    check_expect(talkwin_open(&who, &player, &text) && talkwin_state()->open, "talkwin: a person would not talk");
     w = talkwin_state();
     check_expect(w->categories && w->mode == 1 && w->tone == TONE_NORMAL && w->answer_count > 0, "talkwin: the window did not open on the categories with a greeting");
     /* Where-is lists the categories the town has (bank 2, armorer 1, tavern 12, and "General" is for none here) and Regional. */
@@ -160,7 +160,7 @@ void check_talkwin(void)
     check_expect(!talkwin_key(TW_KEY_ESC) && !talkwin_state()->open, "talkwin: Escape on the categories did not leave");
 
     /* Tell me about: news row first, then the organisations; the news once, then 1457 (no roll). */
-    check_expect(talkwin_open(&who, &player, 0, &text), "talkwin: a person would not talk again");
+    check_expect(talkwin_open(&who, &player, &text), "talkwin: a person would not talk again");
     said_news = 1;
     click_in(TB_TELL);
     check_expect(w->mode == 0 && w->count == 35 && !strcmp(w->item[0].text, "Any news?") && w->row == 0, "talkwin: tell me about does not list the news and 34 organisations");
@@ -175,7 +175,7 @@ void check_talkwin(void)
     click_in(TB_OKAY);
     check_expect(strstr(w->answer[w->answer_count - 1], "1457") != 0, "talkwin: work after the news was not 1457");
     talkwin_close();
-    check_expect(talkwin_open(&who, &player, 0, &text), "talkwin: a person would not talk a third time");
+    check_expect(talkwin_open(&who, &player, &text), "talkwin: a person would not talk a third time");
     world.no_work = 1;
     said_news = 0;
     talkwin_world(&world);
@@ -188,7 +188,7 @@ void check_talkwin(void)
     /* The People tab of Where is lists the quests' people in quest order; Copy to logbook keeps the last answer only. */
     world.no_work = 0; world.people_count = people_count; world.person_name = person_name; world.person_building = person_building;
     talkwin_world(&world);
-    check_expect(talkwin_open(&who, &player, 0, &text), "talkwin: a person would not talk for the people list");
+    check_expect(talkwin_open(&who, &player, &text), "talkwin: a person would not talk for the people list");
     click_in(TB_PEOPLE);
     check_expect(w->mode == 1 && w->tab == 1 && w->count == 2 && !strcmp(w->item[0].text, "Sir Housed") && !strcmp(w->item[1].text, "Lady Nowhere") && w->row == 0,
                  "talkwin: the People tab does not list the quests' people from the first row");

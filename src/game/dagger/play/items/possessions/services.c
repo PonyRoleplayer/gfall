@@ -375,9 +375,9 @@ static int service_button(int x, int y)
 }
 
 /* ---- The spell shop (spellshop_update) ---- */
-int possessions_talk(const TalkWho *who, const TalkPlayer *player, int witnessed, int *text)
+int possessions_talk(const TalkWho *who, const TalkPlayer *player, int *text)
 {
-    if (possessions_view.page || !talkwin_open(who, player, witnessed, text)) { return 0; }
+    if (possessions_view.page || !talkwin_open(who, player, text)) { return 0; }
     if (!possessions_open(VIEW_TALK, 0)) { talkwin_close(); return 0; }
     return 1;
 }

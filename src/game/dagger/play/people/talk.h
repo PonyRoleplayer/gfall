@@ -105,10 +105,12 @@ enum { TALK_REFUSED, TALK_OPEN, TALK_HOSTILE };
 /*
  * talk_open: the tone, the question's place, the speech style and the first attitude; then what the person says
  * first (*text): a faction's greeting for how they see the player, else a word by the disposition. A hostile
- * greeting (TALK_HOSTILE) is shown and the talk closes. witnessed says a guard saw the player speak to the
- * underworld (social group 4): that is crime 7 and the watch, and no talk (TALK_REFUSED).
+ * greeting (TALK_HOSTILE) is shown and the talk closes. rumour: the person has a quest's rumour to say instead (no greeting).
+ * Not kept, on the user's word (2026-11-30): FALL.EXE's crime of talking to the underworld (social group 4) in a guard's sight
+ * (func_00014AE8.c 76..81: crime 7 and the watch). Nothing marks a thief or an assassin to the eye, so it would punish blindly;
+ * and no underworld person stands where a guard looks, so it never fired. Bring it back only with people who look the part.
  */
-int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int rumour, int *text);
+int talk_open(TalkState *talk, const TalkPlayer *player, int rumour, int *text);
 
 /* talk_roll_attitude: 0 cold, 1 plain, 2 warm, from the tone and the player's skill, the question's kind and Personality. */
 int talk_attitude(TalkState *talk);

@@ -115,10 +115,9 @@ typedef struct TalkWin {
 void talkwin_world(const TalkWinWorld *world);
 /*
  * talk_start and talk_open: 1 when the window opens (the greeting is the first line said). 0 when the person will not
- * talk: *text is the record to show as a message (TALK_TEXT_*, or a hostile greeting). witnessed is
- * people_check_witnesses & 2 for an underworld person.
+ * talk: *text is the record to show as a message (TALK_TEXT_*, or a hostile greeting).
  */
-int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, int *text);
+int talkwin_open(const TalkWho *who, const TalkPlayer *player, int *text);
 const TalkWin *talkwin_state(void);
 int talkwin_item(int row, TwItem *out);
 void talkwin_close(void);

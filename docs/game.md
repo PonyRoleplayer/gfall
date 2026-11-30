@@ -2044,8 +2044,8 @@ to know (8 kinds of question by 5 speech styles) and the attitude each kind adds
   faction's reputation and the player's with its social class; against a roll of -10..5 it is the allied greeting when
   the reputation is 30 or more, the ordinary one, or the hostile one, which closes the talk (a group at -15 always
   greets hostile). A person of no faction's greeting says a word by the disposition (7206 under 0, 7207 under 10, 7208
-  under 30, 7209 more). A guard seeing the player speak to the underworld (social group 4) is crime 7 and the watch, and
-  no talk.
+  under 30, 7209 more). FALL.EXE's crime of speaking to the underworld (social group 4) in a guard's sight is not kept
+  (the user's word, 2026-11-30: nothing marks them to the eye, and it never fired; `docs/game-later.md`).
 - **Attitude** (cold, plain, warm) rolls Etiquette for the polite tone or Streetwise for the blunt, 10 on a success and
   -5 else, plus the question's kind and Personality / 5, against 0..20, cached per tone; the skill is used the first time
   the tone is rolled. Two quirks of the original are kept: the blunt tone tests the neutral tone's cache for that first

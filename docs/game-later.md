@@ -24,6 +24,7 @@ for now. Each line names where to look.
 
 ## Deviations we took (to be made faithful)
 
+- **Talking with the underworld is no crime (2026-11-30, the user's word).** FALL.EXE calls the watch when a guard sees the player talk to a person of social group 4 (func_00014AE8.c 76..81). It never fires there (the underworld's people stand in their halls, out of the watch's sight), and nothing marks them to the eye; taken out of `talk_open`. Bring it back only if underworld people get a look of their own.
 - **A promotion's message replaces the guild menu for that click**; the original shows the message and then the menu (`hall_enter`).
 - **Guild healing skips record 350 when attributes are down** (it asks 403 instead); the Mages' magicka restore for a caster is not done, nor the disease/effect cleanup of the player's spell effects (`hall_heal`).
 - **Room offer's offer text** uses days * 7 as the total, not the original's stale `trade_total` (`inn_days`); Heart's Day's free night is in the price but not the total.
