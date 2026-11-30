@@ -12,9 +12,11 @@ Built after or beside the region events, before the integration (the user's orde
 
 | Slice | What | Status |
 |---|---|---|
-| 3a | The `TALK` state: pairing, facing, the held walk frame, the interruptions (4) | not started |
+| 3a | The `TALK` state: pairing, facing, the held walk frame, the interruptions (4) | **built**, main `9477c1d` (`people_pair`, `people_talk_start`, `people_talk_end`, `people_talking`, `people_talk_point`; reviewed by DOCUMENTER) |
 | 3b | `chatter.c` (lines, topics, macros, the closing line) and `overheard.c` (the text) (5..7, 9, 10) | not started |
 | 3c | The `street_talks` setting and `talk most` (11, 13.3) | not started |
+
+**As built, 3a** (GAME, `9477c1d`): a fourth motor state, `TALK`, in `places/people.c`. `people_pair` finds two walkers on foot (not held, hostile, running, a rider or talking) within `TALK_MEET` of each other, the nearer within `TALK_START_RANGE` of the camera, by day in a town, and asks the game's callback (`PeoplePairOk`: its rests, its noted pairs, its roll) of each pair. `people_talk_start` turns each yaw to the other and leaves it there (the camera walks round them), the walk pose held on `TALK_FRAME` 3, with no stop for a close camera. A talk ends, and both walk on, when the game ends it, or either is scared, held for a fight, laid, felled, made hostile or recycled, the partner is gone, or the camera passes `TALK_DROP_RANGE`; `people_talking` then gives -1. `people_talk_point` is the sprite's centre. Ending the talk when the player uses a talker (4.4) is the app's, with 3b.
 
 ## 1. In short
 
