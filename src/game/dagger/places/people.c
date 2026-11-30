@@ -1030,7 +1030,8 @@ static unsigned who_of(int i) { return (unsigned)i * PEOPLE_WHO_MIX + (unsigned)
 
 int people_who(int i, unsigned *who, int *female)
 {
-    if (i < 0 || i >= PEOPLE_MAX || !living(i) || g_per[i].effect) { return 0; }
+    /* A person struck down keeps their number until the slot is used again: the town names its victim (docs/game-street-talk-events.md 6.2). */
+    if (i < 0 || i >= PEOPLE_MAX || g_per[i].effect || g_per[i].set < 0 || g_per[i].set >= g_nset) { return 0; }
     *who = who_of(i);
     *female = archive_is_woman(g_set[g_per[i].set].archive);
     return 1;

@@ -123,6 +123,20 @@ void chatter_end(int slot);
 /* A talk done (its parting over): the slot freed, both rest. 1 when it was done. */
 int chatter_finish(int slot);
 
+/*
+ * A held record said with a caller's values for its macros (the integration's topics, docs/game-street-talk-events.md 5, 6.2): %n, %fx1 and %fx2, %nrn, %ptm; %reg and %lt1 the town's;
+ * any other says nothing. A notice's signature (from "--" on) is cut and its line breaks become spaces, so a board's text is said as speech. variant -1 draws one from draw. 1 when said.
+ */
+typedef struct ChatterWords { const char *n, *fx1, *fx2, *nrn, *ptm; } ChatterWords;
+int chatter_say_words(int record, int variant, const ChatterWords *words, df_u32 *draw, char *out, int cap);
+/* The integration's records, held with the talk's (7): the war won (1408), the crime wave (1410), the notices of a persecuted temple, a famine, a plague and a war (1476..1479). */
+#define RECORD_TALK_WAR_WON 1408
+#define RECORD_TALK_CRIME 1410
+#define RECORD_TALK_TEMPLE 1476
+#define RECORD_TALK_FAMINE 1477
+#define RECORD_TALK_PLAGUE 1478
+#define RECORD_TALK_WAR 1479
+
 /* Manner and friendship, stable for the same numbers (5.1). */
 int chatter_manner(unsigned who);
 int chatter_friends(unsigned who_a, unsigned who_b);

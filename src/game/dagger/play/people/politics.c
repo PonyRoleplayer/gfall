@@ -327,6 +327,16 @@ static int gossip(char *out, int cap)
     return said;
 }
 
+const char *politics_ruler_faction_name(int region) { return name_of(politics_ruler(region)); }
+
+void politics_ruler_name(int region, char *out, int cap) { ruler_name(politics_ruler(region), 0, out, cap); }
+
+const char *politics_persecuted_name(int region)
+{
+    if (region < 0 || region >= REGIONS || PS->persecuted[region] <= 0) { return ""; }
+    return name_of(faction_index(PS->persecuted[region]));
+}
+
 void politics_ruler_subject(int region, char *out, int cap)
 {
     df_copy(out, GOSSIP_SUBJECT, cap);

@@ -1094,6 +1094,8 @@ static void street_talk_check(void)
         int slot, speaker, said = 0, pairs = 0;
 
         gfall_overheard_open();
+        /* The first step works the town's modifiers out (talkevents); the raised chance after it stays while nothing changes. */
+        gfall_overheard_step(&g_camera, 0.0f);
         mem_zero(&mods, sizeof(mods)); mods.chance_percent = MODS_CHANCE_MOST; chatter_set_mods(&mods);
         for (i = 0; i < PEOPLE_MAX && pairs < OVERHEARD_TEST_PAIRS * 2; i++) {
             Entity *e = people_at(i);
@@ -1113,6 +1115,54 @@ static void street_talk_check(void)
             gfall_overheard_used(ta.who);
             gfall_overheard_step(&g_camera, TALK_TEST_STEP);
             check_expect(people_talking(ta.pool) < 0 && people_talking(tb.pool) < 0 && !chatter_talk(slot, 0, 0, 0), "overheard: using a talker did not end the talk");
+        }
+        /* The watch's hunt (docs/game-street-talk-events.md 6.3): a guard's talk ends when it starts; a talk in the player's sight ends while it lasts; over, nothing is dropped. */
+        {
+            int guard = -1, folk1 = -1, folk2 = -1, k, held;
+
+            for (i = 0; i < PEOPLE_MAX; i++) {
+                Entity *e = people_at(i);
+
+                if (!e || dungeon_index(e) >= 0 || people_is_rider(e) || people_fleeing(e) || people_talking(i) >= 0) { continue; }
+                if (people_is_guard(e) && guard < 0) { guard = i; }
+                else if (people_is_citizen(e) && !people_is_folk(e)) { if (folk1 < 0) { folk1 = i; } else if (folk2 < 0) { folk2 = i; } }
+            }
+            check_expect(guard >= 0 && folk1 >= 0 && folk2 >= 0, "overheard: a guard and two townspeople are needed for the hunt");
+            if (guard >= 0 && folk1 >= 0 && folk2 >= 0) {
+                ChatterTalker g, f;
+                Entity *e1 = people_at(folk1), *e2 = people_at(folk2);
+
+                gfall_overheard_step(&g_camera, 0.0f);
+                people_who(guard, &g.who, &g.female); g.pool = guard;
+                people_who(folk1, &f.who, &f.female); f.pool = folk1;
+                k = people_talk_start(guard, folk1) ? chatter_begin(&g, &f) : -1;
+                law_note(CRIME_ASSAULT);
+                guards_summon(1);
+                gfall_overheard_step(&g_camera, TALK_TEST_STEP);
+                check_expect(k >= 0 && !chatter_talk(k, 0, 0, 0) && people_talking(guard) < 0, "overheard: a guard's talk did not end when the hunt began");
+                /* Two in the player's sight, at the eye: chosen after the summons, which made guards of some of the street. */
+                folk1 = folk2 = -1;
+                for (i = 0; i < PEOPLE_MAX; i++) {
+                    Entity *e = people_at(i);
+
+                    if (!e || dungeon_index(e) >= 0 || people_is_rider(e) || people_fleeing(e) || people_talking(i) >= 0 || !people_is_citizen(e) || people_is_folk(e)) { continue; }
+                    if (folk1 < 0) { folk1 = i; } else if (folk2 < 0) { folk2 = i; }
+                }
+                if (folk1 < 0 || folk2 < 0) { check_expect(0, "overheard: no two townspeople left after the summons"); folk1 = folk2 = guard; }
+                e1 = people_at(folk1); e2 = people_at(folk2);
+                e1->x = view.x + 0.5f * df_sin(view.yaw); e1->y = view.y - 40.0f; e1->z = view.z + 0.5f * df_cos(view.yaw);
+                e2->x = e1->x + 0.5f; e2->y = e1->y; e2->z = e1->z;
+                people_who(folk1, &ta.who, &ta.female); ta.pool = folk1;
+                people_who(folk2, &tb.who, &tb.female); tb.pool = folk2;
+                k = people_talk_start(folk1, folk2) ? chatter_begin(&ta, &tb) : -1;
+                for (frame = 0; frame < TALK_TEST_FRAMES && k >= 0 && chatter_talk(k, 0, 0, 0); frame++) { gfall_overheard_step(&g_camera, TALK_TEST_STEP); }
+                check_expect(k >= 0 && !chatter_talk(k, 0, 0, 0) && people_talking(folk1) < 0, "overheard: a talk in the player's sight went on while the watch hunted");
+                /* The hunt over: the same two talk on. */
+                guards_dismiss(); guards_reset(); law_state()->crime = 0;
+                k = people_talk_start(folk1, folk2) ? chatter_begin(&ta, &tb) : -1;
+                for (frame = 0, held = 1; frame < TALK_TEST_FRAMES; frame++) { gfall_overheard_step(&g_camera, TALK_TEST_STEP); held &= chatter_talk(k, 0, 0, 0); }
+                check_expect(k >= 0 && held, "overheard: a talk was dropped with the hunt over");
+            }
         }
         chatter_reset();
     }

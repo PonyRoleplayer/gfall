@@ -15,7 +15,8 @@ static const int g_records[] = {
     RECORD_TALK_ADDRESS, RECORD_TALK_ADDRESS + MANNER_PLAIN, RECORD_TALK_ADDRESS + MANNER_BLUNT,
     RECORD_TALK_ASK, RECORD_TALK_ASK + MANNER_PLAIN, RECORD_TALK_ASK + MANNER_BLUNT,
     RECORD_TALK_KNOW_NONE,
-    RECORD_GOSSIP_FIRST, RECORD_GOSSIP_FIRST + 1, RECORD_GOSSIP_FIRST + 2, RECORD_GOSSIP_FIRST + 3, RECORD_GOSSIP_FIRST + 4, RECORD_GOSSIP_FIRST + 5, RECORD_GOSSIP_LAST
+    RECORD_GOSSIP_FIRST, RECORD_GOSSIP_FIRST + 1, RECORD_GOSSIP_FIRST + 2, RECORD_GOSSIP_FIRST + 3, RECORD_GOSSIP_FIRST + 4, RECORD_GOSSIP_FIRST + 5, RECORD_GOSSIP_LAST,
+    RECORD_TALK_WAR_WON, RECORD_TALK_CRIME, RECORD_TALK_TEMPLE, RECORD_TALK_FAMINE, RECORD_TALK_PLAGUE, RECORD_TALK_WAR
 };
 #define RECORDS ((int)(sizeof(g_records) / sizeof(g_records[0])))
 /* The most variants a record has (1453's nine), and the bytes they all take with room to spare. */
@@ -135,8 +136,8 @@ static void first_name(const ChatterTalker *t, char *out, int cap)
     out[i] = 0;
 }
 
-/* The values a line's macros take (5.2): %n, %pcf, %1com, %reg, %lt1; never the player's. */
-typedef struct Fill { const char *n, *pcf, *com; } Fill;
+/* The values a line's macros take (5.2): %n, %pcf, %1com, %reg, %lt1, and the integration's %fx1, %fx2, %nrn, %ptm; never the player's. */
+typedef struct Fill { const char *n, *pcf, *com, *fx1, *fx2, *nrn, *ptm; } Fill;
 
 static void fill(const char *raw, const Fill *f, char *out, int cap)
 {
@@ -150,7 +151,8 @@ static void fill(const char *raw, const Fill *f, char *out, int cap)
         raw++;
         for (k = 0; ((*raw >= 'a' && *raw <= 'z') || (*raw >= '0' && *raw <= '9')) && k < (int)sizeof(macro) - 1; k++) { macro[k] = *raw++; }
         macro[k] = 0;
-        value = df_eq(macro, "n") ? f->n : df_eq(macro, "pcf") ? f->pcf : df_eq(macro, "1com") ? f->com : df_eq(macro, "reg") ? g_region : df_eq(macro, "lt1") ? g_title : "";
+        value = df_eq(macro, "n") ? f->n : df_eq(macro, "pcf") ? f->pcf : df_eq(macro, "1com") ? f->com : df_eq(macro, "reg") ? g_region : df_eq(macro, "lt1") ? g_title :
+                df_eq(macro, "fx1") ? f->fx1 : df_eq(macro, "fx2") ? f->fx2 : df_eq(macro, "nrn") ? f->nrn : df_eq(macro, "ptm") ? f->ptm : "";
         /* A macro with no meaning between two townspeople says nothing, as words.c does for one it does not know. */
         for (; value && *value && o < cap - 1; value++) { out[o++] = *value; }
     }
@@ -169,7 +171,7 @@ int chatter_say(int record, int variant, const ChatterTalker *speaker, const Cha
     out[0] = 0;
     if (n < 1) { return 0; }
     if (variant < 0) { variant = draw(state, 0, n - 1); }
-    f.n = f.pcf = f.com = "";
+    f.n = f.pcf = f.com = f.fx1 = f.fx2 = f.nrn = f.ptm = "";
     name[0] = third[0] = com[0] = 0;
     if (listener) { first_name(listener, name, (int)sizeof(name)); }
     if (record >= RECORD_TALK_HAIL && record <= RECORD_TALK_HAIL + MANNER_BLUNT) {
@@ -190,6 +192,32 @@ int chatter_say(int record, int variant, const ChatterTalker *speaker, const Cha
     }
     fill(variant_text(record, variant), &f, out, cap);
     return out[0] != 0;
+}
+
+int chatter_say_words(int record, int variant, const ChatterWords *words, df_u32 *draw, char *out, int cap)
+{
+    Fill f;
+    int n = chatter_variants(record), i, o;
+
+    out[0] = 0;
+    if (n < 1 || !words) { return 0; }
+    if (variant < 0) { variant = draw_private(draw, 0, n - 1); }
+    if (variant >= n) { return 0; }
+    f.pcf = f.com = "";
+    f.n = words->n ? words->n : ""; f.fx1 = words->fx1 ? words->fx1 : ""; f.fx2 = words->fx2 ? words->fx2 : "";
+    f.nrn = words->nrn ? words->nrn : ""; f.ptm = words->ptm ? words->ptm : "";
+    fill(variant_text(record, variant), &f, out, cap);
+    /* Speech, not a notice: the signature cut, the line breaks spaces, no space twice, none at the end. */
+    for (i = 0; out[i]; i++) { if (out[i] == '-' && out[i + 1] == '-') { out[i] = 0; break; } }
+    for (i = o = 0; out[i]; i++) {
+        char c = out[i] == '\n' || out[i] == '\r' ? ' ' : out[i];
+
+        if (c == ' ' && (o == 0 || out[o - 1] == ' ')) { continue; }
+        out[o++] = c;
+    }
+    while (o > 0 && out[o - 1] == ' ') { o--; }
+    out[o] = 0;
+    return o > 0;
 }
 
 /* ---- The topics (6) ---- */

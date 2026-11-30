@@ -371,6 +371,9 @@ static void street_kill(Entity *e)
 {
     int bits = street_killing(e, 1);
 
+    /* A killing seen: the town talks of its victim for three days (docs/game-street-talk-events.md 6.2); named before the body goes. */
+    if (bits) { gfall_overheard_killing(e); }
+
     street_blood(e);
     sound_at(SOUND_DEATH,e->x,e->y,e->z);
     people_fell(e);
@@ -479,6 +482,8 @@ static void street_died(int kind, Entity *e)
         int bits = street_killing(e, kind != ENEMY_CITY_WATCH);
 
         if (kind != ENEMY_CITY_WATCH) { guild_count_crime(GUILD_COUNT_KILL, GUILD_KILL_TOWNSPERSON, game_state()->minutes); }
+        /* A murder seen (not a guard of the watch) is talked of (6.2). */
+        if (bits && kind != ENEMY_CITY_WATCH) { gfall_overheard_killing(e); }
         if (bits) { guards_summon(1); }
         if (!people_lay_corpse(e)) { e->live = 0; }
         /* The body's things lie on the ground there, a pile the use key opens (the street has no corpse usables). */

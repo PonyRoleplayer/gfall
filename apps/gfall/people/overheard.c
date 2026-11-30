@@ -1,5 +1,8 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/chatter.h"
+#include "game/dagger/play/people/talkevents.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/quests/quest.h"
@@ -39,6 +42,14 @@
 /* The frame's camera, from the step to the draw. */
 static Camera g_camera;
 static int g_have_camera;
+/* What the modifiers were last worked out for (docs/game-street-talk-events.md 4): the town, the day, the killings remembered, the switch; worked out again when any moves, never otherwise. */
+static int g_mods_region = -2, g_mods_index = -2, g_mods_town = -1, g_mods_on = -1;
+static df_u32 g_mods_day;
+static unsigned g_mods_serial;
+/* The watch's hunt (6.3): on last frame; its sight checks of the talkers, TALK_SIGHT_HZ a second a talk; one pair a tick checked for sight. */
+static int g_hunting;
+static float g_hunt_left[CHATTER_TALKS];
+static int g_hunt_rays;
 static float g_sight_left[CHATTER_TALKS];
 static int g_sight[CHATTER_TALKS];
 static int g_sight_pool[CHATTER_TALKS];
@@ -105,6 +116,49 @@ void gfall_overheard_open(void)
     chatter_set_town(province ? province->name : "", title, name_bank_of_region(region));
     mem_zero(g_sight, sizeof(g_sight));
     mem_zero(g_sight_left, sizeof(g_sight_left));
+    mem_zero(g_hunt_left, sizeof(g_hunt_left));
+    g_mods_region = g_mods_index = -2; g_mods_town = -1;
+    g_hunting = 0;
+}
+
+void gfall_overheard_killing(const struct Entity *victim)
+{
+    unsigned who;
+    int female;
+    char name[TALK_VICTIM_NAME];
+
+    if (!people_who(people_index(victim), &who, &female)) { return; }
+    talker_name(who, female, name, (int)sizeof(name));
+    talkevents_killing(world_where()->where.region, world_where()->where.index, name);
+}
+
+/* The town's modifiers worked out again when the town, the day, the killings remembered or the switch changed (4). */
+static void mods_follow(void)
+{
+    const PlaceWhere *w = &world_where()->where;
+    df_u32 day = game_state()->minutes / MINUTES_PER_DAY;
+    ChatterMods mods;
+
+    if (w->region == g_mods_region && w->index == g_mods_index && w->located == g_mods_town && day == g_mods_day && talkevents_serial() == g_mods_serial && events_on() == g_mods_on) { return; }
+    g_mods_region = w->region; g_mods_index = w->index; g_mods_town = w->located; g_mods_day = day; g_mods_serial = talkevents_serial(); g_mods_on = events_on();
+    talkevents_mods(w->region, w->index, w->located, &mods);
+    chatter_set_mods(&mods);
+}
+
+/* A talker sees the player (the hunt's rule, 6.3). */
+static int sees_player(int pool)
+{
+    float eye[3];
+
+    eye[0] = g_camera.x; eye[1] = g_camera.y; eye[2] = g_camera.z;
+    return gfall_street_sees(people_at(pool), eye);
+}
+
+/* A talk ended from outside: no closing line; both walk on. */
+static void break_talk(int slot, int pool)
+{
+    chatter_end(slot);
+    people_talk_end(pool);
 }
 
 void gfall_overheard_used(unsigned who) { people_talk_end_who(who); }
@@ -115,6 +169,12 @@ static int pair_ok(int a, int b, void *user)
     int fa, fb;
 
     (void)user;
+    /* While the watch hunts, no talk starts between two when either sees the player: the pair is not noted, and only one pair a tick is looked at (6.3). */
+    if (g_hunting) {
+        if (!g_hunt_rays) { return 0; }
+        g_hunt_rays = 0;
+        if (sees_player(a) || sees_player(b)) { return 0; }
+    }
     return people_who(a, &wa, &fa) && people_who(b, &wb, &fb) && chatter_pair_ok(wa, wb);
 }
 
@@ -125,13 +185,34 @@ void gfall_overheard_step(const Camera *camera, float seconds)
 
     if (!camera || world_where()->where.kind != WHERE_WORLD) { g_have_camera = 0; return; }
     g_camera = *camera; g_have_camera = 1;
+    mods_follow();
+    {
+        int hunt = guards_present() && law_wanted();
+
+        /* The hunt begins: a talk with a guard in it ends at once, the guard joins the hunt (6.3). */
+        if (hunt && !g_hunting) {
+            for (slot = 0; slot < CHATTER_TALKS; slot++) {
+                if (chatter_talk(slot, &a, &b, &step) && (people_is_guard(people_at(a.pool)) || people_is_guard(people_at(b.pool)))) { break_talk(slot, a.pool); }
+            }
+        }
+        g_hunting = hunt;
+    }
     chatter_frame(seconds);
     for (slot = 0; slot < CHATTER_TALKS; slot++) {
         if (!chatter_talk(slot, &a, &b, &step)) { continue; }
         if (step == TALK_STEP_DONE) { people_talk_end(a.pool); chatter_finish(slot); continue; }
         /* Broken off by the street (4.4): no closing line. */
         if (people_talking(a.pool) != b.pool) { chatter_end(slot); continue; }
+        /* While the watch hunts, a talker who comes to see the player stops talking (6.3), looked at TALK_SIGHT_HZ times a second. */
+        if (g_hunting) {
+            g_hunt_left[slot] -= seconds;
+            if (g_hunt_left[slot] <= 0.0f) {
+                g_hunt_left[slot] = 1.0f / TALK_SIGHT_HZ;
+                if (sees_player(a.pool) || sees_player(b.pool)) { break_talk(slot, a.pool); continue; }
+            }
+        }
     }
+    g_hunt_rays = 1;
     if (chatter_tick(seconds) && people_pair(camera, pair_ok, 0, &pa, &pb)) {
         a.pool = pa; b.pool = pb;
         if (people_who(pa, &a.who, &a.female) && people_who(pb, &b.who, &b.female) && people_talk_start(pa, pb) && chatter_begin(&a, &b) < 0) { people_talk_end(pa); }

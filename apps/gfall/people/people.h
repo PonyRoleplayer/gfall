@@ -24,6 +24,8 @@ void gfall_overheard_open(void);
 void gfall_overheard_step(const Camera *camera, float seconds);
 void gfall_overheard_draw(void);
 void gfall_overheard_used(unsigned who);
+/* A killing the town saw (docs/game-street-talk-events.md 6.2): the victim, still in the street's pool, named and remembered by talkevents. */
+void gfall_overheard_killing(const struct Entity *victim);
 /* The console's talk and talk most (13.3). */
 void gfall_overheard_install(void);
 

@@ -13,6 +13,7 @@
 #include "check_standing.h"
 #include "check_events.h"
 #include "check_chatter.h"
+#include "check_talkevents.h"
 #include "check_trade.h"
 #include "check_ui.h"
 
@@ -1587,6 +1588,7 @@ void check_game(const char *root)
     events_off();
     check_events();
     check_chatter();
+    check_talkevents();
     chargen_seed(1);
     check_steer();
     check_hud();

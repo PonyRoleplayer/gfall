@@ -1,4 +1,5 @@
 #include "game/dagger/play/state.h"
+#include "game/dagger/play/people/talkevents.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/items/inventory.h"
@@ -1039,4 +1040,6 @@ void gfall_people_session(void)
     g_shelf_place = 0;
     g_person_tried_count = 0;
     g_container_pending = 0;
+    /* The killings the towns talk of are not saved (docs/game-street-talk-events.md 6.2). */
+    talkevents_reset();
 }

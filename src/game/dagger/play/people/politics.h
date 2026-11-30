@@ -152,6 +152,11 @@ void politics_event_news(int region, int kind, int other);
 /* A faction's stored news for a street talk (docs/game-street-talk.md 6), with the talk's own draw: never a new ruler (1406, 1480: the user's word on lore), nor the general gossip (the talk
  * has its own); a hushed faction's on FALL.EXE's roll. 0 when none. */
 int politics_street_news(df_u32 *draw, char *out, int cap);
+/* A region's names as the board says them (docs/game-street-talk-events.md 5): its ruling faction's (%fx1), its ruler's own (%nrn, rumour_add's ruler_name), its persecuted temple's (%ptm);
+ * "" for none. */
+const char *politics_ruler_faction_name(int region);
+void politics_ruler_name(int region, char *out, int cap);
+const char *politics_persecuted_name(int region);
 /* The gossip's %lt1 for a region, its simulated ruler's title as a subject: "The " and name_ruler_title by the region (as rumour_add titles it), "The Duke". */
 void politics_ruler_subject(int region, char *out, int cap);
 /* The board's lines of the region's events alone (9: what is said on arrival); the length, 0 when none. */
