@@ -22,6 +22,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 | A war's look | "War could spawn crosses outside, and change the proportion of guards to 80/20 to make it look like a warzone." |
 | Striking the armed at war | "The regular folk will die as always with one blow. HOWEVER, if you strike someone with armour, you will get ganged by guards and armoured foes, all at the same time. If you're lucky, the guards allow you to surrender and escape. Otherwise, you'll most likely die if you are slow." |
 | The 80/20 at war | "Yes, percentage wise ofc. From that 80%, there should be a mix of watch and armoured. 20% civilians." |
+| How often | "1 in 10 should have an event. Sounds good." |
 | How long | "Ingame YEARS? No way, maybe 30 days at most lol. Same with plagues, if it takes too much time it gets boring." |
 | How many | "There are SO many events, none of them were implemented? Those would make cities more fun" |
 | Shut shops (8.1) | "Yes, 1 in 3": a third of a plague town's shops shut while the plague is ongoing |
@@ -103,7 +104,8 @@ Every `EVENTS_ROLL_DAYS` (proposal 30) days, at the day's minute, each region wi
 
 - **Power changes stay FALL.EXE's**: a plague's start and each of its stages takes 1 power from the ruler and the region's temple, a persecution 1 from the temple each roll it holds, a crime wave 1 from the ruler, witch burnings 1 from the coven, as part D does. So the events still move the politics.
 - **The battle.** When a war's ongoing stage ends, one battle is fought with FALL.EXE's formula (part B 5, GFALL's code in `politics.c`): the strengths, the losses, and a rout if the gap passes the weaker side's strength. A rout sets won and lost and writes 1408. No rout writes 1407 and the war ends in a truce: both regions' war flags clear, the enmity stays, and both rest. FALL.EXE's 5 in 100 fizzle is part of the truce.
-- **Why these odds.** With FALL.EXE's 2 in 100 once in 266 days, a region sees a plague about once in 70 years. With 10 in 100 a month and the second roll passing about half the time, a region starts one about every 20 months. Over the six events, by this estimate a town is in some trouble about one visit in ten, more where the chains run: met, not always. Tune in play; a host test that runs years of rolls over the 62 regions and counts the days in trouble gives the real figure (13.1).
+- **Why these odds.** With FALL.EXE's 2 in 100 once in 266 days, a region sees a plague about once in 70 years. With 10 in 100 a month and the second roll passing about half the time, a region starts one about every 20 months. Over the six events, by this estimate a town is in some trouble about one visit in ten, more where the chains run: met, not always.
+- **The target, the user's** (2026-11-30): **1 town in 10 has an event**. The odds above are where to start. A host test runs years of rolls over the 62 regions and counts the region-days in trouble (13.1), and `EVENTS_GATE`, `EVENTS_TROUBLE_BONUS` and `EVENTS_WAR_ONE_IN` are tuned until that share is about one in ten, the chains included. The target is what the constants serve; their values follow from it.
 
 ### 6.3 The chains (ours)
 
@@ -328,7 +330,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 - The props: the same seed places the same props; every one on a walkable cell or an outside tile of its block; none past `CAP_SPRITES`; none with the switch off.
 - Shut shops: only the shop types, 1 in 3 over many keys, none outside a plague.
 - The gang at war: an armed walker struck turns every armed one within the radius who sees the player, nearest first, held to the cap; a civilian struck dies alone as today; with no war, only the struck one turns; the offer to surrender comes once at the first blow with a guard present, and never from a gang with none.
-- How often: years of month's rolls over the 62 regions, the share of region-days with an event printed, to tune 6.2 against.
+- How often: years of month's rolls over the 62 regions, the share of region-days with an event printed and held near the user's target, 1 in 10 (6.2), within a tolerance the test names.
 - The save: a round trip keeps every field; a save's event with no flag is cleared.
 
 ### 13.2 On the VM (`docs/playtest-checklist.html`)
@@ -355,7 +357,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 1. **Catching the Plague** in a plague town (8.2): answered, kept at 2 in 100 an hour (the user, 2026-11-30).
 2. **Shut shops** (8.1): answered, 1 shop in 3 while the plague is ongoing (the user, 2026-11-30).
 3. **80/20**: answered, 80 walkers in 100 armed, a mix of the watch and the armoured folk, and 20 civilians (the user, 2026-11-30; 7.2). The half and half within the 80 is a proposal.
-4. **How often**: a town in trouble about one visit in ten, more where the chains run (6.2). More, or less?
+4. **How often**: answered, 1 town in 10 has an event; the odds are tuned to it (the user, 2026-11-30; 6.2).
 5. **Festive streets after a war won** (ours): keep?
 
 ## 16. Sources
