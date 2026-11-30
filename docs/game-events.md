@@ -9,7 +9,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 - **Six events**: war, plague, famine, witch burnings, a crime wave and a persecuted temple. They are FALL.EXE's region flags (`REGION_*` in `politics.h`), set and cleared through `region_flag_set` and `region_flag_clear`, so the notice board, `%prg`/`%ptm`, the factions' powers and the prices go on reading the same flags.
 - **Days, not years.** An event lasts the countdown FALL.EXE writes for its flag and never reads, taken as days and capped at 30. Each day takes a day off. At 0 it moves to its next stage or ends.
 - **Often enough to be met.** Each region rolls for new events once a month, with FALL.EXE's own odds (a few raised), and one event can lead to another: famine to plague, plague to its neighbours, plague and famine to scapegoats and thieves.
-- **In the streets.** Each event gives the town a mood: how many people walk, how many of them are the watch, and a set of props from ARENA2's flats (the dead, fires, carts, crosses, graves, heads on pikes, a stake in the square), placed where they belong and the same on every visit while the event lasts.
+- **In the streets.** Each event gives the town a mood: how many people walk, how many of them are armed (the watch and the armoured folk), and a set of props from ARENA2's flats (the dead, fires, carts, crosses, graves, heads on pikes, a stake in the square), placed where they belong and the same on every visit while the event lasts.
 - **A few rules**, all behind one switch: some shops shut in a plague, the Plague can be caught there, thieves walk by night in a crime wave.
 - **No new prose.** The words are FALL.EXE's notice texts and its seven gossip records that it never writes.
 - **Not the new rulers.** The user's word: a ruler's death or fall in the streets would break the lore of the courts. FALL.EXE's own ruler news stays as it is, text only.
@@ -20,6 +20,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 |---|---|
 | A plague's look | "reducing the amount of inhabitants outdoor, closed stores, and adding props like cut heads or stuff on cities" |
 | A war's look | "War could spawn crosses outside, and change the proportion of guards to 80/20 to make it look like a warzone." |
+| The 80/20 at war | "Yes, percentage wise ofc. From that 80%, there should be a mix of watch and armoured. 20% civilians." |
 | How long | "Ingame YEARS? No way, maybe 30 days at most lol. Same with plagues, if it takes too much time it gets boring." |
 | How many | "There are SO many events, none of them were implemented? Those would make cities more fun" |
 | Shut shops (8.1) | "Yes, 1 in 3": a third of a plague town's shops shut while the plague is ongoing |
@@ -62,7 +63,7 @@ When an Additions page of the options exists (`docs/game-additions.md`, ground r
 
 | Event | Flags used | Stages and their days (proposal, from FALL.EXE's ranges) | The street | Rules | Words |
 |---|---|---|---|---|---|
-| **War** | 0, 1, 2, 3 on both regions | Beginning 5..10, ongoing 5..10, then won or lost 5..10: 15..30 in all | Beginning: the watch 40 in 100 of the walkers. Ongoing: the watch 80 in 100 (the user's 80/20), crosses and graves outside the walls. Won: festive streets, the crosses stay. Lost: thin streets, more graves | The battle at the end of the ongoing stage (6.2) | 1479 on both boards; 1407, 1408 as FALL.EXE writes them |
+| **War** | 0, 1, 2, 3 on both regions | Beginning 5..10, ongoing 5..10, then won or lost 5..10: 15..30 in all | Beginning: 40 in 100 of the walkers armed. Ongoing: 80 in 100 armed, a mix of the watch and the armoured folk, 20 civilians (the user's 80/20), crosses and graves outside the walls. Won: festive streets, the crosses stay. Lost: thin streets, more graves | The battle at the end of the ongoing stage (6.2) | 1479 on both boards; 1407, 1408 as FALL.EXE writes them |
 | **Plague** | 4, 5, 6 | 5..30 in all: the first quarter beginning, the middle half ongoing, the last quarter ending | Thin streets. Bodies, heaps of the dead, fires burning them, burial carts; ash and fresh graves as it ends | Some shops shut while ongoing; the Plague can be caught (8.2) | 1478 |
 | **Famine** | 7, 8, 9 | 5..30, split as the plague | Thin streets; empty carts, sacks and pens | None | 1477 |
 | **Witch burnings** | 10 | 5..10 | A stake in the square: burning for the first half of the days, ash below an empty cross after | None | 1475 |
@@ -133,7 +134,9 @@ The flags live in `play/`; the street and the town's blocks in `places/`, which 
 /* places/wild.h: what a town shows of its region's events. 0 for an ordinary day. */
 typedef struct TownMood {
     unsigned char people_percent;  /* of the town's usual day count (people.c's most) */
-    unsigned char watch_percent;   /* of the walkers drawn, how many are the watch (0: FALL.EXE's 1 in 32) */
+    unsigned char armed_percent;   /* of the walkers drawn, how many are armed: the watch or the armoured folk (0: FALL.EXE's 1 in 32 guards, no more) */
+    unsigned char watch_of_armed;  /* of the armed, how many in 100 are the watch; the rest the armoured folk and the riders */
+    unsigned char armoured;        /* 1: the town's looks of class folk draw the armoured ones (7.2) */
     unsigned char festive;         /* 1: the count may pass the usual, up to PEOPLE_MAX */
     unsigned short props;          /* PROPS_* bits: which prop sets the town's blocks place */
     unsigned char stage;           /* 0 beginning, 1 middle, 2 end: how many props of each set */
@@ -147,27 +150,30 @@ void wild_mood_changed(void);   /* the day changed a region's events: the people
 
 - `play/people/events.c` answers `events_town_mood(region, index, &mood)`. The app installs it at boot (`apps/gfall/world/`), and calls `wild_mood_changed()` when the day's step changed the player's region.
 - When the switch is off, or the region has no event, the answer is 0 and every caller does exactly what it does today.
-- Several events at once combine: the smallest `people_percent`, the largest `watch_percent`, every prop set, festive only with nothing else.
+- Several events at once combine: the smallest `people_percent`, the largest `armed_percent` with its `watch_of_armed`, `armoured` if any sets it, every prop set, festive only with nothing else.
 
 ### 7.2 Who walks
 
 In `places/people.c`:
 
 - **How many.** `town_near` works out `most`, Daggerfall Unity's 24 for every 16 blocks (1 to 4 sixteens, at most `PEOPLE_MAX`). The mood scales it by `people_percent`. When it falls, walkers are not removed: they leave as they always do, out of sight, and fewer come.
-- **Who.** `choose_archive` makes 1 in 32 a guard (`pick(32) == 0`, to be named `PEOPLE_GUARD_ONE_IN` on the way). With a mood, the guard is drawn `watch_percent` in 100 instead. The rest are drawn as today: townspeople, and the class folk's share of them (`FOLK_PERCENT`). The guard's pictures (archive 399) are always held by a town's chunks, so the watch costs no picture.
+- **Who.** `choose_archive` makes 1 in 32 a guard (`pick(32) == 0`, to be named `PEOPLE_GUARD_ONE_IN` on the way). With a mood, a walker is first drawn armed `armed_percent` in 100. An armed walker is the watch `watch_of_armed` in 100, else one of the armoured folk or a rider. An unarmed walker is a civilian: a townsperson. The class folk's usual share (`FOLK_PERCENT`) is part of the armed while the mood holds, so the 20 in 100 are townspeople only.
+- **The armoured folk** are the class looks in plate (`docs/entities.md`, Class folk; the decomp's `docs/class-folk.md` section 1): kind 55, archives 487 and 488 (Monk, Barbarian, Warrior, Knight: steel or horned plate, axe or mace), and kind 45, archives 477 and 478 (Sorcerer: horned black plate, warhammer), with the town's two riders (491..495). A town shows three of the seven looks (`folk_of_town`), and its chunks hold the pictures of those only. So with `armoured` set, the town's draw of looks puts the two plate looks among its three, beside one of its own. The chunks hold the same number of pictures as on any day, and the plate looks are among them.
+- **Pictures already held.** The guard's (archive 399) are always held by a town's chunks. The plate looks are held by the chunks built under the war's mood. A chunk built before the war began keeps its looks until it is built again, as the props do (7.4), and its armed walkers are the watch meanwhile.
 - **The numbers** (proposals):
 
-| Mood | `people_percent` | `watch_percent` |
-|---|---|---|
-| War beginning | 100 | 40 |
-| War ongoing | 100 | 80 (the user's 80/20) |
-| War won | 125, festive | FALL.EXE's |
-| War lost | 60 | 40 |
-| Plague beginning, ending | 70 | FALL.EXE's |
-| Plague ongoing | 40 | FALL.EXE's |
-| Famine | 60 | FALL.EXE's |
-| Witch burnings, crime wave, persecution | 100 | FALL.EXE's |
+| Mood | `people_percent` | `armed_percent` | `watch_of_armed` | `armoured` |
+|---|---|---|---|---|
+| War beginning | 100 | 40 | 50 | 1 |
+| War ongoing | 100 | 80, the user's: the rest, 20, civilians | 50 (a mix, the user's; the half is a proposal) | 1 |
+| War won | 125, festive | FALL.EXE's | | 0 |
+| War lost | 60 | 40 | 50 | 1 |
+| Plague beginning, ending | 70 | FALL.EXE's | | 0 |
+| Plague ongoing | 40 | FALL.EXE's | | 0 |
+| Famine | 60 | FALL.EXE's | | 0 |
+| Witch burnings, crime wave, persecution | 100 | FALL.EXE's | | 0 |
 
+- **The armoured fight as their class.** Struck, one of them turns into its class as any class folk does (`people_folk_class`, `apps/gfall/people/street.c`): a knight or a warrior, not a townsperson. A war is no time to pick a fight in the street.
 - **What follows on its own.** More watch in the street means a crime is seen by a guard more often and the watch is nearer, with no rule changed (`apps/gfall/people/street.c`, `play/people/law.c`). A war is a bad time to steal.
 - **By night** nothing changes for the townspeople: the street is empty after 18:00 as today. The crime wave's thieves are creatures, not townspeople (8.3).
 
@@ -302,7 +308,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 - A war's battle: a rout sets won and lost on the two regions; no rout clears both and both rest.
 - A flag with no length gets one the next day; with the switch off, the day's step and the roll do nothing and `politics_round` is today's (the politics tests pass unchanged).
 - The board: an event's rumour is there while it runs and gone the day it clears.
-- The mood: each event's numbers (7.2); events at once combine as 7.1 says.
+- The mood: each event's numbers (7.2); events at once combine as 7.1 says. Over many draws at war, about 80 in 100 armed, half of them the watch, the rest townspeople; with `armoured`, the town's three looks include both plate looks.
 - The props: the same seed places the same props; every one on a walkable cell or an outside tile of its block; none past `CAP_SPRITES`; none with the switch off.
 - Shut shops: only the shop types, 1 in 3 over many keys, none outside a plague.
 - How often: years of month's rolls over the 62 regions, the share of region-days with an event printed, to tune 6.2 against.
@@ -331,7 +337,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 
 1. **Catching the Plague** in a plague town (8.2): answered, kept at 2 in 100 an hour (the user, 2026-11-30).
 2. **Shut shops** (8.1): answered, 1 shop in 3 while the plague is ongoing (the user, 2026-11-30).
-3. **80/20**: read here as 80 walkers in 100 being the watch while a war is ongoing (7.2). Or the armoured class folk too?
+3. **80/20**: answered, 80 walkers in 100 armed, a mix of the watch and the armoured folk, and 20 civilians (the user, 2026-11-30; 7.2). The half and half within the 80 is a proposal.
 4. **How often**: a town in trouble about one visit in ten, more where the chains run (6.2). More, or less?
 5. **Festive streets after a war won** (ours): keep?
 

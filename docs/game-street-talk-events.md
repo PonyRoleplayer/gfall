@@ -62,7 +62,7 @@ Never in a frame. The rules (the watch's hunt is not one: it is a rule of sight,
 
 | Event and stage | Chance factor | `most_extra` | Topic (weight 50, proposal) | Why |
 |---|---|---|---|---|
-| War, beginning or ongoing | ×1 | 0 | 1479 variant 2 (the two sides at war, visitors searched), `%fx1` the region's ruler, `%fx2` the other side's | The street is four in five the watch (`docs/game-events.md` 7.2), so most talks are guards' and of the war, with no rule more |
+| War, beginning or ongoing | ×1 | 0 | 1479 variant 2 (the two sides at war, visitors searched), `%fx1` the region's ruler, `%fx2` the other side's | The street is four in five armed, the watch and the armoured folk (`docs/game-events.md` 7.2), so most talks are theirs and of the war, with no rule more |
 | War won | ×1.5 | +1 | 1408 (the war won), the region's ruler first | Festive streets. Kept, the user's word, though holidays have none (6.1) |
 | War lost | ×0.75 | 0 | 1408, the other side first | A defeat is talked of quietly |
 | Plague, beginning or ending | ×0.75 | 0 | 1478 variant 2 (the town beset by the plague) | People keep apart |
