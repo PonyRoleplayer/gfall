@@ -24,6 +24,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 | Events | "There should be modifiers during city-wide or region-wide events." |
 | A killing remembered | "Yes, 3 days" |
 | An assault | "No, killings only" |
+| The plague | "Yes, half": half as many talks start while it is at its worst |
 | The hunt | "The whole town means the people that can see you. If they're fleeing they will not talk, right?" |
 | A war won | "Keep the boost": half again as much talk, one more at once |
 | Holidays | "Feast days aren't positive? Why change the rate? Holidays should talk the same as usual." |
@@ -65,7 +66,7 @@ Never in a frame. The rules (the watch's hunt is not one: it is a rule of sight,
 | War won | ×1.5 | +1 | 1408 (the war won), the region's ruler first | Festive streets. Kept, the user's word, though holidays have none (6.1) |
 | War lost | ×0.75 | 0 | 1408, the other side first | A defeat is talked of quietly |
 | Plague, beginning or ending | ×0.75 | 0 | 1478 variant 2 (the town beset by the plague) | People keep apart |
-| Plague, ongoing | ×0.5 | 0 | the same | People keep well apart |
+| Plague, ongoing | ×0.5 | 0 | the same | People keep well apart. The user's choice |
 | Famine | ×0.75 | 0 | 1477 variant 3 (the region beset by famine, waste flogged) | Fewer out, fewer stopping |
 | Witch burnings | ×1 | 0 | 1450 (the witches: 4 variants), `%reg` the region | |
 | Crime wave | ×1 | 0 | 1410 variant 1 (lock your doors) and variant 2 (someone killed in daylight, `%n` a third name drawn from the region's names) | |
@@ -158,7 +159,7 @@ Nothing in a frame but the hunt's sight rays. The modifiers are worked out at a 
 1. **The killing remembered**: answered, 3 game days, and killings only: an assault is not talked of (the user, 2026-11-30).
 2. **Feast days**: answered, holidays talk the same as usual: no holiday modifier (the user, 2026-11-30).
 3. **The hunt**: answered, only the people who can see the player stop talking (the user, 2026-11-30).
-4. **Plague**: half the talk while it is at its worst?
+4. **Plague**: answered, half the talk while it is at its worst (the user, 2026-11-30).
 
 ## 12. Sources
 
