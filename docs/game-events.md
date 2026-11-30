@@ -13,7 +13,7 @@ The user's word (2026-11-30): build everything documented, the standalone system
 | 1 | The street's blows in peace (8.4, the peace column) | **built**, main `47805ae` (`street_assault`, `street_rally`, `street_killing`; reviewed by DOCUMENTER) |
 | 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | **built**, main `0fce34a` (`play/people/events.c`; reviewed by DOCUMENTER) |
 | 2b | The mood and who walks (7.1, 7.2) | **built**, main `1697de8` (`TownMood` in `places/wild.h`, `events_town_mood`, `people.c`; reviewed by DOCUMENTER) |
-| 2c | The props (7.3, 7.4) | not started |
+| 2c | The props (7.3, 7.4) | **built**, main `2cb3e4e` (`places/props.c`, `wildtown.c`'s steps; reviewed by DOCUMENTER) |
 | 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | not started |
 | 2e | The arrival line and the gossip (9) | not started |
 
@@ -32,6 +32,18 @@ The user's word (2026-11-30): build everything documented, the standalone system
 - An armed walker is the watch `watch_of_armed` in 100, else a rider (`FOLK_RIDER_PERCENT`, 15 in 100) or one of the two plate looks; an unarmed walker is a townsperson. An armed look whose pictures are not read yet walks as the watch.
 - `armoured` puts the plate look (487/488) and the sorcerer's (477/478) in place of two of the town's three looks, keeping one of its own; `people_slots` asks the chunk's own town's mood, so a war's chunks hold the plate pictures. **The kept third look is held but not worn** while the war lasts: the armed are plate or riders, the unarmed townspeople, as "20 in 100 civilians" says.
 - Measured on Daggerfall under a war's mood: 768 walkers, 623 armed (81 in 100), 321 of those the watch (52 in 100), no folk out of plate. `pick(32)` is `PEOPLE_GUARD_ONE_IN`.
+
+**As built, 2c** (GAME, `2cb3e4e`; where it differs from 7.1, 7.3 and 7.4, this is the game):
+- **`TownMood.props`** is `unsigned char props[PROPS_SETS]`, a count for each set, in place of 7.1's bits and `stage`: the game owns the counts (7.3's table by stage, `g_props` in `events.c`) and places only places them. With several events at once each set takes its largest count. **14 sets**: the plague's dead, heaps, fires, ash and carts; the famine's carts (with the sacks, 2 / 3 / 2) and pens; graves; crosses; the stake burning and the stake in ash; the gate's heads; the stocks; the temple's crosses.
+- **The seed** hashes the town's region and index with every running event's start day.
+- **Street cells**: walkable, with every cell within `PROPS_CLEAR` (2) walkable too, a 5 × 5 window. It stands for "not within two cells of a door" without reading `town_buildings`, which reads every block of the town.
+- **Outside**: a cell of an outside tile whose four neighbouring tiles are outside too, which keeps graves off the wall's footing. An edge block with no outside tiles uses its outer `PROPS_RING` (4) cells.
+- **The gate**: two heads on the walkable cells nearest an outside tile, within 8 cells of the gate model's middle and at least 3 apart. The cage hangs where a ray straight up the gate's middle meets the lowest face more than `PROPS_CAGE_CLEAR` (128) above the gate's base; no such face, no cage (to see on the VM, checklist row 162).
+- **The square**: in the middle block, the open cell with the most walkable cells within 3. The stocks stand at the next best cell at least 4 away. The stake's woodpile and fire stand on opposite sides of the cross, `PROPS_BESIDE` (32) each.
+- **The persecuted temple**: props only in the block whose building record (`rmb_building_at`, read with the block's own bytes) has that temple's faction. **A town without that temple shows none**, not the square's fallback 7.4 gave: knowing a town has no such temple would mean reading every block in a chunk step. Accepted: a persecution with no temple of its in town has nothing to show.
+- **Graves**: the shovel stands beside the first grave of each outer block.
+- **Measured in Daggerfall** from the gate: 42 props over the blocks in range, none off the walkable ground or outside the walls, the same after a rebuild; the stake with its fire and the stocks in the middle block.
+- `engine/core/df.h` gains `df_draw`, the one private generator that the events' and the props' draws share.
 
 ## 1. In short
 
