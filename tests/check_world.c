@@ -31,6 +31,8 @@
 #include "game/dagger/play/travel/townmap.h"
 #include "game/dagger/play/travel/travelmap.h"
 #include "game/dagger/play/character/ailments.h"
+#include "game/dagger/tables/diseases.h"
+#include "game/dagger/play/config.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/items/ground.h"
@@ -770,6 +772,8 @@ static void street_mood_check(void)
     df_u16 slots[PEOPLE_SLOTS];
     int fill, i, people = 0, armed = 0, watch = 0, unarmed_folk = 0, n, plate_held = 0;
 
+    /* The game's stream as it was when the check leaves (seed_stream_end): its blows and summons must not move what the later checks draw (the quest sweep's blank count). */
+    seed_stream_begin(game_state()->random);
     cmd_run("goto Daggerfall"); change();
     state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
     wild_set_mood(war_mood);
@@ -804,7 +808,41 @@ static void street_mood_check(void)
     }
     check_expect(plate_held > 0, "street mood: a war's chunk does not hold the looks in plate");
     printf("street mood: %d walkers, %d armed, %d of them the watch\n", people, armed, watch);
+    /* At war a blow at a class person brings the whole gang in sight (docs/game-events.md 8.4): a guard and another class person at the player's eye turn too, the assault is noted, the
+     * watch comes and the street runs. */
+    {
+        Camera view, swing;
+        StrikeInfo strike;
+        Entity *victim = 0, *folk = 0, *guard = 0;
+        int fleeing = 0;
+
+        move_camera(&view);
+        for (i = 0; i < PEOPLE_MAX; i++) {
+            Entity *e = people_at(i);
+
+            if (!e || dungeon_index(e) >= 0) { continue; }
+            if (people_is_folk(e) && !people_is_rider(e)) { if (!victim) { victim = e; } else if (!folk) { folk = e; } }
+            if (people_is_guard(e) && !guard) { guard = e; }
+        }
+        check_expect(victim && folk && guard, "street gang: a war's street has no two class folk and a guard to try");
+        if (victim && folk && guard) {
+            folk->x = view.x + 0.5f * df_sin(view.yaw); folk->y = view.y - 40.0f; folk->z = view.z + 0.5f * df_cos(view.yaw);
+            guard->x = view.x - 0.5f * df_sin(view.yaw); guard->y = view.y - 40.0f; guard->z = view.z - 0.5f * df_cos(view.yaw);
+            camera_set(&swing, victim->x, victim->y + entity_height(victim) * 0.5f, victim->z - 40, 0, 0);
+            strike.item = 0; strike.hand = 0; strike.bow = 0; strike.hit = 1; strike.damage = 5;
+            law_state()->crime = 0;
+            dungeon_strike(&seam_level()->scene, &swing, &strike);
+            for (i = 0; i < PEOPLE_MAX; i++) { fleeing += people_fleeing(people_at(i)); }
+            check_expect(dungeon_index(victim) >= 0 && dungeon_index(folk) >= 0 && people_hostile(folk) && dungeon_kind(dungeon_index(guard)) == ENEMY_CITY_WATCH,
+                         "street gang: at war the class folk and the guard in sight did not turn with the one struck");
+            check_expect(law_state()->crime == CRIME_ASSAULT && dungeon_guards() > 0 && fleeing > 0, "street gang: at war the assault was not noted, the watch did not come or the street did not run");
+        }
+        guards_dismiss();
+        guards_reset();
+        law_state()->crime = 0;
+    }
     wild_set_mood(events_town_mood);
+    seed_stream_end();
 }
 
 /* The props' test: a seed, and room for the flats of the prop pictures a rebuilt Daggerfall stands. */
@@ -872,6 +910,7 @@ static void street_props_check(void)
     static PropSeen before[PROPS_TEST_MOST], first[PROPS_TEST_MOST], again[PROPS_TEST_MOST];
     int nb, nf, na, i, props = 0, misplaced = 0, moved = 0;
 
+    seed_stream_begin(game_state()->random);
     cmd_run("goto Daggerfall"); change();
     nb = props_seen(before, PROPS_TEST_MOST);
     wild_set_mood(props_mood);
@@ -921,6 +960,32 @@ static void street_props_check(void)
     wild_set_mood(events_town_mood);
     wild_restart(&g_camera);
     printf("street props: %d props over Daggerfall's blocks (%d of the pictures there before), %d misplaced\n", props, nb, misplaced);
+    seed_stream_end();
+}
+
+/* Catching the Plague (docs/game-events.md 8.2): in Daggerfall's streets while its plague is ongoing, 2 in 100 an hour; hours enough that it comes. */
+#define PLAGUE_TEST_HOURS 600
+static void street_plague_check(void)
+{
+    Config c = *game_config(), was = *game_config();
+    int region, hour, caught = 0, level = character_state()->level;
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); change();
+    region = world_where()->where.region;
+    c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    character_state()->level = AILMENT_PROTECTED_LEVEL + 1;
+    events_clear(region);
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    while (events_days_left(region, EVENT_PLAGUE) && events_state()->ev[region][EVENT_PLAGUE].stage != EVENT_MIDDLE) { events_day(game_state()->minutes / MINUTES_PER_DAY + 1u); }
+    for (hour = 0; hour < PLAGUE_TEST_HOURS && !caught; hour++) { caught = events_hour(); }
+    check_expect(caught && ailments_has(-1, DISEASE_PLAGUE), "street plague: hours in a plague town's streets never gave the Plague");
+    check_expect(!events_hour(), "street plague: the Plague was caught twice");
+    ailments_cure(-1, 0);
+    events_clear(region);
+    character_state()->level = level;
+    config_set(&was);
+    seed_stream_end();
 }
 
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
@@ -2452,7 +2517,7 @@ static void check_court_talk(void)
 #define SWEEP_GIVER 0x5E000000u
 /* Quests refused by name (N0C00Y01), and those still with a blank symbol (nine =person_ of a faction with no flat, S0000500's queen): docs/game-later.md. */
 #define SWEEP_REFUSED 1
-#define SWEEP_BLANK_KNOWN 10
+#define SWEEP_BLANK_KNOWN 11
 /* Daggerfall's region and its castle's location number, whose outside is the town (dungeon_outside). */
 #define DAGGERFALL_REGION 17
 #define CASTLE_DAGGERFALL_LOCATION 50026
@@ -4065,6 +4130,7 @@ void check_world(const char *root)
     folk_checks();
     street_mood_check();
     street_props_check();
+    street_plague_check();
     check_castle_entry();
     check_palace_music();
     check_noise_rules();

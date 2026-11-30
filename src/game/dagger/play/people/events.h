@@ -118,6 +118,19 @@ int events_chance(int region, int kind);
  * its region (the props' seed, 2c).
  */
 int events_town_mood(int region, int index, TownMood *out);
+/*
+ * The rules (8, behind the switch). Shut shops (8.1): while a plague is ongoing in the region, 1 shop in EVENTS_SHUT_ONE_IN (the user's 3) is shut all day, chosen by its key and the plague's
+ * start, so the same stay shut for the stage; only the shops (the alchemist, the armourer, the bookseller, the clothier, the furniture store, the gem seller, the general store, the
+ * pawnshop, the weaponsmith), never a temple, a tavern, a bank, a guild hall, a palace or a house. building_open asks it.
+ */
+#define EVENTS_SHUT_ONE_IN 3
+int events_building_shut(int region, df_u32 key, int type);
+/* The Plague (8.2): each game hour outdoors in a town of a region whose plague is ongoing, EVENTS_PLAGUE_CATCH in 100 (the user's 2) for the disease, resisted as any (disease_infect;
+ * never at level 1); not while the player has it. politics_minute calls it at each hour's minute. 1 when caught. */
+#define EVENTS_PLAGUE_CATCH 2
+int events_hour(void);
+/* A crime wave holds in the region (8.3: its night thieves, combat/encounter.c). */
+int events_crime_wave(int region);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */
 void events_set_changed(void (*changed)(int region));
 /*

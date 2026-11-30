@@ -7,6 +7,7 @@
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/config.h"
+#include "game/dagger/tables/buildingtypes.h"
 #include "engine/core/mem.h"
 
 /*
@@ -270,6 +271,31 @@ static void check_mood(int a, int b)
                  "events: a persecution's street is not the usual, with its temple named");
 }
 
+/* Shut shops (8.1): only the shops, about 1 in EVENTS_SHUT_ONE_IN over many keys while the plague is ongoing, none outside its middle. */
+#define SHUT_TEST_KEYS 3000
+#define SHUT_TEST_PERMILLE_LEAST 280
+#define SHUT_TEST_PERMILLE_MOST 390
+static void check_shut(int region)
+{
+    df_u32 day = EVENTS_TEST_DAY, key;
+    int shut = 0, others = 0, before = 0;
+
+    fresh(day);
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_TEST_LONG);
+    for (key = 1; key <= SHUT_TEST_KEYS; key++) { before += events_building_shut(region, key, BUILDING_GENERAL); }
+    day_step(&day);
+    while (events_days_left(region, EVENT_PLAGUE) && events_state()->ev[region][EVENT_PLAGUE].stage != EVENT_MIDDLE) { day_step(&day); }
+    for (key = 1; key <= SHUT_TEST_KEYS; key++) {
+        shut += events_building_shut(region, key, BUILDING_GENERAL);
+        others += events_building_shut(region, key, BUILDING_TEMPLE) + events_building_shut(region, key, BUILDING_TAVERN) + events_building_shut(region, key, BUILDING_BANK) +
+                  events_building_shut(region, key, BUILDING_GUILD_HALL) + events_building_shut(region, key, BUILDING_HOUSE1);
+    }
+    check_expect(!before, "events: a shop shut in a plague's first stage");
+    check_expect(shut * EVENTS_TEST_PERMILLE >= SHUT_TEST_KEYS * SHUT_TEST_PERMILLE_LEAST && shut * EVENTS_TEST_PERMILLE <= SHUT_TEST_KEYS * SHUT_TEST_PERMILLE_MOST,
+                 "events: not about 1 shop in 3 shut while a plague is ongoing");
+    check_expect(!others, "events: a temple, a tavern, a bank, a guild hall or a house shut in a plague");
+}
+
 /* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
 static void check_share(void)
 {
@@ -307,9 +333,13 @@ static void check_share(void)
 void check_events(void)
 {
     df_u32 minutes = game_state()->minutes, random = game_state()->random;
+    Config on = *game_config(), was = *game_config();
     int a, b;
 
-    if (!ruled_pair(&a, &b)) { check_expect(0, "events: no two bordering regions with rulers"); return; }
+    on.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS;
+    config_set(&on);
+
+    if (!ruled_pair(&a, &b)) { check_expect(0, "events: no two bordering regions with rulers"); config_set(&was); return; }
     check_quarters(a, EVENTS_TEST_SHORT, g_short_stages);
     check_quarters(a, EVENTS_TEST_LONG, g_long_stages);
     check_ends(a, b);
@@ -318,6 +348,7 @@ void check_events(void)
     check_chains(a, b);
     check_seeded();
     check_mood(a, b);
+    check_shut(a);
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());
@@ -325,4 +356,5 @@ void check_events(void)
     events_start(0);
     STATE_EDIT->minutes = minutes;
     STATE_EDIT->random = random;
+    config_set(&was);
 }

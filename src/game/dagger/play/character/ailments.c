@@ -52,6 +52,18 @@ static int infect(int target, const df_u8 *list, int id, int no_resist)
     return 1;
 }
 
+int ailments_has(int target, int id)
+{
+    int i;
+
+    for (i = 0; i < AILMENTS; i++) {
+        const AilmentInfo *a = &magic_state()->ailment[i];
+
+        if (a->active && same(a->target, magic_key(target)) && a->id == id) { return 1; }
+    }
+    return 0;
+}
+
 int disease_infect(int target, int id, int no_resist) { return infect(target,0,id,no_resist); }
 
 int poison_apply(int target, int id, int no_resist)

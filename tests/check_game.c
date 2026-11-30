@@ -1551,6 +1551,19 @@ static void check_scene(void)
     check_expect(!movie_scene_active() && g_scene_calls == 0, "scene: turning movies off left it up or called back");
 }
 
+
+/*
+ * The game's suites play FALL.EXE's politics: the region events are off but in their own checks (check_events and the street's turn them on and back off), so a plague rolled in the years
+ * the suites pass does not make a test's player sick, shut a shop or arm a street (docs/game-events.md 13.1). Called again after each reset of the settings (options_reset, check_ui).
+ */
+static void events_off(void)
+{
+    Config c = *game_config();
+
+    c.flags |= CONFIG_FLAG_NO_REGION_EVENTS;
+    config_set(&c);
+}
+
 void check_game(const char *root)
 {
     int id;
@@ -1570,11 +1583,13 @@ void check_game(const char *root)
         return;
     }
     check_standing_real();
+    events_off();
     check_events();
     chargen_seed(1);
     check_steer();
     check_hud();
     options_reset();
+    events_off();
     check_vitals();
     check_title_and_chargen();
     check_races();
@@ -1587,6 +1602,8 @@ void check_game(const char *root)
     check_movement_directions();
     check_hold(root);
     check_ui(root);
+    /* check_ui writes, reads and resets the settings. */
+    events_off();
     check_combat(root);
     check_world(root);
     check_state(root);

@@ -28,6 +28,10 @@
 /* The class weapon is made with value 15, except the archer's (CLASS_ARCHER). */
 #define KIT_WEAPON_VALUE 15
 #define CLASS_ARCHER 13
+/* The classes a crime wave's night thieves are (docs/game-events.md 8.3; CLASS07, CLASS08 and CLASS10.CFG): the Burglar, the Rogue, the Thief. */
+#define CLASS_BURGLAR 7
+#define CLASS_ROGUE 8
+#define CLASS_THIEF 10
 
 enum {
     ATTR_STR,

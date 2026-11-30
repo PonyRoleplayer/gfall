@@ -2,6 +2,7 @@
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/events.h"
+#include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/ui/words.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/formats/factionfile.h"
@@ -585,6 +586,7 @@ void politics_minute(df_u32 minute)
         politics_prices();
         if (events_on()) { events_day(minute / MINUTES_PER_DAY); }
     }
+    if (minute % MINUTES_PER_HOUR == 0 && events_on()) { (void)events_hour(); }
     if (minute % POLITICS_PERIOD == 0) { politics_round(minute, 1); }
 }
 

@@ -3,6 +3,7 @@
 #include "game/dagger/tables/hoursdata.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/character/rest.h"
+#include "game/dagger/play/people/events.h"
 
 /* See hours.h. */
 
@@ -16,6 +17,8 @@ int building_open(int type, int faction, df_u32 id, df_u32 now, int daytime, con
     if (faction == 40 && player->mages >= 6) { return 1; }
     if (type >= BUILDING_HOUSE1 && type <= BUILDING_HOUSE4 && daytime && (id & 65535u) % 100u < 50u) { return 1; }
     if (type < 0 || type > 16) { return 0; }
+    /* A plague ongoing in the region shuts a third of its shops all day (docs/game-events.md 8.1); the player's region is the building's. */
+    if (events_building_shut(game_state()->region, id, type)) { return 0; }
     hour = (int)((now % MINUTES_PER_DAY) / MINUTES_PER_HOUR);
     return g_open_hour[type] <= hour && g_close_hour[type] > hour;
 }

@@ -4,6 +4,11 @@
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/config.h"
 #include "game/dagger/places/people.h"
+#include "game/dagger/play/character/ailments.h"
+#include "game/dagger/play/travel/worldstate.h"
+#include "game/dagger/formats/worldmap.h"
+#include "game/dagger/tables/buildingtypes.h"
+#include "game/dagger/tables/diseases.h"
 #include "engine/ui/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
@@ -518,6 +523,43 @@ int events_town_mood(int region, int index, TownMood *out)
     if (!count) { mem_zero(out, sizeof(*out)); }
     return count > 0;
 }
+
+/* ---- The rules (8) ---- */
+
+static int shop_type(int type)
+{
+    return type == BUILDING_ALCHEMIST || type == BUILDING_ARMORER || type == BUILDING_BOOKSELLER || type == BUILDING_CLOTHING || type == BUILDING_FURNITURE ||
+        type == BUILDING_GEMS || type == BUILDING_GENERAL || type == BUILDING_PAWN || type == BUILDING_WEAPONS;
+}
+
+int events_building_shut(int region, df_u32 key, int type)
+{
+    int stage;
+    df_u32 h;
+
+    if (!shop_type(type) || !events_running(region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
+    /* The building's key and the plague's start mixed: a third of the shops, the same third all stage. */
+    h = (key ^ ES->ev[region][EVENT_PLAGUE].start_day) * PROPS_SEED_MIX;
+    return (h >> DF_DRAW_SHIFT) % EVENTS_SHUT_ONE_IN == 0;
+}
+
+int events_hour(void)
+{
+    const WorldState *w = world_where();
+    int stage, caught;
+    df_u32 keep;
+
+    if (w->where.kind != WHERE_WORLD || !w->where.located || !events_running(w->where.region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
+    if (!people_settle(worldmap_location_type(w->px, w->py)) || ailments_has(-1, DISEASE_PLAGUE)) { return 0; }
+    if (range(1, EVENTS_ROLL_TOP) > EVENTS_PLAGUE_CATCH) { return 0; }
+    /* The resistance and the disease's days draw from the game's stream: lent and given back. */
+    keep = lend();
+    caught = disease_infect(-1, DISEASE_PLAGUE, 0);
+    give_back(keep);
+    return caught;
+}
+
+int events_crime_wave(int region) { return events_running(region, EVENT_CRIME, 0); }
 
 /* ---- The console (docs/game-events.md 13.3) ---- */
 

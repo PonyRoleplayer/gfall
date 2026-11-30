@@ -14,6 +14,7 @@
 #include "engine/scene/interact.h"
 
 #include "game/dagger/places/people.h"
+#include "game/dagger/places/wild.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/guild.h"
@@ -237,6 +238,9 @@ void gfall_street_tick(float seconds)
  *   The one exception is today's patrol (street_recognize): another guard close by who sees the player joins a guard's fight.
  *   A KILLING is a civilian struck (one hit point) or anyone of the street killed (street_killing): every class person in sight turns on the player, the street runs, and when the killing
  *   is seen the watch is called and, but for a guard killed, murder is noted.
+ * At war (the town's mood armoured: a war declared, ongoing or lost; behind the region events' switch) it is the whole gang: an assault or a killing turns every guard and class person in
+ * sight at once, nearest first, held to the street's most fighters; an assault is noted (the watch is in it, so its surrender leads to a court for a real charge), the watch is called and
+ * the street runs.
  */
 /* "In sight" of a killing (8.4): a class person this near the player with a ray to the player's eye that no wall stops (street_sees). The street's scare radius, on DOCUMENTER's proposal. */
 #define STREET_SIGHT_RADIUS STREET_SCARE_RADIUS
@@ -265,21 +269,47 @@ static int street_turn(int index)
     return foe;
 }
 
-/* An assault (8.4): the one struck turns on the player, alone. A class folk turns into its class; a guard becomes the watch's fighter and the assault is noted. Its creature index, -1 for none. */
+static int street_rally(int gang);
+static int street_at_war(void);
+/*
+ * An assault (8.4): the one struck turns on the player. A class folk turns into its class; a guard becomes the watch's fighter and the assault is noted. In peace that is all; at war the
+ * whole gang in sight turns, the assault is noted, the watch comes and the street runs. Its creature index, -1 for none.
+ */
 static int street_assault(int index)
 {
     Entity *e = people_at(index);
+    int foe;
 
     if (people_is_guard(e)) {
         if (!street_enlist(index)) { return -1; }
         law_note(CRIME_ASSAULT);
-        return dungeon_index(e);
+        foe = dungeon_index(e);
+    } else {
+        foe = street_turn(index);
     }
-    return street_turn(index);
+    if (foe >= 0 && street_at_war()) {
+        law_note(CRIME_ASSAULT);
+        street_rally(1);
+        guards_summon(1);
+        people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
+    }
+    return foe;
 }
 
-/* A killing (8.4): every class folk within STREET_SIGHT_RADIUS of the player who can see the player turns, nearest first, until the street holds its most fighters (street_turn). How many. */
-static int street_rally(void)
+/* At war (8.4): the mood of the town the player stands in is armoured. */
+static int street_at_war(void)
+{
+    const PlaceWhere *w = &world_where()->where;
+    TownMood mood;
+
+    return w->kind == WHERE_WORLD && w->located && wild_mood(w->region, w->index, &mood) && mood.armoured;
+}
+
+/*
+ * A killing (8.4): every class folk within STREET_SIGHT_RADIUS of the player who can see the player turns, nearest first, until the street holds its most fighters (street_turn); with gang
+ * (at war) every guard of the street in sight too, as the watch's fighter (street_enlist). How many.
+ */
+static int street_rally(int gang)
 {
     static int order[PEOPLE_MAX];
     static float distance[PEOPLE_MAX];
@@ -294,7 +324,7 @@ static int street_rally(void)
         Entity *e = people_at(i);
         float dx, dz, d;
 
-        if (!e || !people_is_folk(e) || dungeon_index(e) >= 0) { continue; }
+        if (!e || !(people_is_folk(e) || (gang && people_is_guard(e))) || dungeon_index(e) >= 0) { continue; }
         dx = e->x - cam.x; dz = e->z - cam.z;
         d = dx * dx + dz * dz;
         if (d > STREET_SIGHT_RADIUS * STREET_SIGHT_RADIUS) { continue; }
@@ -305,7 +335,10 @@ static int street_rally(void)
     turned = 0;
     /* The wall casts only for those still to be turned: none once the street is full. */
     for (i = 0; i < n && guards_count() <= GUARDS_CREATURES_MOST; i++) {
-        if (street_sees(people_at(order[i]), eye) && street_turn(order[i]) >= 0) { turned++; }
+        Entity *e = people_at(order[i]);
+
+        if (!street_sees(e, eye)) { continue; }
+        if (people_is_guard(e) ? street_enlist(order[i]) : street_turn(order[i]) >= 0) { turned++; }
     }
     return turned;
 }
@@ -320,7 +353,7 @@ static int street_killing(const Entity *e, int murder)
     int bits = street_witnesses();
 
     if (bits && murder) { law_note(CRIME_MURDER); }
-    street_rally();
+    street_rally(street_at_war());
     people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
     return bits;
 }

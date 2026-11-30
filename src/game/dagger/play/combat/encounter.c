@@ -9,6 +9,8 @@
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/quests/quest.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/tables/tables.h"
 #include "game/dagger/tables/combatdefs.h"
 #include "engine/scene/keep.h"
 #include "engine/scene/spawn.h"
@@ -416,6 +418,13 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     minute %= MINUTES_PER_DAY;
     night = minute < DAWN_MINUTE || minute > DUSK_MINUTE;
     if (climate == CLIMATE_OCEAN || (settlement && !night)) { return 0; }
+    /* A crime wave holds in the region: the night's settlement draws thieves, twice as often (docs/game-events.md 8.3). */
+    if (settlement && night && events_crime_wave(game_state()->region)) {
+        static const int thieves[ENC_CRIME_KINDS] = { ENEMY_FIRST_CLASS + CLASS_THIEF, ENEMY_FIRST_CLASS + CLASS_BURGLAR, ENEMY_FIRST_CLASS + CLASS_ROGUE };
+
+        if (random_range(0,(ENC_CHANCE_NIGHT + 1) / ENC_CRIME_TIMES - 1) != 0) { return 0; }
+        return outdoor_spawn(camera,thieves[random_range(0,ENC_CRIME_KINDS - 1)],settlement);
+    }
     table = outdoor_table(climate,settlement,night);
     if (table < 0 || random_range(0,night ? ENC_CHANCE_NIGHT : ENC_CHANCE_DAY) != 0) { return 0; }
     for (tries = 0; tries < ENC_DAY_REROLLS; tries++) {

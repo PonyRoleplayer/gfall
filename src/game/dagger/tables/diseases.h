@@ -18,7 +18,7 @@
 
 #define DISEASE_COUNT 17
 /* days_min of a disease that never passes by itself. */
-#define DISEASE_FOREVER 0xFF
+#define DISEASE_FOREVER 255
 
 /* The diseases the code names (DFU's Diseases). */
 enum {
