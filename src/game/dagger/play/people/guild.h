@@ -25,6 +25,9 @@
 /* guild_count_crime: crime 5 is a pickpocket (the Thieves), GUILD_COUNT_KILL a kill (the Brotherhood: a townsperson, a watchman). */
 #define GUILD_COUNT_THIEF 5
 #define GUILD_COUNT_KILL 6
+/* How much a kill adds to the Brotherhood's count: a townsperson 5 (pedestrian_killed, src/lifted/people.c 72), a watchman 1 (damage_creature_death, src/hand/func_0002ECBE.c 58). */
+#define GUILD_KILL_TOWNSPERSON 5
+#define GUILD_KILL_WATCH 1
 #define RANK_STEPS 10
 #define MAX_RANK 9
 #define JOIN_PRIMARY_MIN 22

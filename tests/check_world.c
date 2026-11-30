@@ -747,7 +747,8 @@ static void drop_outside(void)
     possessions_close();
 }
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
-/* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, the blow an assault and the watch called; killed, murder. */
+/* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, alone (in peace nothing noted, no watch); killed,
+ * murder, the folk in sight turn and the watch comes. A guard of the street struck fights back alone (docs/game-events.md 8.4). */
 static void folk_checks(void)
 {
     Scene *sc;
@@ -786,7 +787,14 @@ static void folk_checks(void)
     seed_stream_end();
     check_expect(dungeon_index(folk) >= 0 && people_hostile(folk) && dungeon_kind(dungeon_index(folk)) == ENEMY_FIRST_CLASS + cls,
                  "folk: a struck class folk did not turn into the creature of its class, hostile");
-    check_expect(law_state()->crime == CRIME_ASSAULT && dungeon_guards() > 0, "folk: the blow was not an assault that brought the watch");
+    /* In peace an assault turns only the one struck (docs/game-events.md 8.4): nothing noted, no watch, nobody runs. */
+    check_expect(law_state()->crime == 0 && dungeon_guards() == 0 && guards_timer() < 0.0f, "folk: an assault in peace noted a crime or called the watch");
+    {
+        int fleeing = 0;
+
+        for (pi = 0; pi < PEOPLE_MAX; pi++) { fleeing += people_fleeing(people_at(pi)); }
+        check_expect(!fleeing, "folk: an assault in peace sent the street running");
+    }
     check_expect(dungeon_health(dungeon_index(folk)) > 1, "folk: a turned class folk has no health of its own");
     /* A burst turns the folk it catches, and the spell then reaches them as creatures. */
     {
@@ -802,11 +810,54 @@ static void folk_checks(void)
             check_expect(dungeon_index(other) >= 0 && people_hostile(other), "folk: a burst did not turn the folk it caught");
         }
     }
-    /* Killed: murder, the body laid. */
-    dungeon_enchant_damage(dungeon_index(folk), 100000, -1);
-    dungeon_step(sc, &swing, 0.05f);
-    check_expect(law_state()->crime == CRIME_MURDER, "folk: killing a class folk seen was not murder");
+    /* Killed: murder, the body laid. A killing (8.4) turns the class folk in sight, here one at the player's eye, and not one far off; and the watch comes. */
+    {
+        Camera view;
+        Entity *near = 0, *far = 0;
+
+        move_camera(&view);
+        for (pi = 0; pi < PEOPLE_MAX; pi++) {
+            Entity *cand = people_at(pi);
+
+            if (!people_is_folk(cand) || dungeon_index(cand) >= 0) { continue; }
+            if (!near) { near = cand; } else if (!far) { far = cand; }
+        }
+        check_expect(near && far, "folk: two more class folk are needed for the killing");
+        if (near) { near->x = view.x + 0.5f * df_sin(view.yaw); near->y = view.y - 40.0f; near->z = view.z + 0.5f * df_cos(view.yaw); }
+        /* Far: past the sight of a killing and the summons' reach (FOE_ACTIVE_RANGE), short of where the street recycles a slot (PEOPLE_RECYCLE), which a guard made would take. */
+        if (far) { far->x = view.x + (FOE_ACTIVE_RANGE + PEOPLE_RECYCLE) * 0.5f; far->z = view.z; }
+        dungeon_enchant_damage(dungeon_index(folk), 100000, -1);
+        dungeon_step(sc, &swing, 0.05f);
+        check_expect(law_state()->crime == CRIME_MURDER, "folk: killing a class folk seen was not murder");
+        check_expect(dungeon_guards() > 0, "folk: a killing seen did not call the watch");
+        check_expect(near && dungeon_index(near) >= 0 && people_hostile(near) && dungeon_kind(dungeon_index(near)) == ENEMY_FIRST_CLASS + people_folk_class(near),
+                     "folk: a class folk in sight of a killing did not turn into its class");
+        check_expect(far && dungeon_index(far) < 0 && !people_hostile(far), "folk: a class folk far from a killing turned");
+    }
+    guards_dismiss();
+    guards_reset();
+    law_state()->crime = 0;
+    /* A guard of the street struck in peace (8.4) becomes the watch's fighter and fights alone: the assault is noted, the guard being the law, and nobody is called. */
+    {
+        Camera view;
+        Entity *guard;
+        int slot, foe;
+
+        move_camera(&view);
+        slot = people_spawn_guard(&view);
+        check_expect(slot >= 0, "street guard: no guard to strike");
+        if (slot >= 0) {
+            guard = people_at(slot);
+            camera_set(&swing, guard->x, guard->y + entity_height(guard) * 0.5f, guard->z - 40, 0, 0);
+            dungeon_strike(sc, &swing, &strike);
+            foe = dungeon_index(guard);
+            check_expect(foe >= 0 && people_hostile(guard) && dungeon_kind(foe) == ENEMY_CITY_WATCH && dungeon_guards() == 1,
+                         "street guard: a guard struck did not fight back alone as the watch");
+            check_expect(law_state()->crime == CRIME_ASSAULT && guards_timer() < 0.0f, "street guard: striking a guard was not an assault, or it called the watch");
+        }
+    }
     /* What the watch and the crime left must not reach the next checks. */
+    guards_dismiss();
     guards_reset();
     law_state()->crime = 0;
 }
@@ -820,7 +871,7 @@ static void street_checks(void)
     Scene *sc;
     StrikeInfo strike;
     Camera swing, view;
-    Entity *victim, *fallen;
+    Entity *victim, *fallen, *onlooker;
     int pi, converted, placed;
 
     cmd_run("goto Daggerfall"); change();
@@ -866,6 +917,17 @@ static void street_checks(void)
     }
     check_expect(victim != 0, "street: no citizen to strike");
     if (!victim) { return; }
+    /* A class folk at the player's eye sees the killing (docs/game-events.md 8.4). */
+    {
+        Entity *cand;
+
+        onlooker = 0;
+        for (pi = 0; pi < PEOPLE_MAX && !onlooker; pi++) {
+            cand = people_at(pi);
+            if (people_is_folk(cand) && dungeon_index(cand) < 0) { onlooker = cand; citizen[pi] = 0; }
+        }
+        if (onlooker) { onlooker->x = view.x + 0.5f * df_sin(view.yaw); onlooker->y = view.y - 40.0f; onlooker->z = view.z + 0.5f * df_cos(view.yaw); }
+    }
     camera_set(&swing, victim->x, victim->y + entity_height(victim) * 0.5f, victim->z - 40, 0, 0);
     strike.item = 0; strike.hand = 0; strike.bow = 0; strike.hit = 1; strike.damage = 5;
     law_state()->crime = 0;
@@ -875,6 +937,14 @@ static void street_checks(void)
     check_expect(!people_is_citizen(victim), "street: a swing did not kill the person in front");
     check_expect(law_state()->crime == CRIME_MURDER, "street: a killing seen was not noted as murder");
     check_expect(dungeon_guards() > 0 && guards_present(), "street: the watch did not come to a murder");
+    check_expect(onlooker && people_hostile(onlooker) && dungeon_kind(dungeon_index(onlooker)) == ENEMY_FIRST_CLASS + people_folk_class(onlooker),
+                 "street: a class folk who saw a citizen killed did not turn into its class");
+    {
+        int fleeing = 0;
+
+        for (pi = 0; pi < PEOPLE_MAX; pi++) { fleeing += people_fleeing(people_at(pi)); }
+        check_expect(fleeing > 0, "street: a killing did not send the street running");
+    }
     converted = 0;
     for (pi = 0; pi < PEOPLE_MAX; pi++) {
         Entity *guard = people_at(pi);

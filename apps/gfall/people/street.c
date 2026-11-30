@@ -230,9 +230,21 @@ void gfall_street_tick(float seconds)
 }
 
 /*
- * A class folk struck (docs/entities.md, Class folk): not killed as a citizen is (the original's pedestrians have no health, and class people walk no street of the original at all). They turn
- * into the creature of their class at the player's level where they stand, hostile, armed with the class's gear: the watch's own way of becoming a fighter. The blow is an ASSAULT, the alarm is
- * the guards (guards_summon(1)); a kill later is murder (street_died). The other folk and the citizens stay as they are: the guards are the answer to a crime.
+ * A blow and a killing in the street (docs/game-events.md 8.4: the user's rules of 2026-11-30, for every day, not behind the region events' switch). The street has civilians (the
+ * townspeople, PEOPLE_CITIZEN_HP), class people (the class folk and the riders) and guards (the watch).
+ *   An ASSAULT is a blow a class person or a guard lives through: only the one struck turns on the player (street_assault). Nobody else acts: the watch is not called, the street does not
+ *   run. A guard struck notes the assault, the guard being both the witness and the law (so the surrender it offers leads to a court for a real charge); a class person struck notes nothing.
+ *   The one exception is today's patrol (street_recognize): another guard close by who sees the player joins a guard's fight.
+ *   A KILLING is a civilian struck (one hit point) or anyone of the street killed (street_killing): every class person in sight turns on the player, the street runs, and when the killing
+ *   is seen the watch is called and, but for a guard killed, murder is noted.
+ */
+/* "In sight" of a killing (8.4): a class person this near the player with a ray to the player's eye that no wall stops (street_sees). The street's scare radius, on DOCUMENTER's proposal. */
+#define STREET_SIGHT_RADIUS STREET_SCARE_RADIUS
+
+/*
+ * A class folk turns (docs/entities.md, Class folk): not killed as a citizen is (the original's pedestrians have no health, and class people walk no street of the original at all). They turn
+ * into the creature of their class at the player's level where they stand, hostile, armed with the class's gear: the watch's own way of becoming a fighter. Its creature index, -1 for none
+ * (not a folk, or the street already holds more than GUARDS_CREATURES_MOST fighters).
  */
 static int street_turn(int index)
 {
@@ -240,21 +252,77 @@ static int street_turn(int index)
     int cls, foe;
 
     cls = people_folk_class(e);
-    if (cls < 0 || guards_count() > GUARDS_CREATURES_MOST || !people_hold_folk(index)) { return 0; }
+    if (cls < 0 || guards_count() > GUARDS_CREATURES_MOST || !people_hold_folk(index)) { return -1; }
     foe = dungeon_add(e, ENEMY_FIRST_CLASS + cls, 0, gfall_creature_rate(people_archive(e)));
     if (foe < 0) {
         people_unhold(e);
-        return 0;
+        return -1;
     }
     people_set_hostile(e, 1);
     if (people_is_rider(e)) { dungeon_set_weight(foe, RIDER_WEIGHT); dungeon_set_second_swing(foe, 1); }
     dungeon_loaded(foe);
     dungeon_wake(foe);
-    dungeon_turned(foe);
-    law_note(CRIME_ASSAULT);
-    guards_summon(1);
+    return foe;
+}
+
+/* An assault (8.4): the one struck turns on the player, alone. A class folk turns into its class; a guard becomes the watch's fighter and the assault is noted. Its creature index, -1 for none. */
+static int street_assault(int index)
+{
+    Entity *e = people_at(index);
+
+    if (people_is_guard(e)) {
+        if (!street_enlist(index)) { return -1; }
+        law_note(CRIME_ASSAULT);
+        return dungeon_index(e);
+    }
+    return street_turn(index);
+}
+
+/* A killing (8.4): every class folk within STREET_SIGHT_RADIUS of the player who can see the player turns, nearest first, until the street holds its most fighters (street_turn). How many. */
+static int street_rally(void)
+{
+    static int order[PEOPLE_MAX];
+    static float distance[PEOPLE_MAX];
+    Camera cam;
+    float eye[3];
+    int i, j, n, turned;
+
+    move_camera(&cam);
+    eye[0] = cam.x; eye[1] = cam.y; eye[2] = cam.z;
+    n = 0;
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+        float dx, dz, d;
+
+        if (!e || !people_is_folk(e) || dungeon_index(e) >= 0) { continue; }
+        dx = e->x - cam.x; dz = e->z - cam.z;
+        d = dx * dx + dz * dz;
+        if (d > STREET_SIGHT_RADIUS * STREET_SIGHT_RADIUS) { continue; }
+        /* Kept in order of distance as they are found (an insertion sort over at most PEOPLE_MAX). */
+        for (j = n; j > 0 && distance[j - 1] > d; j--) { order[j] = order[j - 1]; distance[j] = distance[j - 1]; }
+        order[j] = i; distance[j] = d; n++;
+    }
+    turned = 0;
+    /* The wall casts only for those still to be turned: none once the street is full. */
+    for (i = 0; i < n && guards_count() <= GUARDS_CREATURES_MOST; i++) {
+        if (street_sees(people_at(order[i]), eye) && street_turn(order[i]) >= 0) { turned++; }
+    }
+    return turned;
+}
+
+/*
+ * A killing at e (8.4), e still among the people: the witnesses are looked for first, the victim itself among them (pedestrian_killed: the original's victim always saw it). The class folk in
+ * sight turn before the street is scared, so they fight rather than run; murder is noted when seen unless murder is 0 (a guard killed is no legal crime here). The witnesses back: the caller
+ * calls the watch when there were any (guards_summon(1)) once the body is down, so the summons never makes a guard of the victim.
+ */
+static int street_killing(const Entity *e, int murder)
+{
+    int bits = street_witnesses();
+
+    if (bits && murder) { law_note(CRIME_MURDER); }
+    street_rally();
     people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
-    return 1;
+    return bits;
 }
 
 /* A creature of the street's own (the watch, or a folk who turned) rather than a dungeon's. */
@@ -263,24 +331,22 @@ static int street_actor(int kind, const Entity *e)
     return people_index(e) >= 0 && (kind == ENEMY_CITY_WATCH || (kind >= ENEMY_FIRST_CLASS && kind < ENEMY_FIRST_CLASS + ENEMY_CLASS_COUNT && people_folk_class(e) >= 0));
 }
 
-/* pedestrian_killed: the victim is still among the people, so they have seen it; murder, and the guards. */
+/* pedestrian_killed: a citizen struck falls, a killing. */
 static void street_kill(Entity *e)
 {
-    int bits = street_witnesses();
+    int bits = street_killing(e, 1);
 
-    if (bits) { law_note(CRIME_MURDER); }
-    people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
     street_blood(e);
-    sound_at(17,e->x,e->y,e->z);
+    sound_at(SOUND_DEATH,e->x,e->y,e->z);
     people_fell(e);
     if (bits) { guards_summon(1); }
-    guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
+    guild_count_crime(GUILD_COUNT_KILL, GUILD_KILL_TOWNSPERSON, game_state()->minutes);
 }
 
-/* A pedestrian a citizen or a folk of the street that nothing has made a creature of yet. */
+/* A person of the street a blow can reach: a citizen, a folk or a guard that nothing has made a creature of yet. */
 static int street_pedestrian(const Entity *e)
 {
-    return e && people_is_citizen(e) && !people_is_guard(e) && dungeon_index(e) < 0;
+    return e && (people_is_citizen(e) || people_is_guard(e)) && dungeon_index(e) < 0;
 }
 
 /* The nearest such person within radius of a segment (an arrow's, a missile's) and where along it. */
@@ -307,18 +373,23 @@ static int street_ray(const float *from, const float *dir, float length, float r
     return best;
 }
 
-/* Struck by something thrown or shot: a folk turns on the player (its creature index back, to take the blow); a citizen falls (-1). */
+/* Struck by something thrown or shot: a folk or a guard turns on the player (its creature index back, to take the blow); a citizen falls (-1). */
 static int street_strike(int person)
 {
     Entity *e = people_at(person);
+    int foe;
 
     if (!street_pedestrian(e)) { return -1; }
-    if (people_is_folk(e)) { return street_turn(person) ? dungeon_index(e) : -1; }
+    if (people_is_folk(e) || people_is_guard(e)) {
+        foe = street_assault(person);
+        /* With the street full of fighters a folk falls as a citizen does; a guard is left walking, the blow lost. */
+        if (foe >= 0 || people_is_guard(e)) { return foe; }
+    }
     street_kill(e);
     return -1;
 }
 
-/* A burst: each pedestrian within the radius is struck, folk turned (the spell then reaches them as creatures). */
+/* A burst: each pedestrian within the radius is struck, folk and guards turned (the spell then reaches them as creatures). */
 static void street_area(float x, float y, float z, float radius)
 {
     int i;
@@ -346,14 +417,17 @@ static int street_hit(const Camera *cam)
         float dx, dz, distance, dy;
 
         e = people_at(i);
-        if (!e || !people_is_citizen(e) || dungeon_index(e) >= 0) { continue; }
+        if (!street_pedestrian(e)) { continue; }
         dx = e->x - cam->x; dz = e->z - cam->z; dy = move_body()->feet[1] - e->y;
         distance = df_sqrt(dx * dx + dz * dz + dy * dy);
         if (distance > 90.0f) { continue; }
         if (distance > 10.0f && df_cos(df_atan2(dx, dz) - cam->yaw) <= df_cos(200.0f * DF_TAU / 2048.0f)) { continue; }
-        /* A class folk turns on the player instead of dying. */
-        if (people_is_folk(e)) {
-            if (street_turn(i)) { street_blood(e); sound_at(17,e->x,e->y,e->z); struck++; continue; }
+        /* A class folk or a guard turns on the player instead of dying, and takes the blow as a creature (dungeon_turned). */
+        if (people_is_folk(e) || people_is_guard(e)) {
+            int foe = street_assault(i);
+
+            if (foe >= 0) { dungeon_turned(foe); street_blood(e); sound_at(SOUND_DEATH,e->x,e->y,e->z); struck++; continue; }
+            if (people_is_guard(e)) { continue; }
         }
         street_kill(e);
         struck++;
@@ -365,12 +439,12 @@ static int street_hit(const Camera *cam)
 static void street_died(int kind, Entity *e)
 {
     if (street_actor(kind, e)) {
-        /* A folk killed is murder, brought to the guards when seen (a witness: the original's rule; the assault at the first blow was always seen). Killing the watch is no legal crime here. */
-        if (kind != ENEMY_CITY_WATCH) {
-            if (street_witnesses()) { law_note(CRIME_MURDER); guards_summon(1); }
-            people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
-            guild_count_crime(GUILD_COUNT_KILL, 5, game_state()->minutes);
-        }
+        /* Anyone of the street killed is a killing (8.4): the class folk in sight turn, the street runs, and the watch comes when it was seen. A folk killed is murder when seen (a witness:
+         * the original's rule); killing the watch is no legal crime here, and the Brotherhood counted it at the blow (blows.c). */
+        int bits = street_killing(e, kind != ENEMY_CITY_WATCH);
+
+        if (kind != ENEMY_CITY_WATCH) { guild_count_crime(GUILD_COUNT_KILL, GUILD_KILL_TOWNSPERSON, game_state()->minutes); }
+        if (bits) { guards_summon(1); }
         if (!people_lay_corpse(e)) { e->live = 0; }
         /* The body's things lie on the ground there, a pile the use key opens (the street has no corpse usables). */
         {

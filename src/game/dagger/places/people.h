@@ -83,7 +83,7 @@ int people_pictures(void);
 /* The pool entry, or 0. A dead one is still the same pointer until the slot is reused. */
 Entity *people_at(int index);
 int people_index(const Entity *e);
-/* 1 for a living street citizen, or a living guard (archive 399). */
+/* people_is_citizen: 1 for a living person of the street who is not a guard (the townspeople and the class folk); people_is_guard: 1 for a living guard (archive 399). */
 int people_is_citizen(const Entity *e);
 int people_is_guard(const Entity *e);
 /* A citizen's is PEOPLE_CITIZEN_HP. A guard's is -1 until a blow rolls the city watch's. */
