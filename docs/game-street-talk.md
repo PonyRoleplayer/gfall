@@ -143,6 +143,32 @@ The chatter fills a `Words` of its own for each line, as the talk window fills o
 
 A variant whose macro has no meaning between two townspeople (one naming the player's race, faction or guild rank) is left out of the talk's draw for that record. The list of variants allowed is made once, when the records are read (section 9), by the macros each variant holds. The hostile greeting 7206 and the faction greetings 8550..8571 are not used: they speak to the player's standing.
 
+**Every record's variants and their macros** (read from TEXT.RSC, 2026-11-30; variant numbers from 1; "-" is no macro):
+
+| Record | Variants | Macros by variant | Left out |
+|---|---|---|---|
+| 7207 | 8 | none | none |
+| 7208 | 7 | `%pcf` in 1, 2, 4, 5, 6 | none |
+| 7215 | 5 | `%n` in 3, 4, 5 | none |
+| 7216 | 6 | `%n` in 1, 2, 4, 5 | none |
+| 7217 | 4 | `%n` in 3 | none |
+| 7218, 7219 | 7, 5 | none | none |
+| 7220 | 5 | none | as a closing line, 3 and 5 (5.4); as a reaction, none |
+| 7221, 7222, 7223 | 2, 2, 3 | none | none |
+| 7231, 7232, 7233 | 5, 4, 5 | `%1com` in all | none |
+| 1457 | 4 | none | none |
+| 1407, 1409 | 3, 3 | `%fx1`, `%fx2` in all | none: said as stored, expanded when written |
+| 1408 | 3 | `%fx1`, `%fx2` (2: `%fx2` alone) | none: as stored |
+| 1410 | 2 | `%n` in 2 | none |
+| 1450 | 4 | `%reg` in 1, 4 | none |
+| 1451 | 4 | `%n` in 1, 2 | none |
+| 1452 | 4 | `%n` in 1 | none |
+| 1453 | 9 | `%n` in 7 | none |
+| 1454, 1455 | 3, 3 | `%reg` in 3 | none |
+| 1456 | 7 | `%lt1` in 1; `%n` in 3, 5; `%reg` in 6, 7 | **1**: `%lt1` names a faction's title, and gossip has no faction |
+
+So the filter leaves out only 1456's first variant, and 7220's two openers as a closing line. Every other macro is bound by the talk: `%n` (the listener's name or address word, or a third name in gossip), `%pcf` (the listener's first name), `%1com` (the acknowledgement), `%reg` (the region).
+
 ### 5.4 The closing line
 
 The user's choice (2026-11-30): a talk closes with 7220, which is the talk window's blunt acknowledgement record. Of its five variants, only those that end a conversation are drawn: variant 2 ("all right"), variant 4 ("okay") and variant 1 (a shrugging "yeah, whatever", for a speaker of the blunt manner only). Variants 3 and 5 open a new remark ("listen", "so ...") and are never a closing line.
