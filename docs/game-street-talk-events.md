@@ -1,6 +1,6 @@
 # Street talk during events: the integration (2026-11-30, not built)
 
-How the street's talk changes when something is happening: a war, a plague, a holiday, a killing the town saw, the watch out hunting. It joins two systems, each documented and built on its own:
+How the street's talk changes when something is happening: a war, a plague, a killing the town saw, the watch out hunting. It joins two systems, each documented and built on its own:
 
 - `docs/game-events.md`: the region events (war, plague, famine, witch burnings, a crime wave, a persecuted temple);
 - `docs/game-street-talk.md`: townspeople, the watch and the adventurers talking to each other, read at their sprites.
@@ -11,11 +11,11 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 
 ## 1. In short
 
-- **Two kinds of event.** Region-wide: the six region events. City-wide: what happens in one town, which is the day's holiday there, a killing its people saw, and the watch out after the player.
+- **Two kinds of event.** Region-wide: the six region events. City-wide: what happens in one town, which is a killing its people saw and the watch out after the player. Holidays change nothing (6.1).
 - **One way in.** Everything goes through the talk's modifiers (`docs/game-street-talk.md` 8): how likely a talk is to start, how many may run at once, and extra topics. No new path in either system.
 - **A town talks about itself.** A plague town talks of the plague, a town at war of the war, a town that saw a killing of the victim, each in FALL.EXE's own words.
-- **Some events quiet the street.** A plague keeps people apart. A day of fear keeps them indoors. The watch's hunt stops new talk.
-- **Some liven it.** A war won, a feast day: more talk, more at once.
+- **Some events quiet the street.** A plague keeps people apart. The watch's hunt stops new talk.
+- **Some liven it.** A war won: more talk, more at once.
 
 ## 2. The user's words
 
@@ -24,6 +24,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 | Events | "There should be modifiers during city-wide or region-wide events." |
 | A killing remembered | "Yes, 3 days" |
 | An assault | "No, killings only" |
+| Holidays | "Feast days aren't positive? Why change the rate? Holidays should talk the same as usual." |
 | The order | "I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
 
 ## 3. What it needs first
@@ -33,7 +34,6 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 | The region events, built | Which events run in a region and at which stage: `events_running(region, kind, &stage)`, 1 when running | `play/people/events.h` (`docs/game-events.md` 12) |
 | The region events, built | A war's other side: `RegionEvent.other`, the region the war is with, kept in the record's spare byte (`docs/game-events.md` 10) | the same |
 | Street talk, built | `ChatterMods`, `ChatterTopic`, `chatter_set_mods`; the kept records' set open to more records | `play/people/chatter.h` (`docs/game-street-talk.md` 8, 9) |
-| Built today | The day's holiday in a region, `holiday_today` | `tables/holidaydefs.h` |
 | Built today | The watch present, the player wanted: `guards_present`, `law_wanted` | `play/people/law.h` |
 | Built today | A crime noted with witnesses in the street: `law_note` from `street_kill` and the assault | `apps/gfall/people/street.c` |
 | Built today | A street person's name from their number: `npc_name` | `play/people/names.h` |
@@ -45,13 +45,13 @@ The two "built" rows of the events and the talk are the only things either desig
 `play/people/talkevents.c` (new) works out the town's `ChatterMods` and gives it to the talk (`chatter_set_mods`). The app asks it again only when something changed:
 
 - the player comes into a town, or leaves it (neutral outside);
-- the day changes (the events' day step, the holiday);
+- the day changes (the events' day step);
 - the town's remembered killing is noted or forgotten (6.2);
 - the watch's hunt starts or ends (6.3).
 
 Never in a frame. The rules, in order:
 
-1. **A stop wins.** The watch hunting the player, or a day people keep indoors (6.1): `chance_percent` 0. No talk starts.
+1. **A stop wins.** The watch hunting the player (6.3): `chance_percent` 0. No talk starts.
 2. **Otherwise the factors multiply**: `chance_percent` is 100 times every running factor, held to 0..200 (the talk's own limit).
 3. **The extras add**: `most_extra` is the sum, held by the talk to `TALKS_MOST_CAP`.
 4. **The topics join**: each running event's topic and the town's remembered killing, each at its weight, drawn with the basic system's three (factions' news 35, quests' news 35, gossip 30) and renormalised. A town that saw a killing during a plague talks of both, the killing more.
@@ -76,17 +76,11 @@ Never in a frame. The rules, in order:
 
 ## 6. City-wide
 
-### 6.1 The day's holiday
+### 6.1 Holidays: no change
 
-FALL.EXE keeps 53 holidays, by region (`holiday_today`, built; its number is TEXT.RSC 8349 + the holiday). Each is given one of three moods, in **one table shared with entry 34 of `docs/game-additions.md`** (festival streets) if that is built, so the two never disagree:
+The user's word (2026-11-30): "Holidays should talk the same as usual." A feast day does not raise the talk, and a day of fear does not stop it: no holiday changes the modifiers.
 
-| Mood | Chance factor | `most_extra` | Holidays (TEXT.RSC of the day) |
-|---|---|---|---|
-| Festive | ×1.5 | +1 | New Life (8350), Harvest's End, and the regional parties entry 34 names: Othroktide in Dwynnen, Dancing Day in Daggerfall, the Fire Festival in Northmoor, Tibedetha in Alcaire and the rest, picked from their texts when the table is made |
-| Indoors | stop | | The Day of Waiting (8363), the Day of Shame (8368): their texts say no one goes out |
-| Ordinary | ×1 | 0 | The rest, the solemn and the holy among them: a full temple cannot be shown |
-
-No topic: the holidays' texts describe the day; nobody says them. The arrival line already tells the player what day it is.
+If entry 34 of `docs/game-additions.md` (festival streets) is built and fills the street on a feast or empties it on the Day of Waiting or the Day of Shame, the talk follows the street on its own: more people out means more pairs meet, nobody out means nobody talks. That is the street's count, not a rule of the talk's.
 
 ### 6.2 A killing the town saw
 
@@ -115,12 +109,11 @@ The talk's kept set (`docs/game-street-talk.md` 9) gains 1476, 1477, 1478 and 14
 
 | File | What it gets |
 |---|---|
-| `play/people/talkevents.c`, `talkevents.h` (new) | Section 4's rules; the region and city tables (5, 6.1); the killings remembered (6.2); the two extra topics' callbacks (the trouble, the killing) with their macros. Plain C, host-tested |
+| `play/people/talkevents.c`, `talkevents.h` (new) | Section 4's rules; the region table (5); the killings remembered (6.2); the two extra topics' callbacks (the trouble, the killing) with their macros. Plain C, host-tested |
 | `play/people/events.h` | `events_running`, and the war's `other` (section 3), if the region events were built without them |
 | `play/people/chatter.c` | Nothing: the modifiers and the topic list are already its own (`docs/game-street-talk.md` 8) |
 | `apps/gfall/people/overheard.c` | Asks `talkevents` again on the changes of section 4 and passes the result on; ends a guard's talk when the hunt starts |
 | `apps/gfall/people/street.c` | Tells `talkevents` of a witnessed killing, with the victim's name |
-| Shared with `docs/game-additions.md` entry 34 | The holidays' moods, one table (6.1) |
 
 ## 9. On the 233
 
@@ -132,10 +125,10 @@ Nothing in a frame. The modifiers are worked out at a town's door, at a day's tu
 
 - Each event and stage gives section 5's factor, extra and topic; a town with no event gives the neutral modifiers.
 - Several at once: factors multiply, held to 0..200; extras add, held to the cap; topics join and renormalise.
-- A stop wins: an indoors holiday and the hunt both give 0, whatever else runs.
+- A stop wins: the hunt gives 0, whatever else runs.
+- No holiday changes the modifiers: every one of the 53 gives the same as an ordinary day.
 - A killing seen is a topic for 72 hours and then not; its line names the victim and never the player; an assault adds nothing; the ninth town forgets the first.
 - The war's line names both sides; the persecution's names the temple; a notice's signature is never said.
-- The holiday table: entry 34's moods and these are the same table.
 
 ### 10.2 On the VM (`docs/playtest-checklist.html`)
 
@@ -151,12 +144,12 @@ Nothing in a frame. The modifiers are worked out at a town's door, at a day's tu
 ## 11. Open questions for the user
 
 1. **The killing remembered**: answered, 3 game days, and killings only: an assault is not talked of (the user, 2026-11-30).
-2. **Feast days**: half again as much talk, one more at once?
+2. **Feast days**: answered, holidays talk the same as usual: no holiday modifier (the user, 2026-11-30).
 3. **The hunt**: stop all new talk in the town, or only near the player?
 4. **Plague**: half the talk while it is at its worst?
 
 ## 12. Sources
 
 - `docs/game-events.md` (the events, their stages, the town's mood, the state), `docs/game-street-talk.md` (the talk, its modifiers, its topics, its records).
-- TEXT.RSC: 1408, 1410, 1450, 1476..1479 (paraphrased, never copied); the holidays' texts 8350..8402.
-- GFALL (main `e59df06`): `tables/holidaydefs.h` (`holiday_today`), `play/people/law.h` (`guards_present`, `law_wanted`), `apps/gfall/people/street.c` (`street_kill`, `street_witnesses`), `play/people/names.h` (`npc_name`), `play/people/politics.c` (`politics_board`), `docs/game-additions.md` entry 34.
+- TEXT.RSC: 1408, 1410, 1450, 1476..1479 (paraphrased, never copied).
+- GFALL (main `e59df06`): `play/people/law.h` (`guards_present`, `law_wanted`), `apps/gfall/people/street.c` (`street_kill`, `street_witnesses`), `play/people/names.h` (`npc_name`), `play/people/politics.c` (`politics_board`), `docs/game-additions.md` entry 34.
