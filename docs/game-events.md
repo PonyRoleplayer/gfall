@@ -85,7 +85,7 @@ When an Additions page of the options exists (`docs/game-additions.md`, ground r
 | **Famine** | 7, 8, 9 | 5..30, split as the plague | Thin streets; empty carts, sacks and pens | None | 1477 |
 | **Witch burnings** | 10 | 5..10 | A stake in the square: burning for the first half of the days, ash below an empty cross after | None | 1475 |
 | **Crime wave** | 11 | 1..10 | Heads on pikes and hanging cages at the gates, the stocks in the square | Thieves walk by night (8.3) | 1410 |
-| **Persecuted temple** | 18 | 10..30 (FALL.EXE's 10..100, capped) | A hanged figure and an empty noose by the persecuted temple's door. The temple stays open | None | 1476 |
+| **Persecuted temple** | 18 | 10..30 (FALL.EXE's 10..100, capped) | A body on a cross and the stocks by the persecuted temple's door. The temple stays open | None | 1476 |
 
 Prices high and low (19, 20) stay FALL.EXE's daily drift, unchanged.
 
@@ -203,19 +203,36 @@ ARENA2's flats only (ground rule 2). The sets, by stage: beginning / middle / en
 |---|---|---|---|
 | `PROPS_PLAGUE_DEAD` | 400/0, 400/6, 206/14, 206/35 | street | per block 1 / 3 / 1 |
 | `PROPS_PLAGUE_HEAPS` | 206/22, 206/23, 206/24, 206/25 | street | per block 0 / 1 / 0 |
-| `PROPS_PLAGUE_FIRES` | 210/1 (a fire ring) on 212/11 or 212/12 (woodpiles) | street | per block 0 / 1 / 1 |
+| `PROPS_PLAGUE_FIRES` | 210/1 (a fire ring) with 212/11 or 212/12 (woodpiles) beside it | street | per block 0 / 1 / 1 |
 | `PROPS_PLAGUE_ASH` | 212/7, 200/17 | street | per block 0 / 0 / 2 |
 | `PROPS_CARTS` | 205/27, 205/28 | street | per block 1 / 1 / 1 (plague); 2 / 3 / 2 with 205/19, 205/20 (sacks) for a famine |
 | `PROPS_PENS` | 212/15, 212/16 (empty pens) | street | per block 1 / 1 / 1, famine |
 | `PROPS_GRAVES` | 206/19, 206/20, 206/21, and 214/0 (a shovel) by one | outside | per outer block 0 / 2 / 4 (plague); war: 0 / 2 / 2 won, 4 lost |
 | `PROPS_CROSSES` | 211/32 (empty), 206/15, 206/16 (bodies) | outside | per outer block, war: 0 / 2 / 1 won, 3 lost |
-| `PROPS_STAKE` | 211/32 standing in 212/11 with 210/1 at its foot; after half its days, 212/7 beside the empty 211/32 | square | town: 1 |
-| `PROPS_GATE_HEADS` | 206/7, 206/9, 206/2, 206/17, 206/18 (heads on pikes); 206/26, 211/34 (hanging cages) | gate | per gate: 2 heads, 1 cage |
+| `PROPS_STAKE` | 211/32 with 212/11 and 210/1 beside it; after half its days, 212/7 beside the empty 211/32 | square | town: 1 |
+| `PROPS_GATE_HEADS` | 206/7, 206/9, 206/2, 206/17, 206/18 (heads on pikes, standing); 206/26, 211/34 (hanging cages, hung from the gate's arch) | gate | per gate: 2 heads, and 1 cage where there is an arch |
 | `PROPS_STOCKS` | 211/18 | square | town: 1 |
-| `PROPS_TEMPLE_GALLOWS` | 206/36 (a hanged figure), 211/22 (an empty noose) | temple | town: 1 each |
+| `PROPS_TEMPLE_CROSSES` | 206/15 or 206/16 (a body on a cross), 211/18 (the stocks) | temple | town: 1 each |
 
 - The witch's stake corrects `docs/game-additions.md`'s "Considered and dropped", which left the pyre out for want of art: the cross, the woodpiles, the fire and the ash are all in ARENA2.
 - 206/10 (a standing skeleton) and 206/8 (bones) are left out: they read as a dungeon's, not a town's.
+- **Things that hang** (checked 2026-11-30): the cages 206/26 and 211/34, the hanged figure 206/36 and the noose 211/22 are drawn hanging from their top edge. In an open street they would float. So the cages hang only from a gate's arch: their top at the arch's underside, from the gate model's box. A gate with no arch, or no gate, gets the heads alone. The figure and the noose are not used. The persecuted temple's set is the standing art instead: a body on a cross and the stocks. The user's "gallows by the temple" keeps its meaning: a punishment shown at the temple's door.
+- **Two flats never share a point.** Two billboards at one place fight for depth, as both face the camera at the same distance. A fire and its woodpile, or the stake and its fire, stand side by side, `PROPS_BESIDE` (proposal 32 units) apart, in a direction drawn from the seed.
+- **The pictures** (TEXTURE.archive/record: width × height, frames; read 2026-11-30, all present):
+
+| Picture | Size | | Picture | Size | | Picture | Size |
+|---|---|---|---|---|---|---|---|
+| 400/0 | 94 × 44 | | 212/12 | 65 × 36 | | 206/15, 206/16 | 87 × 144 |
+| 400/6 | 86 × 43 | | 212/7 | 87 × 43 | | 211/32 | 87 × 144 |
+| 206/14 | 87 × 40 | | 200/17 | 83 × 35 | | 206/7 | 48 × 79 |
+| 206/35 | 68 × 38 | | 205/27 | 66 × 35 | | 206/9 | 20 × 72 |
+| 206/22 | 156 × 91 | | 205/28 | 68 × 37 | | 206/2 | 20 × 77 |
+| 206/23 | 150 × 96 | | 205/19 | 31 × 33 | | 206/17 | 43 × 87 |
+| 206/24, 206/25 | 122 × 76 | | 205/20 | 27 × 27 | | 206/18 | 45 × 89 |
+| 210/1 | 48 × 49, 4 frames, a flame (glows, crackles) | | 212/15 | 126 × 112 | | 206/26 | 72 × 141 |
+| 212/11 | 65 × 36 | | 212/16 | 127 × 169 | | 211/34 | 54 × 138 |
+| 206/19 | 49 × 74 | | 206/20 | 48 × 57 | | 211/18 | 48 × 32 |
+| 206/21 | 62 × 57 | | 214/0 | 40 × 17 | | | |
 
 ### 7.4 Where they stand
 
@@ -225,7 +242,7 @@ A prop is a `Flat` like the block's own, added by the town's chunk steps in `pla
 - **Outside**: a point in one of the block's `outside` tiles (16 × 16 tiles of 256 units, the wilderness inside the block beyond the walls), at the town's level, which the land under a town is flattened to (`places/terrain.c`). A town without walls has no such tiles: there, the outer ring of cells of its edge blocks.
 - **Gate**: either side of a gate model of the block (`wl_gate_mesh_id`), on walkable cells. Which side is outside is unverified: the cells nearest an `outside` tile. A town without gates uses its edge blocks' outer cells where a street meets them.
 - **Square**: in the town's middle block, the walkable cell with the most walkable cells round it.
-- **Temple**: the building of `temple_faction` in `town_buildings`, two cells from its place on open ground. A town without that temple puts the gallows in the square.
+- **Temple**: the building of `temple_faction` in `town_buildings`, two cells from its place on open ground. A town without that temple puts the cross and the stocks in the square.
 
 **The same every visit.** Each choice draws from the mood's `seed`, the location's region and index and the event's start day hashed, with a generator of its own (not the game's `random_range`, which saves and quests share). A block comes in range, leaves and comes back: the same props in the same places. The event ends: they are gone the next time the block comes in.
 
