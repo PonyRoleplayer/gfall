@@ -29,6 +29,7 @@
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/input/steps.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/formats/textrsc.h"
 #include "game/dagger/play/character/death.h"
 #include "engine/core/mem.h"
 #include "game/dagger/play/ui/msg.h"
@@ -188,6 +189,20 @@ const char *words_variant(int id, int variant)
 const char *words_state(int id)
 {
     return words_variant(id,0);
+}
+
+/* words_any's draws: Numerical Recipes' linear congruential constants, the high bits used. */
+#define WORDS_DRAW_MULTIPLIER 1664525u
+#define WORDS_DRAW_ADD 1013904223u
+#define WORDS_DRAW_SHIFT 16
+static df_u32 g_words_draw = 1u;
+
+const char *words_any(int id)
+{
+    int n = textrsc_variants(id);
+
+    g_words_draw = g_words_draw * WORDS_DRAW_MULTIPLIER + WORDS_DRAW_ADD;
+    return words_variant(id, n > 1 ? (int)((g_words_draw >> WORDS_DRAW_SHIFT) % (df_u32)n) : 0);
 }
 
 void pic_set(int slot, int id)

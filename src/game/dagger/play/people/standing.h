@@ -94,7 +94,14 @@ void faction_change_reputation(int id, int amount);
  * 6 the member's ally is their enemy's ally, 7 the member's enemy is their ally's enemy. *score is added to by each
  * (+15, +10, set to 20, +5, +5, -5, -5) for the greeting's roll; it is not reset here.
  */
-int faction_relation(int faction_id, const int *members, int count, int *score);
+/*
+ * The factions a talk about allegiances names (talk_faction_relation's scratch, read by %fpc, %fnpc, %fpa, %fe, %fa, %fae and %fea: src/lifted/parse.c 633..660), as faction
+ * ids, 0 for none: the player's membership the relation came from, the person's faction, the shared parent (the membership's parent, else the membership), a shared enemy, a
+ * shared ally, the membership's ally that is the person's enemy's ally, and the membership's enemy that is the person's ally's enemy. Ours: member is the membership that set
+ * the relation; FALL.EXE leaves the last membership walked, which may have nothing to do with it.
+ */
+typedef struct FactionRelation { int member, faction, parent, enemy, ally, ally_enemy, enemy_ally; } FactionRelation;
+int faction_relation(int faction_id, const int *members, int count, int *score, FactionRelation *who);
 /* faction_has_ally and faction_has_enemy by id: the first lists the second among its three. */
 int faction_has_ally(int faction_id, int other_id);
 int faction_has_enemy(int faction_id, int other_id);

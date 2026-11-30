@@ -23,6 +23,8 @@
 static const signed char g_oath_of_race[9] = { 3, 3, 2, 0, 7, 6, 5, 1, 4 };
 
 static const Words *g_words;
+/* Inside %1com's greeting for a person who thinks ill of the player: %n is the address word by the tone (FALL.EXE's text_macro_n_text). */
+static int g_n_address;
 static const CharacterState *g_player;
 static const char *(*g_race_name)(int race);
 
@@ -120,15 +122,23 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         say_into(RECORD_OATHS + g_oath_of_race[race >= 0 && race < 9 ? race : 0], out, cap, depth);
         return;
     } else if (df_eq(macro, "1com")) {
+        /* talk_macro_1com (talk.c 1109..1121): before the first question the greeting by the tone, in which %n is the address word when the person thinks ill of the player;
+         * after it the acknowledgement by the tone. */
+        if (w->npc_name && !w->first_question) { say_into(RECORD_FOLLOW_UP + w->tone, out, cap, depth); return; }
+        g_n_address = w->npc_name && w->reaction <= 0;
         say_into(RECORD_GREETING + w->tone, out, cap, depth);
+        g_n_address = 0;
         return;
     } else if (df_eq(macro, "2com")) {
-        say_into(RECORD_FOLLOW_UP + w->tone, out, cap, depth);
+        /* FALL.EXE's table has no %2com: it says nothing (%1com carries the acknowledgement). */
         return;
     } else if (df_eq(macro, "n")) {
-        /* A stranger they do not like is named as one; else by name. */
-        if (w->reaction <= 0) {
+        /* macro_n_npc_name (parse.c 1052..1061): in a talk the address word inside an ill-disposed greeting, else the person's name; out of a talk as before, the address word
+         * for one who thinks ill, else the player's first name. */
+        if (g_n_address || (!w->npc_name && w->reaction <= 0)) {
             say_into(RECORD_NAME_FOR + w->tone, out, cap, depth);
+        } else if (w->npc_name) {
+            df_copy(out, w->npc_name, cap);
         } else {
             first_name(g_player ? g_player->name : "", out, cap);
         }
@@ -187,8 +197,20 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         return;
     } else if (df_eq(macro, "ptm")) {
         text = w->temple;
+    } else if (df_eq(macro, "fpc")) {
+        text = w->faction_player;
+    } else if (df_eq(macro, "fpa")) {
+        text = w->faction_parent;
+    } else if (df_eq(macro, "fe")) {
+        text = w->faction_enemy;
+    } else if (df_eq(macro, "fa")) {
+        text = w->faction_ally;
+    } else if (df_eq(macro, "fae")) {
+        text = w->faction_ally_enemy;
+    } else if (df_eq(macro, "fea")) {
+        text = w->faction_enemy_ally;
     } else if (macro[0] == 'f') {
-        /* %fnpc, %fpc and the factions round them: the one faction this person answers for, for now. */
+        /* %fnpc, and any other faction code: the faction this person answers for. */
         text = w->faction;
     } else if (df_eq(macro, "a")) {
         log_format(out, cap, "%d", w->amount);
@@ -250,7 +272,7 @@ static int macro_known(const char *macro)
 {
     static const char *const known[] = {
         "pcn", "pc", "pcf", "pcnf", "ra", "lev", "hnr", "pct", "t", "oth", "1com", "2com", "n", "key", "loc",
-        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "vam", "kno", "jok", "ol1", "olf", "lt1", "g3"
+        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3"
     };
     int i;
 

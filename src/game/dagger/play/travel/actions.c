@@ -75,7 +75,8 @@ int actions_info_text(int model)
     int i;
 
     for (i = 0; i < g_count; i++) {
-        if (g_link[i].data.model == model && g_link[i].data.kind == ACTION_TRESPASS) { return TEXT_TRESPASS_INFO+g_link[i].data.axis; }
+        /* The link's parameter (FALL.EXE's param, our sound byte) names the line; its axis is the trespass level. 0 says nothing. */
+        if (g_link[i].data.model == model && g_link[i].data.kind == ACTION_TRESPASS) { return g_link[i].data.sound ? TEXT_TRESPASS_INFO+g_link[i].data.sound : 0; }
     }
     return 0;
 }

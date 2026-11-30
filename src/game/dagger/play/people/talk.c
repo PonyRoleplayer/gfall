@@ -73,6 +73,10 @@ int talk_start(TalkState *talk, const TalkWho *who, const TalkPlayer *player, in
     return 1;
 }
 
+/* The factions the last greeting's relation named (standing.h, FactionRelation): what %fpc, %fnpc and the rest say, as FALL.EXE's scratch globals are. */
+static FactionRelation g_relation;
+const FactionRelation *talk_relation(void) { return &g_relation; }
+
 static int faction_greeting(TalkState *talk, const TalkPlayer *player, int faction_id)
 {
     const FactionDef *d;
@@ -82,7 +86,7 @@ static int faction_greeting(TalkState *talk, const TalkPlayer *player, int facti
     if (!d || d->type == FACTION_PEOPLE || d->type == FACTION_COURTS) {
         return 0;
     }
-    relation = faction_relation(faction_id, player->members, player->member_count, &talk->score);
+    relation = faction_relation(faction_id, player->members, player->member_count, &talk->score, &g_relation);
     rep = faction_rep(faction_id);
     talk->score += rep;
     social = d->social_group;
@@ -100,7 +104,7 @@ static int faction_greeting(TalkState *talk, const TalkPlayer *player, int facti
     return g_greeting[relation][2];
 }
 
-int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int *text)
+int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int rumour, int *text)
 {
     const FactionDef *own, *speaks;
     int greeting, id, social;
@@ -135,6 +139,8 @@ int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int *tex
         talk->style = 1;
     }
     talk->attitude = talk_attitude(talk);
+    /* A quest's rumour is said instead of any greeting (func_00014AE8.c 138): no faction roll. */
+    if (rumour) { return TALK_OPEN; }
     greeting = faction_greeting(talk, player, id);
     if (greeting) {
         *text = greeting;

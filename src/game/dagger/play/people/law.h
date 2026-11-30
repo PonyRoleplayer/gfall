@@ -202,6 +202,8 @@ typedef struct GuardWorld {
 void guards_set_world(const GuardWorld *world);
 int guards_present(void);
 /* people_check_witnesses through the world's hook: bit 0 another person saw, bit 1 a guard; 0 with no hook. */
+#define WITNESS_PERSON 1
+#define WITNESS_GUARD 2
 int guards_witnesses(void);
 
 /* The most creatures in a place for the watch to be called (guards_summon returns past ten). */

@@ -1,6 +1,7 @@
 #ifndef GFALL_TALK_H
 #define GFALL_TALK_H
 
+#include "game/dagger/play/people/standing.h"
 #include "engine/core/df.h"
 
 /*
@@ -95,6 +96,8 @@ typedef struct TalkPlayer {
     int temple_rank;
 } TalkPlayer;
 
+/* The factions the last faction greeting named (%fpc, %fnpc, %fpa, %fe, %fa, %fae, %fea): kept until the next, as FALL.EXE's globals are. */
+const FactionRelation *talk_relation(void);
 /* talk_start's checks and the disposition. 1 to go on; 0 refused, with the record in *text. */
 int talk_start(TalkState *talk, const TalkWho *who, const TalkPlayer *player, int *text);
 
@@ -105,7 +108,7 @@ enum { TALK_REFUSED, TALK_OPEN, TALK_HOSTILE };
  * greeting (TALK_HOSTILE) is shown and the talk closes. witnessed says a guard saw the player speak to the
  * underworld (social group 4): that is crime 7 and the watch, and no talk (TALK_REFUSED).
  */
-int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int *text);
+int talk_open(TalkState *talk, const TalkPlayer *player, int witnessed, int rumour, int *text);
 
 /* talk_roll_attitude: 0 cold, 1 plain, 2 warm, from the tone and the player's skill, the question's kind and Personality. */
 int talk_attitude(TalkState *talk);

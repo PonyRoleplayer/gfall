@@ -359,10 +359,17 @@ int faction_parent_id(int faction_id)
     return f >= 0 && g_parent[f] >= 0 ? g_def[g_parent[f]].id : 0;
 }
 
-int faction_relation(int faction_id, const int *members, int count, int *score)
+/* A faction index's id, 0 for none. */
+static int id_of(int index) { return index >= 0 ? g_def[index].id : 0; }
+
+int faction_relation(int faction_id, const int *members, int count, int *score, FactionRelation *who)
 {
+    FactionRelation none;
     int relation, m, i, j, f, o;
 
+    if (!who) { who = &none; }
+    mem_zero(who, sizeof(*who));
+    who->faction = faction_id;
     relation = 8;
     f = faction_index(faction_id);
     if (f < 0) {
@@ -374,27 +381,34 @@ int faction_relation(int faction_id, const int *members, int count, int *score)
             continue;
         }
         if (faction_id == g_def[o].id) {
+            who->member = g_def[o].id;
             return 0;
         }
         /* The same parent, or one of them the other's parent (the original's own grouping of && and ||). */
         if ((g_parent[o] >= 0 && g_parent[f] >= 0 && g_parent[o] == g_parent[f]) || g_parent[o] == f || g_parent[f] == o) {
+            who->parent = g_parent[o] >= 0 ? id_of(g_parent[o]) : g_def[o].id;
             if (relation > 1) {
                 relation = 1;
+                who->member = g_def[o].id;
             }
             *score += 15;
         }
         if ((has_ally(o, f) || has_ally(f, o)) && relation > 2) {
             *score += 10;
             relation = 2;
+            who->member = g_def[o].id;
         }
         if ((has_enemy(o, f) || has_enemy(f, o)) && relation > 3) {
             *score = 20;
             relation = 3;
+            who->member = g_def[o].id;
         }
         for (i = 0; i < FACTION_LINKS; i++) {
             for (j = 0; j < FACTION_LINKS; j++) {
                 if (g_enemy[o][i] >= 0 && g_enemy[o][i] == g_enemy[f][j] && relation > 4) {
+                    who->enemy = id_of(g_enemy[o][i]);
                     relation = 4;
+                    who->member = g_def[o].id;
                     *score += 5;
                 }
             }
@@ -402,7 +416,9 @@ int faction_relation(int faction_id, const int *members, int count, int *score)
         for (i = 0; i < FACTION_LINKS; i++) {
             for (j = 0; j < FACTION_LINKS; j++) {
                 if (g_ally[o][i] >= 0 && g_ally[o][i] == g_ally[f][j] && relation > 5) {
+                    who->ally = id_of(g_ally[o][i]);
                     relation = 5;
+                    who->member = g_def[o].id;
                     *score += 5;
                 }
             }
@@ -410,7 +426,9 @@ int faction_relation(int faction_id, const int *members, int count, int *score)
         for (i = 0; i < FACTION_LINKS; i++) {
             for (j = 0; j < FACTION_LINKS; j++) {
                 if (g_ally[o][i] >= 0 && has_ally(o, g_enemy[f][j]) && relation > 6) {
+                    who->ally_enemy = id_of(g_ally[o][i]);
                     relation = 6;
+                    who->member = g_def[o].id;
                     *score -= 5;
                 }
             }
@@ -418,7 +436,9 @@ int faction_relation(int faction_id, const int *members, int count, int *score)
         for (i = 0; i < FACTION_LINKS; i++) {
             for (j = 0; j < FACTION_LINKS; j++) {
                 if (g_enemy[o][i] >= 0 && has_enemy(o, g_ally[f][j]) && relation > 7) {
+                    who->enemy_ally = id_of(g_enemy[o][i]);
                     relation = 7;
+                    who->member = g_def[o].id;
                     *score -= 5;
                 }
             }

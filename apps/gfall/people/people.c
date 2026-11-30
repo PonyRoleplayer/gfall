@@ -27,6 +27,8 @@
 #include "game/dagger/tables/holidaydefs.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/tables/careers.h"
+#include "game/dagger/tables/names.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/people/talk.h"
 #include "game/dagger/play/people/steal.h"
@@ -322,6 +324,23 @@ static int compass_index(float dx, float dz)
 
 static char g_pq_name[40], g_pq_place[64];
 
+/* The person met, remembered until the window or a panel acts on them (gfall_person_used, below). */
+typedef struct Met {
+    int faction, archive, record, female;
+    unsigned who;
+    char name[NAME_MAX];
+    Camera cam;
+} Met;
+static Met g_met;
+
+/* A faction's name by id, 0 for none. */
+static const char *faction_name_of(int id)
+{
+    const FactionDef *d = id ? faction_def(faction_index(id)) : 0;
+
+    return d ? d->name : 0;
+}
+
 /* A record said with the window's macros: %key what is asked, %loc the place, %di its way, %hnt the hint already said. */
 static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
 {
@@ -338,7 +357,24 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
     g_talk_words.place = "This place";
     g_talk_words.questor = g_pq_name; g_talk_words.questor_place = g_pq_place;
     g_talk_words.tone = ctx->tone;
+    /* %n and %1com (words.c): the person's name and disposition, and whether a question has been asked; %oth the speaker's oath, a person of the region's race. */
+    g_talk_words.npc_name = g_met.name;
+    g_talk_words.reaction = ctx->disposition;
+    g_talk_words.first_question = ctx->first;
+    g_talk_words.oath_race = name_bank_of_region(travel_region()) == NAME_BANK_REDGUARD ? RACE_REDGUARD : RACE_BRETON;
     g_talk_words.faction = faction ? faction->name : 0;
+    /* A faction greeting's factions (talk_relation, as FALL.EXE's globals): the person's own is the relation's when the window gives none (the hostile greeting's box). */
+    {
+        const FactionRelation *r = talk_relation();
+
+        if (!faction) { faction = faction_def(faction_index(r->faction)); g_talk_words.faction = faction ? faction->name : 0; }
+        g_talk_words.faction_player = faction_name_of(r->member);
+        g_talk_words.faction_parent = faction_name_of(r->parent);
+        g_talk_words.faction_enemy = faction_name_of(r->enemy);
+        g_talk_words.faction_ally = faction_name_of(r->ally);
+        g_talk_words.faction_ally_enemy = faction_name_of(r->ally_enemy);
+        g_talk_words.faction_enemy_ally = faction_name_of(r->enemy_ally);
+    }
     t = ctx->building ? talk_building(ctx->building) : 0;
     if (t) {
         g_talk_words.direction = compass[compass_index(t->x - g_talk_x, t->z - g_talk_z)];
@@ -357,13 +393,6 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
 static unsigned g_person_tried[PERSON_TRIED_MOST];
 static int g_person_tried_count;
 
-typedef struct Met {
-    int faction, archive, record, female;
-    unsigned who;
-    char name[NAME_MAX];
-    Camera cam;
-} Met;
-static Met g_met;
 
 static int person_tried(unsigned who)
 {
@@ -519,7 +548,8 @@ void gfall_start_talk(void)
     talkwin_world(&world);
     met_face(&face);
     gfall_screen_talk_face(face.file, face.record);
-    if (!possessions_talk(&target, &player, 0, &text) && text) {
+    /* A guard who sees the player talk with the underworld calls the watch (func_00014AE8.c 76..81). */
+    if (!possessions_talk(&target, &player, (guards_witnesses() & WITNESS_GUARD) != 0, &text) && text) {
         talk_say_text(text, line, (int)sizeof(line));
         possessions_message(line, 0);
     }

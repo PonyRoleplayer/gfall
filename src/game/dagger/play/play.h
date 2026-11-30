@@ -100,6 +100,11 @@ void set_word_variants(int (*fn)(int id, int variant, char *dst, int cap));
 /* The record, or empty when it did not read. Kept until id/variant changes. */
 const char *words_state(int id);
 const char *words_variant(int id, int variant);
+/*
+ * A TEXT.RSC record said as FALL.EXE says any (text_rsc_load, 0x3D412): one of its variants at random. The draw is a generator of its own, not the game's stream, so a word
+ * said moves no rule's roll. words_state keeps the first variant for the texts that must read the same each time.
+ */
+const char *words_any(int id);
 void pic_set(int slot, int id);
 int play_pic(int slot);
 /* One compass frame. CMPA00I0 is 32 frames and too tall for one picture. */

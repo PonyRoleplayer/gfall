@@ -1,3 +1,6 @@
+#include "engine/core/mem.h"
+#include "game/dagger/formats/textrsc.h"
+#include "game/dagger/play/ui/words.h"
 #include "check_talk.h"
 #include "check_util.h"
 #include "game/dagger/play/people/talk.h"
@@ -35,8 +38,56 @@ static int pick(int type, int *group)
     return 0;
 }
 
+/* The acknowledgement of the middle tone, TEXT.RSC 7218 + 0. */
+#define TALK_TEST_ACK 7218
+/*
+ * A faction greeting's factions (standing.h, FactionRelation): over every faction the game has, with the Fighters Guild for the player's membership, each relation code
+ * carries the faction its text names (%fpa for 1, %fe for 4, %fa for 5, %fae for 6, %fea for 7), the membership it came from, and the person's own.
+ */
+#define RELATION_TEST_MEMBER 41
+static void check_relation_names(void)
+{
+    int members[1] = { RELATION_TEST_MEMBER }, i, seen[9] = {0}, bad = 0, score;
+
+    for (i = 0; i < faction_total(); i++) {
+        const FactionDef *d = faction_def(i);
+        FactionRelation who;
+        int r;
+
+        if (!d) { continue; }
+        score = 0;
+        r = faction_relation(d->id, members, 1, &score, &who);
+        if (r < 0 || r > 8) { bad++; continue; }
+        seen[r]++;
+        if (who.faction != d->id) { bad++; }
+        if (r < 8 && who.member != RELATION_TEST_MEMBER) { bad++; }
+        if ((r == 1 && !who.parent) || (r == 4 && !who.enemy) || (r == 5 && !who.ally) || (r == 6 && !who.ally_enemy) || (r == 7 && !who.enemy_ally)) { bad++; }
+    }
+    check_expect(!bad && seen[0] == 1 && seen[8] > 0, "talk: a faction relation does not carry the factions its greeting names");
+}
+
+/* The talk's codes (words.c): %n the person's name when they think well of the player, %2com nothing, %1com the acknowledgement once a question was asked. */
+static void check_talk_codes(void)
+{
+    Words w;
+    char out[256], ack[256];
+    int k, found = 0;
+
+    mem_zero(&w, sizeof(w));
+    w.npc_name = "Ylva"; w.reaction = 10; w.first_question = 0; w.tone = 0;
+    words_use(&w);
+    words_expand("[%n][%2com]", out, sizeof(out));
+    check_expect(!strcmp(out, "[Ylva][]"), "talk: %n is not the person's name, or %2com said something");
+    words_expand("%1com", out, sizeof(out));
+    for (k = 0; k < textrsc_variants(TALK_TEST_ACK); k++) { textrsc_variant(TALK_TEST_ACK, k, ack, sizeof(ack)); if (!strcmp(out, ack)) { found = 1; } }
+    check_expect(found, "talk: %1com after a question is not the acknowledgement");
+    words_use(0);
+}
+
 void check_talk(void)
 {
+    check_relation_names();
+    check_talk_codes();
     TalkState talk;
     TalkWho who;
     TalkPlayer player;
@@ -91,7 +142,7 @@ void check_talk(void)
             if (social < 5) {
                 character_state()->reputation[social] = 0;
             }
-            check_expect(talk_open(&talk, &player, 0, &text) == TALK_OPEN && text == want[k], "talk: a regional person's word does not follow the disposition");
+            check_expect(talk_open(&talk, &player, 0, 0, &text) == TALK_OPEN && text == want[k], "talk: a regional person's word does not follow the disposition");
         }
     }
 
@@ -99,7 +150,9 @@ void check_talk(void)
     who.faction = person;
     standing_state()->rep[faction_index(group)] = 50;
     talk_start(&talk, &who, &player, &text);
-    check_expect(talk_open(&talk, &player, 0, &text) == TALK_OPEN && text == 8570, "talk: a friendly group's greeting to a stranger is not 8570");
+    check_expect(talk_open(&talk, &player, 0, 0, &text) == TALK_OPEN && text == 8570, "talk: a friendly group's greeting to a stranger is not 8570");
+    /* A person with a quest's rumour says it: no greeting is rolled (func_00014AE8.c 138). */
+    check_expect(talk_open(&talk, &player, 0, 1, &text) == TALK_OPEN && text == 0, "talk: a quest's rumour did not skip the faction's greeting");
     {
         int members[1];
 
@@ -107,7 +160,7 @@ void check_talk(void)
         player.members = members;
         player.member_count = 1;
         talk_start(&talk, &who, &player, &text);
-        talk_open(&talk, &player, 0, &text);
+        talk_open(&talk, &player, 0, 0, &text);
         check_expect(text >= 8550 && text <= 8552, "talk: a fellow member's greeting is not from relation 0");
         player.members = none;
         player.member_count = 0;
@@ -118,14 +171,14 @@ void check_talk(void)
     hostile = 0;
     for (i = 0; i < 100; i++) {
         talk_start(&talk, &who, &player, &text);
-        hostile += talk_open(&talk, &player, 0, &text) == TALK_HOSTILE && text == 8571;
+        hostile += talk_open(&talk, &player, 0, 0, &text) == TALK_HOSTILE && text == 8571;
     }
     check_expect(hostile == 100, "talk: a hated group's greeting was not always hostile");
     standing_state()->rep[faction_index(group)] = -5;
     hostile = 0;
     for (i = 0; i < 400; i++) {
         talk_start(&talk, &who, &player, &text);
-        hostile += talk_open(&talk, &player, 0, &text) == TALK_HOSTILE;
+        hostile += talk_open(&talk, &player, 0, 0, &text) == TALK_HOSTILE;
     }
     check_expect(hostile > 200 && hostile < 300, "talk: at -5 the greeting was not hostile ten times in sixteen");
     standing_state()->rep[faction_index(group)] = 0;
@@ -135,7 +188,7 @@ void check_talk(void)
     character_state()->attribute[5] = 50;
     character_state()->skill[1] = 100;
     talk_start(&talk, &who, &player, &text);
-    talk_open(&talk, &player, 0, &text);
+    talk_open(&talk, &player, 0, 0, &text);
     check_expect(talk.cache[1] == 10 + 10, "talk: the neutral tone's first attitude is not 10 + Personality / 5");
     uses = (int)game_state()->skill_uses[1];
     talk_tone(&talk, TONE_POLITE);
@@ -147,7 +200,7 @@ void check_talk(void)
 
     /* Knowing: always for factions 806 and 842; else a seeded roll the same each time, about (the table + 10) in 20 for this person's style. */
     talk_start(&talk, &who, &player, &text);
-    talk_open(&talk, &player, 0, &text);
+    talk_open(&talk, &player, 0, 0, &text);
     talk.mode = 1;
     talk.tab = 0;
     talk.row = 3;
@@ -199,7 +252,7 @@ void check_talk(void)
         who.person = 1; who.blocked = 0; who.npc = 777u; who.faction = person;
         character_state()->reputation[0] = character_state()->reputation[1] = character_state()->reputation[2] = character_state()->reputation[3] = character_state()->reputation[4] = 0;
         check_expect(talk_start(&talk, &who, &player, &text), "talk: a person would not talk for the answers");
-        talk_open(&talk, &player, 0, &text);
+        talk_open(&talk, &player, 0, 0, &text);
         ask.mode = 1; ask.tab = 0; ask.category = 2; ask.row = 1; ask.news = 0; ask.no_work = 0;
         answer = talk_answer(&talk, &ask, &text);
         check_expect(answer == ANSWER_TEXT && text >= 7250 && text <= 7290, "talk: a where-is answer is not one of the table's");

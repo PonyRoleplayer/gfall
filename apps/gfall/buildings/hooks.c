@@ -1,6 +1,7 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/ui/msg.h"
+#include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/quests/quest.h"
 #include "game/dagger/play/ui/hud.h"
 #include "../seam.h"
@@ -63,6 +64,15 @@ int gfall_building_bash(const Usable *u)
     return 1;
 }
 
+/* The door of a house whose people called the player in, until the parchment is taken away (gfall_building_passage). */
+static Usable g_called_in;
+static void called_in(void)
+{
+    const char *error = travel_use(&g_called_in);
+
+    if (error) { msg_set(error); }
+}
+
 const char *gfall_building_passage(const Usable *u)
 {
     const TownBuilding *t;
@@ -110,7 +120,15 @@ const char *gfall_building_passage(const Usable *u)
         }
         if (e.spent_spell) { character_state()->conditions &= ~0x40; }
         if (e.crime) { law_note(CRIME_ATTEMPTED_BREAKING); guards_summon(1); }
-        if (e.text) { msg_set(words_state(e.text)); }
+        /*
+         * TEXT.RSC 256, someone calling the player in: a parchment in the middle, one of its six lines at random, and the player goes in once it is taken away, as FALL.EXE's
+         * building_try_enter shows its box (msgbox_show_rsc(256, 1)) before the house loads. The door is kept until then.
+         */
+        if (e.text) {
+            g_called_in = *u;
+            if (possessions_message_then(words_any(e.text), called_in)) { return 0; }
+            msg_set(words_any(e.text));
+        }
         else if (e.picked && e.line) { msg_set(e.line); }
     }
     return travel_use(u);

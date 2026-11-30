@@ -35,6 +35,8 @@ typedef struct TalkWinSay {
     const char *key, *loc, *hint;
     int tone;
     int faction;
+    /* The person's disposition (%n names them above 0, else the address word by the tone) and whether no question has been asked yet (%1com). */
+    int disposition, first;
     /* The building a where-is is about (0 for a regional question), so the seam can say which way it lies. */
     unsigned building;
 } TalkWinSay;
@@ -103,6 +105,8 @@ typedef struct TalkWin {
     int question_count;
     /* The window closes after this text: a hostile greeting (record shown as a message). */
     int done;
+    /* A question has been asked (talk_flags bit 2 cleared, talk.c 681..692): %1com is the greeting before the first, the acknowledgement after. */
+    int asked_any;
     /* What the person said last, unwrapped, for the Copy to logbook button (D_001966BB: set by each answer, empty when the window opens). */
     char last[TW_LAST];
     unsigned revision;

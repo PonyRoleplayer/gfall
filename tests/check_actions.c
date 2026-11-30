@@ -75,6 +75,8 @@ static void fixture(void)
     mover_init(g_mover,3);
 }
 
+/* A castle guard's line a trespass link names (one of the game's blocks' parameters: 7705). */
+#define TRESPASS_TEST_LINE 5
 void check_actions(void)
 {
     int event, health, damage, magicka;
@@ -125,6 +127,12 @@ void check_actions(void)
     check_expect(!actions_trespassing(), "action 99: trespass before any trigger");
     actions_trigger(&g_scene,0,2); actions_step(0.1f);
     check_expect(actions_trespassing(), "action 99 with axis 10 did not start the trespass");
+    /* Info on it: the line is TEXT_TRESPASS_INFO + its parameter (FALL.EXE's param, our sound byte), never its axis; a parameter of 0 says nothing. */
+    check_expect(actions_info_text(0) == 0, "action 99: a link with no parameter said a line (its axis was read)");
+    actions_close();
+    fixture(); g_action[0].kind = ACTION_TRESPASS; g_action[0].axis = 10; g_action[0].next = -1; g_action[0].sound = TRESPASS_TEST_LINE;
+    actions_open(&g_scene,g_action,1);
+    check_expect(actions_info_text(0) == TEXT_TRESPASS_INFO + TRESPASS_TEST_LINE, "action 99: info does not say TEXT 7700 + the link's parameter");
     actions_close();
     check_expect(!actions_trespassing(), "action 99: a closed dungeon kept its trespass");
     fixture(); g_action[0].kind = 12; g_action[0].sound = 1; g_action[0].next = 1;

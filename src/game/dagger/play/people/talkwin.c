@@ -80,6 +80,8 @@ static void context(TalkWinSay *ctx)
     ctx->key = g_key;
     ctx->tone = g.tone;
     ctx->faction = g.talk.faction;
+    ctx->disposition = g.talk.disposition;
+    ctx->first = !g.asked_any;
 }
 
 /* ---- Lines: talk_wrap_text. Words and single spaces are the units; a line holds while its width stays under the box's. ---- */
@@ -371,7 +373,7 @@ static void refresh(void)
 int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, int *text)
 {
     TalkState talk;
-    int r, n;
+    int r, n, rumour;
     char greeting[400];
     TalkWinSay ctx;
 
@@ -379,7 +381,9 @@ int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, in
     if (!talk_start(&talk, who, player, text)) {
         return 0;
     }
-    r = talk_open(&talk, player, witnessed, text);
+    /* talk_open (func_00014AE8.c 117, 138..139): a person with a quest's rumour says it, and the faction's greeting is not rolled at all. */
+    rumour = g_world.rumour_for && g_world.rumour_for(who->npc, greeting, (int)sizeof(greeting)) && greeting[0];
+    r = talk_open(&talk, player, witnessed, rumour, text);
     if (r == TALK_REFUSED || r == TALK_HOSTILE) {
         return 0;
     }
@@ -399,8 +403,8 @@ int talkwin_open(const TalkWho *who, const TalkPlayer *player, int witnessed, in
     g.building_count = n;
     g.topic_count = talk_topics(g.topic, TALK_TOPICS, g.building, n);
     context(&ctx);
-    /* The person who gave a quest greets with the rumour of it, when there is one. */
-    if (g_world.rumour_for && g_world.rumour_for(who->npc, greeting, (int)sizeof(greeting)) && greeting[0]) { say_lines(greeting); refresh(); return 1; }
+    /* The person who gave a quest greets with the rumour of it, found above. */
+    if (rumour) { say_lines(greeting); refresh(); return 1; }
     say(*text, &ctx, greeting, (int)sizeof(greeting));
     say_lines(greeting);
     refresh();
@@ -566,6 +570,8 @@ static void ask(void)
     ctx.building = 0;
     say(id, &ctx, text, (int)sizeof(text));
     say_lines(text);
+    /* The first question is asked: from now %1com acknowledges. */
+    g.asked_any = 1;
     refresh();
 }
 

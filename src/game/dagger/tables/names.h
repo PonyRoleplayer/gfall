@@ -71,8 +71,10 @@ RecTable *name_table(void);
 int name_bank_of_race(int race);
 /*
  * The bank of a map region's people: classic's region races from FALL.EXE
- * (DFU's MapsFile.RegionRaces), 0 Breton or 1 Redguard; Breton for none.
+ * (DFU's MapsFile.RegionRaces), NAME_BANK_BRETON or NAME_BANK_REDGUARD; Breton for none.
  */
+#define NAME_BANK_BRETON 0
+#define NAME_BANK_REDGUARD 1
 int name_bank_of_region(int region);
 /* A full name for a person of bank, a woman or not, from seed, into out. Empty when the bank has no pieces. */
 void name_make(int bank, int female, unsigned seed, char *out, int cap);

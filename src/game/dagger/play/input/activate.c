@@ -285,7 +285,7 @@ int activate(const Scene *scene, const Camera *cam, int mode,
 
         int trespass = usable->model >= 0 ? actions_info_text(usable->model) : 0;
 
-        if (trespass) { interact_say(words_state(trespass)); }
+        if (trespass) { interact_say(words_any(trespass)); }
         else if (name || usable->label) { interact_say(name ? name : usable->label); }
     }
     return 1;

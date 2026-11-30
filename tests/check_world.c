@@ -131,6 +131,20 @@ static void click_at(int x, int y)
     possessions_frame(&in);
 }
 
+/* The most pages a message box is clicked through in a test. */
+#define MESSAGE_PAGES_MOST 4
+/*
+ * A passage used as a player uses it: a house whose people call the player in shows their words on a parchment first, and the player goes in once it is taken away
+ * (gfall_building_passage, FALL.EXE's msgbox before the house loads); the test takes it away as a click would.
+ */
+static int test_passage(const Usable *door)
+{
+    int used = travel_passage(door), clicks;
+
+    for (clicks = 0; used && clicks < MESSAGE_PAGES_MOST && possessions_state()->page == VIEW_MESSAGE; clicks++) { click_at(160, 100); }
+    return used;
+}
+
 /* A click on the open question's Yes (or Next), or its No (or Back), where msgbox_render puts the buttons for the lines it shows. */
 static void click_ask(int right)
 {
@@ -157,7 +171,6 @@ static void click_talk(const short *button)
 
 /* Faction ids looked through for a person with no guild service, and the most clicks a message's pages take. */
 #define FACTION_ID_SCAN 1000
-#define MESSAGE_PAGES_MOST 4
 static void check_guild_rank_dialogues(void)
 {
     GuildsState guilds = *guilds_state();
@@ -435,7 +448,7 @@ static void check_castle_entry(void)
         minute = (df_u32)cases[i].hour * 60u;
         state_pass_minutes((minute+MINUTES_PER_DAY-game_state()->minutes%MINUTES_PER_DAY)%MINUTES_PER_DAY);
         check_expect(!gfall_building_bash(door),"castle entrances do not use street building locks");
-        check_expect(travel_passage(door) && play_travel_asked() && change() &&
+        check_expect(test_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_DUNGEON && travel_place_data()->location_id == cases[i].castle,
                      "castle: using the front door enters its dungeon regardless of the hour");
         /* The castles are the largest places loaded whole. Past the texture cache's table the game ended with "texture count" at the door (VM, 2026-11-28: 699 pictures against 512), and
@@ -471,7 +484,7 @@ static void check_castle_entry(void)
                          "castle: Wayrest's exit does not answer from where the player stood");
         }
         door = passage(DOOR_EXIT);
-        check_expect(door && travel_passage(door) && play_travel_asked() && change() &&
+        check_expect(door && test_passage(door) && play_travel_asked() && change() &&
                      world_where()->where.kind == WHERE_WORLD,
                      "castle: the exit returns to the city");
     }
@@ -927,7 +940,7 @@ static void street_checks(void)
                 const Usable *candidate;
 
                 candidate = &entry_scene->usables[k];
-                if (candidate->kind == USE_PASSAGE && candidate->what == 1 && candidate->reach > 0 && travel_passage(candidate) && play_travel_asked()) { entered = 1; }
+                if (candidate->kind == USE_PASSAGE && candidate->what == 1 && candidate->reach > 0 && test_passage(candidate) && play_travel_asked()) { entered = 1; }
             }
             check_expect(entered && change(), "street: the watch's quarry could not enter a building");
             dungeon_step(&seam_level()->scene, &g_camera, 0.05f);
@@ -935,7 +948,7 @@ static void street_checks(void)
                 const Usable *leave;
 
                 leave = passage(2);
-                check_expect(leave && travel_passage(leave) && change(), "street: the watch's quarry could not leave a building");
+                check_expect(leave && test_passage(leave) && change(), "street: the watch's quarry could not leave a building");
             }
             dungeon_step(&seam_level()->scene, &g_camera, 0.05f);
         }
@@ -1259,7 +1272,7 @@ static void check_spider_quest(void)
         ask_for_quest_building(building, region, index, name);
         conditions = character_state()->conditions;
         character_state()->conditions |= 0x40; /* Open spell, in case this door is locked. */
-        travel_passage(door);
+        test_passage(door);
         character_state()->conditions = conditions;
         if (play_travel_asked() && change()) {
             kind = q->qbn.foe[0].type;
@@ -1321,7 +1334,7 @@ static void check_spider_quest(void)
                 }
             }
             door = passage(2);
-            check_expect(door && travel_passage(door) && change(), "spider quest: leave the building");
+            check_expect(door && test_passage(door) && change(), "spider quest: leave the building");
         } else { check_expect(0, "spider quest: enter the named building"); }
     }
     quest_end(slot);
@@ -1618,7 +1631,7 @@ static void check_daggerfall_shop(void)
     check_expect(door != 0, "shop: no weaponsmith door in Daggerfall's loaded blocks");
     if (!door) { return; }
     state_pass_minutes((720u + 1440u - game_state()->minutes % 1440u) % 1440u);
-    check_expect(travel_passage(door) && change(), "shop: the Daggerfall weaponsmith door did not open at noon");
+    check_expect(test_passage(door) && change(), "shop: the Daggerfall weaponsmith door did not open at noon");
     if (world_where()->where.kind != WHERE_INSIDE) { return; }
     scene = &seam_level()->scene;
     /*
@@ -1778,7 +1791,7 @@ static void check_daggerfall_shop(void)
         room->expires = state->minutes + 15u * 60u;
         msg_clear();
         door = passage(2);
-        check_expect(door && travel_passage(door) && change(), "shop: could not leave the Daggerfall weaponsmith");
+        check_expect(door && test_passage(door) && change(), "shop: could not leave the Daggerfall weaponsmith");
         /* Left: the shelf nothing was bought from is let go, the one bought from is kept for the next visit. */
         check_expect(g_shelf_kept && object_at(g_shelf_kept) && g_shelf_plain && !object_at(g_shelf_plain),
                      "shelves: leaving the shop did not let go the untouched shelf and keep the one bought from");
@@ -1849,7 +1862,7 @@ static void check_transport_key(void)
     click_at(160, 64);
     check_expect(move_mounted() == MOUNT_HORSE && menu->page == VIEW_NONE, "transport: choosing Horse did not mount");
     if (passage(DOOR_ENTER)) {
-        check_expect(travel_passage(passage(DOOR_ENTER)) && !play_travel_asked(), "transport: a building let the player ride inside");
+        check_expect(test_passage(passage(DOOR_ENTER)) && !play_travel_asked(), "transport: a building let the player ride inside");
     }
     check_expect(cfa_load("MRED00I0.CFA", &riding) && riding.frames == 4 && riding.y == 49, "transport: horse riding frames did not decode");
     check_expect(cfa_load("MRED01I0.CFA", &riding) && riding.frames == 4 && riding.y == 49, "transport: cart riding frames did not decode");
@@ -2374,7 +2387,7 @@ static int svc_enter(const TownBuilding *b)
     if (world_where()->where.kind == WHERE_INSIDE) {
         const Usable *out = passage(2);
 
-        if (!out || !travel_passage(out) || !change()) { return 0; }
+        if (!out || !test_passage(out) || !change()) { return 0; }
     }
     if (!travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) { return 0; }
     move_place(g_camera.x + b->x - x, g_camera.y, g_camera.z + b->z - z, 0);
@@ -2389,7 +2402,7 @@ static int svc_enter(const TownBuilding *b)
     if (!door) { return 0; }
     minute = game_state()->minutes % MINUTES_PER_DAY;
     if (minute < SVC_OPEN_FIRST || minute > SVC_OPEN_LAST) { state_pass_minutes((SVC_NOON + MINUTES_PER_DAY - minute) % MINUTES_PER_DAY); }
-    if (!travel_passage(door) || !change() || world_where()->where.kind != WHERE_INSIDE) { return 0; }
+    if (!test_passage(door) || !change() || world_where()->where.kind != WHERE_INSIDE) { return 0; }
     seam_creatures(&g_camera);
     svc_pack_reset();
     return 1;
@@ -3194,7 +3207,7 @@ void check_world(const char *root)
     door = passage(4); check_expect(door != 0,"the Hold has an actual exit passage");
     if (!door) { goto restore; }
     held = dungeon_count();
-    check_expect(travel_passage(door) && play_travel_asked() && change(),"the actual Hold exit opens the streamed outside");
+    check_expect(test_passage(door) && play_travel_asked() && change(),"the actual Hold exit opens the streamed outside");
     check_expect(seam_level()->streamed && seam_level()->sky && stream_active() && seam_level()->scene.nmodels > 0 && !dungeon_count() && held > 0,
                  "outside uses engine chunks, terrain and sky, without turning pedestrians into dungeon foes");
     recall("recall");
@@ -3203,7 +3216,7 @@ void check_world(const char *root)
                  check_near(g_camera.x,g_before.state.x,0.1f) && check_near(g_camera.z,g_before.state.z,0.1f),
                  "Recall crosses from the exterior back to the exact saved dungeon anchor");
     door = passage(4);
-    check_expect(door && travel_passage(door) && change(),"the recalled dungeon can be left again");
+    check_expect(door && test_passage(door) && change(),"the recalled dungeon can be left again");
     move_capture(&g_motion);
     check_expect(travel_count() > 15000 && cmd_run("goto Daggerfall") && play_travel_asked() && change(),
                  "goto resolves an actual town name and opens its streamed street");
@@ -3705,7 +3718,7 @@ void check_world(const char *root)
             candidate = &entry_scene->usables[k];
             if (candidate->kind != USE_PASSAGE || candidate->what != 1 || candidate->reach <= 0) { continue; }
             building = town_building(region, index, candidate->tag >> 8, candidate->tag & 0xff);
-            if (building && building->type == BUILDING_TAVERN && travel_passage(candidate) && play_travel_asked()) {
+            if (building && building->type == BUILDING_TAVERN && test_passage(candidate) && play_travel_asked()) {
                 door = candidate; entered = 1;
             }
         }
@@ -3733,7 +3746,7 @@ void check_world(const char *root)
             check_tavern_bed();
         }
         msg_clear();
-        door = passage(2); check_expect(door && travel_passage(door) && change(),"the interior exit returns to the streamed world");
+        door = passage(2); check_expect(door && test_passage(door) && change(),"the interior exit returns to the streamed world");
         check_expect(!strstr(message_line(), "You've entered"), "tavern: leaving incorrectly announced a building arrival");
         stream_world(g_camera.x,g_camera.z,&ax,&az);
         check_expect(ax-bx < 200 && ax-bx > -200 && az-bz < 200 && az-bz > -200,"leaving a building lands beside the same world door");
