@@ -723,5 +723,7 @@ void body_step(Body *b, const Scene *scene, float want_dx, float want_dz, float 
         && collide_floor(b->feet[0], b->feet[2], b->feet[1] + SAFE_WINDOW, b->feet[1] - SAFE_WINDOW, &floor_y)) {
         put(b->safe, b->feet);
         b->have_safe = 1;
+        /* And what that floor is made of, for the game's footsteps. */
+        b->surface = (df_u8)collide_floor_surface();
     }
 }

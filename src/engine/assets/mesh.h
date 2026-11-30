@@ -27,6 +27,13 @@ typedef struct Tri {
     df_u16 tex_file;
     df_u16 tex_image;
     df_u16 slot;
+    /*
+     * A game's kind of surface, carried to the body that stands on it
+     * (Body.surface): Daggerfall's floor sound. 0 by default. In the
+     * struct's padding, so a Tri is no larger.
+     */
+    df_u8 surface;
+    df_u8 spare;
 } Tri;
 
 /*

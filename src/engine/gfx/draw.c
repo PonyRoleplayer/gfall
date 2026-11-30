@@ -140,6 +140,34 @@ void draw_view(float *far_now, float *fog_near, float *fog_far)
     *fog_far = g_fog_now;
 }
 
+/* The view's roll, as the game set it (draw_set_roll); clamped to the margin at the frame. */
+static float g_roll;
+
+void draw_set_roll(float radians)
+{
+    g_roll = radians;
+}
+
+float draw_roll(void)
+{
+    return g_roll;
+}
+
+/*
+ * The roll this frame: within the margin the clip leaves round the
+ * picture (draw_set_roll). sin(roll) is under roll, so roll itself is
+ * kept under the bound.
+ */
+static float roll_now(void)
+{
+    float most;
+    float half;
+
+    half = dr_proj_cx > dr_proj_cy ? dr_proj_cx : dr_proj_cy;
+    most = half > 0.0f ? CLIP_MARGIN / half : 0.0f;
+    return g_roll > most ? most : (g_roll < -most ? -most : g_roll);
+}
+
 float draw_far(void)
 {
     return g_far;
@@ -803,6 +831,14 @@ void draw_frame(const Camera *cam, const Level *level)
     }
     glide_clear();
     clip_slopes();
+    /* The view's roll for the 3D passes alone (gfx_set_roll): turned off again before the overlay. */
+    {
+        float roll;
+
+        roll = roll_now();
+        glide_set_roll(roll);
+        scene_set_roll(roll);
+    }
     camera_basis(cam, &basis);
     dr_flats_face(cam, &basis);
     /* Before the sky: the HUD may have left blending or a fade on. */
@@ -935,6 +971,8 @@ void draw_frame(const Camera *cam, const Level *level)
     draw_sound_voices(cam, &basis);
     draw_use_view(cam, &basis, &level->scene);
     draw_trigger_view(cam, &basis, &level->scene);
+    /* The 3D passes are done: what follows is the screen's, not turned. */
+    glide_set_roll(0.0f);
     draw_saying();
     if (g_under) {
         g_under();

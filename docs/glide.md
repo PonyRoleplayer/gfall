@@ -193,6 +193,14 @@ A Voodoo 1 or 2 is a second card behind a pass-through cable, and Glide owns the
 
 `glide_water` is the water's surface (`docs/water.md`): the constant colour's RGB and alpha alone (no texel fetched, no vertex colour), blended source alpha over the frame, depth tested but not written so what is under it still shows, fog left as the scene's. Off restores the depth write, the alpha state (`gld_alpha_apply`) and the textured colour path.
 
+## The view's roll
+
+A game can roll the view a little (`gfx_set_roll`, radians; positive rolls it right, the picture turning counter-clockwise): Daggerfall's slow sway of about a degree either way while wading or swimming. It is not part of the camera's transform. The 3D passes' corners are turned on the screen about its middle, in `fill_vertex` before the 1/16-pixel snap, so every pass turns alike and a corner two faces share is the same after it. `draw_frame` turns it on after the clip's slopes and off once the diagnostic views are drawn (`glide_set_roll`), so the saying, the HUD, the game's overlays, a model in a rectangle (`gfx_model_view`) and the console never turn.
+- **Kept within the clip's margin.** Polygons are cut to the picture plus `CLIP_MARGIN` (16 pixels). Turned, the picture's corners swing out, so the roll is held to sin(roll) at most `CLIP_MARGIN` over the view's larger half side (`draw_set_roll`): 2.9 degrees at 640 × 480, 2.3 at 800 × 600, past Daggerfall's sway.
+- **The cull widens with it.** The frustum's side planes take the box round the turned screen (`scene_set_roll`, `docs/culling.md`), so a model only a turned corner shows is kept.
+- **Not modelled: the occlusion cells.** They stay in the unturned screen. A box partly in a corner the turn brings in can be judged hidden by what covers its part in the cells, a few pixels at the screen's corners while the view sways.
+- **Cost.** A test of one flag a corner when it is off; when on, four multiplies and two adds a corner, about a thousand faces' corners a frame.
+
 ## Draw's files
 
 `draw.c` was one file of 128 KB until 2026-11-29. It is now seven, sharing `draw_internal.h`: the clip polygon's corner (`Vtx`), a frame's `ModelPass`, the view state `draw_frame` sets and the passes read (`dr_focal`, `dr_proj_cx`, `dr_limit`, ...), and the calls between them. Only these files include it; `draw.h` is the interface.

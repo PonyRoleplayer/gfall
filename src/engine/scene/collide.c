@@ -70,6 +70,8 @@
  */
 typedef struct WTri {
     float p[3][3];
+    /* Its mesh triangle's Tri.surface, for the floor a body stands on (collide_floor_surface). */
+    int surface;
 } WTri;
 
 typedef struct CTri {
@@ -525,6 +527,7 @@ static void gather_model(const Instance *in, const float *wc, const float *we)
         for (k = 0; k < 3; k++) {
             instance_point(in, tri->x[k], tri->y[k], tri->z[k], &wt->p[k][0], &wt->p[k][1], &wt->p[k][2]);
         }
+        wt->surface = (int)tri->surface;
         if (shape_tri(&g_set[g_nset], wt)) {
             g_nset++;
         }
@@ -1218,12 +1221,21 @@ int collide_ray(const float *o, const float *d, float len, float *t)
     return found;
 }
 
+/* The Tri.surface of the floor collide_floor last found; 0 when it found none. */
+static int g_floor_surface;
+
+int collide_floor_surface(void)
+{
+    return g_floor_surface;
+}
+
 int collide_floor(float x, float z, float y_top, float y_bottom, float *y)
 {
     float px;
     float pz;
     float best;
     int found;
+    int surface;
     int i;
 
     shape_set();
@@ -1231,6 +1243,7 @@ int collide_floor(float x, float z, float y_top, float y_bottom, float *y)
     pz = z * g_irx;
     best = y_bottom;
     found = 0;
+    surface = 0;
     for (i = 0; i < g_nset; i++) {
         const CTri *tr;
         float d0, d1, d2, h;
@@ -1251,8 +1264,11 @@ int collide_floor(float x, float z, float y_top, float y_bottom, float *y)
         if (h <= y_top && h >= best) {
             best = h;
             found = 1;
+            /* g_world[i] is g_set[i]'s world triangle: shape_set keeps the two in step. */
+            surface = g_world[i].surface;
         }
     }
+    g_floor_surface = surface;
     if (found) {
         *y = best;
     }

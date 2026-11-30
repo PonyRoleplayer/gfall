@@ -135,6 +135,10 @@ The walker is the viewers' body, and it walks the console's camera from inside `
 
 `body_landed` (`walker_landed(&speed, &height)`) is 1 once, on the frame the body comes down on a floor after a fall or a jump: the speed down at the floor and the height fallen from the top of its arc (walking off an edge, from the edge). For the game's fall damage. A body set somewhere (a new place, `walker_place`) owes no landing.
 
+### What it stands on
+
+A triangle carries a game's kind of surface (`Tri.surface`, 0 by default; Daggerfall's floor sound, the ARCH3D plane's byte 4: stone, wood, land, snow, shallow water). The gather keeps it with each triangle, `collide_floor` says the kind of the floor it found (`collide_floor_surface`, 0 when it found none), and a body on firm ground notes the floor under its middle each frame (`Body.surface`), at the same probe that keeps its safe place: no query more. In the air it keeps the last. A game reads it for its footsteps. In ARCH3D.BSA all but 190 of 204,402 planes are stone (wood on 21 models, land on 29, snow and water on none). Tested in `check_engine.c` (`check_body_surface`: two floors of two kinds, walked from one onto the other) and `check_dagger.c` (`check_floor_surfaces`).
+
 ### Entities
 
 An entity with a radius (`Entity.radius`, `docs/entities.md`) stands in the way. After the move across, the body is pushed out of every live solid entity its height meets, its radius and the entity's apart, the push swept through `collide` like any move, so it never goes into a wall (`push_off_entities`). For the game's motors, `entity_blocked(scene, self, x, z)` says whether an entity standing at x, z would meet the body or another solid entity, and `walker_body` gives the body's feet. Two that already overlap (born so) may walk apart. Both take the entities near from the registry's near-gather once a place has drawn a frame, and walk every entity before that (`docs/entities.md`, The near-gather).

@@ -391,6 +391,11 @@ void gfx_set_pause(int on)
     draw_set_pause(on);
 }
 
+void gfx_set_roll(float radians)
+{
+    draw_set_roll(radians);
+}
+
 void gfx_set_use_key(int on)
 {
     draw_set_use_key(on);

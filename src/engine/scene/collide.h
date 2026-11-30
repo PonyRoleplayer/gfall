@@ -112,6 +112,8 @@ int collide_overlap(const float *pos);
  * height in *y when there is one.
  */
 int collide_floor(float x, float z, float y_top, float y_bottom, float *y);
+/* The surface (Tri.surface) of the floor collide_floor last found, 0 when it found none: what a body stands on (Body.surface). */
+int collide_floor_surface(void);
 
 /*
  * The highest floor of scene under x, z between y_top and y_bottom, in

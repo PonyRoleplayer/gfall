@@ -71,6 +71,13 @@ void glide_set_planar(int on);
 int glide_planar(void);
 /* 1 waits for the retrace on each swap (default), 0 swaps at once. */
 void glide_set_vsync(int on);
+/*
+ * Every vertex after this turned on the screen by radians about the
+ * view's middle, before the 1/16-pixel snap: the view's roll, which
+ * draw_frame turns on for its 3D passes and off before the overlay. 0 is
+ * none. docs/glide.md, The view's roll.
+ */
+void glide_set_roll(float radians);
 int glide_vsync(void);
 /*
  * Swaps the card may hold queued after one is sent, 0..3: 1 (default)

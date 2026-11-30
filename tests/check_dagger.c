@@ -2162,6 +2162,33 @@ static void check_wres(const Palette *pal)
     wres_end();
 }
 
+/*
+ * A plane's floor sound kept on its triangles (arch3d.c, PLANE_SURFACE;
+ * Tri.surface): models 15007 and 62031 have wood (1), 62013 land (2), and
+ * model 457, a hold's door jamb, stone (0) throughout.
+ */
+static void check_floor_surfaces(void)
+{
+    static const struct { df_u32 id; int kind; } want[] = { { 15007, 1 }, { 62031, 1 }, { 62013, 2 }, { 457, 0 } };
+    Bsa *bsa;
+    int i, t, ok = 0;
+
+    bsa = bsa_open("ARCH3D.BSA");
+    for (i = 0; bsa && i < (int)(sizeof(want) / sizeof(want[0])); i++) {
+        const BsaRec *rec = bsa_find_id(bsa, want[i].id);
+        Mesh *mesh = rec ? arch3d_load(bsa_read(bsa, rec), rec->size, want[i].id) : 0;
+        int has = 0, other = 0;
+
+        for (t = 0; mesh && t < mesh->ntris; t++) {
+            has += mesh->tris[t].surface == want[i].kind;
+            other += mesh->tris[t].surface != 0 && mesh->tris[t].surface != want[i].kind;
+        }
+        ok += mesh && has > 0 && other == 0 && (want[i].kind != 0 || has == mesh->ntris);
+    }
+    if (bsa) { bsa_close(bsa); }
+    check_expect(ok == (int)(sizeof(want) / sizeof(want[0])), "floor sound: a model's planes did not keep their floor's kind");
+}
+
 /* A smith's forge, the model whose fire is TEXTURE.087 record 0 (docs/sprites.md, Walls that move). */
 #define FORGE_MODEL 41116
 
@@ -4993,6 +5020,7 @@ int check_dagger(const char *root_in)
     check_flc();
     check_notice_boards();
     check_block_scenery();
+    check_floor_surfaces();
     check_forge_inside();
     check_biog_modifiers();
     return check_failed() ? 1 : 0;

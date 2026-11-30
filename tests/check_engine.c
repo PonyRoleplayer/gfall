@@ -742,6 +742,22 @@ static void check_cull(void)
     check_expect(n == 1 && order[0] == 0,
                  "frustum kept a model outside the view");
 
+    /*
+     * The view's roll (scene_set_roll): a model just past the screen's
+     * right edge at mid height, 200 ahead (the edge at 153.5 there), is
+     * dropped unrolled; rolled two degrees, the screen turned on the glass
+     * brings that side out to 157.4 and it is kept.
+     */
+    place_at(&models[0], mesh, 156.2f, 0.0f, 200.0f);
+    scene.nmodels = 1;
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 0, "roll: a model past the screen's edge was kept with no roll");
+    scene_set_roll(2.0f * DF_TAU / 360.0f);
+    n = scene_visible_models(&scene, &cam, order, 4);
+    scene_set_roll(0.0f);
+    check_expect(n == 1, "roll: a model the turned screen shows was dropped");
+    place_at(&models[0], mesh, 0.0f, 0.0f, 200.0f);
+
     place_at(&models[0], mesh, 0.0f, 900.0f, 30.0f);
     scene.nmodels = 1;
     n = scene_visible_models(&scene, &cam, order, 4);
@@ -2686,6 +2702,47 @@ static void body_scene(Scene *sc, Instance *in, Mesh **m, int n)
     sc->models = in;
     sc->nmodels = n;
     sc->version++;
+}
+
+/*
+ * What a body stands on (Body.surface, docs/collision.md): two floors side
+ * by side, their triangles marked as two kinds; a body on the first
+ * reports the first, walked onto the second the second, and the floor
+ * found by collide_floor says its own.
+ */
+#define SURFACE_WEST 1
+#define SURFACE_EAST 2
+
+static void check_body_surface(void)
+{
+    static Scene sc;
+    static Instance in[2];
+    Mesh *m[2];
+    Body b;
+    float fy;
+    int f, k, west_ok;
+
+    m[0] = flat_quad(-200.0f, 0.0f, -200.0f, 200.0f, 0.0f);
+    m[1] = flat_quad(0.0f, 200.0f, -200.0f, 200.0f, 0.0f);
+    check_expect(m[0] && m[1], "surface: the floors were not made");
+    if (!m[0] || !m[1]) { return; }
+    for (k = 0; k < m[0]->ntris; k++) { m[0]->tris[k].surface = SURFACE_WEST; }
+    for (k = 0; k < m[1]->ntris; k++) { m[1]->tris[k].surface = SURFACE_EAST; }
+    body_scene(&sc, in, m, 2);
+    check_expect(collide_floor_at(&sc, 100.0f, 0.0f, 50.0f, -50.0f, &fy) && collide_floor_surface() == SURFACE_EAST
+                 && !collide_floor_at(&sc, 900.0f, 0.0f, 50.0f, -50.0f, &fy) && collide_floor_surface() == 0,
+                 "surface: the floor found does not say its kind, or one not found says one");
+    body_init(&b, WALK_RADIUS, WALK_HEIGHT, WALK_STEP, WALK_EYE);
+    body_place(&b, -100.0f, 0.0f, 0.0f);
+    for (f = 0; f < 10; f++) {
+        body_step(&b, &sc, 0.0f, 0.0f, 1.0f / 60.0f);
+    }
+    west_ok = b.grounded && b.surface == SURFACE_WEST;
+    for (f = 0; f < 120 && b.feet[0] < 100.0f; f++) {
+        body_step(&b, &sc, 4.0f, 0.0f, 1.0f / 60.0f);
+    }
+    check_expect(west_ok && b.grounded && b.feet[0] >= 100.0f && b.surface == SURFACE_EAST,
+                 "surface: a body does not report the kind of floor it stands on");
 }
 
 static void check_body_fixes(void)
@@ -7750,6 +7807,7 @@ void check_engine(void)
     check_automap();
     check_dungeon_stream();
     check_body_fixes();
+    check_body_surface();
     check_body_crouch();
     check_registry();
     check_near_gather();

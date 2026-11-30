@@ -158,6 +158,19 @@ static void plane_through(Plane *p, float nx, float ny, float nz,
  * picture has no pixels. Slopes match camera_project: half the view
  * divided by the focal length.
  */
+/* The view's roll's |sine| and cosine (scene_set_roll): the screen turned on the glass. */
+static float g_roll_sin;
+static float g_roll_cos = 1.0f;
+
+void scene_set_roll(float radians)
+{
+    float s;
+
+    s = df_sin(radians);
+    g_roll_sin = s < 0.0f ? -s : s;
+    g_roll_cos = df_cos(radians);
+}
+
 static void frustum_planes(const Camera *cam, float far, Plane *p)
 {
     Basis basis;
@@ -176,8 +189,13 @@ static void frustum_planes(const Camera *cam, float far, Plane *p)
     ux = -basis.sp * basis.fx;
     uy = basis.cp;
     uz = -basis.sp * basis.fz;
-    sx = df_view_cx() / camera_focal();
-    sy = df_view_cy() / camera_focal();
+    /*
+     * The screen's half sides as slopes; with a roll, those of the box
+     * round the screen turned back into the view (cx cos + cy |sin| across,
+     * cx |sin| + cy cos up), so all it shows is inside.
+     */
+    sx = (df_view_cx() * g_roll_cos + df_view_cy() * g_roll_sin) / camera_focal();
+    sy = (df_view_cx() * g_roll_sin + df_view_cy() * g_roll_cos) / camera_focal();
 
     /* Far first: a city is mostly past this plane. */
     plane_through(&p[0], -fx, -fy, -fz,

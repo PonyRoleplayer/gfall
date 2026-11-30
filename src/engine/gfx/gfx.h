@@ -162,6 +162,15 @@ df_u32 gfx_eye_light(void);
  */
 void gfx_set_pause(int on);
 /*
+ * The view's roll in radians, positive rolling it right (the picture
+ * turns counter-clockwise): the scene's 3D passes turn on the screen
+ * about its middle, the HUD, the game's overlays and the console do not.
+ * At most the clip's margin allows (draw_set_roll); 0 (default) is none.
+ * A game sets it each frame it sways, as Daggerfall's view does wading
+ * and swimming. docs/glide.md, The view's roll.
+ */
+void gfx_set_roll(float radians);
+/*
  * 1 (default): the frame takes the use key itself (the left button or
  * E: docs/interact.md). 0: it polls nothing; the game, whose left button
  * attacks, calls interact_request_use on its own use key's edge.

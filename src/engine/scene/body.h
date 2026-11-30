@@ -65,6 +65,12 @@ typedef struct Body {
     df_u8 landed;
     df_u8 have_safe;
     df_u8 want_unstick;
+    /*
+     * The surface of the floor under its middle (Tri.surface) at its last
+     * step on firm ground: Daggerfall's floor sound for a footstep. 0 off
+     * any mesh with one, and kept while it is in the air.
+     */
+    df_u8 surface;
     /* Last requested motion's wall contact, independent of floor/ceiling hits.
      * Transient; a game decides what a wall means for climbing or steering. */
     df_u8 hit_wall;

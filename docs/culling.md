@@ -250,6 +250,8 @@ Ground is not one 4096-wide mesh. `add_ground` emits 512-unit patches, each with
 
 `grCullMode` stays `GR_CULL_DISABLE`. The Voodoo cull would run after the Pentium had already built the triangle.
 
+With the view rolled (`gfx_set_roll`, `docs/glide.md`, The view's roll), the frustum's side planes are those of the box round the turned screen: half sides `cx cos + cy |sin|` across and `cx |sin| + cy cos` up, over the focal length (`scene_set_roll`). Tested in `check_cull`: a model 2.7 units past the right edge 200 ahead, dropped unrolled, kept at two degrees.
+
 ## The scene's files
 
 `scene.c` was one file of 83 KB until 2026-11-29. It is now five, sharing `scene_internal.h`: the occlusion cells' sizes and state, the view a frame's cull builds, and the calls between them. Only these files include it; `scene.h` is the interface.

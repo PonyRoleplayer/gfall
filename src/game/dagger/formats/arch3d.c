@@ -263,6 +263,25 @@ static void emit_tri(Mesh *mesh, int cap, const Pt *pts, const int *uv_u, const 
     mesh->ntris++;
 }
 
+/*
+ * A plane's floor sound, byte 4 of its 8-byte header (Daggerfall Unity's
+ * PlaneHeader Unknown2): FALL.EXE's floor_sound, 0 stone, 1 wood, 2 land,
+ * 3 snow, 4 shallow water, which picks a step's clip on that floor
+ * (daggerfall-decomp docs/sound-and-music.md, section 4). In ARCH3D.BSA
+ * all but 190 of 204,402 planes are stone; wood on 21 models, land on 29.
+ */
+#define PLANE_SURFACE 4
+
+/* The plane's floor sound on the triangles emit_fan made for it, from first on (Tri.surface). */
+static void set_surface(Mesh *mesh, int first, df_u8 surface)
+{
+    int t;
+
+    for (t = first; t < mesh->ntris; t++) {
+        mesh->tris[t].surface = surface;
+    }
+}
+
 /* Triangles emit_fan makes for this face: a fan over every point. */
 static int tri_count(const Pt *pts, int npts)
 {
@@ -1462,7 +1481,10 @@ Mesh *arch3d_load(const df_u8 *rec, df_u32 size, df_u32 id)
         int npts;
         df_u16 tex;
         int got;
+        df_u32 head;
+        int first;
 
+        head = p;
         got = decode_plane(rec, size, &p, v25, point_off, point_end, id, pts, &npts, &tex);
         if (got < 0) {
             break;
@@ -1470,9 +1492,11 @@ Mesh *arch3d_load(const df_u8 *rec, df_u32 size, df_u32 id)
         if (got == 0) {
             continue;
         }
+        first = mesh->ntris;
         if (plane < KEPT_FACES && g_kn[plane] >= 0) {
             emit_fan(mesh, cap, &g_kpts[g_kfirst[plane]], g_kn[plane], &g_ku[g_kfirst[plane]],
                      &g_kv[g_kfirst[plane]], tex);
+            set_surface(mesh, first, rec[head + PLANE_SURFACE]);
             continue;
         }
         /* The file's texel rule reads its first three points, so before straighten. */
@@ -1488,6 +1512,7 @@ Mesh *arch3d_load(const df_u8 *rec, df_u32 size, df_u32 id)
         slit_apply(plane, pts, npts, uv_u, uv_v);
         npts = weld(plane, pts, npts, uv_u, uv_v);
         emit_fan(mesh, cap, pts, npts, uv_u, uv_v, tex);
+        set_surface(mesh, first, rec[head + PLANE_SURFACE]);
     }
     g_counting = 0;
     if (id == GATE_OPEN_MODEL || id == GATE_CLOSED_MODEL) {

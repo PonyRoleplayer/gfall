@@ -28,10 +28,37 @@ static int g_fade_tex;
  * exactly and the card's fill rule leaves no gap. The occlusion seam
  * pass (sceneface.c, sceneseam.c) relies on that, and snaps its outlines the same way.
  */
+/* The view's roll (glide_set_roll): its cosine and sine, and 1 while it is on. */
+static int g_roll_on;
+static float g_roll_c = 1.0f;
+static float g_roll_s;
+
+void glide_set_roll(float radians)
+{
+    SETTLE;
+    g_roll_on = radians != 0.0f;
+    g_roll_c = g_roll_on ? df_cos(radians) : 1.0f;
+    g_roll_s = g_roll_on ? df_sin(radians) : 0.0f;
+}
+
+/*
+ * A turn about the view's middle comes before the snap, so two corners
+ * the same before it are the same after, and a shared edge stays shared.
+ */
 static void fill_vertex(GrVertex *v, const DrawVert *s)
 {
-    v->x = df_snap16(s->x);
-    v->y = df_snap16(s->y);
+    if (g_roll_on) {
+        float dx;
+        float dy;
+
+        dx = s->x - df_view_cx();
+        dy = s->y - df_view_cy();
+        v->x = df_snap16(df_view_cx() + dx * g_roll_c - dy * g_roll_s);
+        v->y = df_snap16(df_view_cy() + dx * g_roll_s + dy * g_roll_c);
+    } else {
+        v->x = df_snap16(s->x);
+        v->y = df_snap16(s->y);
+    }
     v->z = 0.0f;
     v->r = s->r;
     v->g = s->g;

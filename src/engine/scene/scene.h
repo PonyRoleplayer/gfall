@@ -426,6 +426,12 @@ void scene_set_limits(float clip_far, int fog);
  * fog agree. See docs/weather.md.
  */
 void scene_set_fog_far(float fog_far);
+/*
+ * The view's roll this frame (radians, draw_frame's from gfx_set_roll):
+ * the frustum's side planes widen to hold the screen turned by it, so a
+ * model in a corner the turn brings in is not dropped. 0 is none.
+ */
+void scene_set_roll(float radians);
 /* 1 keeps the frustum. 0 lists every entity, as a null camera does. */
 void scene_set_cull(int on);
 int scene_cull(void);

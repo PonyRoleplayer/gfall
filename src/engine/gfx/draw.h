@@ -34,6 +34,14 @@ void draw_set_under(void (*fn)(void));
  */
 void draw_set_far(float far);
 float draw_far(void);
+/*
+ * The view's roll (gfx_set_roll), radians, kept within the clip's margin:
+ * the scene turned on the screen must still fill it, so a corner may move
+ * no more than CLIP_MARGIN pixels, sin(roll) at most CLIP_MARGIN over the
+ * view's larger half side (2.9 degrees at 640 x 480, 2.3 at 800 x 600).
+ */
+void draw_set_roll(float radians);
+float draw_roll(void);
 /* 1 drops ARCH3D faces whose normal points away. 0 draws them. */
 void draw_set_faces(int on);
 int draw_faces(void);
