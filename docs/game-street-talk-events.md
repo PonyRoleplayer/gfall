@@ -13,7 +13,16 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 
 | Slice | What | Status |
 |---|---|---|
-| 4 | `talkevents.c`: the modifiers by event (5), the killing remembered (6.2), the hunt's sight rule (6.3) | **in progress** (GAME): both systems are built, the region events by `a0c0107` and the street talk by `c9e08a0` |
+| 4 | `talkevents.c`: the modifiers by event (5), the killing remembered (6.2), the hunt's sight rule (6.3) | **built**, main `9a82267` (`play/people/talkevents.c`, `overheard.c`'s `mods_follow` and hunt; reviewed by DOCUMENTER). **All three designs are built.** |
+
+**As built, 4** (GAME, `9a82267`):
+- **The lines**: `chatter_say_words` says a held record with the caller's `%n`, `%fx1`, `%fx2`, `%nrn` and `%ptm` (`%reg` and `%lt1` the town's), cut from "--" on, line breaks made spaces; 1408, 1410 and 1476..1479 join the talk's held records. `%fx1` is the region's ruling faction, `%fx2` the other side's (`events_war_other`); a war line with no other side is not said. `%nrn` is the ruler's own name (`politics_ruler_name`), `%ptm` the persecuted temple's (`politics_persecuted_name`); the temple's line only when there is one. 1408 puts the winner first, swapped when this region lost. The crime wave's 1410 v2 binds `%n` to a third name from the region's bank.
+- **The factors** are whole percents multiplied in order and held to 0..200: a plague at its worst with a famine is 50 × 75 / 100 = 37. `most_extra` is +1 for a war won, held by `chatter_allowed`.
+- **The topics' order** when many: the killing first, then war, plague, famine, witches, crime, temple, up to `CHATTER_EXTRA_TOPICS` (4); two or three in practice.
+- **When it is worked out again**: `overheard.c`'s `mods_follow` compares the region, the town, whether placed, the day, `talkevents_serial` and the switch each step, and works the modifiers out only when one moved. That covers a town's door, the day's step, a killing noted and the switch, with no hooks.
+- **The killing**: `street_kill` (when seen) and `street_died` (a folk's murder seen, not the watch's) call `gfall_overheard_killing`, which names the victim (`people_who`, `npc_name`) before the body goes; `people_who` now answers for a fallen person until the slot is reused. A second killing in the same town takes the first one's place. Forgotten on a new game or a load (`talkevents_reset`).
+- **The hunt**: `guards_present() && law_wanted()`. At its first frame every talk with a guard in it ends; while it lasts each talk is checked 4 times a second by rays from both talkers to the eye and ends, with no closing line, if either sees the player. Pairing gives one pair a tick its two rays; a pair that fails is not noted, so it may talk later out of sight.
+- **Tests**: `tests/check_talkevents.c` (neutral; every day of a year neutral, the holidays; the plague's edges and worst; plague × famine; a war's line naming both sides; won and lost; the temple's name; the crime lines whole; the killing named, not in another town, gone after 72 hours, the ninth town pushing out the first), `check_world` (the hunt). Checklist rows 161..167 cover the VM checks of the four slices.
 
 ## 1. In short
 
