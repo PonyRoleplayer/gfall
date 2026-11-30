@@ -2,7 +2,7 @@
 
 Ideas only. Nothing here is approved, scheduled or built, and none of it is FALL.EXE's: these are things the original does not have that would make the game better to play on the machine it is built for. Written for fun, after the moons were tied to the night the same day. Every number below is a proposal to tune; built, each would be a named constant in the header of the module that owns the rule. A function or file named here was checked in the tree on 2026-11-29; what could not be checked says "unverified".
 
-Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. An entry keeps its number for good; the table gives the rank.
+Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. Entry 64, the same day, points to the user's design of talk in the street, `docs/game-street-talk.md`. An entry keeps its number for good; the table gives the rank.
 
 The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Those met on the way are at the end.
 
@@ -45,60 +45,61 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 | 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
 | 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told (now `docs/game-events.md`) | M | GAME | None |
 | 9 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams as it flees | S | GAME | One sound at a blow; the clips read when a place opens |
-| 10 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
-| 11 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
-| 12 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
-| 13 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
-| 14 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
-| 15 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
-| 16 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
-| 17 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
-| 18 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
-| 19 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
-| 20 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
-| 21 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
-| 22 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
-| 23 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
-| 24 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
-| 25 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
-| 26 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
-| 27 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
-| 28 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
-| 29 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
-| 30 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
-| 31 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
-| 32 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
-| 33 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
-| 34 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
-| 35 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
-| 36 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
-| 37 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
-| 38 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
-| 39 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
-| 40 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
-| 41 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
-| 42 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
-| 43 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
-| 44 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
-| 45 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
-| 46 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
-| 47 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
-| 48 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
-| 49 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
-| 50 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
-| 51 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
-| 52 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
-| 53 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
-| 54 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
-| 55 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
-| 56 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
-| 57 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
-| 58 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
-| 59 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
-| 60 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
-| 61 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
-| 62 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
-| 63 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
+| 10 | 64 | Talk in the street | Passers-by stop and talk; you read what they say | M | GAME | A pair looked for twice a second; a few lines of text |
+| 11 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
+| 12 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
+| 13 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
+| 14 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
+| 15 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
+| 16 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
+| 17 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
+| 18 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
+| 19 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
+| 20 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
+| 21 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
+| 22 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
+| 23 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
+| 24 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
+| 25 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
+| 26 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
+| 27 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
+| 28 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
+| 29 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
+| 30 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
+| 31 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
+| 32 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
+| 33 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
+| 34 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
+| 35 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
+| 36 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
+| 37 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
+| 38 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
+| 39 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
+| 40 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
+| 41 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
+| 42 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
+| 43 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
+| 44 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
+| 45 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
+| 46 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
+| 47 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
+| 48 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
+| 49 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
+| 50 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
+| 51 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
+| 52 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
+| 53 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
+| 54 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
+| 55 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
+| 56 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
+| 57 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
+| 58 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
+| 59 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
+| 60 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
+| 61 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
+| 62 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
+| 63 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
+| 64 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
 
 ## The road
 
@@ -239,6 +240,13 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 - **What you see.** A tavern's meal leaves you well fed: fatigue falls a quarter slower until the next dawn (proposal). Nothing is taken from a player who does not eat.
 - **How.** `meal_at` (`people/lodging.c`) charges for the meal, shows its text and restores health, twice the price, as FALL.EXE's `tavern_buy_food` does. Ours adds a flag and the minute it ends, in the save: a new schema.
 - **Cost.** None. Hunger as a penalty is under Considered and dropped; this is its harmless half.
+
+### 64. Talk in the street
+
+- **What you see.** Two passers-by stop facing each other and talk. Their lines show at each one's sprite to be read, not heard: a greeting, a rumour, and they walk on.
+- **The design** is its own document, the user's of 2026-11-30: `docs/game-street-talk.md`. Every line is FALL.EXE's own TEXT.RSC, the rumours are the region's events, the factions' and the quests' news and FALL.EXE's gossip it never says, and there is no new prose.
+- **Cost.** A pair looked for twice a second, a sight ray a few times a second per talk, a few lines of text a frame: a VM check.
+- **Watch for.** Entry 9 (rumours overheard in a tavern) and entry 10 (greetings by standing) are near it and stay their own ideas.
 
 ## Comfort
 

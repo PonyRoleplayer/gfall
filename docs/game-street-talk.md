@@ -1,0 +1,253 @@
+# Talk in the street: townspeople who talk to each other (2026-11-30, not built)
+
+Two passers-by meet, stop, turn to each other and talk: a greeting, a rumour or two, and they go their ways. The player does not hear them. The player reads them: each line shows at the centre of its speaker's sprite while they say it, for anyone close enough who looks. It makes a town's street a place where people live, and the rumours they pass are real: the region's troubles, its wars, the quests running, and FALL.EXE's gossip that it never lets anyone say.
+
+None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeople talk to each other. It is the user's design, written by DOCUMENTER from the user's words of 2026-11-30, for GAME to build. Every line is FALL.EXE's own text from TEXT.RSC: no new prose. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the header of the module that owns it, with its reason.
+
+## 1. In short
+
+- **Meeting.** Two people walking near each other may stop to talk, by day, near the player, two talks at most in a town at a time.
+- **Facing each other.** Each turns to the other, so from the side they stand `->  <-`, drawn in their walking pictures' five views with the frame held. Not in the idle picture, which only ever faces the camera.
+- **The lines.** A hails, B greets back, A asks for news, B tells a rumour, A reacts. Sometimes B asks back and A tells one too. Then they part without a word and walk on. Every line is a TEXT.RSC record the talk window already uses, with the names bound to the two of them, never to the player.
+- **The rumours.** The region's trouble first (`docs/game-events.md`), then the factions' news, the quests' news and FALL.EXE's seven gossip records. Never a new ruler: the user's word on lore.
+- **Reading.** No sound. The line shows centred on its speaker's sprite, shadowed, fading with distance, only while the speaker is on screen and not behind a wall. Stand close and look, and you overhear.
+- **Cheap.** A pair looked for twice a second, a sight ray a few times a second per talk, a few lines of text on screen. Nothing saved, no file read while it runs.
+
+## 2. The user's words
+
+| | 2026-11-30 |
+|---|---|
+| The idea | "document a system in which NPCs talk to each other. When they approach to each other, they lock looking at each other. When you walk, text should appear at the centre of their sprites, mimicking talk between the entities. First greeting, then some rumors, then they leave." |
+| How the player meets it | "Your 'overhearing' is not with sound, is by looking at them and reading what they're saying." |
+| Facing | "Entities have an orientation. 'Facing each other' means that they're like this -> <- when you look at them from the side." |
+| Why | "It should make towns more lively." |
+
+## 3. What there is to build on
+
+- **FALL.EXE**: its street people walk, stop for the player and talk only to the player (`click_pedestrian`, `click.c:1030..1052`). There are no lines for them to say to each other: TEXT.RSC has the player's lines and the person's answers. This design has the townspeople use both.
+- **Daggerfall Unity**: no talk between its people either (`MobilePersonNPC`, `MobilePersonMotor`).
+- **GFALL** (main `41e5de5`):
+  - the street's people and their motor, `places/people.c` (Daggerfall Unity's walking cells), with the states `SEEK`, `MOVE` and `IDLE`;
+  - each walker's entity with a yaw, a walk pose of five views (records 0..4, mirrored for the other three), an idle pose of one front picture (record 5, or 15 for the watch and the class folk), and a frame the game can hold (`Entity.hold`, `Entity.frame`, `engine/scene/entity.h`);
+  - a person's name from their number (`npc_name`, type 8, the region, `id` the person's number, `apps/gfall/people/people.c:543..549`), so a name is the same in a talk and in the talk window;
+  - the news: the factions' rumours (`politics_news`), the quests' (`quest_news`), the region's events (`docs/game-events.md`);
+  - text on screen in a colour, with alpha and a shadow (`ui_string_shadow`, `engine/ui/font.h`), and a world point to the screen (`camera_view`, `camera_project`, `engine/gfx/camera.h`);
+  - a sight ray from a person to the eye (`street_sees`, `apps/gfall/people/street.c:44..56`, over `interact_cast`).
+
+## 4. A talk, step by step
+
+### 4.1 Meeting
+
+Every `TALK_TICK` (proposal 0.5 s) the street looks for a pair, if fewer than `TALKS_MOST` (proposal 2) talks are running. Two walkers A and B are a pair when all of these hold:
+
+- both are living people of the street: townspeople, class folk or the watch;
+- neither is a rider (a horse cannot stand: it has no standing picture, `people.c:920`), held by the game, hostile, running from a fight, a corpse or a blood splash;
+- neither has talked in the last `TALK_REST` (proposal 90 s);
+- the two have not been a pair already this visit: the last `TALK_PAIRS_KEPT` (proposal 16) pairs are noted, whether they talked or not;
+- they stand within `TALK_MEET` (proposal 80 units, 2 m) of each other;
+- the nearer is within `TALK_START_RANGE` (proposal 1024 units, about 26 m) of the camera: a talk starts only where it could be read;
+- it is day and the town has walkers, as the street already requires (`town_near`, 6:00 to 18:00).
+
+A pair found rolls `TALK_CHANCE` (proposal 25 in 100) once; win or lose, it is noted. The first in the pool's order is A, who speaks first.
+
+### 4.2 The stance: `->  <-`
+
+Both stop where they stand, in a new motor state, `TALK`:
+
+- **Facing.** Each one's yaw is turned to the other (`df_atan2` of the difference, as the motor already turns a person to a still camera). Seen from the side, they face each other; from behind one, the other's face shows.
+- **Which pictures.** The walk pose, with `moving = 1` (so the five views are drawn by the camera's angle), `hold = 1` and `frame = TALK_FRAME`: a walking picture held still. Not the idle pose: it has one picture, facing the viewer whatever the yaw, so both would turn to the camera.
+- **Which frame stands.** Of a look's four walking frames, the one that reads as standing is picked by eye on the VM: `TALK_FRAME` (proposal 0), or a small table by archive if the looks differ. The watch's archive 399 walks in 4 frames as well.
+- **Where.** They stay where they stopped. Two people within 2 m are close enough to read as talking. The motor already keeps others off an occupied cell (`people.c:504`), so the street walks round them.
+- **The close camera.** Today a person stops and faces a still camera within 2.5 m (`IDLE_NEAR`). A talker does not: they are talking to each other. The player can stand beside them and read.
+
+### 4.3 The lines
+
+One line at a time, the speaker's. Section 5 lists the records.
+
+1. **A hails** B: a hail by A's manner.
+2. **B greets back**: friendly if they know each other, neutral if not.
+3. **A asks for news**, by A's manner.
+4. **B tells** a rumour (section 6), or says they know of none.
+5. **A reacts**, by A's manner.
+6. **Sometimes** (`TALK_BACK_CHANCE`, proposal 50 in 100) B asks back, A tells a rumour or none, and B reacts.
+7. **They part.** After `TALK_PART` (proposal 0.5 s) both walk on from where they stood, as a person leaving `IDLE` does today, and their rest begins.
+
+TEXT.RSC has no farewell a townsperson says: its goodbyes are the hostile endings of a refusal (7250 and its neighbours), which name a topic. So the parting has no line. They simply go.
+
+### 4.4 Interrupted
+
+| What | Then |
+|---|---|
+| The player uses one of them | The talk ends. That one talks to the player as today; the other walks on |
+| A blow, a killing, `people_scare` | Both run as today |
+| A talker leaves the pool (recycled far off, the town left, nightfall) | The talk ends; the other walks on |
+| The camera goes past `TALK_DROP_RANGE` (proposal 2048 units) | The talk ends unseen; both walk on |
+| The game pauses (a menu, the map, a talk window, the console) | The talk waits with the world |
+
+## 5. The lines
+
+Each record's variants are FALL.EXE's, chosen at random as its talk window chooses them, among the variants a talk can fill (5.3).
+
+| Step | Who | Records | How the record is chosen |
+|---|---|---|---|
+| Hail | A | 7215 (5, formal), 7216 (6, plain), 7217 (4, blunt) | A's manner |
+| Greeting back | B | 7208 (7, friendly, by first name) when the two know each other; 7207 (8, neutral) when not | the pair |
+| Asking for news | A, or B asking back | 7231 (5, polite), 7232 (4, plain), 7233 (5, blunt) | the asker's manner |
+| Telling | the other | a topic (section 6) | section 6 |
+| Knowing nothing | the other | 1457 (4: can't think of any, none known, no rumour-spreader) | when no topic is found |
+| Reacting | the asker | 7218 (7, polite), 7219 (5, plain), 7220 (5, blunt) | the asker's manner |
+
+### 5.1 Manner, and knowing each other
+
+- **Manner** is formal, plain or blunt, one in three each, drawn from the person's number (the `id` their name is made from), so the same person always speaks the same way. These are the three tones the talk window gives the player's own lines (7215..7217, 7231..7233, 7218..7220).
+- **Knowing each other** is drawn once from the two numbers together, 1 in `TALK_FRIENDS_ONE_IN` (proposal 2): the same two always do, or always don't.
+
+### 5.2 The macros, bound to the two talkers
+
+The talk window fills these records' macros from the player and the person. A street talk fills them from A and B, and **never prints the player**:
+
+| Macro | In | Means in a street talk |
+|---|---|---|
+| `%n` | 7215, 7216, 7217 | The listener's first name when they know each other; else an address word, 7221 (formal), 7222 (plain), 7223 (blunt), as FALL.EXE says for a person it does not know (`parse.c:1052..1061`) |
+| `%pcf` | 7208 | The listener's first name (the talk window's "the player's first name", here the other talker's) |
+| `%1com` | 7231, 7232, 7233 | FALL.EXE's meaning after a first exchange: the acknowledgement, 7218 / 7219 / 7220 by the asker's manner (`talk_macro_1com`, `talk.c:1109..1121`) |
+| `%oth` | some variants of 7206, 7209 | Not used: those records are not in a talk. If a later list adds one, `%oth` is the speaker's race's oath (TEXT 201 + race), which GFALL's talk path does not fill yet (sent to GAME, 2026-11-30) |
+
+Names come from `npc_name` with each talker's number, as the talk window names them, so B is "Anna" in the talk and when the player then speaks to her.
+
+### 5.3 Variants a talk cannot fill
+
+A variant whose macro has no meaning between two townspeople (one naming the player's race, faction or guild rank) is left out of the talk's draw for that record. The list of variants allowed is made once, when the records are read (section 9), by the macros each variant holds. The hostile greeting 7206 and the faction greetings 8550..8571 are not used: they speak to the player's standing.
+
+## 6. The topics
+
+When B is asked for news, the topic is drawn from what is available, by weight (proposal):
+
+| Weight | Topic | Records | From |
+|---|---|---|---|
+| 40 | **The region's trouble**, while an event runs (`docs/game-events.md`) | crime wave: 1410 (2); witch burnings: 1450 (4, the witches); war: the war's own faction news if there is one, 1407 or 1408; plague, famine, a persecuted temple: the variants of the board's notice (1478, 1477, 1476) that read as speech, chosen by eye when built, the others left to the board | the events' state |
+| 20 | **The factions' news** | the stored faction rumours: 1407 (war declared), 1408 (war won), 1409 (a peace), 1410 (a crime wave). **Not 1406 or 1480**: a new ruler, the user's word on lore | `politics_news` |
+| 20 | **The quests' news** | a running quest's start rumour (QRC 1005), an ended one's (1006, 1007). Not the questor's own (1008, 1009), which is the quest giver's greeting | `quest_news` |
+| 20 | **Gossip** | FALL.EXE's 1450..1456: witches, a vampire's victim, the Daedra and artifacts, the artifacts' whereabouts, the Thieves Guild, the Dark Brotherhood, small talk. FALL.EXE never writes them (`docs/world-economy-politics.md` 4) | the records |
+
+- **Weights renormalise** over the topics that have something to say. With none, B says 1457.
+- **Stored rumours are said as stored.** The factions' and the quests' rumours were expanded when they were written.
+- **Gossip's macros** are bound for the talk: `%n` is a third name, drawn from the region's names with a seed of the talk (`name_seeded`); `%reg` is the region. A variant with a macro that has no meaning here (1456's `%lt1`, a title with no faction) is left out (5.3).
+- **Overhearing spends nothing.** Telling news does not use up a rumour in GFALL: `used` marks a filled slot, not a telling (`quest_news`, `journal.c:480..484`; `politics_news`, `politics.c:302`). A quest's start rumour overheard is still there to be asked about.
+- **The same talk does not tell the same thing twice.** When B asks back, A's topic is drawn again without B's.
+
+## 7. Reading it
+
+### 7.1 Where the line stands
+
+At its speaker's sprite centre: the entity's feet raised by half its picture's height, turned to the view (`camera_view`) and projected (`camera_project`). The text block is centred on that point.
+
+- **Wrapped** to `TALK_WRAP` (proposal a quarter of the view's width, `df_view_w() / 4`: 160 pixels at 640), by words, at most `TALK_PAGE_LINES` (proposal 3) lines. A longer line is shown in pages, one after another, each with its own time.
+- **Drawn** with `ui_string_shadow`: the talk window's text colour, a black shadow one pixel right and below, in the font the HUD's notices use. Size does not change with distance: the face is a pixel font, and a smaller one would not read on a 640 × 480 screen.
+- **Faded** by distance: full to `READ_FULL` (proposal 384 units, about 10 m), nothing at `READ_FAR` (proposal 640 units, 16 m), linear between. FALL.EXE's sounds fade out at 768: reading reaches a little less far than hearing would.
+
+### 7.2 When it shows
+
+All of these, or nothing is drawn (the talk goes on regardless):
+
+- the speaker's point is in front of the camera and its projection on the screen;
+- within `READ_FAR`;
+- the speaker is seen: a ray from the eye to the speaker's chest that no wall stops (`street_sees`'s cast), made `TALK_SIGHT_HZ` (proposal 4) times a second for each talk, its answer kept between;
+- the HUD is on, and no menu, map, talk window or console is up.
+
+Only the line being said is shown; the listener shows nothing. When the speaker changes, the old line is gone.
+
+### 7.3 How long a line stays
+
+`TALK_LINE_BASE + TALK_LINE_PER_CHAR × characters`, at most `TALK_LINE_MOST` (proposals 1.5 s, 0.06 s and 7 s), then `TALK_GAP` (proposal 0.3 s) before the next. A hail stays about 2 s, a rumour 5 to 7 s a page. A whole talk is some 15 to 40 seconds: a player who stops to read it can.
+
+The talk runs at the world's pace whether anyone reads it or not. It only starts near the camera (4.1), so it is not wasted far away.
+
+## 8. With the region events
+
+The street's talk follows its town's mood (`docs/game-events.md` 7.1):
+
+- **Plague ongoing**: `TALK_CHANCE` halved (proposal): people keep apart.
+- **A war won**, festive: `TALKS_MOST` one more (proposal).
+- **War**: the street is mostly the watch, so most talks are between guards, about the war first. That needs no rule.
+- **Any event**: its topic comes first in the draw (section 6, weight 40).
+
+## 9. Words in memory
+
+TEXT.RSC is read from ARENA2 when a record is wanted (`formats/textrsc.h`). A talk must not read the file while it runs (`docs/game-performance-audit.md`). So the talk's records are read once and kept for the process (`mem_keep`): 7207, 7208, 7215..7223, 7231..7233, 1457, 1407..1410, 1450..1456 and the event notices 1476..1478. They come to about 10 KB. Each record's variants are split and the allowed ones marked (5.3) at the same time, at boot or on the first town entered.
+
+## 10. Modules
+
+The layers (`docs/architecture.md`): `places/` owns the walkers and may not include `play/`; `play/` owns the words and the news; the app joins them and draws.
+
+| File | What it gets |
+|---|---|
+| `places/people.c`, `people.h` | The `TALK` state. `people_pair(cam, ...)` finds a pair (4.1, without the roll). `people_talk_start(a, b)`, `people_talk_end(i)` and `people_talking(i)` start, end and ask (4.2: yaw, held walk frame, no close-camera stop). `people_talk_point(i, out)` gives the sprite's centre. A talker scared, struck, used or recycled ends its talk and says so |
+| `play/people/chatter.c`, `chatter.h` (new) | The talk itself, plain C and host-tested. The pairs noted and the rests. The roll. The steps and their timing (4.3, 7.3). Manners and knowing each other from the numbers. The records held, their variants and the allowed ones (5.3, 9). The macros bound (5.2). The topic drawn (6) through callbacks for the news, the quests and the events. No entity, no drawing: it is given two numbers and their sexes, and gives the current line, its speaker and its time |
+| `apps/gfall/people/overheard.c` (new) | Each frame, the pairs asked of `people.c` and given to `chatter.c`. The sight rays. The line projected, wrapped, faded and drawn after the 3D frame, where the HUD's notices are drawn. The callbacks installed (`politics_news`, `quest_news`, the events). The switch obeyed |
+| `apps/gfall/people/people.c` | Using a talker ends its talk first (4.4) |
+| `play/config.c`, `config.h` | `CONFIG_FLAG_NO_STREET_TALK` (the next free bit after `docs/game-events.md`'s), `street_talk=off` |
+| Engine | Nothing new: `camera_view`, `camera_project`, `ui_string_shadow`, `interact_cast` |
+
+## 11. The switch
+
+`street_talk` in `gfall\settings.cfg`, on by default. A set bit means off, so an older settings file keeps it on. It changes no rule; it has a switch because it costs frames (ground rule 1 of `docs/game-additions.md`). Off, the street is today's: nobody stops for anyone but the player.
+
+## 12. On the 233
+
+| What | When | Cost |
+|---|---|---|
+| Looking for a pair | twice a second | at most 96 × 95 / 2 distance tests, fewer by the walking cells |
+| The talk's step | each frame, two talks | a timer each |
+| A line made | when a line starts | one variant drawn, its macros filled: no file |
+| The sight ray | 4 times a second a talk | one `interact_cast` each |
+| The text | each frame a line shows | at most 2 lines × 3 rows × some 30 glyphs, twice for the shadow: some 360 glyph quads, the HUD's own path |
+
+The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a frame is more than the notice feed draws. If the 233 or the Voodoo minds, `TALK_PAGE_LINES` and `TALKS_MOST` come down first. A VM row (13.2).
+
+## 13. Checking it
+
+### 13.1 Host tests (`make gfall-host`: a new `tests/check_chatter.c`, and `check_dagger.c`'s people)
+
+- A talk's steps come in order: hail, greeting back, asking, telling (or 1457), reacting, then perhaps the second exchange, then the parting. Timings follow 7.3.
+- The macros: `%n` is the listener's first name or the manner's address word; `%pcf` the listener's first name; `%1com` the acknowledgement. The player's name, race or faction never appears in any line, over many drawn talks.
+- The topics: the weights renormalise; 1406 and 1480 never come; an event's topic comes while it runs; a quest rumour told is still there after.
+- Manners and friendship are stable for the same numbers.
+- The rests, the noted pairs and `TALKS_MOST` hold.
+- The street: a pair is found only within `TALK_MEET` and near the camera, never with a rider or a held, hostile or fleeing person. Started, both have yaws a half turn apart, `moving` set, `hold` set, frame `TALK_FRAME`. Ended, both walk again. A scare ends a talk.
+- The records: read once, none read during a talk (the file-read counter the performance tests already keep).
+
+### 13.2 On the VM (`docs/playtest-checklist.html`)
+
+- Two people talking, seen from the side: `->  <-`. From behind one: the other's face.
+- The line readable at 640 × 480 and 512 × 384, centred on the speaker, fading as you walk away, gone behind a corner.
+- The FPS in a busy street with two talks against the same street with the switch off.
+- Which walking frame reads as standing (`TALK_FRAME`), look by look.
+
+### 13.3 The console
+
+`talk` starts a talk between the two walkers nearest the view at once. `talk off` and `talk on` switch the street's talk for the session. For tests, and for the VM's rows.
+
+## 14. Left out
+
+- **Sound.** The user's word: read, not heard. No voice clips (`daggerfall-decomp/docs/voice-clips`) are played.
+- **The player joining in.** Using a talker ends the talk and opens the talk window, as today.
+- **A farewell line.** TEXT.RSC has none for townspeople (4.3).
+- **New rulers.** 1406 and 1480 are never said (section 6).
+- **Taverns and houses.** The street only. Entry 9 of `docs/game-additions.md` (rumours overheard in a tavern) is its own idea.
+- **By night.** The street is empty by night, as today.
+
+## 15. Open questions for the user
+
+1. **How far**: lines read up to 16 m, fading from 10 m (7.1)?
+2. **How many**: two talks at once in a town (4.1)?
+3. **The watch**: do guards talk too, with each other and with townspeople (4.1)?
+4. **The logbook**: should an overheard rumour be copied to the logbook's notes, as the talk window can copy a comment (TEXT 7210)?
+5. **A parting**: they part with no line (4.3). Or should A's reaction close the talk with one of 7220's blunter variants?
+
+## 16. Sources
+
+- TEXT.RSC's records, read from ARENA2 (paraphrased here, never copied).
+- FALL.EXE: the decomp's `src/lifted/talk.c` (`talk_macro_1com`), `src/lifted/parse.c` (`%n`), `click.c` (`click_pedestrian`), `docs/world-economy-politics.md` 4 (the news and the gossip never written).
+- GFALL (main `41e5de5`): `places/people.c` (the motor, `IDLE_NEAR`, the idle and walk poses, `people_scare`), `engine/scene/entity.h` (`yaw`, `moving`, `hold`, `frame`), `engine/gfx/camera.h`, `engine/ui/font.h`, `apps/gfall/people/street.c` (`street_sees`), `apps/gfall/people/people.c` (`npc_name` for a street person), `play/people/politics.c` (`politics_news`), `play/quests/journal.c` (`quest_news`), `formats/textrsc.h`, `docs/game-events.md`.
+- A survey of every greeting in TEXT.RSC against FALL.EXE and GFALL, made the same day (DOCUMENTER's subagent).
