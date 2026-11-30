@@ -73,7 +73,11 @@ static const unsigned char g_region_neighbours[62][REGION_NEIGHBOURS] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 };
-/* D_0017C912: the temple whose power a region's plague and persecution move (faction id, 0 for none). The original's entry for region 17 is 8, a Daedra prince (a slip); it is 0 here. */
+/*
+ * D_0017C912: the temple order of a region (faction id, 0 for none): whose power its plague and persecution move, and whose god a quest's %god names outside a temple. The
+ * original's entry for region 17 is 8, a Daedra prince (Hermaeus Mora, the only entry that is no temple order: a slip); it is 0 here, so Daggerfall's plague moves no temple.
+ * %god in that region is Kynareth's on the user's word (politics_region_temple, politics.h).
+ */
 static const short g_temple_by_region[62] = {
 106, 82, 0, 0, 0, 98, 0, 0, 0, 92, 0, 106, 0, 0, 0, 84, 36, 0, 84, 88, 82, 88, 98, 92, 0, 0, 82, 0, 0, 0, 0, 0, 88, 94, 36, 94, 106, 84, 106, 106, 88, 98, 82, 98, 84, 94, 36, 88, 94, 36, 98, 84, 106, 88, 106, 88, 92, 84, 98, 88, 82, 94
 };

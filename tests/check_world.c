@@ -3108,8 +3108,7 @@ static void check_palace_music(void)
 }
 
 /*
- * The codes of a quest's text that the app fills (quest_macros): the region's ruler's title, the date, a joke, the local god, the vampire clan and the knightly order. In
- * Daggerfall's streets: the region has no temple order (FALL.EXE's entry is a slip), so %god names the god of the player's own temple, else nothing.
+ * The codes of a quest's text that the app fills (quest_macros): the region's ruler's title, the date, a joke, the local god, the vampire clan and the knightly order.
  */
 #define VAMPIRE_CLAN_TEST 150
 static void check_quest_codes(void)
@@ -3126,7 +3125,14 @@ static void check_quest_codes(void)
     quest_expand(-1, "%vam", said, sizeof(said), game_state()->minutes, 0);
     check_expect(faction_find(VAMPIRE_CLAN_TEST) && !strcmp(said, faction_find(VAMPIRE_CLAN_TEST)->name), "quest codes: %vam is not the player's clan");
     curse_state()->clan = clan;
-    check_expect(politics_region_temple(17) == 0 && politics_region_temple(20) == 82, "quest codes: the regions' temple orders are not FALL.EXE's (Daggerfall's slip read as none)");
+    /* Daggerfall's region's temple order is Kynareth's (ours, the user's word; FALL.EXE's is Hermaeus Mora by a slip), so %god in its streets is Kynareth. */
+    check_expect(politics_region_temple(GOD_REGION_DAGGERFALL) == GOD_TEMPLE_KYNARETH && politics_region_temple(20) == 82, "quest codes: the regions' temple orders are not FALL.EXE's with Daggerfall's Kynareth");
+    /* The suite stands in Daggerfall's region here (Castle Daggerfall, after the palace's music), out of any temple. */
+    check_expect(travel_region() == GOD_REGION_DAGGERFALL && world_where()->where.kind != WHERE_INSIDE, "quest codes: the test is not in Daggerfall's region, out of a temple");
+    if (travel_region() == GOD_REGION_DAGGERFALL && world_where()->where.kind != WHERE_INSIDE && faction_find(GOD_TEMPLE_KYNARETH) && faction_find(faction_find(GOD_TEMPLE_KYNARETH)->parent)) {
+        quest_expand(-1, "%god", said, sizeof(said), game_state()->minutes, 0);
+        check_expect(!strcmp(said, faction_find(faction_find(GOD_TEMPLE_KYNARETH)->parent)->name) && !strcmp(said, "Kynareth"), "quest codes: %god in Daggerfall's region is not Kynareth");
+    }
 }
 
 /* The game's noises (play/noises.h): where each may sound, and which clop a mount makes. */

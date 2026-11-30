@@ -78,8 +78,8 @@ static int quest_scene(char code, const char *words, int ask, void (*answer)(int
     return file ? movie_scene(file, words, ask, answer) : 0;
 }
 
-/* macro_god_local_god (parse.c 694): in a temple its god (the order's parent, else the order); elsewhere the god of the region's temple order (politics_region_temple). Ours: a region
- * with none (FALL.EXE's entry for Daggerfall's region is a Daedra prince's, a slip, read as none) names the god of the player's own temple, else nothing. */
+/* macro_god_local_god (parse.c 694): in a temple its god (the order's parent, else the order); elsewhere the god of the region's temple order (politics_region_temple: Daggerfall's is
+ * Kynareth's, ours). Ours too, until the user decides: a region with none, where FALL.EXE says BLANK, names the god of the player's own temple, else nothing. */
 static const char *local_god(void)
 {
     const Faction *temple = 0, *god;

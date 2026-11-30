@@ -285,6 +285,7 @@ int politics_rumours(void) { int i, n = 0; for (i = 0; i < RUMOURS_MOST; i++) { 
 
 int politics_region_temple(int region)
 {
+    if (region == GOD_REGION_DAGGERFALL) { return GOD_TEMPLE_KYNARETH; }
     return region >= 0 && region < (int)(sizeof(g_temple_by_region) / sizeof(g_temple_by_region[0])) ? g_temple_by_region[region] : 0;
 }
 
