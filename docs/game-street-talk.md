@@ -10,7 +10,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 
 - **Meeting.** Two people walking near each other may stop to talk, by day, near the player, as many talks at a time as the `street_talks` setting allows (0 to 4, 2 by default, to be measured on the 233).
 - **Facing each other.** Each turns to the other, so from the side they stand `->  <-`, drawn in their walking pictures' five views with the frame held. Not in the idle picture, which only ever faces the camera.
-- **The lines.** A hails, B greets back, A asks for news, B tells a rumour, A reacts. Sometimes B asks back and A tells one too. Then they part without a word and walk on. Every line is a TEXT.RSC record the talk window already uses, with the names bound to the two of them, never to the player.
+- **The lines.** A hails, B greets back, A asks for news, B tells a rumour, A reacts. Sometimes B asks back and A tells one too. The one who told last closes with a short "all right" or "okay" (7220), and they walk on. Every line is a TEXT.RSC record the talk window already uses, with the names bound to the two of them, never to the player.
 - **Who talks.** Everyone the street walks on foot: townspeople, the watch and the adventurers (the class folk). The user's word: guards are people too.
 - **The rumours.** The factions' news, the quests' news and FALL.EXE's seven gossip records. Never a new ruler: the user's word on lore.
 - **Ready for events.** A set of modifiers, neutral here, that the integration fills (section 8).
@@ -26,6 +26,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 | Facing | "Entities have an orientation. 'Facing each other' means that they're like this -> <- when you look at them from the side." |
 | Why | "It should make towns more lively." |
 | Who talks | "Guards are people, they also talk. Also, the adventurers should also talk." |
+| The parting | "Close with 7220" |
 | The logbook | "No, just read it" |
 | How many | "How many should there be? Maybe do it configurable, so we can measure how much we should do for mmx233" |
 | How far | "Yes, 16 m": read in full to 10 m, fading out by 16 m |
@@ -79,9 +80,10 @@ One line at a time, the speaker's. Section 5 lists the records.
 4. **B tells** a rumour (section 6), or says they know of none.
 5. **A reacts**, by A's manner.
 6. **Sometimes** (`TALK_BACK_CHANCE`, proposal 50 in 100) B asks back, A tells a rumour or none, and B reacts.
-7. **They part.** After `TALK_PART` (proposal 0.5 s) both walk on from where they stood, as a person leaving `IDLE` does today, and their rest begins.
+7. **The teller closes**: the one who told the last rumour (or said they knew none) says a closing line from 7220, the user's choice (5.4).
+8. **They part.** After `TALK_PART` (proposal 0.5 s) both walk on from where they stood, as a person leaving `IDLE` does today, and their rest begins.
 
-TEXT.RSC has no farewell a townsperson says: its goodbyes are the hostile endings of a refusal (7250 and its neighbours), which name a topic. So the parting has no line. They simply go.
+TEXT.RSC has no farewell a townsperson says: its goodbyes are the hostile endings of a refusal (7250 and its neighbours), which name a topic. So the talk closes on 7220's short closing words, the user's choice, and they go.
 
 ### 4.4 Interrupted
 
@@ -105,6 +107,7 @@ Each record's variants are FALL.EXE's, chosen at random as its talk window choos
 | Telling | the other | a topic (section 6) | section 6 |
 | Knowing nothing | the other | 1457 (4: can't think of any, none known, no rumour-spreader) | when no topic is found |
 | Reacting | the asker | 7218 (7, polite), 7219 (5, plain), 7220 (5, blunt) | the asker's manner |
+| Closing | the last teller | 7220's closing variants only (5.4) | whatever the manner |
 
 ### 5.1 Manner, and knowing each other
 
@@ -129,6 +132,14 @@ The chatter fills a `Words` of its own for each line, as the talk window fills o
 ### 5.3 Variants a talk cannot fill
 
 A variant whose macro has no meaning between two townspeople (one naming the player's race, faction or guild rank) is left out of the talk's draw for that record. The list of variants allowed is made once, when the records are read (section 9), by the macros each variant holds. The hostile greeting 7206 and the faction greetings 8550..8571 are not used: they speak to the player's standing.
+
+### 5.4 The closing line
+
+The user's choice (2026-11-30): a talk closes with 7220, which is the talk window's blunt acknowledgement record. Of its five variants, only those that end a conversation are drawn: variant 2 ("all right"), variant 4 ("okay") and variant 1 (a shrugging "yeah, whatever", for a speaker of the blunt manner only). Variants 3 and 5 open a new remark ("listen", "so ...") and are never a closing line.
+
+- **Who says it**: the one who told last, the rumour-teller or the one who knew none, so the talk ends where the news ended.
+- **Its time** is a line's time (7.3), then `TALK_PART`.
+- **An interrupted talk** has no closing line (4.4).
 
 ## 6. The topics
 
@@ -237,7 +248,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 
 ### 13.1 Host tests (`make gfall-host`: a new `tests/check_chatter.c`, and `check_dagger.c`'s people)
 
-- A talk's steps come in order: hail, greeting back, asking, telling (or 1457), reacting, then perhaps the second exchange, then the parting. Timings follow 7.3.
+- A talk's steps come in order: hail, greeting back, asking, telling (or 1457), reacting, then perhaps the second exchange, then the closing line from 7220's closing variants (never 3 or 5) by the last teller, then the parting. Timings follow 7.3.
 - The macros: `%n` is the listener's first name or the manner's address word; `%pcf` the listener's first name; `%1com` the acknowledgement. The player's name, race or faction never appears in any line, over many drawn talks.
 - The topics: the weights renormalise; 1406 and 1480 never come; a quest rumour told is still there after.
 - The modifiers: neutral changes nothing; `chance_percent` 0 starts no talk; `most_extra` is held to `TALKS_MOST_CAP`; an extra topic is drawn by its weight.
@@ -262,7 +273,6 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 - **Sound.** The user's word: read, not heard. No voice clips (`daggerfall-decomp/docs/voice-clips`) are played.
 - **The player joining in.** Using a talker ends the talk and opens the talk window, as today.
 - **The logbook.** An overheard line is read and gone: nothing is copied to the logbook's notes (the user's word). To keep a rumour, the player asks someone, and the talk window can copy it as it always could.
-- **A farewell line.** TEXT.RSC has none for townspeople (4.3).
 - **New rulers.** 1406 and 1480 are never said (section 6).
 - **Taverns and houses.** The street only. Entry 9 of `docs/game-additions.md` (rumours overheard in a tavern) is its own idea.
 - **By night.** The street is empty by night, as today.
@@ -273,7 +283,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 2. **How many**: answered, a setting, `street_talks`, 0 to 4, 2 by default until the VM's measure sets it (the user, 2026-11-30; section 11).
 3. **The watch**: answered, guards talk, and so do the adventurers (the user, 2026-11-30).
 4. **The logbook**: answered, no: an overheard line is read, not noted (the user, 2026-11-30; section 14).
-5. **A parting**: they part with no line (4.3). Or should A's reaction close the talk with one of 7220's blunter variants?
+5. **A parting**: answered, the last teller closes with 7220 (the user, 2026-11-30; 5.4).
 
 ## 16. Sources
 
