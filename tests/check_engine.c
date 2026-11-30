@@ -4954,9 +4954,9 @@ static void check_lights(void)
         int hi;
         int k;
 
-        check_expect(light_flicker(0, 1.234f) == 255, "a steady light flickers");
+        check_expect(light_flicker(0, 1.234f) == LIGHT_FLICKER_FULL, "a steady light flickers");
         light.flicker = 1;
-        lo = 255;
+        lo = LIGHT_FLICKER_FULL;
         hi = 0;
         for (k = 0; k < 200; k++) {
             int v;
@@ -4965,7 +4965,7 @@ static void check_lights(void)
             lo = v < lo ? v : lo;
             hi = v > hi ? v : hi;
         }
-        check_expect(lo >= LIGHT_FLICKER_LOW && hi <= 255 && hi - lo > 30,
+        check_expect(lo >= LIGHT_FLICKER_LOW && hi <= LIGHT_FLICKER_FULL && hi - lo > 30,
                      "a flame does not waver within its range");
         light.flicker = 0;
     }

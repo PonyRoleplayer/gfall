@@ -187,11 +187,11 @@ static int cell_in(const float *ea, const float *eb, const float *ec, int n,
     return 1;
 }
 
-/* Lists face f on cell c, which it only partly covers. A full list keeps the nearest. */
+/* Lists face f on cell c, which it only partly covers. A full list keeps the nearest: the farthest (least w) gives way. */
 static void occ_part(int c, int f, float w)
 {
     int k;
-    int far;
+    int farthest;
     int gx;
     int gy;
 
@@ -216,15 +216,15 @@ static void occ_part(int c, int f, float w)
         sc_npart[c]++;
         return;
     }
-    far = 0;
+    farthest = 0;
     for (k = 1; k < OCC_PART; k++) {
-        if (sc_part_w[c][k] < sc_part_w[c][far]) {
-            far = k;
+        if (sc_part_w[c][k] < sc_part_w[c][farthest]) {
+            farthest = k;
         }
     }
-    if (w > sc_part_w[c][far]) {
-        sc_part_f[c][far] = (unsigned char)f;
-        sc_part_w[c][far] = w;
+    if (w > sc_part_w[c][farthest]) {
+        sc_part_f[c][farthest] = (unsigned char)f;
+        sc_part_w[c][farthest] = w;
     }
 }
 

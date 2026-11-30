@@ -147,14 +147,27 @@ int light_count(void)
 }
 
 /* An integer hash to 0..255: Thomas Wang's, cheap and well mixed. */
+/*
+ * Thomas Wang's 32-bit integer hash: its constant and odd multiplier, the
+ * shifts its own. The low byte is the flame's level.
+ */
+#define FLICKER_WANG_XOR 61u
+#define FLICKER_WANG_MUL 0x27d4eb2du
+/*
+ * Each light's index is spread by Knuth's 16-bit multiplier (2^16 over the
+ * golden ratio) before it joins the tick, so neighbours flicker apart. The
+ * tick itself is spread by DF_HASH_MIX.
+ */
+#define FLICKER_INDEX_MIX 40503u
+
 static int flicker_noise(df_u32 n)
 {
-    n = (n ^ 61u) ^ (n >> 16);
+    n = (n ^ FLICKER_WANG_XOR) ^ (n >> 16);
     n += n << 3;
     n ^= n >> 4;
-    n *= 0x27d4eb2du;
+    n *= FLICKER_WANG_MUL;
     n ^= n >> 15;
-    return (int)(n & 255u);
+    return (int)(n & (df_u32)LIGHT_FLICKER_FULL);
 }
 
 /*
@@ -175,16 +188,16 @@ int light_flicker(int i, float seconds)
 
     li = light_at(i);
     if (!li || !li->flicker) {
-        return 255;
+        return LIGHT_FLICKER_FULL;
     }
     t = seconds * LIGHT_FLICKER_RATE;
     tick = df_ifloor(t);
     f = t - (float)tick;
     f = f * f * (3.0f - 2.0f * f);
-    a = flicker_noise((df_u32)tick * 2654435761u + (df_u32)i * 40503u);
-    b = flicker_noise((df_u32)(tick + 1) * 2654435761u + (df_u32)i * 40503u);
+    a = flicker_noise((df_u32)tick * DF_HASH_MIX + (df_u32)i * FLICKER_INDEX_MIX);
+    b = flicker_noise((df_u32)(tick + 1) * DF_HASH_MIX + (df_u32)i * FLICKER_INDEX_MIX);
     level = df_iround((float)a + (float)(b - a) * f);
-    return LIGHT_FLICKER_LOW + level * (255 - LIGHT_FLICKER_LOW) / 255;
+    return LIGHT_FLICKER_LOW + level * (LIGHT_FLICKER_FULL - LIGHT_FLICKER_LOW) / LIGHT_FLICKER_FULL;
 }
 
 int light_active(void)

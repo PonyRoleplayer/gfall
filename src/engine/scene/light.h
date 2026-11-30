@@ -64,10 +64,11 @@ int light_shadow(void);
 /* Lights of the built scene; 0 outdoors. */
 int light_count(void);
 /*
- * How bright light i burns at seconds, 0..255: 255 for a steady light; a
- * flame (Light.flicker) wavers between LIGHT_FLICKER_LOW and full, on its
- * own course, about LIGHT_FLICKER_RATE times a second.
+ * How bright light i burns at seconds, 0..LIGHT_FLICKER_FULL: full for a
+ * steady light; a flame (Light.flicker) wavers between LIGHT_FLICKER_LOW and
+ * full, on its own course, about LIGHT_FLICKER_RATE times a second.
  */
+#define LIGHT_FLICKER_FULL 255
 #define LIGHT_FLICKER_LOW 179
 #define LIGHT_FLICKER_RATE 10.0f
 int light_flicker(int i, float seconds);
