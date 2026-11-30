@@ -14,7 +14,7 @@ The user's word (2026-11-30): build everything documented, the standalone system
 | 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | **built**, main `0fce34a` (`play/people/events.c`; reviewed by DOCUMENTER) |
 | 2b | The mood and who walks (7.1, 7.2) | **built**, main `1697de8` (`TownMood` in `places/wild.h`, `events_town_mood`, `people.c`; reviewed by DOCUMENTER) |
 | 2c | The props (7.3, 7.4) | **built**, main `2cb3e4e` (`places/props.c`, `wildtown.c`'s steps; reviewed by DOCUMENTER) |
-| 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | not started |
+| 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | **built**, main `7fb2948` (`events_building_shut`, `events_hour`, the encounter's crime list, `street_at_war`; reviewed by DOCUMENTER) |
 | 2e | The arrival line and the gossip (9) | not started |
 
 **As built, 2a** (GAME, `0fce34a`; where it differs from the text below, this is what the game does):
@@ -44,6 +44,13 @@ The user's word (2026-11-30): build everything documented, the standalone system
 - **Graves**: the shovel stands beside the first grave of each outer block.
 - **Measured in Daggerfall** from the gate: 42 props over the blocks in range, none off the walkable ground or outside the walls, the same after a rebuild; the stake with its fire and the stocks in the middle block.
 - `engine/core/df.h` gains `df_draw`, the one private generator that the events' and the props' draws share.
+
+**As built, 2d** (GAME, `7fb2948`):
+- **Shut shops**: `events_building_shut(region, key, type)` is asked inside `building_open` itself, by the player's region (the building's own), so every door, Info and shelf path agrees. Only the plague's middle stage, and only the nine shop types; the library stays open.
+- **The Plague**: `events_hour()` runs from `politics_minute` at each hour's minute under the switch: outdoors (the world, placed) in a city, hamlet or village (`people_settle` of the pixel's type), in the plague's middle stage. The 2 in 100 is the events' own draw; `disease_infect` draws on the lent stream. Never twice (`ailments_has`, new); level 1 is protected by `disease_infect` itself.
+- **Night thieves**: under a crime wave a settlement's night roll is 1 in 12, `(ENC_CHANCE_NIGHT + 1) / ENC_CRIME_TIMES − 1`, twice the night's 1 in 24, and draws the Thief, the Burglar or the Rogue evenly (`CLASS_THIEF` 10, `CLASS_BURGLAR` 7, `CLASS_ROGUE` 8 in `tables.h`). They are class creatures and scale with the player as any class creature does. **Their pictures** are held when one appears, as every outdoor encounter's are (`hold_streamed_foe_art`, under the stream's budget); 8.3 asked for them at the town's arrival, which GAME adds with 2e's arrival line.
+- **The war's gang**: `street_at_war()` reads the player's town's mood (`armoured`: a war declared, ongoing or lost, not won). At war an assault notes `CRIME_ASSAULT` even for a class person, since the watch is in the fight and its surrender offer needs a charge; then `street_rally(1)` turns every guard (as the watch) and class person in sight, the watch is called and the street runs. A killing at war rallies the guards too. The same cap.
+- **The suites** play FALL.EXE's politics: `check_game.c` turns the switch off after each settings reset, and the events' own checks turn it on and off again, since a rolled plague had made a test's player sick. With FALL.EXE's rounds, quest `K0C01Y00`'s victim falls into the known blank of a person whose faction has no flat (`docs/game-later.md`, Quest text): the sweep's known blanks are 11.
 
 ## 1. In short
 
