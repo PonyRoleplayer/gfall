@@ -286,7 +286,11 @@ The street has three kinds of people: **civilians** (the townspeople), **class p
 
 - **The peace column changes today's street** and needs nothing of the region events: it can be built now, in `street.c`, and `docs/entities.md` (Class folk) says it then. It is a rule the user chose for every day, not an event's, so it is not behind the region events' switch.
 - **The war column** needs the region events' mood, and is behind their switch (section 4).
-- **Decided** (2026-11-30, for the build): an assault in peace is **not** noted as a crime and calls no watch, the user's "will only get that someone to strike back" read literally. How a guard of the street struck in peace is handled today GAME checks before the change (`street_pedestrian` leaves the watch out of a blow's targets); a guard struck alive fights back alone, as a class person does.
+- **Decided with GAME** (2026-11-30, building slice 1):
+  - **A class person struck in peace** notes nothing and calls no watch: the user's "will only get that someone to strike back" read literally.
+  - **A guard struck in peace** becomes the watch's fighter and the blow lands. Until now a street guard could not be struck at all: the street's blows skipped archive 399. It notes an assault (`CRIME_ASSAULT`), since the guard is both witness and law, but calls nobody (no `guards_summon`, no scare). So the surrender offer its first blow puts (a guard is present) leads to a court for a real charge, not a trial for nothing.
+  - **The one exception to "only the one struck"**: the street's patrol rule (`street_recognize`, every 0.25 s) has any other guard within 512 units (about 13 m) who sees the player join a fight the watch is in. Strike a guard with another beside him and both answer. It is today's code, kept as reading right: the law answers an attack on the law. A class person struck brings no one, since no watch is fighting.
+  - **A killing calls the watch only when seen** (`street_witnesses`), as murder is noted only when seen. The class people who turn are, by their sight check, witnesses. An unseen killing scares the street and calls nobody.
 
 No new art and no new creature: every fighter is one the street already turns.
 
