@@ -34,6 +34,11 @@
 #include "internal.h"
 #include "../buildings/buildings.h"
 #include "../people/people.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/play/people/politics.h"
+#include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/tables/combatdefs.h"
+#include "game/dagger/places/people.h"
 #include "../quests/hooks.h"
 #include "../error.h"
 /*
@@ -312,6 +317,52 @@ static void announce_holiday(const WorldState *world)
     possessions_message(text, 0);
 }
 
+/*
+ * The region's events on arrival (docs/game-events.md 9): the board's lines of its events said as a notice, after the holiday's when both; once a visit, a visit ending when the player is out
+ * of a town. And a crime wave's thieves held while the player is in its town (8.3): every pose of both archives of the Thief, the Burglar and the Rogue, read here under the arrival, so the
+ * first that comes reads nothing; let go when the place closes.
+ */
+#define CRIME_ARCHIVES (ENC_CRIME_KINDS * 2)
+static int g_events_region = -1, g_events_index = -1;
+static Entity g_thief_art[CRIME_ARCHIVES];
+static int g_thief_held;
+
+static void thieves_release(void)
+{
+    int i;
+
+    for (i = 0; i < g_thief_held; i++) { hold_streamed_foe_release(&g_thief_art[i]); }
+    g_thief_held = 0;
+}
+
+static void thieves_hold(void)
+{
+    int k, gender, rate;
+
+    thieves_release();
+    for (k = 0; k < ENC_CRIME_KINDS; k++) {
+        for (gender = 0; gender < 2; gender++) {
+            int kind = encounter_crime_kind(k);
+
+            if (hold_streamed_foe_art(kind, foe_archive(kind) + gender, &g_thief_art[g_thief_held], &rate)) { g_thief_held++; }
+        }
+    }
+}
+
+int gfall_thieves_held(void) { return g_thief_held; }
+
+static void announce_events(const WorldState *world)
+{
+    char text[RUMOUR_TEXT * 4];
+    int visit = world->where.region != g_events_region || world->where.index != g_events_index;
+
+    g_events_region = world->where.region; g_events_index = world->where.index;
+    if (!events_on() || !people_settle(worldmap_location_type(world->px, world->py))) { return; }
+    if (visit && politics_events_board(world->where.region, text, (int)sizeof(text)) > 0) { possessions_message(text, 0); }
+    /* Each time the street opens (a building left too): the place's close let them go. */
+    if (events_crime_wave(world->where.region)) { thieves_hold(); }
+}
+
 int seam_land(Camera *camera, int restoring, int changing)
 {
     TravelPose at;
@@ -370,8 +421,11 @@ int seam_land(Camera *camera, int restoring, int changing)
     /* arrival_room_messages (support.c 1135..1160) also reminds the player about rented rooms. */
     if (changing && world_where()->where.kind == WHERE_WORLD && world_where()->where.located && !travel_entered_building()) {
         announce_holiday(world_where());
+        announce_events(world_where());
         gfall_building_room_lines(&world_where()->where);
     }
+    /* Out of a town, the next town is a new visit. */
+    if (world_where()->where.kind == WHERE_WORLD && !world_where()->where.located) { g_events_region = g_events_index = -1; }
     return 1;
 }
 
@@ -387,6 +441,7 @@ void seam_close_hold(void)
     magic_lighting(0);
     magic_close();
     encounter_close();
+    thieves_release();
     hold_art_close();
     actions_close();
     /* No queued arrival may carry a position into a newly loaded place. */

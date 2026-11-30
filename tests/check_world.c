@@ -33,6 +33,7 @@
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/tables/diseases.h"
 #include "game/dagger/play/config.h"
+#include "../apps/gfall/world/world.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/items/ground.h"
@@ -984,6 +985,36 @@ static void street_plague_check(void)
     ailments_cure(-1, 0);
     events_clear(region);
     character_state()->level = level;
+    config_set(&was);
+    seed_stream_end();
+}
+
+/* On arrival in a town of a region with an event (docs/game-events.md 9): the board's line said; with a crime wave, the thieves' pictures held (8.3). A visit ends out of the town. */
+#define ARRIVAL_TEST_ELSEWHERE "goto Wayrest"
+/* The notice and the board's line agree in their first letters (the notice is the line, perhaps cut to the parchment). */
+#define ARRIVAL_TEST_PREFIX 16
+static void street_arrival_check(void)
+{
+    Config c = *game_config(), was = *game_config();
+    char board[RUMOUR_TEXT * 4];
+    int region;
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); change();
+    region = world_where()->where.region;
+    c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    events_clear(region);
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    events_begin(region, EVENT_CRIME, -1, EVENTS_DAYS_MOST);
+    check_expect(politics_events_board(region, board, (int)sizeof(board)) > 0, "arrival: a plague begun wrote no line on the board");
+    cmd_run(ARRIVAL_TEST_ELSEWHERE); change();
+    possessions_close();
+    cmd_run("goto Daggerfall"); change();
+    check_expect(possessions_state()->page == VIEW_MESSAGE && !strncmp(possessions_state()->notice, board, ARRIVAL_TEST_PREFIX),
+                 "arrival: coming into a plague town did not say the board's line");
+    check_expect(gfall_thieves_held() > 0, "arrival: a crime wave's thieves were not held on arrival");
+    possessions_close();
+    events_clear(region);
     config_set(&was);
     seed_stream_end();
 }
@@ -4131,6 +4162,7 @@ void check_world(const char *root)
     street_mood_check();
     street_props_check();
     street_plague_check();
+    street_arrival_check();
     check_castle_entry();
     check_palace_music();
     check_noise_rules();

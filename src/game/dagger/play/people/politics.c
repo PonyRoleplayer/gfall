@@ -304,6 +304,29 @@ int politics_region_temple(int region)
     return region >= 0 && region < (int)(sizeof(g_temple_by_region) / sizeof(g_temple_by_region[0])) ? g_temple_by_region[region] : 0;
 }
 
+#define GOSSIP_SUBJECT "The "
+#define GOSSIP_SUBJECT_LENGTH ((int)sizeof(GOSSIP_SUBJECT) - 1)
+/* The general gossip said now (9): the region's name for %reg, and for %lt1 the region's simulated ruler's title as a subject ("The Duke": its one use opens a sentence). A variant
+ * with %n names no one here and is passed over (words_say_plain). */
+static int gossip(char *out, int cap)
+{
+    Words w;
+    const Faction *province;
+    char title[FACTION_NAME];
+    int region = game_state()->region, tries, said = 0;
+
+    mem_zero(&w, sizeof(w));
+    province = faction_province_of(region);
+    w.region = province ? province->name : "";
+    df_copy(title, GOSSIP_SUBJECT, (int)sizeof(title));
+    df_copy(title + GOSSIP_SUBJECT_LENGTH, name_ruler_title(region % RULER_TITLES + 1), (int)sizeof(title) - GOSSIP_SUBJECT_LENGTH);
+    w.title = title;
+    words_use(&w);
+    for (tries = 0; tries < SAY_TRIES && !said; tries++) { said = words_say_plain(rolled(TEXT_GOSSIP_FIRST, TEXT_GOSSIP_LAST), out, cap) > 0; }
+    words_use(0);
+    return said;
+}
+
 int politics_news(char *out, int cap)
 {
     int i, n, pick, ok[RUMOURS_MOST];
@@ -315,10 +338,13 @@ int politics_news(char *out, int cap)
 
         ok[i] = 0;
         if (!r->used || !(r->flags & NEWSFLAG_FACTION) || r->expires <= game_state()->minutes) { continue; }
+        /* Under the region events the round's written gossip is not told: it is said fresh below. */
+        if (own_events() && r->kind == NEWS_GOSSIP && !r->faction1 && !r->faction2) { continue; }
         /* A faction rumour whose faction asks for hush passes only on a high roll (rumor_is_eligible). */
         if (r->faction1 && (faction_def(faction_index(r->faction1))->flags & NEWSFLAG_HUSH) && roll <= RUMOUR_HUSH_ROLL) { continue; }
         ok[i] = 1; n++;
     }
+    if (own_events() && (!n || rolled(1, EVENTS_GOSSIP_ONE_IN) == 1) && gossip(out, cap)) { return 1; }
     if (!n) { return 0; }
     pick = rolled(0, n - 1);
     for (i = 0; i < RUMOURS_MOST; i++) {
@@ -705,6 +731,22 @@ void politics_event_news(int region, int kind, int other)
         rumour_add(f, -1, kind, region, text[kind]);
     }
     g_writing = was;
+}
+
+int politics_events_board(int region, char *out, int cap)
+{
+    int i, used = 0, k;
+
+    out[0] = 0;
+    for (i = 0; i < RUMOURS_MOST; i++) {
+        const NewsRumour *r = &PS->rumour[i];
+
+        if (!r->used || !(r->flags & NEWSFLAG_REGIONAL) || r->region != region || !event_rumour(r)) { continue; }
+        if (used && used < cap - 1) { out[used++] = '\n'; }
+        for (k = 0; r->text[k] && used < cap - 1; k++) { out[used++] = r->text[k]; }
+    }
+    out[used] = 0;
+    return used;
 }
 
 void politics_news_drop(int region, int kind)

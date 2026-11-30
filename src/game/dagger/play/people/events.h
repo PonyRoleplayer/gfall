@@ -129,6 +129,8 @@ int events_building_shut(int region, df_u32 key, int type);
  * never at level 1); not while the player has it. politics_minute calls it at each hour's minute. 1 when caught. */
 #define EVENTS_PLAGUE_CATCH 2
 int events_hour(void);
+/* "Any news" says the general gossip 1 time in this many when it has faction news to tell (9, proposal). */
+#define EVENTS_GOSSIP_ONE_IN 4
 /* A crime wave holds in the region (8.3: its night thieves, combat/encounter.c). */
 int events_crime_wave(int region);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */

@@ -31,6 +31,8 @@
 /* A crime wave's night in a settlement (docs/game-events.md 8.3, the region events): the roll ENC_CRIME_TIMES as likely as the night's, and its creature one of the three classes of thieves. */
 #define ENC_CRIME_TIMES 2
 #define ENC_CRIME_KINDS 3
+/* The k-th of the crime wave's thieves (0..ENC_CRIME_KINDS - 1): the Thief, the Burglar, the Rogue. */
+int encounter_crime_kind(int k);
 /* The wilderness tables by climate (FALL.EXE's climate_categories): where each climate's three (day, night, and the base) begin. The swamp has no day or night table. */
 #define ENC_TABLE_DESERT 20
 #define ENC_TABLE_MOUNTAIN 23

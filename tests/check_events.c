@@ -296,6 +296,30 @@ static void check_shut(int region)
     check_expect(!others, "events: a temple, a tavern, a bank, a guild hall or a house shut in a plague");
 }
 
+/* "Any news" (9): with no faction news the general gossip, said in full (no macro left, none naming no one); with news, the gossip now and then and the news the rest. */
+#define GOSSIP_TEST_ASKS 200
+static void check_gossip(void)
+{
+    PoliticsState *po = politics_state();
+    char said[RUMOUR_TEXT];
+    int i, gossip = 0, news = 0, whole = 1;
+
+    fresh(EVENTS_TEST_DAY);
+    for (i = 0; i < RUMOURS_MOST; i++) { po->rumour[i].used = 0; }
+    for (i = 0; i < GOSSIP_TEST_ASKS; i++) {
+        if (!politics_news(said, (int)sizeof(said))) { whole = 0; continue; }
+        whole &= strchr(said, '%') == 0 && said[0] != 0;
+    }
+    check_expect(whole, "events: with no faction news, any news did not say the general gossip whole");
+    po->rumour[0].used = 1; po->rumour[0].flags = NEWSFLAG_FACTION; po->rumour[0].kind = NEWS_ALLIANCE;
+    po->rumour[0].expires = game_state()->minutes + RUMOUR_LIFE; df_copy(po->rumour[0].text, "A faction's news.", RUMOUR_TEXT);
+    for (i = 0; i < GOSSIP_TEST_ASKS; i++) {
+        if (!politics_news(said, (int)sizeof(said))) { continue; }
+        if (!strcmp(said, "A faction's news.")) { news++; } else { gossip++; }
+    }
+    check_expect(gossip > 0 && news > gossip, "events: with faction news, any news did not say mostly the news and now and then the gossip");
+}
+
 /* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
 static void check_share(void)
 {
@@ -349,6 +373,7 @@ void check_events(void)
     check_seeded();
     check_mood(a, b);
     check_shut(a);
+    check_gossip();
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());

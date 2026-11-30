@@ -115,6 +115,8 @@ int regions_border(int a, int b);
 #define GOD_REGION_DAGGERFALL 17
 #define GOD_TEMPLE_KYNARETH 36
 int politics_region_temple(int region);
+/* Under the region events (docs/game-events.md 9) "any news" also says the general gossip (1450..1456, which FALL.EXE never writes), fresh for the player's region: always when there is no
+ * faction news, else 1 time in EVENTS_GOSSIP_ONE_IN. */
 int politics_news(char *out, int cap);
 /* rumor_collect_local: the notice board of a region: its regional rumours, one under another; the length, 0 when none. */
 int politics_board(int region, char *out, int cap);
@@ -145,6 +147,8 @@ int politics_rulers_enemies(int a, int b);
 void politics_flag_days(int flag, int *least, int *most);
 /* An event's news as part D writes it, at the minute now: kind NEWS_*; NEWS_WAR_STATE is a war with other (the gossip, and both regions' boards). */
 void politics_event_news(int region, int kind, int other);
+/* The board's lines of the region's events alone (9: what is said on arrival); the length, 0 when none. */
+int politics_events_board(int region, char *out, int cap);
 /* An event's rumours gone (9): the region's of that kind; a war's NEWS_WAR and NEWS_WAR_STATE both. */
 void politics_news_drop(int region, int kind);
 /* One battle of a war (part B 5): each side's losses; a rout sets won and lost, gives the winner half the loser's power and writes 1408, the winner's region back; no rout writes 1407, -1. */

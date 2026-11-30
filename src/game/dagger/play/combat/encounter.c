@@ -403,6 +403,13 @@ static int outdoor_spawn(const Camera *camera, int kind, int settlement)
     return 0;
 }
 
+int encounter_crime_kind(int k)
+{
+    static const int thieves[ENC_CRIME_KINDS] = { ENEMY_FIRST_CLASS + CLASS_THIEF, ENEMY_FIRST_CLASS + CLASS_BURGLAR, ENEMY_FIRST_CLASS + CLASS_ROGUE };
+
+    return k >= 0 && k < ENC_CRIME_KINDS ? thieves[k] : thieves[0];
+}
+
 int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, int activity)
 {
     int climate, night, settlement, table, kind, tries;
@@ -420,10 +427,8 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     if (climate == CLIMATE_OCEAN || (settlement && !night)) { return 0; }
     /* A crime wave holds in the region: the night's settlement draws thieves, twice as often (docs/game-events.md 8.3). */
     if (settlement && night && events_crime_wave(game_state()->region)) {
-        static const int thieves[ENC_CRIME_KINDS] = { ENEMY_FIRST_CLASS + CLASS_THIEF, ENEMY_FIRST_CLASS + CLASS_BURGLAR, ENEMY_FIRST_CLASS + CLASS_ROGUE };
-
         if (random_range(0,(ENC_CHANCE_NIGHT + 1) / ENC_CRIME_TIMES - 1) != 0) { return 0; }
-        return outdoor_spawn(camera,thieves[random_range(0,ENC_CRIME_KINDS - 1)],settlement);
+        return outdoor_spawn(camera,encounter_crime_kind(random_range(0,ENC_CRIME_KINDS - 1)),settlement);
     }
     table = outdoor_table(climate,settlement,night);
     if (table < 0 || random_range(0,night ? ENC_CHANCE_NIGHT : ENC_CHANCE_DAY) != 0) { return 0; }
