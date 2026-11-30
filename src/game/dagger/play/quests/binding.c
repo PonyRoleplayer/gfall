@@ -22,12 +22,16 @@ static int is_town(int type) { return type >= 0 && type <= 2; }
 #define QUEST_CANDIDATES_MOST 4096
 static int g_candidate[QUEST_CANDIDATES_MOST];
 
-/* A dungeon's kind (DUN_TYPE_*) from its location's own record; DUN_TYPE_NONE when it will not read. */
+/* The dungeon kinds of the region a place is being bound in, by location index (QuestWorld.dungeon_kinds), and how many are known. A location's index is its outside's, which is not its
+ * dungeon record's: until 2026-11-29 the kind was read from the dungeon record of that index, another dungeon's or none, so a place asking for a kind of dungeon got any. */
+static unsigned char g_kind[QUEST_CANDIDATES_MOST];
+/* The towns' services beside them (internal.h, QUEST_SERVICE_BITS). */
+static df_u32 g_service[QUEST_CANDIDATES_MOST];
+static int g_kinds;
+
 static int dungeon_kind(const LocationInfo *lo)
 {
-    static Dungeon d;
-
-    return dungeon_load_at(lo->region, lo->index, &d) ? d.dungeon_type : DUN_TYPE_NONE;
+    return lo->index >= 0 && lo->index < g_kinds && lo->index < QUEST_CANDIDATES_MOST ? (int)g_kind[lo->index] : DUN_TYPE_NONE;
 }
 
 int quest_location_is_dungeon(int type) { return type == WORLDMAP_DUNGEON_LABYRINTH || type == WORLDMAP_DUNGEON_KEEP || type == WORLDMAP_DUNGEON_RUIN || type == WORLDMAP_GRAVEYARD || type == WORLDMAP_COVEN; }
@@ -141,8 +145,21 @@ static int bind_place(int slot, int i)
     if (pl->p1 == 1 && pl->p2 >= 0) {
         int typed;
 
+        g_kinds = quest_world->region_table ? quest_world->region_table(region, g_kind, g_service, QUEST_CANDIDATES_MOST) : 0;
         for (typed = 0, k = 0; k < n; k++) { if (quest_world->location(g_candidate[k], &lo) && dungeon_kind(&lo) == pl->p2) { g_candidate[typed++] = g_candidate[k]; } }
         if (typed) { n = typed; }
+    }
+    /* A building of a type: the towns that have one, by the map's service bits, as the original draws them; the site is still checked after the draw (an empty pass draws again). With no
+     * such town, or no bit for the type, every town of the region stays a candidate. */
+    if (pl->p1 == 0 && pl->p2 >= 0 && pl->p2 < QUEST_SERVICE_TYPES) {
+        static const df_u32 bit[QUEST_SERVICE_TYPES] = QUEST_SERVICE_BITS;
+        int served;
+
+        g_kinds = bit[pl->p2] && quest_world->region_table ? quest_world->region_table(region, g_kind, g_service, QUEST_CANDIDATES_MOST) : 0;
+        for (served = 0, k = 0; k < n && g_kinds; k++) {
+            if (quest_world->location(g_candidate[k], &lo) && lo.index >= 0 && lo.index < g_kinds && lo.index < QUEST_CANDIDATES_MOST && (g_service[lo.index] & bit[pl->p2])) { g_candidate[served++] = g_candidate[k]; }
+        }
+        if (served) { n = served; }
     }
     for (tries = 0; tries < QUEST_PLACE_PASSES; tries++) {
         ordinal = g_candidate[random_range(0, n - 1)];
@@ -150,6 +167,8 @@ static int bind_place(int slot, int i)
         /* A dungeon another quest uses is drawn again. A town is not left out for that: there it is the building that may not be shared, and the picker leaves out the ones in use
          * (quest_site_in_use); a town with no free building of the kind is an empty pass, and another is drawn. */
         if (pl->p1 != 0 && location_used(slot, i, lo.region, lo.index)) { continue; }
+        /* A dungeon with no quest site of the door kind is an empty pass, as in FALL.EXE (quests-math.md, the candidate filter): a cemetery has none. */
+        if (pl->p1 != 0 && quest_world->dungeon_has_site && !quest_world->dungeon_has_site(lo.region, lo.index, pl->p3)) { continue; }
         place_from(&q->place[i], ordinal, &lo);
         if (pl->p1 != 0 || bind_building(q, i, (unsigned)random_range(0, RAND_MAX_WATCOM))) { return 1; }
     }

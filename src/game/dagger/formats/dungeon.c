@@ -1204,8 +1204,8 @@ static int ext_one_visit(const df_u8 *rec, df_u32 size, int index, void *user)
 
             if (building >= buildings->count || !flags) { continue; }
             buildings->rows[building].sites[SITE_ANY]++;
-            if (flags == 0x4000) { buildings->rows[building].sites[SITE_QUEST]++; }
-            if (flags & 0x1000) { buildings->rows[building].sites[SITE_ITEM]++; }
+            if (flags == DUN_SITE_PERSON) { buildings->rows[building].sites[SITE_QUEST]++; }
+            if (flags & DUN_SITE_ITEM) { buildings->rows[building].sites[SITE_ITEM]++; }
         }
     }
     one->out->location_id = (int)df_ru16(rec + at + LOC_ID);
@@ -1315,6 +1315,38 @@ static int site_visit(const df_u8 *rec, df_u32 size, int index, void *user)
     if (index != walk->want) { return 1; }
     sites_of(rec, size, walk);
     return 0;
+}
+
+/* Where a MAPTABLE row keeps its dungeon's kind and its services. */
+#define TABLE_DUNGEON_TYPE 12u
+#define TABLE_SERVICES 13u
+
+int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap)
+{
+    Bsa *maps;
+    const BsaRec *rec;
+    df_u8 *table;
+    char name[16];
+    int count, i;
+
+    if (region < 0 || region >= DUN_REGIONS) { return 0; }
+    maps = bsa_open(MAP_NAME);
+    if (!maps) { return 0; }
+    count = 0;
+    map_file(name, "MAPTABLE.", region);
+    rec = bsa_find_name(maps, name);
+    table = rec ? bsa_read(maps, rec) : 0;
+    if (table) {
+        count = (int)(rec->size / TABLE_BYTES);
+        for (i = 0; i < count && i < cap; i++) {
+            const df_u8 *row = table + (df_u32)i * TABLE_BYTES;
+
+            if (dungeon_types) { dungeon_types[i] = row[TABLE_DUNGEON_TYPE]; }
+            if (services) { services[i] = df_ru32(row + TABLE_SERVICES); }
+        }
+    }
+    bsa_close(maps);
+    return count;
 }
 
 int dungeon_sites(int region, int index, DunSite *out, int cap)

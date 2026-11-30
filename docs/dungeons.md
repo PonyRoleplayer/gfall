@@ -39,6 +39,8 @@ One block:
 
 The dungeon's kind (`Dungeon.dungeon_type`, `DUN_TYPE_*`: crypt 0 … scorpion nest 17, cemetery 18, 255 none) is the byte at `+12` of its `MAPTABLE` row, after the type bits and the latitude: the same row the climate is read from (the outside it lies under), so it costs no second read of `MAPPITEM`. Privateer's Hold is a human stronghold (2). It picks the encounter table its random creature markers draw from (`docs/entities.md`). An outside's is `DUN_TYPE_NONE`.
 
+`exterior_table(region, kinds, services, cap)` reads two columns of a region's `MAPTABLE` in one read, a row a location (the same index as `MAPPITEM`): that kind byte, and the four service bytes at `+13` (which kinds of building a town has, the first byte the lowest). The quests ask it to draw a dungeon of a kind and a town with a kind of building; a location's index is its outside's, never its dungeon record's (`dungeon_under` maps one to the other). A location's quest sites are `dungeon_sites` / `exterior_sites`; `DUN_SITE_PERSON` (0x4000) and `DUN_SITE_ITEM` (0x1000) are the two kinds of quest marker.
+
 `dungeon_load_at` fills a stack `Dungeon` (about 2KB) including climate. Do that inside `mem_temp_begin`, because climate reads the whole `MAPPITEM` for the region (region 17 is about 2MB) plus `MAPTABLE` and `CLIMATE.PAK`.
 
 ## Climate and textures

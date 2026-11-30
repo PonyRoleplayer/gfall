@@ -1,4 +1,6 @@
 #include "game/dagger/play/combat/encounter.h"
+#include "engine/core/log.h"
+#include "engine/scene/collide.h"
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/state.h"
@@ -129,12 +131,37 @@ static int revive(const Keep *row, Entity *out)
     return 1;
 }
 
+/* 1 when a walking creature of kind has a floor to stand on at the entity's place, or needs none (encounter.h). */
+static int floored(const Entity *e, int kind)
+{
+    float y;
+
+    return (foe_flags(kind) & FOE_FLAGS_NO_FLOOR) || e->dead || collide_floor_at(g_scene, e->x, e->z, e->y+ENC_FLOOR_UP, e->y-ENC_FLOOR_DOWN, &y);
+}
+
+/* A creature with no floor under it is put on the nearest one over it (encounter.h): the column over it band by band, the lowest first. */
+static void settle(Entity *e, int kind)
+{
+    float from, y;
+
+    if (!g_scene || floored(e, kind)) { return; }
+    for (from = e->y+ENC_FLOOR_UP; from < e->y+ENC_RESCUE_REACH; from += ENC_RESCUE_BAND) {
+        if (collide_floor_at(g_scene, e->x, e->z, from+ENC_RESCUE_BAND, from, &y)) {
+            log_print(LOG_INFO, "encounter: a creature with no floor under it (kind %d, y %d) was put on the floor over it (y %d)", kind, (int)e->y, (int)y);
+            e->y = y;
+            return;
+        }
+    }
+}
+
 /* A kept creature of the place that has no mind yet (just revived, or just made): it joins the dungeon's combat. */
 static int adopt(Entity *e)
 {
     int kind, archive, rate, foe;
 
-    kind = (int)(e->owner & OWNER_KIND_MASK); archive = (int)((e->owner >> OWNER_ARCHIVE_SHIFT) & OWNER_ARCHIVE_MASK); rate = (int)((e->owner >> OWNER_RATE_SHIFT) & OWNER_RATE_MASK);
+    kind = (int)(e->owner & OWNER_KIND_MASK);
+    archive = (int)((e->owner >> OWNER_ARCHIVE_SHIFT) & OWNER_ARCHIVE_MASK); rate = (int)((e->owner >> OWNER_RATE_SHIFT) & OWNER_RATE_MASK);
+    settle(e, kind);
     foe = dungeon_add(e,kind,0,rate);
     if (foe < 0) { ent_remove(ent_id(e)); return -1; }
     if (ENEMY_IS_CLASS_ONLY(kind)) { dungeon_variant(foe,archive-ENEMY_ARCHIVE_CLASS); }
@@ -275,6 +302,8 @@ static int place_actor(const Camera *camera, int kind, df_u32 thing, const float
     entity.live = 1; entity.homed = 0;
     entity.flags |= ENT_KEPT | ENT_MOVES; entity.residence = ENT_HOME_PLACE; entity.owner = owner_of(kind,archive,rate);
     keep_restore((Scene *)g_scene,0,0,&entity,1,0,0,0);
+    /* A kept row may put it back where nothing holds it up (encounter.h): the spot just found is taken instead. */
+    if (!floored(&entity, kind)) { entity.x = x; entity.y = y; entity.z = z; }
     live = spawn_get(spawn_add(g_scene,&entity,0));
     if (!live) { return 0; }
     rate = adopt(live);

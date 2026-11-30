@@ -92,6 +92,16 @@ void encounter_close(void);
 int encounter_try(const Camera *camera);
 /* A creature of a kind placed in the dungeon by something other than the rest's chance (a quest's foe): it takes a free actor slot like a rest encounter, with this key thing, unseen 384 to 768 units
  * from the camera where there is floor. 0 when there is no room or no floor. */
+/*
+ * Ours: a kept creature that is to walk and has no floor under it (within ENC_FLOOR_DOWN under its feet) is put on the nearest floor over it, looked for ENC_RESCUE_REACH up in bands
+ * of ENC_RESCUE_BAND, when it comes back with its place (adopt) or is made again from a kept row. One kept where nothing holds it up never wakes, since it sees nobody through the
+ * floor, and a sleeper is not moved by gravity: it hung there out of reach for good (the VM's report of 2026-11-29: a quest's bear 367 units under a cemetery's floor). Flyers and
+ * swimmers need no floor, and a corpse is left where it lies.
+ */
+#define ENC_FLOOR_UP 8.0f
+#define ENC_FLOOR_DOWN 256.0f
+#define ENC_RESCUE_BAND 128.0f
+#define ENC_RESCUE_REACH 2048.0f
 int encounter_place(const Camera *camera, int kind, df_u32 thing);
 /* The same on the floor near a point (a quest marker's), not unseen; 0 while the point has no floor loaded, to be tried again. */
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb);

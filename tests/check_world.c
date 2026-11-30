@@ -53,6 +53,7 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/places/terrain.h"
 #include "game/dagger/play/input/steer.h"
 #include "game/dagger/play/input/steps.h"
@@ -2026,6 +2027,66 @@ static void check_rest_encounter(void)
     move_camera(&g_camera);
 }
 
+/*
+ * A creature with no floor under it (encounter.h, motor.c): one kept under the map comes back with its place on the floor over it, and one in the air with no target left still
+ * falls. The VM's report of 2026-11-29: a quest's bear hung 367 units under a cemetery's floor, asleep, where nothing could reach it.
+ */
+#define STRANDED_DROP 400.0f
+/* A lift that stays under the room's ceiling: higher, and the body is put on the storey above. */
+#define STRANDED_LIFT 48.0f
+/* The frames the lifted creature is given to come down: two seconds at this step. */
+#define STRANDED_FRAMES 60
+#define STRANDED_DT (1.0f/30.0f)
+#define STRANDED_SAVE 8
+static void check_stranded_creature(void)
+{
+    static DunRef refs[CURSE_ARRIVAL_REFS];
+    GameState *state = (GameState *)game_state();
+    df_u32 stream = state->random, serial = encounter_state()->serial, thing = 0;
+    const Scene *scene;
+    float x, y, z, stood = 0, floor_y = 0;
+    int n, i, t, made = -1, back = -1;
+
+    n = dungeon_list(refs, CURSE_ARRIVAL_REFS);
+    for (i = 0; i < n && strcmp(refs[i].name, "Privateer's Hold"); i++) { }
+    if (i == n || !travel_go_into_dungeon(refs[i].region, refs[i].index, 0) || !change() || world_where()->where.kind != WHERE_DUNGEON) { check_expect(0, "stranded: Privateer's Hold did not open"); return; }
+    scene = &seam_level()->scene;
+    encounter_state()->serial += REST_ENCOUNTER_SERIALS*2u;
+    for (t = 0; t < REST_ENCOUNTER_TRIES && made < 0; t++) {
+        random_seed(REST_ENCOUNTER_SEED+(df_u32)t);
+        g_camera.yaw = (float)t;
+        if (encounter_try(&g_camera)) { made = dungeon_last_added(); }
+    }
+    check_expect(made >= 0 && dungeon_entity(made) && dungeon_entity(made)->live, "stranded: no creature could be made to test with");
+    if (made < 0 || !dungeon_entity(made)) { encounter_state()->serial = serial; random_seed(stream); return; }
+    /* In the air, awake, with no target and no new one due: it comes down to the floor it stood on. */
+    stood = dungeon_entity(made)->y; thing = dungeon_entity(made)->key.thing;
+    dg_foe[made].awake = 1; dg_foe[made].target = TARGET_NONE; dg_foe[made].retarget = STRANDED_FRAMES*STRANDED_DT*2.0f;
+    dg_foe[made].body.feet[1] += STRANDED_LIFT; dg_foe[made].body.grounded = 0; dg_foe[made].entity->y += STRANDED_LIFT;
+    move_camera(&g_camera);
+    for (t = 0; t < STRANDED_FRAMES; t++) { dungeon_step(scene, &g_camera, STRANDED_DT); }
+    /* Before the fix it was not moved at all: it stayed off the ground at the height it was lifted to. Where it comes to rest is the place's business (a ledge may be nearer than its old floor). */
+    check_expect(dg_foe[made].body.grounded && !check_near(dungeon_entity(made)->y, stood+STRANDED_LIFT, 0.01f), "stranded: a creature in the air with no target was left hanging there");
+    stood = dungeon_entity(made)->y;
+    /* Kept under the map, then the place comes back from a save: it stands on a floor again. */
+    dg_foe[made].body.feet[1] = stood-STRANDED_DROP; dg_foe[made].entity->y = stood-STRANDED_DROP;
+    check_expect(!collide_floor_at(scene, dungeon_entity(made)->x, dungeon_entity(made)->z, stood-STRANDED_DROP+ENC_FLOOR_UP, stood-STRANDED_DROP-ENC_FLOOR_DOWN, &floor_y),
+                 "stranded: the test's spot under the map has a floor (pick another drop)");
+    check_expect(seam_capture_world() && save_write(STRANDED_SAVE) && save_read(STRANDED_SAVE) && seam_open_place(1, 0, &x, &y, &z) && seam_land(&g_camera, 1, 0), "stranded: the save with the creature under the map did not come back");
+    scene = &seam_level()->scene;
+    for (i = 0; i < dungeon_count(); i++) { if (dungeon_entity(i) && dungeon_entity(i)->key.thing == thing && dungeon_entity(i)->live) { back = i; } }
+    check_expect(back >= 0, "stranded: the kept creature did not come back with its place");
+    if (back >= 0) {
+        const Entity *e = dungeon_entity(back);
+
+        check_expect(e->y > stood-STRANDED_DROP+1.0f && collide_floor_at(scene, e->x, e->z, e->y+ENC_FLOOR_UP, e->y-ENC_FLOOR_DOWN, &floor_y) && check_near(e->y, floor_y, 1.0f),
+                     "stranded: a creature kept under the map was not put on the floor over it");
+        dungeon_remove(back);
+    }
+    encounter_state()->serial = serial;
+    random_seed(stream);
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -2668,6 +2729,7 @@ void check_world(const char *root)
     folk_checks();
     check_castle_entry();
     check_wading();
+    check_stranded_creature();
     check_sunk_start();
     check_curse_arrival();
 restore:

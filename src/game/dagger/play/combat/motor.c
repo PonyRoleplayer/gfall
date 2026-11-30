@@ -239,6 +239,13 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
     if (f->target == TARGET_NONE) {
         e->moving = 0; e->act = 0; e->hold = 0;
         mem_zero(&f->anim,sizeof(f->anim));
+        /* A walker in the air with nobody left to go for still falls (ours, 2026-11-29): one that lost its target on the way down stopped being moved, and hung where it was,
+         * out of reach. Only a body off the ground pays for it. */
+        if (!f->body.grounded && !(f->def && (f->def->flags & FOE_FLAG_FLYING))) {
+            foe_move(f,scene,0,0,dt);
+            e->x = f->body.feet[0]; e->y = f->body.feet[1]; e->z = f->body.feet[2];
+            dg_store_health(f);
+        }
         return;
     }
     target_point(cam,f->target,to);

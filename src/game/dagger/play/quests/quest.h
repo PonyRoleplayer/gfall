@@ -118,6 +118,14 @@ typedef struct QuestWorld {
     int (*inside)(int region, int index, int block, int record);
     /* Whether the player's actual location is the fixed MAPS location number. */
     int (*fixed_here)(int number, int px, int py);
+    /* Two columns of a region's map table, by the location's index: the kind of each location's dungeon (DUN_TYPE_*, DUN_TYPE_NONE for none) and each town's services (which kinds of
+     * building it has, the bits FALL.EXE's location_has_service reads); how many locations. 0 or not set: a place that asks for a kind of dungeon takes any, and a building place draws
+     * among all the region's towns. */
+    int (*region_table)(int region, unsigned char *kinds, df_u32 *services, int cap);
+    /* Whether the dungeon of a location (its region and its index) has a quest site of the door kind a place asks for (p3: -1 any marker, 0 a person's or foe's, 1 an item's), by the map's
+     * site list, as FALL.EXE's quest_init_place reads a drawn location's doors. A dungeon with none is an empty pass and another is drawn: 774 cemeteries and two other dungeons have no
+     * marker at all, and a quest sent to one had its foe made "near the player" instead. Not set: every dungeon is taken to have one. */
+    int (*dungeon_has_site)(int region, int index, int door);
 } QuestWorld;
 void quest_set_world(const QuestWorld *world);
 

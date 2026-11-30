@@ -124,7 +124,16 @@ void exterior_keep(int on);
 typedef struct DunSite {
     unsigned short building, flags, object;
 } DunSite;
+/* A site's flags: a quest marker for a person or a foe (TEXTURE.199 record 11) and one for an item (record 18), inside the location. */
+#define DUN_SITE_PERSON 0x4000
+#define DUN_SITE_ITEM 0x1000
 int dungeon_sites(int region, int index, DunSite *out, int cap);
+/*
+ * Two columns of a region's MAPTABLE, a row a location, the same index as MAPPITEM, in one read: the kind of the location's dungeon (DUN_TYPE_*, DUN_TYPE_NONE for none; the byte at +12)
+ * and its services (the four bytes at +13, the first the lowest: which kinds of building a town has, as FALL.EXE's location_has_service reads them). Either may be 0 when not wanted. Into
+ * each as many rows as fit; how many locations the region has, 0 when the table will not read.
+ */
+int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap);
 /* Whether an exterior (by its index in the region) is a port, where a ship can be bought. */
 int exterior_is_port(int region, int index);
 int exterior_sites(int region, int index, DunSite *out, int cap);

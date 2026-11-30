@@ -326,7 +326,7 @@ static void put_op(df_u8 *p, int opcode, int message, const int *args, const int
 static int person_who(const QuestState *q, int i) { return q->person[i].who; }
 static void cure_begin(const char *name, int *slot)
 {
-    static const QuestWorld world = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+    static const QuestWorld world = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
 
     quest_reset();
     quest_set_world(&world); quest_set_names(0); quest_set_text(real_text); quest_set_say(take_say); quest_set_ask(take_ask);
@@ -736,7 +736,7 @@ void check_quest(void)
          * and 87 places the foe again every interval minutes with its count spent one at a time, 100 in a hundred here, until the count (3) is gone. */
         {
             int e60[5] = {0, 0, -2, -2, -2}, e85[5] = {0, 0, -2, -2, -2}, e69[5] = {0, 0, 0, -2, -2}, e87[5] = {0, 0, 0, 0, 0};
-            static const QuestWorld w87 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w87 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int run, first, again;
 
             quest_end(0);
@@ -799,7 +799,7 @@ void check_quest(void)
                 { "with a screen open", 10 * 60, 1, 0, GAME_INVENTORY, 0 }
             };
 
-            static const QuestWorld w76 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w76 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
 
             (void)carried;
             quest_set_world(&w76);
@@ -913,7 +913,7 @@ void check_quest(void)
             put_op(f3 + 0x140 + 435, 8, -1, d8, 0);
             put_lit(f3 + 0x140 + 435 + 6 + 1 * 15, 101); put_lit(f3 + 0x140 + 435 + 6 + 2 * 15, 101);
             {
-                static const QuestWorld w9 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+                static const QuestWorld w9 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
 
                 quest_set_world(&w9);
             }
@@ -969,7 +969,7 @@ void check_quest(void)
         /* The quests of a new game: _BRISIEN then _TUTOR__ begin at the first run, their fixed places found by the location's number (low word 2 read as the location), _BRISIEN's person made
          * (kind -1, her flags 0x101) though standing nowhere, and its ops 6 and 7, which wait while the player is in the hold (op 43 sets state 5 there), start the main story's S0000977 and S0000999 once they are out of it. */
         {
-            static const QuestWorld w10 = { w_count, w_location, w_here_out, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w10 = { w_count, w_location, w_here_out, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int k, found999, found977;
 
             for (k = 0; k < quest_count(); k++) { quest_end(k); }
@@ -992,7 +992,7 @@ void check_quest(void)
         /* A person with a body: Brisienna's kind (-1, a faction of an individual, flags 0x101: any building, a woman asked for by neither sex bit so tossed) put by op 30 in a tavern of another
          * town stands in that building (block and record) when it is entered, with her name, and her flat's tag names her. */
         {
-            static const QuestWorld w11 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w11 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int e30[5] = {-1, 0, 0, -2, -2};
             QuestHere here[4];
             int who, faction, female, tag, k;
@@ -1066,7 +1066,7 @@ void check_quest(void)
         }
         /* A foe on its place's quest marker: with the floor not loaded it waits (nothing made), and when it is loaded both are made on the marker with the foe's keys, once. */
         {
-            static const QuestWorld w12 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w12 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int f22[5] = {-1, 0, 0, -2, -2}, calm[5] = {-1, 0, -1, -2, -2};
             int release[5] = {0, 0, -2, -2, -2}, k;
 
@@ -1103,7 +1103,7 @@ void check_quest(void)
         /* Persons that pick a site at the start: a tavern (kind 15) in the town the player is in, a person linked to it by their faction (-5, anywhere), and a faction of a type in another town (-2, low
          * byte 1): each homed in a building of the town, the second asking for buildings of the first's faction. */
         {
-            static const QuestWorld w13 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w13 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             const QuestState *pq;
             int k;
 
@@ -1155,7 +1155,7 @@ void check_quest(void)
         }
         /* The guilds' invitations: a Thieves Guild invitation falling due out of doors starts O0A0AL00 (no prompt), and its op 4 joins the guild instead of rewarding. */
         {
-            static const QuestWorld w14 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w14 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int k, started;
 
             for (k = 0; k < quest_count(); k++) { quest_end(k); }
@@ -1202,7 +1202,7 @@ void check_quest(void)
         }
         /* A quest person put in a dungeon place (op 30) stands on its quest marker: homed in the dungeon (block -2) with the marker's point. */
         {
-            static const QuestWorld w15 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+            static const QuestWorld w15 = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, w_marker_at, w_spawn_at, w_place_at, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
             int h30[5] = {-1, 0, 0, -2, -2}, k;
             QuestHere dh[4];
 
@@ -1332,7 +1332,7 @@ void check_quest(void)
     /* Places and timers: M0B00Y00's two dungeons bound to two different dungeons of the region other than the one the player is in, its timer's delay the travel estimate and a week
      * for the kind, doubled; op 19 shows the first on the map; at the delay the timer's state ends the quest (op 6). */
     {
-        static const QuestWorld world = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0 };
+        static const QuestWorld world = { w_count, w_location, w_here, w_region, w_journey, w_reveal, w_spawn, w_go, w_place_item, w_find_number, 0, 0, 0, w_pick_building, w_pick_site, w_person_name, w_outdoors, w_creatures, 0, 0, 0, 0 };
         const QuestState *q2;
         int s2, spent;
 

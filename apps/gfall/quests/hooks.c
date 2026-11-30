@@ -392,6 +392,28 @@ static int quest_pick_building(int region, int index, int type, int site, unsign
 }
 
 static int quest_outdoors(void) { return world_where()->where.kind == WHERE_WORLD; }
+
+/* The quests' questions of the map (QuestWorld): a region's dungeon kinds and town services, one read of its table; and whether a location's dungeon has a quest site of a door kind. */
+static int quest_region_table(int region, unsigned char *kinds, df_u32 *services, int cap) { return exterior_table(region, kinds, services, cap); }
+
+/* The most sites of a dungeon looked through (the largest list in the map's dungeons is far under it). */
+#define QUEST_DUNGEON_SITES 256
+static int quest_dungeon_has_site(int region, int index, int door)
+{
+    static Dungeon outside;
+    static DunSite site[QUEST_DUNGEON_SITES];
+    int under, n, i;
+
+    /* The location's index is its outside's; the site list is its dungeon record's. Two walks of the region's records: asked once a draw, at a quest's start. */
+    if (!exterior_load_at(region, index, &outside)) { return 0; }
+    under = dungeon_under(region, outside.location_id);
+    if (under < 0) { return 0; }
+    n = dungeon_sites(region, under, site, QUEST_DUNGEON_SITES);
+    for (i = 0; i < n && i < QUEST_DUNGEON_SITES; i++) {
+        if (door == 1 ? (site[i].flags & DUN_SITE_ITEM) != 0 : door == 0 ? (site[i].flags & DUN_SITE_PERSON) != 0 : (site[i].flags & (DUN_SITE_PERSON | DUN_SITE_ITEM)) != 0) { return 1; }
+    }
+    return 0;
+}
 static int quest_creatures(void) { return dungeon_alive(); }
 
 /* A building of a town for a person's site: of a type, any shop-like one, of a faction, or of a faction of a type. */
@@ -554,7 +576,7 @@ void gfall_quests_install_text(void)
         travel_count, travel_location, quest_here, quest_region_name, quest_journey, travel_discover,
         quest_spawn_foe, teleport, quest_place_item, quest_find_number, quest_marker_at,
         quest_spawn_foe_at, quest_place_item_at, quest_pick_building, quest_pick_site, quest_person_name, quest_outdoors, quest_creatures,
-        quest_inside, quest_fixed_here
+        quest_inside, quest_fixed_here, quest_region_table, quest_dungeon_has_site
     };
     static const QuestNames names = { 0, quest_building_name, 0 };
     static const CurseWorld curse = { curse_haunt, curse_clan, curse_region, curse_in_town };
