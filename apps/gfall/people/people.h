@@ -24,5 +24,7 @@ void gfall_overheard_open(void);
 void gfall_overheard_step(const Camera *camera, float seconds);
 void gfall_overheard_draw(void);
 void gfall_overheard_used(unsigned who);
+/* The console's talk and talk most (13.3). */
+void gfall_overheard_install(void);
 
 #endif

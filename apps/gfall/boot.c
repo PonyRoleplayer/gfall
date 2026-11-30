@@ -197,6 +197,7 @@ int seam_boot(void)
     gfall_people_install();
     gfall_building_install();
     gfall_street_install();
+    gfall_overheard_install();
     gfall_screen_install_maps();
     gfall_screen_load_classes();
     if (!gfall_people_load_factions()) {

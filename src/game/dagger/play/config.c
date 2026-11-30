@@ -1,4 +1,5 @@
 #include "game/dagger/play/config.h"
+#include "game/dagger/play/people/chatter.h"
 #include "game/dagger/play/state.h"
 #include "engine/core/mem.h"
 #include "engine/core/log.h"
@@ -44,7 +45,8 @@ static const Setting g_setting[] = {
     SETTING("sensitivity_x", sensitivity_x, 1, 15), SETTING("sensitivity_y", sensitivity_y, 1, 15),
     SETTING("turn_rate", turn_rate, 0, 15), SETTING("reverse_y", reverse_y, 0, 1),
     SETTING("width", width, 320, 800), SETTING("height", height, 200, 600),
-    SETTING("fov", fov, 45, 120)
+    SETTING("fov", fov, 45, 120),
+    SETTING("street_talks", street_talks, 0, TALKS_MOST_CAP)
 };
 #undef SETTING
 
@@ -125,6 +127,7 @@ void config_defaults(Config *config)
     config->width = 640;
     config->height = 480;
     config->fov = 75;
+    config->street_talks = TALKS_DEFAULT;
     for (i = 0; i < ACTS; i++) {
         config->key[i] = g_action[i].key;
     }
@@ -162,6 +165,7 @@ void config_apply(void)
     sound_set_volume(g_config.sound_volume);
     music_set_volume(g_config.music_volume);
     camera_set_fov((float)g_config.fov);
+    chatter_set_most(g_config.street_talks);
 }
 
 int config_set(const Config *config)
@@ -310,6 +314,12 @@ static int set_named(Config *config, const char *name, char *value)
         }
         return 0;
     }
+    if (df_eq(name, "street_talks")) {
+        /* Held to the cap, not refused (docs/game-street-talk.md 11). */
+        if (!number(value, &v)) { return 0; }
+        config->street_talks = v > TALKS_MOST_CAP ? TALKS_MOST_CAP : v;
+        return 1;
+    }
     for (i = 0; i < (int)(sizeof(g_setting) / sizeof(g_setting[0])); i++) {
         if (df_eq(name, g_setting[i].name)) { return number(value, setting_value(config, i)); }
     }
@@ -406,6 +416,8 @@ int config_format(const Config *config, char *text, int capacity)
     NUMBER("sound_volume", config->sound_volume);
     NUMBER("music_volume", config->music_volume);
     NUMBER("detail", config->detail);
+    PUT("# street_talks: passers-by talking at once, 0 (off) to 4 (ours).\r\n");
+    NUMBER("street_talks", config->street_talks);
     PUT("\r\n# Mouse: cursor or view; sensitivities 1..15, turn rate 0..15.\r\n");
     PUT(config->mouse_mode ? "mouse=view\r\n" : "mouse=cursor\r\n");
     NUMBER("sensitivity_x", config->sensitivity_x);

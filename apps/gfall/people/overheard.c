@@ -14,6 +14,8 @@
 #include "engine/core/mem.h"
 #include "engine/gfx/camera.h"
 #include "engine/ui/font.h"
+#include "engine/ui/cmd.h"
+#include "engine/core/log.h"
 
 #include "people.h"
 
@@ -184,4 +186,50 @@ void gfall_overheard_draw(void)
             s += n;
         }
     }
+}
+
+/* ---- The console (docs/game-street-talk.md 13.3) ---- */
+
+/* The walker nearest the camera who may talk, but for not (-1 for none). */
+static int nearest_walker(int not)
+{
+    int i, best = -1;
+    float best_d = 0.0f;
+
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+        float dx, dz, d;
+
+        if (i == not || !e || !(people_is_citizen(e) || people_is_guard(e)) || people_is_rider(e) || people_hostile(e) || people_fleeing(e) || people_talking(i) >= 0) { continue; }
+        dx = e->x - g_camera.x; dz = e->z - g_camera.z;
+        d = dx * dx + dz * dz;
+        if (best < 0 || d < best_d) { best = i; best_d = d; }
+    }
+    return best;
+}
+
+/* talk: the two walkers nearest the view talk at once. talk most [n]: street_talks for the session, or what it is. */
+static void talk_command(int argc, char **argv)
+{
+    ChatterTalker a, b;
+    int n, pa, pb;
+
+    if (argc >= 2 && df_eq(argv[1], "most")) {
+        if (argc == 3 && cmd_parse_int(argv[2], &n)) { chatter_set_most(n); }
+        log_print(LOG_PRINT, "Street talks at once: %d (0 off, at most %d).", chatter_most(), TALKS_MOST_CAP);
+        return;
+    }
+    if (!g_have_camera) { log_text(LOG_PRINT, "talk: only in a town's streets."); return; }
+    pa = nearest_walker(-1);
+    pb = pa >= 0 ? nearest_walker(pa) : -1;
+    if (pa < 0 || pb < 0 || !people_who(pa, &a.who, &a.female) || !people_who(pb, &b.who, &b.female)) { log_text(LOG_PRINT, "talk: no two walkers to talk."); return; }
+    a.pool = pa; b.pool = pb;
+    if (!people_talk_start(pa, pb)) { log_text(LOG_PRINT, "talk: those two cannot talk now."); return; }
+    if (chatter_begin(&a, &b) < 0) { people_talk_end(pa); log_text(LOG_PRINT, "talk: no room for another talk (talk most)."); return; }
+    log_text(LOG_PRINT, "Two walkers talk.");
+}
+
+void gfall_overheard_install(void)
+{
+    cmd_add("talk", talk_command, "[most [n]]", "Two walkers nearest the view talk now; talk most [n] sets or says the street talks at once.");
 }

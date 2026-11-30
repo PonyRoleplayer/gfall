@@ -21,6 +21,8 @@ typedef struct Config {
     int sound_volume, music_volume, detail;
     int sensitivity_x, sensitivity_y, turn_rate, reverse_y;
     int width, height, fov;
+    /* How many street talks a town runs at once (docs/game-street-talk.md 11): 0 off .. TALKS_MOST_CAP, TALKS_DEFAULT by default; a file's number past the cap is held to it. */
+    int street_talks;
     int key[ACTS];
 } Config;
 

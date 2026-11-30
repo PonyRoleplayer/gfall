@@ -6,6 +6,7 @@
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/formats/textrsc.h"
+#include "game/dagger/play/config.h"
 #include "engine/core/mem.h"
 
 /*
@@ -18,6 +19,9 @@
 #define CHATTER_TEST_FRAMES 2000
 /* The lines a talk says at most (nine steps), with room. */
 #define STEPS_TEST_MOST 16
+/* A settings text's room, and a street_talks a file might hold past the cap. */
+#define CONFIG_TEST_TEXT 4096
+#define CONFIG_TEST_PAST_CAP "9"
 /* Talks drawn to try the words over many. */
 #define CHATTER_TEST_TALKS 200
 /* Two numbers known to be friends or strangers are looked for among these. */
@@ -203,4 +207,17 @@ void check_chatter(void)
     chatter_end(k);
     chatter_reset();
     chatter_set_most(TALKS_DEFAULT);
+
+    /* The setting (11): read, written and read again; a file's number past the cap held to it; applied to the talk. */
+    {
+        Config c = *game_config(), was = *game_config(), parsed;
+        static char text[CONFIG_TEST_TEXT];
+
+        check_expect(c.street_talks == TALKS_DEFAULT || c.street_talks <= TALKS_MOST_CAP, "chatter: street_talks is not in 0..4");
+        c.street_talks = TALKS_MOST_CAP - 1;
+        check_expect(config_format(&c, text, (int)sizeof(text)) && config_parse(&parsed, text) && parsed.street_talks == TALKS_MOST_CAP - 1, "chatter: street_talks did not round-trip");
+        check_expect(config_parse(&parsed, "street_talks=" CONFIG_TEST_PAST_CAP "\r\n") && parsed.street_talks == TALKS_MOST_CAP, "chatter: a street_talks past the cap was not held to it");
+        check_expect(config_set(&c) && chatter_most() == TALKS_MOST_CAP - 1, "chatter: the setting did not reach the talk");
+        config_set(&was);
+    }
 }
