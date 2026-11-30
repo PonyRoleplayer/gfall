@@ -1309,6 +1309,30 @@ void check_quest(void)
         check_expect(strstr(said, "in 0 days") != 0 && !strchr(said, '_') && !strchr(said, '='), "quest: =1stparton_ was not its days, or a symbol was left in the text");
         quest_expand(s2, "a_nosuch_b and =x", said, sizeof(said), 0, 0);
         check_expect(!strcmp(said, "ab and =x"), "quest: a symbol that names nothing was not blank, or an unfinished one was changed");
+        /*
+         * The pronouns (quest.h): %g, %g2 and %g3 by the sex of the quest person named last before them, in the same pass as the symbols; kept into the next text; %g2self and
+         * %g1 are no codes of the table and are left for the macros (where they vanish, as in FALL.EXE). M0B00Y00's person 0 is _questgiver_.
+         */
+        {
+            QuestState *q2 = &quest_runtime.slots[s2];
+
+            q2->person[0].female = 0; quest_set_pronoun_gender(PRONOUN_SHE);
+            quest_expand(s2, "%g said _questgiver_ would pay %g2 %g3 due.", said, sizeof(said), 0, 0);
+            check_expect(strncmp(said, "she said ", 9) == 0 && strstr(said, " would pay him his due.") != 0, "quest: the pronouns before a person are not the last one's, or after it not his");
+            q2->person[0].female = 1;
+            quest_expand(s2, "_questgiver_: %g, %g2, %g3.", said, sizeof(said), 0, 0);
+            check_expect(strstr(said, ": she, her, her.") != 0 && quest_pronoun_gender() == PRONOUN_SHE, "quest: a woman's pronouns are not she, her, her");
+            quest_expand(s2, "Then %g left.", said, sizeof(said), 0, 0);
+            check_expect(!strcmp(said, "Then she left."), "quest: the pronoun was not kept into the next text");
+            quest_expand(s2, "%g2self %g1 %gx", said, sizeof(said), 0, 0);
+            check_expect(!strstr(said, "her") && !strstr(said, "she"), "quest: %g2self, %g1 or %gx was taken for a pronoun");
+            /* A person bound to no one changes nothing. */
+            q2->person[0].bound = 0; q2->person[0].female = 0;
+            quest_expand(s2, "_questgiver_ %g", said, sizeof(said), 0, 0);
+            check_expect(quest_pronoun_gender() == PRONOUN_SHE, "quest: a person bound to no one set the pronouns");
+            q2->person[0].bound = 1;
+            quest_set_pronoun_gender(PRONOUN_HE);
+        }
         g_said = 0;
         quest_run();
         check_expect(logbook_slot(0) && logbook_slot(0)->used && logbook_slot(0)->message[0] == 1030 && !strcmp(logbook_slot(0)->place[0], "Testown"), "quest: op 23 did not write entry 0 (1030) with the place");

@@ -31,6 +31,8 @@
 #include "game/dagger/places/town.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/people/standing.h"
+#include "game/dagger/tables/datedefs.h"
+#include "game/dagger/play/people/politics.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/formats/worldmap.h"
@@ -76,19 +78,49 @@ static int quest_scene(char code, const char *words, int ask, void (*answer)(int
     return file ? movie_scene(file, words, ask, answer) : 0;
 }
 
-/* The TEXT.RSC macros of a quest's text: the player's name and race, the town and the region. */
+/* macro_god_local_god (parse.c 694): in a temple its god (the order's parent, else the order); elsewhere the god of the region's temple order (politics_region_temple). Ours: a region
+ * with none (FALL.EXE's entry for Daggerfall's region is a Daedra prince's, a slip, read as none) names the god of the player's own temple, else nothing. */
+static const char *local_god(void)
+{
+    const Faction *temple = 0, *god;
+    Membership *m;
+    int type, faction, quality;
+    unsigned key;
+
+    if (world_where()->where.kind == WHERE_INSIDE && travel_building(&type, &faction, &quality, &key) && type == BUILDING_TEMPLE) { temple = faction_find(faction); }
+    if (!temple) { temple = faction_find(politics_region_temple(travel_region())); }
+    if (!temple && (m = guild_find_bits(KIND_TEMPLE)) != 0) { temple = faction_find(m->faction); }
+    if (!temple) { return ""; }
+    god = temple->parent ? faction_find(temple->parent) : 0;
+    return god ? god->name : temple->name;
+}
+
+/* The TEXT.RSC macros of a quest's text: the player's name and race, the town and the region, the region's ruler's title (%rt) and the date (%dat); the local god, the player's
+ * vampire clan and knightly order (macro_vam_vampire_clan, macro_kno_knightly_order: a knightly membership, else nothing). The pronouns are quest_expand's own (quest.h). */
 static int quest_macros(const char *in, char *out, int cap)
 {
     Words w;
     int i;
-    char province[32];
-    const Faction *faction;
+    char province[32], date[48];
+    const Faction *faction, *court, *clan, *order;
+    Membership *knight;
 
     faction = faction_province_of(travel_region());
     df_copy(province, faction ? faction->name : "", sizeof(province));
+    court = faction_court_of(travel_region());
+    if (court && !court->ruler) { court = faction_find(court->parent); }
+    date_text(game_state()->minutes, date, sizeof(date));
+    clan = curse_state()->clan ? faction_find(curse_state()->clan) : 0;
+    knight = guild_find_bits(KIND_KNIGHT);
+    order = knight ? faction_find(knight->faction) : 0;
     mem_zero(&w, sizeof(w));
     w.oath_race = character_state()->race;
     w.city = town_name(); w.region = province;
+    w.title = name_ruler_title(court ? court->ruler : 0);
+    w.date = date;
+    w.god = local_god();
+    w.clan = clan ? clan->name : "";
+    w.order = order ? order->name : "";
     words_use(&w);
     words_expand(in, out, cap);
     words_use(0);

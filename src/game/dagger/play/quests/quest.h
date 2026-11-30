@@ -162,6 +162,15 @@ void quest_set_place(const char *(*current)(void));
 /* parse_expand: the symbols in a quest's text (`_name_`, `___name_`, `=name_`, `_a`b_`) said by what they name, then %qdt (the date of minutes) and %cn (place when given), then the
  * game's macros. Items, places, persons, foes and timers are looked up in that order, the first hash that matches (7.2). Returns the length. */
 int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, const char *place);
+/*
+ * The pronoun codes %g, %g2 and %g3 of a quest's text (parse.c 665..675): he/she/it, him/her/it, his/her/its by the sex of the quest person named last before them
+ * (quest_symbol_text, qkey.c 184, sets text_macro_gender when a person symbol is said). quest_expand says them in the same pass as the symbols, so each takes the person
+ * before it; the sex is kept from one text to the next until another person is named, as FALL.EXE's global is. A person bound to no one yet, and a faction standing for a
+ * person, change nothing. PRONOUN_IT is never set by a quest. quest_pronoun_gender is the sex now, quest_set_pronoun_gender sets it (a test's).
+ */
+enum { PRONOUN_HE, PRONOUN_SHE, PRONOUN_IT, PRONOUN_GENDERS };
+int quest_pronoun_gender(void);
+void quest_set_pronoun_gender(int gender);
 
 /* The logbook (logbook.c, 3.4): 32 slots of ten entries, an entry a QRC message with the minute and the place it was written; the slot of a quest that has ended is free. */
 #define LOG_SLOTS 32

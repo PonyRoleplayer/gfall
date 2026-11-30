@@ -24,6 +24,30 @@ void quest_set_place(const char *(*current)(void)) { g_place = current; }
 /* D_0017A144: the name banks a creature foe's =foe_ name is drawn from, by the quest's id modulo QUEST_FOE_NAME_BANKS (FALL.EXE, qkey.c 217). */
 static const df_u8 g_foe_name_bank[QUEST_FOE_NAME_BANKS] = { 8, 9, 10 };
 
+/* pronoun_he, pronoun_him and pronoun_his (0x17D01E, 0x17D02A, 0x17D036), by PRONOUN_*: %g, %g2 and %g3. */
+static const char *const g_pronoun[3][PRONOUN_GENDERS] = {
+    { "he", "she", "it" }, { "him", "her", "it" }, { "his", "her", "its" }
+};
+/* text_macro_gender (0x19628F): the sex of the quest person named last, in any text (quest.h). */
+static int g_pronoun_gender = PRONOUN_HE;
+
+int quest_pronoun_gender(void) { return g_pronoun_gender; }
+void quest_set_pronoun_gender(int gender) { if (gender >= 0 && gender < PRONOUN_GENDERS) { g_pronoun_gender = gender; } }
+
+/* Which pronoun code a text's %code is, 0..2 for %g, %g2 and %g3, -1 for another: the code is its whole run of letters and digits (%g2self is not %g2). */
+static int pronoun_code(const char *at, int *length)
+{
+    int n = 1;
+
+    if (at[0] != '%' || at[1] != 'g') { return -1; }
+    while ((at[n] >= 'a' && at[n] <= 'z') || (at[n] >= '0' && at[n] <= '9')) { n++; }
+    *length = n;
+    if (n == 2) { return 0; }
+    if (n == 3 && at[2] == '2') { return 1; }
+    if (n == 3 && at[2] == '3') { return 2; }
+    return -1;
+}
+
 static int put(char *out, int cap, int at, const char *s)
 {
     while (*s && at < cap - 1) { out[at++] = *s++; }
@@ -59,6 +83,8 @@ static int symbol_text(int slot, df_i32 hash, int form, df_i32 hash2, char *out,
     }
     for (i = 0; i < q->qbn.n_person; i++) {
         if (q->qbn.person[i].symbol != hash) { continue; }
+        /* qkey.c 177..184: a person bound to someone, not a faction standing for one, sets the pronouns' sex. */
+        if (q->person[i].bound && q->qbn.person[i].kind != QBN_PERSON_KIND_FACTION) { g_pronoun_gender = q->person[i].female ? PRONOUN_SHE : PRONOUN_HE; }
         /* A person bound to someone says their name (0), their town (32) or the region (48); the building (16) is the town's here. */
         if (q->person[i].bound && q->qbn.person[i].kind == QBN_PERSON_KIND_QUESTOR) {
             if (form >= QSYMBOL_FORM_REGION && quest_world && quest_world->region_name) { int region, here, px, py; quest_world->here(&region, &here, &px, &py); return quest_world->region_name(region, out, cap) > 0; }
@@ -156,6 +182,12 @@ int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, c
                 in += n + k + 1;
                 continue;
             }
+        }
+        /* %g, %g2, %g3: said here, in order with the symbols, by the person named last (quest.h). */
+        {
+            int length, which = pronoun_code(in, &length);
+
+            if (which >= 0) { at = put(stage, sizeof(stage), at, g_pronoun[which][g_pronoun_gender]); in += length; continue; }
         }
         stage[at++] = *in++;
     }

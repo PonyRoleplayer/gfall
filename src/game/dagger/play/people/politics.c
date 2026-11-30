@@ -283,6 +283,11 @@ static void purge(void)
 
 int politics_rumours(void) { int i, n = 0; for (i = 0; i < RUMOURS_MOST; i++) { n += PS->rumour[i].used; } return n; }
 
+int politics_region_temple(int region)
+{
+    return region >= 0 && region < (int)(sizeof(g_temple_by_region) / sizeof(g_temple_by_region[0])) ? g_temple_by_region[region] : 0;
+}
+
 int politics_news(char *out, int cap)
 {
     int i, n, pick, ok[RUMOURS_MOST];

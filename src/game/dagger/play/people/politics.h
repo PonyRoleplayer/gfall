@@ -107,6 +107,8 @@ int region_flag(int region, int flag);
 int regions_border(int a, int b);
 
 /* rumor_pick_news (faction.c 598..632): one faction rumour at random that passes the rolls; its text; 0 when none. */
+/* The temple order whose god is the region's (D_0017C912: the faction id, 0 for none): %god outside a temple names its parent. */
+int politics_region_temple(int region);
 int politics_news(char *out, int cap);
 /* rumor_collect_local: the notice board of a region: its regional rumours, one under another; the length, 0 when none. */
 int politics_board(int region, char *out, int cap);

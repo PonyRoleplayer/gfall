@@ -14,6 +14,8 @@
 #define RECORD_GREETING 7215
 #define RECORD_FOLLOW_UP 7218
 #define RECORD_NAME_FOR 7221
+/* %jok (macro_jok_joke): a variant of the jokes' record. */
+#define RECORD_JOKE 200
 /* A race's oaths: its own record, in the order of g_oath_of_race. */
 #define RECORD_OATHS 201
 
@@ -174,6 +176,15 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         text = w->title;
     } else if (df_eq(macro, "g3")) {
         text = w->pronoun;
+    } else if (df_eq(macro, "god")) {
+        text = w->god;
+    } else if (df_eq(macro, "vam")) {
+        text = w->clan;
+    } else if (df_eq(macro, "kno")) {
+        text = w->order;
+    } else if (df_eq(macro, "jok")) {
+        say_into(RECORD_JOKE, out, cap, depth);
+        return;
     } else if (df_eq(macro, "ptm")) {
         text = w->temple;
     } else if (macro[0] == 'f') {
@@ -239,7 +250,7 @@ static int macro_known(const char *macro)
 {
     static const char *const known[] = {
         "pcn", "pc", "pcf", "pcnf", "ra", "lev", "hnr", "pct", "t", "oth", "1com", "2com", "n", "key", "loc",
-        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "ol1", "olf", "lt1", "g3"
+        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "vam", "kno", "jok", "ol1", "olf", "lt1", "g3"
     };
     int i;
 

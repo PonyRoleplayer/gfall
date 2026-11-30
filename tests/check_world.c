@@ -57,6 +57,9 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/play/character/curse.h"
+#include "game/dagger/tables/datedefs.h"
+#include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/noises.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/places/terrain.h"
@@ -3104,6 +3107,28 @@ static void check_palace_music(void)
     random_seed(stream);
 }
 
+/*
+ * The codes of a quest's text that the app fills (quest_macros): the region's ruler's title, the date, a joke, the local god, the vampire clan and the knightly order. In
+ * Daggerfall's streets: the region has no temple order (FALL.EXE's entry is a slip), so %god names the god of the player's own temple, else nothing.
+ */
+#define VAMPIRE_CLAN_TEST 150
+static void check_quest_codes(void)
+{
+    char said[512], date[64];
+    int clan = curse_state()->clan;
+
+    quest_expand(-1, "[%rt][%jok][%vam][%kno]", said, sizeof(said), game_state()->minutes, 0);
+    check_expect(strncmp(said, "[]", 2) != 0 && strstr(said, "][][]") != 0 && strlen(said) > strlen("[x][x][][]"), "quest codes: %rt or %jok said nothing, or %vam and %kno said something for a player with neither");
+    date_text(game_state()->minutes, date, sizeof(date));
+    quest_expand(-1, "%dat", said, sizeof(said), game_state()->minutes, 0);
+    check_expect(!strcmp(said, date), "quest codes: %dat is not the date");
+    curse_state()->clan = VAMPIRE_CLAN_TEST;
+    quest_expand(-1, "%vam", said, sizeof(said), game_state()->minutes, 0);
+    check_expect(faction_find(VAMPIRE_CLAN_TEST) && !strcmp(said, faction_find(VAMPIRE_CLAN_TEST)->name), "quest codes: %vam is not the player's clan");
+    curse_state()->clan = clan;
+    check_expect(politics_region_temple(17) == 0 && politics_region_temple(20) == 82, "quest codes: the regions' temple orders are not FALL.EXE's (Daggerfall's slip read as none)");
+}
+
 /* The game's noises (play/noises.h): where each may sound, and which clop a mount makes. */
 static void check_noise_rules(void)
 {
@@ -3775,6 +3800,7 @@ void check_world(const char *root)
     check_castle_entry();
     check_palace_music();
     check_noise_rules();
+    check_quest_codes();
     check_wading();
     check_stranded_creature();
     check_sunk_start();

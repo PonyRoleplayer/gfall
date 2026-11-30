@@ -65,6 +65,8 @@ typedef struct Words {
     const char *faction1, *faction2, *ruler, *temple;
     /* The old ruler's name (%ol1) and fate (%olf), the title (%lt1 and %rt), and his or her (%g3). */
     const char *ruler_old, *fate, *title, *pronoun;
+    /* The local god (%god), the player's vampire clan (%vam) and knightly order (%kno): parse.c's macro_god_local_god, macro_vam_vampire_clan and macro_kno_knightly_order. */
+    const char *god, *clan, *order;
 } Words;
 
 /* The macros' values, until the next call. w is read, not copied: it stays valid while words_say is called. */
