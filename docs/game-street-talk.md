@@ -76,7 +76,7 @@ Both stop where they stand, in a new motor state, `TALK`:
 
 - **Facing.** Each one's yaw is turned to the other (`df_atan2` of the difference, as the motor already turns a person to a still camera). Seen from the side, they face each other; from behind one, the other's face shows.
 - **Which pictures.** The walk pose, with `moving = 1` (so the five views are drawn by the camera's angle), `hold = 1` and `frame = TALK_FRAME`: a walking picture held still. Not the idle pose: it has one picture, facing the viewer whatever the yaw, so both would turn to the camera.
-- **Which frame stands.** Of a look's four walking frames, the one that reads as standing is picked by eye on the VM: `TALK_FRAME` (proposal 0), or a small table by archive if the looks differ. The watch's archive 399 walks in 4 frames as well.
+- **Which frame stands: frame 3.** Each walking record has four frames. Frames 1 and 3 are the passing poses, legs together, and frame 3 has the feet nearest. That holds in all ten looks put side by side in the side view (record 2): townspeople of the three climates (385, 453, 381, 395, 387, 392), the watch (399), the plate looks (487, 488) and a hooded one (483). The sheet is the decomp's `docs/walk-side-sheet.png`, 2026-11-30. So `TALK_FRAME` is 3 for every look, the same frame in all five views, since a record's frames are the same steps of one cycle. The VM confirms it by eye (13.2).
 - **Where.** They stay where they stopped. Two people within 2 m are close enough to read as talking. The motor already keeps others off an occupied cell (`people.c:504`), so the street walks round them.
 - **The close camera.** Today a person stops and faces a still camera within 2.5 m (`IDLE_NEAR`). A talker does not: they are talking to each other. The player can stand beside them and read.
 
@@ -272,7 +272,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 - Two people talking, seen from the side: `->  <-`. From behind one: the other's face.
 - The line readable at 640 × 480 and 512 × 384, centred on the speaker, fading as you walk away, gone behind a corner.
 - **How many talks the machine carries.** In a busy street by day, with `talk most 0`, 1, 2, 3 and 4, each with every talk's text on screen (stand among them), and `prof log talks <n>` for each (`docs/profile.md`). The HUD stage's cost and the frames a second set `street_talks`' default: the most that keeps the street's frame rate where it is with 0, give or take what the user accepts.
-- Which walking frame reads as standing (`TALK_FRAME`), look by look.
+- That frame 3 (`TALK_FRAME`) reads as standing, look by look, in all five views (chosen from the side view's sheet, 4.2).
 
 ### 13.3 The console
 
