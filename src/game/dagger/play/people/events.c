@@ -443,6 +443,48 @@ int events_valid(const EventsState *s)
     return 1;
 }
 
+/* ---- The street's mood (7.1, 7.2) ---- */
+
+/* One event's row: people, armed, watch of the armed, armoured, festive. */
+static void mood_row(int region, int kind, int stage, TownMood *row)
+{
+    mem_zero(row, sizeof(*row));
+    row->people_percent = MOOD_PEOPLE_USUAL;
+    switch (kind) {
+    case EVENT_WAR:
+        if (stage == EVENT_END && region_flag(region, REGION_WAR_WON)) { row->people_percent = MOOD_WAR_WON_PEOPLE; row->festive = 1; break; }
+        row->armoured = 1;
+        row->watch_of_armed = MOOD_WATCH_OF_ARMED;
+        if (stage == EVENT_END) { row->people_percent = MOOD_WAR_LOST_PEOPLE; row->armed_percent = MOOD_WAR_LOST_ARMED; }
+        else { row->armed_percent = stage == EVENT_BEGINNING ? MOOD_WAR_BEGIN_ARMED : MOOD_WAR_ARMED; }
+        break;
+    case EVENT_PLAGUE: row->people_percent = stage == EVENT_MIDDLE ? MOOD_PLAGUE_PEOPLE : MOOD_PLAGUE_EDGE_PEOPLE; break;
+    case EVENT_FAMINE: row->people_percent = MOOD_FAMINE_PEOPLE; break;
+    default: break;
+    }
+}
+
+int events_town_mood(int region, int index, TownMood *out)
+{
+    TownMood row;
+    int kind, stage, count = 0;
+
+    (void)index;
+    mem_zero(out, sizeof(*out));
+    for (kind = 0; kind < EVENTS_KINDS; kind++) {
+        if (!events_running(region, kind, &stage)) { continue; }
+        mood_row(region, kind, stage, &row);
+        if (!count || row.people_percent < out->people_percent) { out->people_percent = row.people_percent; }
+        if (row.armed_percent > out->armed_percent) { out->armed_percent = row.armed_percent; out->watch_of_armed = row.watch_of_armed; }
+        out->armoured |= row.armoured;
+        out->festive = (unsigned char)(!count && row.festive);
+        count++;
+    }
+    if (events_running(region, EVENT_TEMPLE, 0)) { out->temple_faction = politics_state()->persecuted[region]; }
+    if (!count) { mem_zero(out, sizeof(*out)); }
+    return count > 0;
+}
+
 /* ---- The console (docs/game-events.md 13.3) ---- */
 
 static int kind_of_word(const char *word)

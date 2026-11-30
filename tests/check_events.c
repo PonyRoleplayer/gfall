@@ -232,6 +232,44 @@ static void check_seeded(void)
                  "events: the same seed did not roll the same events");
 }
 
+/* The mood (7.1, 7.2): each event's numbers, and several at once combined. */
+static void check_mood(int a, int b)
+{
+    TownMood m;
+    df_u32 day = EVENTS_TEST_DAY;
+    int i;
+
+    fresh(day);
+    check_expect(!events_town_mood(a, 0, &m) && !m.people_percent && !m.armed_percent, "events: an ordinary day had a mood");
+    /* Two days a stage: the plague below meets the war still ongoing. */
+    events_begin(a, EVENT_WAR, b, 2);
+    check_expect(events_town_mood(a, 0, &m) && m.armed_percent == MOOD_WAR_BEGIN_ARMED && m.watch_of_armed == MOOD_WATCH_OF_ARMED && m.armoured && m.people_percent == MOOD_PEOPLE_USUAL,
+                 "events: a war declared is not 40 armed in 100, half the watch, in plate");
+    day_step(&day); day_step(&day);
+    check_expect(events_town_mood(a, 0, &m) && m.armed_percent == MOOD_WAR_ARMED && m.armoured, "events: a war ongoing is not the user's 80 armed in 100");
+    /* The plague's middle with the war: the fewest people, the most armed, in plate, not festive. */
+    events_begin(a, EVENT_PLAGUE, -1, EVENTS_TEST_SHORT);
+    day_step(&day);
+    check_expect(events_town_mood(a, 0, &m) && m.people_percent == MOOD_PLAGUE_PEOPLE && m.armed_percent == MOOD_WAR_ARMED && m.armoured && !m.festive,
+                 "events: a war and a plague at once did not combine to the fewest people and the most armed");
+    /* Won alone: festive. */
+    fresh(day);
+    for (i = 0; i < FACTION_LINKS; i++) { standing_state()->ally[politics_ruler(a)][i] = standing_state()->ally[politics_ruler(b)][i] = -1; }
+    standing_state()->power[politics_ruler(a)] = EVENTS_TEST_STRONG; standing_state()->power[politics_ruler(b)] = EVENTS_TEST_WEAK;
+    events_begin(a, EVENT_WAR, b, 1);
+    day_step(&day); day_step(&day);
+    check_expect(events_town_mood(a, 0, &m) && m.festive && m.people_percent == MOOD_WAR_WON_PEOPLE && !m.armed_percent, "events: a war won is not a festive street");
+    check_expect(events_town_mood(b, 0, &m) && !m.festive && m.people_percent == MOOD_WAR_LOST_PEOPLE && m.armed_percent == MOOD_WAR_LOST_ARMED && m.armoured,
+                 "events: a war lost is not a thin, armed street");
+    fresh(day);
+    events_begin(a, EVENT_FAMINE, -1, 0);
+    check_expect(events_town_mood(a, 0, &m) && m.people_percent == MOOD_FAMINE_PEOPLE && !m.armed_percent, "events: a famine is not 60 in 100 of the people");
+    fresh(day);
+    events_begin(a, EVENT_TEMPLE, -1, 0);
+    check_expect(events_town_mood(a, 0, &m) && m.people_percent == MOOD_PEOPLE_USUAL && (politics_temple(a) < 0 || m.temple_faction == politics_state()->persecuted[a]),
+                 "events: a persecution's street is not the usual, with its temple named");
+}
+
 /* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
 static void check_share(void)
 {
@@ -279,6 +317,7 @@ void check_events(void)
     check_board_and_flags(a);
     check_chains(a, b);
     check_seeded();
+    check_mood(a, b);
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());

@@ -57,6 +57,8 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/formats/climate.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/play/people/politics.h"
@@ -746,6 +748,65 @@ static void drop_outside(void)
                  "an outdoor pile is drawn through spawn and opens the actual item container when pointed at");
     possessions_close();
 }
+/* A war's street for every town (docs/game-events.md 7.2): the user's 80 armed in 100, half of them the watch, in plate. */
+static int war_mood(int region, int index, TownMood *out)
+{
+    (void)region; (void)index;
+    mem_zero(out, sizeof(*out));
+    out->people_percent = MOOD_PEOPLE_USUAL; out->armed_percent = MOOD_WAR_ARMED; out->watch_of_armed = MOOD_WATCH_OF_ARMED; out->armoured = 1;
+    return 1;
+}
+/* Streets filled to count the draws, and the shares accepted (in a thousand) round the user's 80 armed in 100 and the half of them the watch. */
+#define MOOD_TEST_FILLS 8
+#define MOOD_TEST_PERMILLE 1000
+#define MOOD_TEST_ARMED_LEAST 700
+#define MOOD_TEST_ARMED_MOST 900
+#define MOOD_TEST_WATCH_LEAST 350
+#define MOOD_TEST_WATCH_MOST 650
+/* The looks in plate (people.c's FOLK_LOOK_PLATE and FOLK_LOOK_SORCERER): their archives, the woman's and the man's. */
+static int plate_archive(int archive) { return archive == 477 || archive == 478 || archive == 487 || archive == 488; }
+static void street_mood_check(void)
+{
+    df_u16 slots[PEOPLE_SLOTS];
+    int fill, i, people = 0, armed = 0, watch = 0, unarmed_folk = 0, n, plate_held = 0;
+
+    cmd_run("goto Daggerfall"); change();
+    state_pass_minutes((df_u32)((12*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
+    wild_set_mood(war_mood);
+    for (fill = 0; fill < MOOD_TEST_FILLS; fill++) {
+        for (i = 0; i < PEOPLE_MAX; i++) {
+            Entity *e = people_at(i);
+
+            if (e && (people_is_citizen(e) || people_is_guard(e)) && dungeon_index(e) < 0) { e->live = 0; }
+        }
+        people_fill(&g_camera);
+        for (i = 0; i < PEOPLE_MAX; i++) {
+            Entity *e = people_at(i);
+
+            if (!e || dungeon_index(e) >= 0 || !(people_is_citizen(e) || people_is_guard(e))) { continue; }
+            people++;
+            if (people_is_guard(e)) { armed++; watch++; }
+            else if (people_is_rider(e) || plate_archive(people_archive(e))) { armed++; }
+            else if (people_is_folk(e)) { unarmed_folk++; }
+        }
+    }
+    check_expect(people > 0 && armed * MOOD_TEST_PERMILLE >= people * MOOD_TEST_ARMED_LEAST && armed * MOOD_TEST_PERMILLE <= people * MOOD_TEST_ARMED_MOST,
+                 "street mood: a war's street is not about 80 armed in 100");
+    check_expect(armed > 0 && watch * MOOD_TEST_PERMILLE >= armed * MOOD_TEST_WATCH_LEAST && watch * MOOD_TEST_PERMILLE <= armed * MOOD_TEST_WATCH_MOST,
+                 "street mood: the watch is not about half of a war's armed");
+    check_expect(!unarmed_folk, "street mood: a class folk out of plate walked a war's street");
+    /* A chunk built under the war holds the looks in plate among its three. */
+    n = people_slots(CLIMATE_WOODLANDS, PEOPLE_TOWN(17, 0), slots, PEOPLE_SLOTS);
+    for (i = 0; i < n; i++) {
+        int file, record;
+
+        if (wres_picture(slots[i], &file, &record) && plate_archive(file)) { plate_held++; }
+    }
+    check_expect(plate_held > 0, "street mood: a war's chunk does not hold the looks in plate");
+    printf("street mood: %d walkers, %d armed, %d of them the watch\n", people, armed, watch);
+    wild_set_mood(events_town_mood);
+}
+
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
 /* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, alone (in peace nothing noted, no watch); killed,
  * murder, the folk in sight turn and the watch comes. A guard of the street struck fights back alone (docs/game-events.md 8.4). */
@@ -3886,6 +3947,7 @@ void check_world(const char *root)
                      "a revisited outdoor pile is visible and pickable at its saved world position");
     }
     folk_checks();
+    street_mood_check();
     check_castle_entry();
     check_palace_music();
     check_noise_rules();

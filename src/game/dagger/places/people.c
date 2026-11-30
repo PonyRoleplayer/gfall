@@ -19,6 +19,8 @@
 #define CELL 64.0
 /* Daggerfall Unity's: 24 people for every 16 blocks, 1 to 4 of those; ticks a second for who comes and goes. */
 #define PER_16_BLOCKS 24
+/* A town mood's people_percent of the usual count (docs/game-events.md 7.2): the whole. */
+#define PEOPLE_PERCENT_USUAL 100
 #define TICK 0.1f
 /* No one appears for a camera farther than this outside a town's rectangle. */
 #define TOWN_REACH 2500.0
@@ -217,6 +219,8 @@ static const int g_breton[2][4] = { { 385, 386, 391, 394 }, { 453, 454, 455, 456
 static const int g_redguard[2][4] = { { 381, 382, 383, 384 }, { 395, 396, 397, 398 } };
 static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 } };
 #define GUARD_ARCHIVE 399
+/* A walker is a guard one time in PEOPLE_GUARD_ONE_IN (Daggerfall Unity's MobilePersonBillboard, pick(32) == 0), on a day with no mood (docs/game-events.md 7.2). */
+#define PEOPLE_GUARD_ONE_IN 32
 
 /*
  * The street's class folk (docs/entities.md, Class folk): a share of the pedestrians are class people (a burglar, a monk, a mage) who walk the streets in peace and turn on the player only when
@@ -264,27 +268,47 @@ static const struct { int woman, man, classes, class_of[FOLK_CLASSES_MOST]; } g_
     { 481, 482, 2, { 13, 14, 0, 0 } },    /* Archer, Ranger: chain */
     { 487, 488, 4, { 12, 15, 16, 17 } }   /* Monk, Barbarian, Warrior, Knight: plate */
 };
+/* The two looks in plate (docs/game-events.md 7.2; the decomp's class-folk.md 1): kind 55, the Monk, Barbarian, Warrior and Knight, and kind 45, the Sorcerer. At war (TownMood.armoured)
+ * they are two of the town's three looks, and the armed walkers who are not the watch wear them or ride. */
+#define FOLK_LOOK_PLATE 6
+#define FOLK_LOOK_SORCERER 3
 /* The riders (491..495: a woman, a man, a woman, a man, a woman), warriors when they turn. */
 static const int g_rider_archive[FOLK_RIDERS_ALL] = { 491, 492, 493, 494, 495 };
 /* The draw of the town the camera is near, for the people made on its streets: the looks' and the riders' places in the tables above. */
 static int g_town_look[FOLK_LOOKS] = { 0, 1, 2 };
 static int g_town_rider[FOLK_RIDERS] = { 0, 1 };
-/* The corner of the town that draw is of (town_near asks the map only when it changes). No load resets it and none needs to: the draw is a function of the town alone, so the town a
- * loaded game stands in gives the same draw whether it is asked again or not. */
+/* The corner of the town that draw is of (town_near asks the map only when it changes, or when the game's day changed the towns' mood: wild_mood_serial). No load resets it and none needs
+ * to: the draw is a function of the town and its mood alone, so the town a loaded game stands in gives the same draw whether it is asked again or not. */
 static double g_town_corner_x, g_town_corner_z;
 static int g_town_corner_known;
+static unsigned g_town_mood_serial;
+/* The mood of that town (docs/game-events.md 7.1): zero on an ordinary day. */
+static TownMood g_mood;
 
 /* A town's own looks and riders: no look twice (7 is prime, so any stride below it visits each once), the riders two that follow each other in the table (a woman and a man, or the
- * last and the first, two women). Town 0 is the first three looks and the first two riders. */
-static void folk_of_town(unsigned town, int look[FOLK_LOOKS], int rider[FOLK_RIDERS])
+ * last and the first, two women). Town 0 is the first three looks and the first two riders. armoured (a war's mood, 7.2): the two looks in plate, then the first of the town's own that is
+ * neither, so its chunks hold the same number of pictures as on any day. */
+static void folk_of_town(unsigned town, int armoured, int look[FOLK_LOOKS], int rider[FOLK_RIDERS])
 {
     unsigned h;
-    int k;
+    int k, own[FOLK_LOOKS];
 
     h = town * FOLK_TOWN_MIX;
     h ^= h >> FOLK_TOWN_SHIFT;
-    for (k = 0; k < FOLK_LOOKS; k++) { look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> FOLK_STRIDE_SHIFT) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
+    for (k = 0; k < FOLK_LOOKS; k++) { own[k] = look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> FOLK_STRIDE_SHIFT) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
     for (k = 0; k < FOLK_RIDERS; k++) { rider[k] = town ? (int)(((h >> FOLK_RIDER_SHIFT) + (unsigned)k) % FOLK_RIDERS_ALL) : k; }
+    if (armoured) {
+        look[0] = FOLK_LOOK_PLATE; look[1] = FOLK_LOOK_SORCERER;
+        for (k = 0; k < FOLK_LOOKS && (own[k] == FOLK_LOOK_PLATE || own[k] == FOLK_LOOK_SORCERER); k++) { }
+        look[2] = own[k < FOLK_LOOKS ? k : 0];
+    }
+}
+
+/* A town's mood by its number (PEOPLE_TOWN): zero for town 0. */
+static void mood_of_town(unsigned town, TownMood *mood)
+{
+    if (!town) { mem_zero(mood, sizeof(*mood)); return; }
+    wild_mood(PEOPLE_TOWN_REGION(town), PEOPLE_TOWN_INDEX(town), mood);
 }
 /* The warrior (CLASS16.CFG): FALL.EXE's rider, creature 147, is class 16 (func_00078566.c 57..60). */
 #define RIDER_CLASS 16
@@ -350,7 +374,22 @@ static int choose_archive(int climate)
     int woman;
     int outfit;
 
-    if (pick(32) == 0) {
+    /*
+     * A mood with armed walkers (docs/game-events.md 7.2): armed_percent in 100 are armed, the watch watch_of_armed in 100 of them, else a rider or one of the looks in plate; the rest
+     * are townspeople only, the class folk's usual share being among the armed while the mood holds.
+     */
+    if (g_mood.armed_percent) {
+        if (pick(100) < g_mood.armed_percent) {
+            if (pick(100) < g_mood.watch_of_armed) { return GUARD_ARCHIVE; }
+            if (pick(100) < FOLK_RIDER_PERCENT) { return g_rider_archive[g_town_rider[pick(FOLK_RIDERS)]]; }
+            woman = g_mood.armoured ? (pick(2) ? FOLK_LOOK_PLATE : FOLK_LOOK_SORCERER) : g_town_look[pick(FOLK_LOOKS)];
+            return pick(2) ? g_folk_look[woman].woman : g_folk_look[woman].man;
+        }
+        woman = pick(2);
+        outfit = pick(4);
+        return people_of(climate)[woman][outfit];
+    }
+    if (pick(PEOPLE_GUARD_ONE_IN) == 0) {
         return GUARD_ARCHIVE;
     }
     if (pick(100) < FOLK_PERCENT) {
@@ -378,9 +417,11 @@ int people_slots(int climate, unsigned town, df_u16 *out, int cap)
     int a;
     int k;
     int look[FOLK_LOOKS], rider[FOLK_RIDERS];
+    TownMood mood;
 
-    /* The chunk's own town's draw, whatever town the camera is near. */
-    folk_of_town(town, look, rider);
+    /* The chunk's own town's draw, whatever town the camera is near, under the town's mood as the chunk is built (a war's looks in plate). */
+    mood_of_town(town, &mood);
+    folk_of_town(town, mood.armoured, look, rider);
     folk = people_of(climate);
     n = 0;
     for (a = 0; a < 9; a++) {
@@ -728,7 +769,13 @@ static int spawn(const Camera *cam, double x0, double z0, int climate, int anywh
         return 0;
     }
     /* Its clothes: their pictures read first, a few frames, before anyone wears them. */
-    set = set_of(choose_archive(climate));
+    {
+        int archive = choose_archive(climate);
+
+        set = set_of(archive);
+        /* An armed look of a war whose pictures are not read yet (a chunk built before the war holds the town's old looks): the watch meanwhile, whose pictures every town holds (7.2). */
+        if (g_mood.armed_percent && archive_is_folk(archive) && (set < 0 || !g_set[set].ready)) { set = set_of(GUARD_ARCHIVE); }
+    }
     if (set < 0 || !g_set[set].ready) {
         return 0;
     }
@@ -785,14 +832,24 @@ static int town_near(const Camera *cam, double *x0, double *z0, int *most, int *
         double ox, oz;
         int region, index;
 
-        if (!g_town_corner_known || g_town_corner_x != *x0 || g_town_corner_z != *z0) {
-            g_town_corner_known = 1; g_town_corner_x = *x0; g_town_corner_z = *z0;
-            folk_of_town(wild_location_at((*x0 + x1) * 0.5, (*z0 + z1) * 0.5, &region, &index, &ox, &oz) ? PEOPLE_TOWN(region, index) : 0, g_town_look, g_town_rider);
+        if (!g_town_corner_known || g_town_corner_x != *x0 || g_town_corner_z != *z0 || g_town_mood_serial != wild_mood_serial()) {
+            unsigned town;
+
+            g_town_corner_known = 1; g_town_corner_x = *x0; g_town_corner_z = *z0; g_town_mood_serial = wild_mood_serial();
+            town = wild_location_at((*x0 + x1) * 0.5, (*z0 + z1) * 0.5, &region, &index, &ox, &oz) ? PEOPLE_TOWN(region, index) : 0;
+            mood_of_town(town, &g_mood);
+            folk_of_town(town, g_mood.armoured, g_town_look, g_town_rider);
         }
     }
     /* Daggerfall Unity's: 24 for every 16 blocks, 1 to 4 sixteens. */
     *most = blocks / 16;
     *most = (*most < 1 ? 1 : (*most > 4 ? 4 : *most)) * PER_16_BLOCKS;
+    /* The mood's share of it (7.2): past the usual only on a festive day. Walkers are not taken away when it falls: they leave as they always do, out of sight, and fewer come. */
+    if (g_mood.people_percent) {
+        int percent = g_mood.people_percent > PEOPLE_PERCENT_USUAL && !g_mood.festive ? PEOPLE_PERCENT_USUAL : g_mood.people_percent;
+
+        *most = *most * percent / PEOPLE_PERCENT_USUAL;
+    }
     *most = *most > PEOPLE_MAX ? PEOPLE_MAX : *most;
     return 1;
 }

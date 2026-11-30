@@ -109,4 +109,27 @@ int wild_outside(double wx, double wz);
 #define WILD_TAG_FIELD 0xff
 int wild_model_building(int model, int *block, int *record);
 
+/*
+ * What a town shows of its region's events (docs/game-events.md 7.1): the flags live in the game, the street and the blocks here, which may not include the game, so the game installs a hook
+ * (wild_set_mood) that answers for a town by its region and index. A zeroed mood, and 0 back, for an ordinary day, no hook or the switch off: every caller then does exactly what it did.
+ */
+typedef struct TownMood {
+    unsigned char people_percent;  /* of the town's usual day count (people.c's most); 0 is the usual */
+    unsigned char armed_percent;   /* of the walkers drawn, how many are armed: the watch or the armoured folk (0: FALL.EXE's 1 guard in 32, no more) */
+    unsigned char watch_of_armed;  /* of the armed, how many in 100 are the watch; the rest the armoured folk and the riders */
+    unsigned char armoured;        /* 1: the town's three looks of class folk are the two in plate and one of its own (7.2) */
+    unsigned char festive;         /* 1: the count may pass the usual, up to PEOPLE_MAX */
+    unsigned short props;          /* PROPS_* bits: which prop sets the town's blocks place */
+    unsigned char stage;           /* 0 beginning, 1 middle, 2 end: how many props of each set */
+    df_u32 seed;                   /* the props' places: from the location and the event's start day */
+    short temple_faction;          /* the persecuted temple's faction, 0 for none */
+} TownMood;
+typedef int (*TownMoodFn)(int region, int index, TownMood *out);
+void wild_set_mood(TownMoodFn fn);
+/* The town's mood through the hook; 0 (and a zeroed mood) for an ordinary day. */
+int wild_mood(int region, int index, TownMood *out);
+/* The game's day changed a region's events: the street reads the mood again now (wild_mood_serial moves; people.c compares it). */
+void wild_mood_changed(void);
+unsigned wild_mood_serial(void);
+
 #endif

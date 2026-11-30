@@ -84,7 +84,9 @@ DFU's population, ten times a second:
 - One goes past `PEOPLE_RECYCLE` (6000), at dusk, out of town, or stuck (more than 4 seeks with nowhere to go).
 - Never in sight: a person appears or goes only farther than `PEOPLE_POP` (4800) or behind the camera.
 
-Who they are: a guard one time in 32 (archive 399: walking records 0 to 4, idle 15); else a man or a woman in one of four outfits of the climate's people. Redguards in the desert and the rainforest (381 to 384, 395 to 398), Nords in the mountains (387 to 390, 392, 393, 451, 452), Bretons elsewhere (385, 386, 391, 394, 453 to 456). Walking records 0 to 4, idle 5.
+**A town's mood** (2026-11-30, `docs/game-events.md` 7.1, 7.2): the game installs `wild_set_mood` (`events_town_mood`), and `town_near` reads the town's `TownMood` when the town changes or the game's day moved a region's events (`wild_mood_serial`). Its `people_percent` scales the count (past the usual only when `festive`, held to `PEOPLE_MAX`); walkers are not taken away when it falls, fewer come. With `armed_percent`, a walker is armed that often in 100, the watch `watch_of_armed` in 100 of the armed, else a rider (`FOLK_RIDER_PERCENT`) or one of the two looks in plate (`FOLK_LOOK_PLATE`, `FOLK_LOOK_SORCERER`); the unarmed are townspeople only. With `armoured` the town's three looks (`folk_of_town`, and so its chunks' pictures, `people_slots`) are the two in plate and one of its own; an armed look whose pictures are not read yet (a chunk built before the war) walks as the watch. An ordinary day's mood is zero and nothing changes. Tested in `check_world.c` `street_mood_check` (about 80 armed in 100, half the watch, no folk out of plate, a war's chunk holding the plate looks).
+
+Who they are: a guard one time in 32 (`PEOPLE_GUARD_ONE_IN`; archive 399: walking records 0 to 4, idle 15); else a man or a woman in one of four outfits of the climate's people. Redguards in the desert and the rainforest (381 to 384, 395 to 398), Nords in the mountains (387 to 390, 392, 393, 451, 452), Bretons elsewhere (385, 386, 391, 394, 453 to 456). Walking records 0 to 4, idle 5.
 
 ### How they walk
 

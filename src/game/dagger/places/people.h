@@ -71,7 +71,11 @@ void people_fill(const Camera *cam);
 #define PEOPLE_SLOTS 102
 int people_slots(int climate, unsigned town, df_u16 *out, int cap);
 /* A town's number for its own draw of class folk (which three looks of seven, which two riders of five): from its region and its index in the region; 0 is no town's. */
-#define PEOPLE_TOWN(region, index) ((unsigned)(region) * 65536u + (unsigned)(index) + 1u)
+#define PEOPLE_TOWN_STRIDE 65536u
+#define PEOPLE_TOWN(region, index) ((unsigned)(region) * PEOPLE_TOWN_STRIDE + (unsigned)(index) + 1u)
+/* The region and the index back from a town's number (town not 0). */
+#define PEOPLE_TOWN_REGION(town) ((int)(((town) - 1u) / PEOPLE_TOWN_STRIDE))
+#define PEOPLE_TOWN_INDEX(town) ((int)(((town) - 1u) % PEOPLE_TOWN_STRIDE))
 /* 1 for a location type (WORLDMAP_*) whose streets have walkers: a city, a hamlet, a village. */
 int people_settle(int type);
 /* The origin moved (the stream's rebase): everyone moves back with it. */

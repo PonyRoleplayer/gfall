@@ -597,3 +597,20 @@ int wild_model_building(int model, int *block, int *record)
     }
     return 1;
 }
+
+/* ---- The towns' mood (wild.h, docs/game-events.md 7.1) ---- */
+
+static TownMoodFn g_mood;
+static unsigned g_mood_serial;
+
+void wild_set_mood(TownMoodFn fn) { g_mood = fn; g_mood_serial++; }
+
+int wild_mood(int region, int index, TownMood *out)
+{
+    mem_zero(out, sizeof(*out));
+    if (!g_mood || !g_mood(region, index, out)) { mem_zero(out, sizeof(*out)); return 0; }
+    return 1;
+}
+
+void wild_mood_changed(void) { g_mood_serial++; }
+unsigned wild_mood_serial(void) { return g_mood_serial; }

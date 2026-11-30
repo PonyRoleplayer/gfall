@@ -14,6 +14,14 @@
 
 #include "world.h"
 #include "../buildings/buildings.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/places/wild.h"
+
+/* The day's step changed a region's events: the street of the town the player is in reads its mood again (docs/game-events.md 7.1). */
+static void events_region_changed(int region)
+{
+    if (region == world_where()->where.region) { wild_mood_changed(); }
+}
 /* Map records and placement remain behind this adapter. GFALL supplies its
  * own journey rules, object state and UI; the shared layer builds geometry. */
 static int location_catalogue(void)
@@ -90,4 +98,7 @@ void gfall_world_install(void)
     hooks.count = location_catalogue; hooks.location = location_record; hooks.go = go_to_location;
     hooks.asked = travel_asked; hooks.passage = gfall_building_passage; hooks.here = current_place;
     hooks.climate = worldmap_climate; hooks.return_to = return_to_anchor; travel_install(&hooks);
+    /* The region events in the towns' streets (docs/game-events.md 7.1). */
+    wild_set_mood(events_town_mood);
+    events_set_changed(events_region_changed);
 }

@@ -20,6 +20,7 @@
  */
 #include "engine/core/df.h"
 #include "game/dagger/play/people/standing.h"
+#include "game/dagger/places/wild.h"
 
 /* The six events, in this order everywhere (the save, the console's words). */
 enum { EVENT_WAR, EVENT_PLAGUE, EVENT_FAMINE, EVENT_WITCHES, EVENT_CRIME, EVENT_TEMPLE, EVENTS_KINDS };
@@ -60,6 +61,21 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
  * are 7, 15 and 8. */
 #define EVENTS_QUARTERS 4
 
+/*
+ * The street's mood by event and stage (docs/game-events.md 7.2): of the usual count of walkers, how many in 100 are armed, how many of the armed are the watch. The war's 80 armed and
+ * 20 civilians are the user's (2026-11-30), the half of the armed the watch a proposal; the rest proposals.
+ */
+#define MOOD_PEOPLE_USUAL 100
+#define MOOD_WAR_BEGIN_ARMED 40
+#define MOOD_WAR_ARMED 80
+#define MOOD_WATCH_OF_ARMED 50
+#define MOOD_WAR_WON_PEOPLE 125
+#define MOOD_WAR_LOST_PEOPLE 60
+#define MOOD_WAR_LOST_ARMED 40
+#define MOOD_PLAGUE_EDGE_PEOPLE 70
+#define MOOD_PLAGUE_PEOPLE 40
+#define MOOD_FAMINE_PEOPLE 60
+
 /* One event in one region: RegionEvent's 12 bytes in the save (EVENT_WIRE_BYTES), the block the last roll, the generator and every region's six (EVENTS_WIRE_BYTES). */
 #define EVENT_WIRE_BYTES 12
 #define EVENTS_WIRE_BYTES (4 + 4 + REGIONS * EVENTS_KINDS * EVENT_WIRE_BYTES)
@@ -96,6 +112,12 @@ int events_days_left(int region, int kind);
 /* The chance in 100 of an event's start roll this month (6.2, the chains included): the plague's and the famine's first gate, a trouble's whole roll; -1 when it cannot start there (no
  * ruler, no coven, no temple, a temple too strong). For the tests and the console. */
 int events_chance(int region, int kind);
+/*
+ * What a town of the region shows (7.1), the hook places/ asks through wild_set_mood: each running event's row of the MOOD_* numbers, combined when several run (the fewest people,
+ * the most armed with its watch, armoured if any is, festive only alone); the persecuted temple's faction. 0 and a zeroed mood with no event or the switch off. index is the town's in
+ * its region (the props' seed, 2c).
+ */
+int events_town_mood(int region, int index, TownMood *out);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */
 void events_set_changed(void (*changed)(int region));
 /*
