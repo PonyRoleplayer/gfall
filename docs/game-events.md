@@ -10,7 +10,7 @@ The user's word (2026-11-30): build everything documented, the standalone system
 
 | Slice | What | Status |
 |---|---|---|
-| 1 | The street's blows in peace (8.4, the peace column) | not started |
+| 1 | The street's blows in peace (8.4, the peace column) | **built**, main `47805ae` (`street_assault`, `street_rally`, `street_killing`; reviewed by DOCUMENTER) |
 | 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | not started |
 | 2b | The mood and who walks (7.1, 7.2) | not started |
 | 2c | The props (7.3, 7.4) | not started |
@@ -276,7 +276,7 @@ The street has three kinds of people: **civilians** (the townspeople), **class p
 - **How many** turn at most: the street's cap on fighters, `GUARDS_CREATURES_MOST` (10, `play/people/law.h`), the struck one counted. Past it, the farthest are left walking.
 - **The surrender** is FALL.EXE's offer, unchanged (`law_blow`, `combat/combat.c:119`; the decomp's `qkey.c:535..544`). The first blow that lands on the player while the watch is present puts the question (record 15), once until the street is clear, with the quiet Halt (`SOUND_HALT_WEAK`). Yes is the court (`law_guards_or_court`, surrendered), and the player lives to stand before it. That is the luck in the user's words: a fight with no guard in it, class people alone, never offers. Without the offer, or after a no, the fight goes on, and a player brought down faces the law's own end (`law_guards_or_court`, not surrendered: death under −20, a coin's toss to 0, else the court).
 
-**Today's street, and what changes** (`apps/gfall/people/street.c`, main `8dd02bb`):
+**The street before slice 1, and what changed** (`apps/gfall/people/street.c`; "Today" below is main `8dd02bb`, before `47805ae` built the peace column):
 
 | | Today | The user's peace | The user's war |
 |---|---|---|---|
