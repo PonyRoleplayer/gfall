@@ -26,6 +26,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 | Facing | "Entities have an orientation. 'Facing each other' means that they're like this -> <- when you look at them from the side." |
 | Why | "It should make towns more lively." |
 | Who talks | "Guards are people, they also talk. Also, the adventurers should also talk." |
+| The logbook | "No, just read it" |
 | How many | "How many should there be? Maybe do it configurable, so we can measure how much we should do for mmx233" |
 | How far | "Yes, 16 m": read in full to 10 m, fading out by 16 m |
 | Events | "There should be modifiers during city-wide or region-wide events. I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
@@ -260,6 +261,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 
 - **Sound.** The user's word: read, not heard. No voice clips (`daggerfall-decomp/docs/voice-clips`) are played.
 - **The player joining in.** Using a talker ends the talk and opens the talk window, as today.
+- **The logbook.** An overheard line is read and gone: nothing is copied to the logbook's notes (the user's word). To keep a rumour, the player asks someone, and the talk window can copy it as it always could.
 - **A farewell line.** TEXT.RSC has none for townspeople (4.3).
 - **New rulers.** 1406 and 1480 are never said (section 6).
 - **Taverns and houses.** The street only. Entry 9 of `docs/game-additions.md` (rumours overheard in a tavern) is its own idea.
@@ -270,7 +272,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 1. **How far**: answered, up to 16 m, fading from 10 m (the user, 2026-11-30).
 2. **How many**: answered, a setting, `street_talks`, 0 to 4, 2 by default until the VM's measure sets it (the user, 2026-11-30; section 11).
 3. **The watch**: answered, guards talk, and so do the adventurers (the user, 2026-11-30).
-4. **The logbook**: should an overheard rumour be copied to the logbook's notes, as the talk window can copy a comment (TEXT 7210)?
+4. **The logbook**: answered, no: an overheard line is read, not noted (the user, 2026-11-30; section 14).
 5. **A parting**: they part with no line (4.3). Or should A's reaction close the talk with one of 7220's blunter variants?
 
 ## 16. Sources
