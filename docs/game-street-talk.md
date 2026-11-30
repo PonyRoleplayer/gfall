@@ -165,9 +165,9 @@ A variant whose macro has no meaning between two townspeople (one naming the pla
 | 1452 | 4 | `%n` in 1 | none |
 | 1453 | 9 | `%n` in 7 | none |
 | 1454, 1455 | 3, 3 | `%reg` in 3 | none |
-| 1456 | 7 | `%lt1` in 1; `%n` in 3, 5; `%reg` in 6, 7 | **1**: `%lt1` names a faction's title, and gossip has no faction |
+| 1456 | 7 | `%lt1` in 1; `%n` in 3, 5; `%reg` in 6, 7 | none: `%lt1` is "The " and the region's ruler's title, as "any news" binds it since `a0c0107` |
 
-So the filter leaves out only 1456's first variant, and 7220's two openers as a closing line. Every other macro is bound by the talk: `%n` (the listener's name or address word, or a third name in gossip), `%pcf` (the listener's first name), `%1com` (the acknowledgement), `%reg` (the region).
+So the filter leaves out only 7220's two openers as a closing line. Every macro is bound by the talk: `%n` (the listener's name or address word; in gossip a third name, which the street talk has though "any news" has not), `%pcf` (the listener's first name), `%1com` (the acknowledgement), `%reg` (the region), `%lt1` ("The " and the region's ruler's title, as `politics.c` binds it for "any news").
 
 ### 5.4 The closing line
 
@@ -190,7 +190,7 @@ When B is asked for news, the topic is drawn from what is available, by weight (
 - **Weights renormalise** over the topics that have something to say. With none, B says 1457.
 - **More topics come with events**: the region's trouble and the crime a town saw are the integration's (`docs/game-street-talk-events.md`), added through the same list of sources (section 8).
 - **Stored rumours are said as stored.** The factions' and the quests' rumours were expanded when they were written.
-- **Gossip's macros** are bound for the talk: `%n` is a third name, drawn from the region's names with a seed of the talk (`name_seeded`); `%reg` is the region. A variant with a macro that has no meaning here (1456's `%lt1`, a title with no faction) is left out (5.3).
+- **Gossip's macros** are bound for the talk: `%n` is a third name, drawn from the region's names with a seed of the talk (`name_seeded`); `%reg` is the region. `%lt1` is "The " and the region's ruler's title, as "any news" binds it (`politics.c`, since `a0c0107`). So no gossip variant is left out (5.3).
 - **Overhearing spends nothing.** Telling news does not use up a rumour in GFALL: `used` marks a filled slot, not a telling (`quest_news`, `journal.c:480..484`; `politics_news`, `politics.c:302`). A quest's start rumour overheard is still there to be asked about.
 - **The same talk does not tell the same thing twice.** When B asks back, A's topic is drawn again without B's.
 
