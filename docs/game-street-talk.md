@@ -14,7 +14,7 @@ Built after or beside the region events, before the integration (the user's orde
 |---|---|---|
 | 3a | The `TALK` state: pairing, facing, the held walk frame, the interruptions (4) | **built**, main `9477c1d` (`people_pair`, `people_talk_start`, `people_talk_end`, `people_talking`, `people_talk_point`; reviewed by DOCUMENTER) |
 | 3b | `chatter.c` (lines, topics, macros, the closing line) and `overheard.c` (the text) (5..7, 9, 10) | **built**, main `8bb31bc` (`play/people/chatter.c`, `apps/gfall/people/overheard.c`; reviewed by DOCUMENTER) |
-| 3c | The `street_talks` setting and `talk most` (11, 13.3) | not started |
+| 3c | The `street_talks` setting and `talk most` (11, 13.3) | **built**, main `c9e08a0` (`Config.street_talks`, `talk`, `talk most`; reviewed by DOCUMENTER). **Slice 3 complete.** |
 
 **As built, 3a** (GAME, `9477c1d`): a fourth motor state, `TALK`, in `places/people.c`. `people_pair` finds two walkers on foot (not held, hostile, running, a rider or talking) within `TALK_MEET` of each other, the nearer within `TALK_START_RANGE` of the camera, by day in a town, and asks the game's callback (`PeoplePairOk`: its rests, its noted pairs, its roll) of each pair. `people_talk_start` turns each yaw to the other and leaves it there (the camera walks round them), the walk pose held on `TALK_FRAME` 3, with no stop for a close camera. A talk ends, and both walk on, when the game ends it, or either is scared, held for a fight, laid, felled, made hostile or recycled, the partner is gone, or the camera passes `TALK_DROP_RANGE`; `people_talking` then gives -1. `people_talk_point` is the sprite's centre. Ending the talk when the player uses a talker (4.4) is the app's, with 3b.
 
@@ -27,6 +27,8 @@ Built after or beside the region events, before the integration (the user's orde
 - **Drawing**: in `main.c`'s overlay pass, before the notice feed, under no map, screen, console, pause or death, and only with the HUD on. The colour is the notice feed's ink and shadow (`FEED_INK`, `FEED_SHADOW`, now in `apps/gfall/screen/screen.h`): the one yellow the game's talk and notices use. Sight: `gfall_street_sees`, 4 a second a talk, kept per speaker.
 - **Using a talker** (4.4): `gfall_person_used` ends the talk (`gfall_overheard_used`) right after `people_in_view_at`, for a talk or a theft; the talk window opens as before and the other walks on.
 - **Host tests** reach `overheard.c` through `tests/host_card.c`'s stand-ins for the engine's text (`ui_line_height`, `ui_string_width`, `ui_string_shadow`, `hud_shown`).
+
+**As built, 3c** (GAME, `c9e08a0`): `Config.street_talks` in the settings table, 0..`TALKS_MOST_CAP`, default `TALKS_DEFAULT` (2); a file's number past the cap is held to it, not refused; `config_apply` hands it to `chatter_set_most`. `talk` (in `overheard.c`) stands the walker nearest the camera and the next nearest at once, through `people_talk_start` and `chatter_begin`, within `chatter_allowed()` ("no room" when the street is full) and counted toward `street_talks`; `talk most [n]` sets the session's number, not the saved one, or says it. The settings parser reads lines of at most 128 characters, so the file's comment for `street_talks` is short (`docs/game.md`). Checklist row 166 is the VM's measure.
 
 ## 1. In short
 

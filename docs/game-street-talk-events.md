@@ -13,7 +13,7 @@ None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. I
 
 | Slice | What | Status |
 |---|---|---|
-| 4 | `talkevents.c`: the modifiers by event (5), the killing remembered (6.2), the hunt's sight rule (6.3) | waits for `docs/game-events.md` and `docs/game-street-talk.md` |
+| 4 | `talkevents.c`: the modifiers by event (5), the killing remembered (6.2), the hunt's sight rule (6.3) | **in progress** (GAME): both systems are built, the region events by `a0c0107` and the street talk by `c9e08a0` |
 
 ## 1. In short
 
