@@ -9,6 +9,12 @@ How the street's talk changes when something is happening: a war, a plague, a ki
 
 None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. It is the user's design, written by DOCUMENTER, for GAME to build. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the integration's header with its reason.
 
+## Build status
+
+| Slice | What | Status |
+|---|---|---|
+| 4 | `talkevents.c`: the modifiers by event (5), the killing remembered (6.2), the hunt's sight rule (6.3) | waits for `docs/game-events.md` and `docs/game-street-talk.md` |
+
 ## 1. In short
 
 - **Two kinds of event.** Region-wide: the six region events. City-wide: what happens in one town, which is a killing its people saw and the watch out after the player. Holidays change nothing (6.1).

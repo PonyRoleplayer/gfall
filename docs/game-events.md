@@ -4,6 +4,19 @@ War, plague, famine, witch burnings, crime waves and persecuted temples, seen an
 
 None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, durations and texts, which GFALL already has (`play/people/politics.c`). It is the user's design, written by DOCUMENTER from the user's choices of 2026-11-30, for GAME to build. It replaces entry 40 of `docs/game-additions.md`, "The news in the streets". How the street's talk (`docs/game-street-talk.md`) changes during these events is `docs/game-street-talk-events.md`, built only once both systems are in place. Every number marked "proposal" is a starting value to tune: built, each is a named constant in `play/people/events.h` with this comment's reason.
 
+## Build status
+
+The user's word (2026-11-30): build everything documented, the standalone systems first, then the integration. GAME builds; DOCUMENTER reviews each slice on main and keeps this table true.
+
+| Slice | What | Status |
+|---|---|---|
+| 1 | The street's blows in peace (8.4, the peace column) | not started |
+| 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | not started |
+| 2b | The mood and who walks (7.1, 7.2) | not started |
+| 2c | The props (7.3, 7.4) | not started |
+| 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | not started |
+| 2e | The arrival line and the gossip (9) | not started |
+
 ## 1. In short
 
 - **Six events**: war, plague, famine, witch burnings, a crime wave and a persecuted temple. They are FALL.EXE's region flags (`REGION_*` in `politics.h`), set and cleared through `region_flag_set` and `region_flag_clear`, so the notice board, `%prg`/`%ptm`, the factions' powers and the prices go on reading the same flags.
@@ -273,7 +286,7 @@ The street has three kinds of people: **civilians** (the townspeople), **class p
 
 - **The peace column changes today's street** and needs nothing of the region events: it can be built now, in `street.c`, and `docs/entities.md` (Class folk) says it then. It is a rule the user chose for every day, not an event's, so it is not behind the region events' switch.
 - **The war column** needs the region events' mood, and is behind their switch (section 4).
-- **Open, for the user or GAME:** whether an assault in peace is still noted as a crime (`law_note(CRIME_ASSAULT)`) for the region's standing, though no one calls the watch. Read here as not noted: nobody acts on it. And how a guard of the street struck in peace is handled today is to be checked by GAME before the change (`street_pedestrian` leaves the watch out of a blow's targets).
+- **Decided** (2026-11-30, for the build): an assault in peace is **not** noted as a crime and calls no watch, the user's "will only get that someone to strike back" read literally. How a guard of the street struck in peace is handled today GAME checks before the change (`street_pedestrian` leaves the watch out of a blow's targets); a guard struck alive fights back alone, as a class person does.
 
 No new art and no new creature: every fighter is one the street already turns.
 
@@ -379,7 +392,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 2. **Shut shops** (8.1): answered, 1 shop in 3 while the plague is ongoing (the user, 2026-11-30).
 3. **80/20**: answered, 80 walkers in 100 armed, a mix of the watch and the armoured folk, and 20 civilians (the user, 2026-11-30; 7.2). The half and half within the 80 is a proposal.
 4. **How often**: answered, 1 town in 10 has an event; the odds are tuned to it (the user, 2026-11-30; 6.2).
-5. **Festive streets after a war won** (ours): keep?
+5. **Festive streets after a war won** (ours): kept, as the user kept the war's talk boost ("Keep the boost", `docs/game-street-talk-events.md`); decided for the build, 2026-11-30.
 
 ## 16. Sources
 

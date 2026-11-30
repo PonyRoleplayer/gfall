@@ -6,6 +6,16 @@ This is the basic system. How the talk changes during a region's or a town's eve
 
 None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeople talk to each other. It is the user's design, written by DOCUMENTER from the user's words of 2026-11-30, for GAME to build. Every line is FALL.EXE's own text from TEXT.RSC: no new prose. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the header of the module that owns it, with its reason.
 
+## Build status
+
+Built after or beside the region events, before the integration (the user's order, 2026-11-30). GAME builds; DOCUMENTER reviews each slice on main and keeps this table true.
+
+| Slice | What | Status |
+|---|---|---|
+| 3a | The `TALK` state: pairing, facing, the held walk frame, the interruptions (4) | not started |
+| 3b | `chatter.c` (lines, topics, macros, the closing line) and `overheard.c` (the text) (5..7, 9, 10) | not started |
+| 3c | The `street_talks` setting and `talk most` (11, 13.3) | not started |
+
 ## 1. In short
 
 - **Meeting.** Two people walking near each other may stop to talk, by day, near the player, as many talks at a time as the `street_talks` setting allows (0 to 4, 2 by default, to be measured on the 233).
