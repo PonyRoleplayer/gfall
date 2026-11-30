@@ -1478,11 +1478,12 @@ int people_spawn_guard(const Camera *cam)
 int people_in_view(const Camera *cam, float reach, int *female, unsigned *who)
 {
     float along;
+    int archive;
 
-    return people_in_view_at(cam, reach, female, who, &along);
+    return people_in_view_at(cam, reach, female, who, &along, &archive);
 }
 
-int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who, float *dist)
+int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who, float *dist, int *archive)
 {
     Basis b;
     float fx, fy, fz;
@@ -1536,6 +1537,7 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
         return 0;
     }
     *female = archive_is_woman(g_set[g_per[found].set].archive);
+    *archive = g_set[g_per[found].set].archive;
     *who = (unsigned)found * 2654435761u + (unsigned)g_per[found].set;
     *dist = best;
     return 1;

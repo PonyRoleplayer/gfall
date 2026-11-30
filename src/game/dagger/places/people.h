@@ -47,8 +47,8 @@
  * cursor-derived aim camera. One cast per use, none for passive pointing.
  */
 int people_in_view(const Camera *cam, float reach, int *female, unsigned *who);
-/* The same, and in *dist how far along the view they stand: one cast serves a nearer reach and a farther. */
-int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who, float *dist);
+/* The same, and in *dist how far along the view they stand (one cast serves a nearer reach and a farther), and in *archive the archive they walk as. */
+int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who, float *dist, int *archive);
 
 /* The stream is open: its scene draws the people. */
 void people_begin(struct Scene *scene);

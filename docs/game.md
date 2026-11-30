@@ -2122,6 +2122,8 @@ has what it needs. The test is in `tests/check_world.c` (Daggerfall's streets: i
 (`paint_talk`) on TALK01I0.IMG, with TALK02I0 (the tabs greyed) and TALK03I0 (the two lit ways of asking) as the original layers them. A page of its
 own (`VIEW_TALK`) routes the keys and clicks to `talkwin_click` and `talkwin_key`; Goodbye, or Escape on the categories, ends it.
 
+- The face (2026-11-29, `play/people/face.c`): FALL.EXE's order. A person of a named faction (type 4) shows its FACTION.TXT face, a record of FACES.CIF, or at 1000 and over a child's of CHLD00I0.RCI (`talk_load_face`); anyone else, seeded by the person's id (`npc_load_face`), one of 24 faces of their archive when it is one of the 24 the streets walk, else the face FLATS.CFG gives, else one of 10 of a townsperson of the region's people by climate and sex. A street person passes the archive they walk as (`people_in_view_at`). Only FLATS.CFG was read before, and every flat it does not name (a castle's whole court, archive 346) showed record 410, the artist's note. Test: `check_court_faces` (`check_maps.c`).
+
 - The conversation: the tone (polite, normal, blunt) chooses the question's record (7225 + tone for a place, 7231 + tone for the news,
   7212 + tone for a topic, 7211 for work); the question is wrapped to 111 pixels and OKAY logs it (marked, in the dull colour) and then says the
   answer, the log wrapped to 112 and scrolled to its end. A person asked for news is told once (1457 after), except factions 806 and 842.

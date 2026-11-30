@@ -21,6 +21,8 @@
 #include "game/dagger/places/travel.h"
 #include "game/dagger/places/town.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/play/people/face.h"
+#include "game/dagger/formats/climate.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/travel/dunmap.h"
@@ -501,7 +503,7 @@ static void check_people_in_town(void)
 
             f = faction_find(first_person->use.what);
             check_expect(f != 0, "people: someone in the shop has a faction the file does not");
-            check_expect(faces_of_flat(first_person->use.tag >> 7, first_person->use.tag & 0x7f) >= 0, "people: a person's flat has no face");
+
         }
     }
     /* The load hooks (entbuild_set_hooks): the same building again with a hook that changes one person and one that adds a person of its own: one more, the changed one named, the added one theirs. */
@@ -543,6 +545,55 @@ static void check_people_in_town(void)
     }
     travel_leave();
     printf("people in town: Daggerfall's armorer, quality %d, %d shelves, %d people\n", quality, shelves, folk);
+}
+
+/* Castle Wayrest, where the court stands (region and index of its dungeon). */
+#define WAYREST_REGION 23
+#define CASTLE_WAYREST_INDEX 132
+/* A Breton man's first outfit and the first of its faces in TFAC00I0.RCI (FALL.EXE's D_0017B66D and D_0017B69D, read from the executable). */
+#define BRETON_MAN_ARCHIVE 385
+#define BRETON_MAN_FIRST_FACE 192
+
+/* Everyone in Castle Wayrest talks with a face (npc_load_face, talk_load_face): its court of archive 346, which FLATS.CFG names none of, showed the artist's note. */
+static void check_court_faces(void)
+{
+    Level level;
+    Camera cam;
+    TravelPose at;
+    EntList lists[ENT_LISTS];
+    FaceChoice face;
+    static df_u8 pixels[FACE_W * FACE_H];
+    int nl, l, k, people = 0, named = 0, bad = 0;
+
+    factionfile_open();
+    if (!travel_go_into_dungeon(WAYREST_REGION, CASTLE_WAYREST_INDEX, 0) || !travel_go(&level, &cam, &at)) {
+        check_expect(0, "faces: Castle Wayrest did not open");
+        return;
+    }
+    ent_place(&level.scene);
+    nl = ent_lists(&level.scene, lists, ENT_LISTS);
+    for (l = 0; l < nl; l++) {
+        for (k = 0; k < lists[l].n; k++) {
+            const Entity *e = &lists[l].first[k];
+            const Faction *f;
+
+            if (!(e->flags & ENT_USABLE) || e->use.kind != USE_TALK) { continue; }
+            f = faction_find(e->use.what);
+            named += f && f->type == FACTION_INDIVIDUAL;
+            face_of_person(f && f->type == FACTION_INDIVIDUAL ? f->face : -1, e->use.tag >> 7, e->use.tag & 0x7f, (df_u32)e->use.tag, 0, CLIMATE_WOODLANDS, &face);
+            bad += (face.file == FACE_FILE_TOWN && face.record == FACE_ARTIST_NOTE) || !faces_read(face.file, face.record, pixels)
+                   || (f && f->type == FACTION_INDIVIDUAL && (face.file != FACE_FILE_NAMED || face.record != f->face));
+            people++;
+        }
+    }
+    check_expect(people > 0 && named > 0 && bad == 0, "faces: someone in Castle Wayrest talks with the artist's note, or a royal without their own face");
+    /* A townsperson's archive gives one of the 24 after its first; a named child one of CHLD00I0.RCI's first six. */
+    face_of_person(-1, BRETON_MAN_ARCHIVE, 0, 1u, 1, CLIMATE_WOODLANDS, &face);
+    check_expect(face.file == FACE_FILE_TOWN && face.record >= BRETON_MAN_FIRST_FACE && face.record < BRETON_MAN_FIRST_FACE + FACE_TOWN_SPREAD, "faces: a townsperson's face is not of their archive");
+    face_of_person(FACE_NAMED_CHILD, 0, 0, 1u, 0, CLIMATE_WOODLANDS, &face);
+    check_expect(face.file == FACE_FILE_CHILD && face.record >= 0 && face.record < FACE_CHILD_SPAN && faces_read(face.file, face.record, pixels), "faces: a named child's face is not CHLD00I0.RCI's");
+    printf("faces: Castle Wayrest's %d people, %d of the court named, all with a face\n", people, named);
+    travel_leave();
 }
 
 /* The highest-silled door into a building in the stream round the player: its sill above the land at its step. */
@@ -613,6 +664,7 @@ static void check_out_of_a_raised_door(void)
 
 void check_maps(void)
 {
+    check_court_faces();
     check_out_of_a_raised_door();
     check_words();
     check_marker();

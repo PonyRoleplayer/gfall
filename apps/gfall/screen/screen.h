@@ -9,7 +9,8 @@ void gfall_screen_enter_world(void);
 void gfall_screen_leave_world(void);
 void gfall_screen_draw_mount(void);
 void gfall_screen_talk_name(const char *name);
-void gfall_screen_talk_face(int archive, int record);
+/* The face the talk window shows: a FACE_FILE_* and its record (play/people/face.h chooses). */
+void gfall_screen_talk_face(int file, int record);
 int gfall_talk_width(const char *text);
 void gfall_screen_install_draw(void);
 void gfall_screen_install_maps(void);

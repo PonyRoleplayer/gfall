@@ -6,7 +6,8 @@
 /* See faces.h. */
 
 #define FLATS_NAME "FLATS.CFG"
-#define RCI_NAME "TFAC00I0.RCI"
+/* The FACE_FILE_* by name: FALL.EXE's strings at 0x170DC9, 0x170411 and 0x170404. */
+static const char *const g_face_file[FACE_FILES] = { "TFAC00I0.RCI", "FACES.CIF", "CHLD00I0.RCI" };
 /* A flat's lines, and how many flats there can be: the file holds about 600. */
 #define BLOCK_LINES 6
 #define FLATS_MOST 1024
@@ -139,7 +140,7 @@ int faces_of_flat(int archive, int record)
             return g_flats[i].face;
         }
     }
-    return FACE_NONE;
+    return 0;
 }
 
 int faces_female(int archive, int record)
@@ -157,12 +158,15 @@ int faces_female(int archive, int record)
     return -1;
 }
 
-int faces_read(int record, df_u8 *out)
+int faces_read(int which, int record, df_u8 *out)
 {
     VfsFile *file;
     int ok;
 
-    file = vfs_open(RCI_NAME);
+    if (which < 0 || which >= FACE_FILES) {
+        return 0;
+    }
+    file = vfs_open(g_face_file[which]);
     if (!file) {
         return 0;
     }

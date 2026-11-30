@@ -259,6 +259,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/people/steal.c \
 	src/game/dagger/play/people/names.c \
 	src/game/dagger/play/people/talk.c \
+	src/game/dagger/play/people/face.c \
 	src/game/dagger/play/people/talkwin.c \
 	src/game/dagger/play/items/inventory.c \
 	src/game/dagger/play/items/describe.c \

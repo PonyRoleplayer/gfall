@@ -16,6 +16,8 @@
 
 #include "game/dagger/formats/factionfile.h"
 #include "game/dagger/formats/faces.h"
+#include "game/dagger/formats/worldmap.h"
+#include "game/dagger/play/people/face.h"
 #include "game/dagger/places/doors.h"
 #include "game/dagger/places/people.h"
 #include "game/dagger/play/people/shelf.h"
@@ -437,8 +439,28 @@ static unsigned where_person_building(unsigned npc, int i)
     return town_building_key(region, index, block, record);
 }
 
+/* The climate the person met stands in: the town's or the dungeon's on the map, or the map pixel under the street. */
+static int met_climate(void)
+{
+    const Dungeon *place;
+    int px, py;
+
+    if (travel_pixel(&g_met.cam, &px, &py)) { return worldmap_climate(px, py); }
+    place = travel_place_data();
+    return place ? place->climate : 0;
+}
+
+/* npc_load_face and talk_load_face: the face of the person met (play/people/face.h). */
+static void met_face(FaceChoice *out)
+{
+    const Faction *f = faction_find(g_met.faction);
+
+    face_of_person(f && f->type == FACTION_INDIVIDUAL ? f->face : -1, g_met.archive, g_met.record, g_met.who, g_met.female, met_climate(), out);
+}
+
 void gfall_start_talk(void)
 {
+    FaceChoice face;
     TalkWho target;
     TalkPlayer player;
     TalkWinWorld world;
@@ -495,7 +517,8 @@ void gfall_start_talk(void)
     /* quest_find_potential_questor (4.2): no work in a dungeon or where no building is marked; else a marked building's person is named, and the building. */
     world.no_work = !potential_questor(g_pq_name, (int)sizeof(g_pq_name), g_pq_place, (int)sizeof(g_pq_place));
     talkwin_world(&world);
-    gfall_screen_talk_face(g_met.archive, g_met.record);
+    met_face(&face);
+    gfall_screen_talk_face(face.file, face.record);
     if (!possessions_talk(&target, &player, 0, &text) && text) {
         talk_say_text(text, line, (int)sizeof(line));
         possessions_message(line, 0);
@@ -506,11 +529,11 @@ int gfall_person_used(const Camera *aim, int mode)
 {
     const Faction *people;
     NpcName npc;
-    int female;
+    int female, archive;
     unsigned who;
     float along;
 
-    if (!people_in_view_at(aim, TALK_REACH, &female, &who, &along)) {
+    if (!people_in_view_at(aim, TALK_REACH, &female, &who, &along, &archive)) {
         return 0;
     }
     people = faction_people_of(travel_region());
@@ -525,8 +548,9 @@ int gfall_person_used(const Camera *aim, int mode)
     mem_zero(&g_met, sizeof(g_met));
     npc_name(&npc, g_met.name, (int)sizeof(g_met.name));
     g_met.faction = people->id;
-    g_met.archive = people->flat_archive[female];
-    g_met.record = people->flat_record[female];
+    /* The archive they walk as (npc_load_face looks the street's 24 up), not the people's faction's flat. */
+    g_met.archive = archive;
+    g_met.record = 0;
     g_met.female = female;
     g_met.who = who;
     g_met.cam = *aim;

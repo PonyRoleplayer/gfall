@@ -135,7 +135,7 @@ void gfall_screen_talk_name(const char *name)
     df_copy(g_talk_name, name, (int)sizeof(g_talk_name));
 }
 
-void gfall_screen_talk_face(int archive, int record)
+void gfall_screen_talk_face(int file, int record)
 {
-    g_talk_face_ok = faces_read(faces_of_flat(archive, record), g_talk_face);
+    g_talk_face_ok = faces_read(file, record, g_talk_face);
 }
