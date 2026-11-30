@@ -10,7 +10,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 - **Days, not years.** An event lasts the countdown FALL.EXE writes for its flag and never reads, taken as days and capped at 30. Each day takes a day off. At 0 it moves to its next stage or ends.
 - **Often enough to be met.** Each region rolls for new events once a month, with FALL.EXE's own odds (a few raised), and one event can lead to another: famine to plague, plague to its neighbours, plague and famine to scapegoats and thieves.
 - **In the streets.** Each event gives the town a mood: how many people walk, how many of them are armed (the watch and the armoured folk), and a set of props from ARENA2's flats (the dead, fires, carts, crosses, graves, heads on pikes, a stake in the square), placed where they belong and the same on every visit while the event lasts.
-- **A few rules**, all behind one switch: some shops shut in a plague, the Plague can be caught there, thieves walk by night in a crime wave, and at war, striking one armed walker brings every armed one in sight down on you.
+- **A few rules**, all behind one switch: some shops shut in a plague, the Plague can be caught there, thieves walk by night in a crime wave, and at war, striking an armed walker or killing a civilian brings every armed one in sight down on you.
 - **No new prose.** The words are FALL.EXE's notice texts and its seven gossip records that it never writes.
 - **Not the new rulers.** The user's word: a ruler's death or fall in the streets would break the lore of the courts. FALL.EXE's own ruler news stays as it is, text only.
 
@@ -21,6 +21,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 | A plague's look | "reducing the amount of inhabitants outdoor, closed stores, and adding props like cut heads or stuff on cities" |
 | A war's look | "War could spawn crosses outside, and change the proportion of guards to 80/20 to make it look like a warzone." |
 | Striking the armed at war | "The regular folk will die as always with one blow. HOWEVER, if you strike someone with armour, you will get ganged by guards and armoured foes, all at the same time. If you're lucky, the guards allow you to surrender and escape. Otherwise, you'll most likely die if you are slow." |
+| A civilian killed at war | "Wait, if you kill a civilian during a war or something, the others should also gang up on you" |
 | The 80/20 at war | "Yes, percentage wise ofc. From that 80%, there should be a mix of watch and armoured. 20% civilians." |
 | How often | "1 in 10 should have an event. Sounds good." |
 | How long | "Ingame YEARS? No way, maybe 30 days at most lol. Same with plagues, if it takes too much time it gets boring." |
@@ -65,7 +66,7 @@ When an Additions page of the options exists (`docs/game-additions.md`, ground r
 
 | Event | Flags used | Stages and their days (proposal, from FALL.EXE's ranges) | The street | Rules | Words |
 |---|---|---|---|---|---|
-| **War** | 0, 1, 2, 3 on both regions | Beginning 5..10, ongoing 5..10, then won or lost 5..10: 15..30 in all | Beginning: 40 in 100 of the walkers armed. Ongoing: 80 in 100 armed, a mix of the watch and the armoured folk, 20 civilians (the user's 80/20), crosses and graves outside the walls. Won: festive streets, the crosses stay. Lost: thin streets, more graves | The battle at the end of the ongoing stage (6.2). Strike one armed walker and every armed one in sight turns on you (8.4) | 1479 on both boards; 1407, 1408 as FALL.EXE writes them |
+| **War** | 0, 1, 2, 3 on both regions | Beginning 5..10, ongoing 5..10, then won or lost 5..10: 15..30 in all | Beginning: 40 in 100 of the walkers armed. Ongoing: 80 in 100 armed, a mix of the watch and the armoured folk, 20 civilians (the user's 80/20), crosses and graves outside the walls. Won: festive streets, the crosses stay. Lost: thin streets, more graves | The battle at the end of the ongoing stage (6.2). Strike an armed walker or kill a civilian, and every armed one in sight turns on you (8.4) | 1479 on both boards; 1407, 1408 as FALL.EXE writes them |
 | **Plague** | 4, 5, 6 | 5..30 in all: the first quarter beginning, the middle half ongoing, the last quarter ending | Thin streets. Bodies, heaps of the dead, fires burning them, burial carts; ash and fresh graves as it ends | Some shops shut while ongoing; the Plague can be caught (8.2) | 1478 |
 | **Famine** | 7, 8, 9 | 5..30, split as the plague | Thin streets; empty carts, sacks and pens | None | 1477 |
 | **Witch burnings** | 10 | 5..10 | A stake in the square: burning for the first half of the days, ash below an empty cross after | None | 1475 |
@@ -242,13 +243,13 @@ It makes the plague a danger, not a picture. The user kept it, at 2 in 100 an ho
 
 While a crime wave holds, the outdoor encounter roll in a settlement by night (`combat/encounter.c`, `EncounterOutdoors.site`) draws from the Thief (138), the Burglar (135) and the Rogue (136) in the player's level band, at twice the night's chance (`ENC_CHANCE_NIGHT`, proposal ×2). It is entry 35's hook of `docs/game-additions.md` with another list. Their pictures are read when the player arrives in the town, never when one appears.
 
-### 8.4 At war: strike one armed, fight them all
+### 8.4 At war: strike the armed or kill a civilian, fight them all
 
 The user's word (2026-11-30): "The regular folk will die as always with one blow. HOWEVER, if you strike someone with armour, you will get ganged by guards and armoured foes, all at the same time. If you're lucky, the guards allow you to surrender and escape. Otherwise, you'll most likely die if you are slow."
 
 While the town's mood has `armoured` set (a war beginning, ongoing or lost, 7.2):
 
-- **A civilian** struck dies of the one blow, as always (`PEOPLE_CITIZEN_HP`), and the law follows as today: murder if seen, the watch called, the street running (`apps/gfall/people/street.c`).
+- **A civilian** struck dies of the one blow, as always (`PEOPLE_CITIZEN_HP`), and the law follows as today: murder if seen, the watch called, the street running (`apps/gfall/people/street.c`). **And the gang comes** (the user's word, below): every armed walker within `EVENTS_GANG_RADIUS` who can see the player turns on the player at once, nearest first, as for an armed one struck. A killing nobody armed saw brings no gang: the watch is called as today, and comes.
 - **An armed walker** struck turns on the player. That is the watch, or one of the armoured folk or riders. A guard is held as the watch's fighter, as today; a folk turns into its class, as `street_turn` does today. Then, at once, **every other armed walker** within `EVENTS_GANG_RADIUS` (proposal: the street's scare radius, `STREET_SCARE_RADIUS`, 1536 units, about 38 m) who can see the player (`street_sees`) turns too, in the same frame, nearest first. The watch is still called (`guards_summon`), and the civilians run (`people_scare`), as today. The crime is noted once, as an assault (`law_note`).
 - **How many** at most: the street's own cap on fighters, `GUARDS_CREATURES_MOST` (10, `play/people/law.h`), the struck one counted. The farthest are left walking if the cap is reached.
 - **The surrender** is FALL.EXE's offer, unchanged (`law_blow`, `combat/combat.c:119`; the decomp's `qkey.c:535..544`). The first blow that lands on the player while the watch is present puts the question (record 15), once until the street is clear, with the quiet Halt (`SOUND_HALT_WEAK`). Yes is the court (`law_guards_or_court`, surrendered), and the player lives to stand before it. **That is the luck in the user's words**: a gang with no guard in it, the armoured folk alone, never offers. Without the offer, or after a no, the fight goes on, and a player brought down faces the law's own end (`law_guards_or_court`, not surrendered: death under −20, a coin's toss to 0, else the court).
@@ -329,14 +330,14 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 - The mood: each event's numbers (7.2); events at once combine as 7.1 says. Over many draws at war, about 80 in 100 armed, half of them the watch, the rest townspeople; with `armoured`, the town's three looks include both plate looks.
 - The props: the same seed places the same props; every one on a walkable cell or an outside tile of its block; none past `CAP_SPRITES`; none with the switch off.
 - Shut shops: only the shop types, 1 in 3 over many keys, none outside a plague.
-- The gang at war: an armed walker struck turns every armed one within the radius who sees the player, nearest first, held to the cap; a civilian struck dies alone as today; with no war, only the struck one turns; the offer to surrender comes once at the first blow with a guard present, and never from a gang with none.
+- The gang at war: an armed walker struck, or a civilian killed, turns every armed one within the radius who sees the player, nearest first, held to the cap; a civilian killed with no armed walker in sight brings the watch as today and no gang; with no war, only the struck one turns; the offer to surrender comes once at the first blow with a guard present, and never from a gang with none.
 - How often: years of month's rolls over the 62 regions, the share of region-days with an event printed and held near the user's target, 1 in 10 (6.2), within a tolerance the test names.
 - The save: a round trip keeps every field; a save's event with no flag is cleared.
 
 ### 13.2 On the VM (`docs/playtest-checklist.html`)
 
 - A plague town by day: the props, the thin street, a shut shop's door, the FPS against the same town on an ordinary day.
-- A war town: the watch in the street, the crosses outside the walls. Strike a knight: the street's armed come all at once; the frame rate with ten fighters on the 233.
+- A war town: the watch in the street, the crosses outside the walls. Strike a knight, or kill a passer-by in front of a guard: the street's armed come all at once; the frame rate with ten fighters on the 233.
 - A stake burning in the square, its light and its sound.
 
 ### 13.3 The console
