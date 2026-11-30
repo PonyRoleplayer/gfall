@@ -1,4 +1,4 @@
-# Street talk during events: the integration (2026-11-30, not built)
+# Street talk during events: the integration (2026-11-30, built)
 
 How the street's talk changes when something is happening: a war, a plague, a killing the town saw, the watch out hunting. It joins two systems, each documented and built on its own:
 
@@ -7,7 +7,7 @@ How the street's talk changes when something is happening: a war, a plague, a ki
 
 **This is built only once both are in place**, the user's word: "I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." Neither of the two waits for this one, and neither changes for it beyond the two small hooks in section 3.
 
-None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. It is the user's design, written by DOCUMENTER, for GAME to build. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the integration's header with its reason.
+None of it is FALL.EXE's. Every line is FALL.EXE's own TEXT.RSC; no new prose. It is the user's design, written by DOCUMENTER, built by GAME the same day, after both systems (slice 4; the build status below). Every number marked "proposal" is a starting value to tune: built, each is a named constant in the integration's header with its reason.
 
 ## Build status
 

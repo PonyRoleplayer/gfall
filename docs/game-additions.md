@@ -2,7 +2,7 @@
 
 Ideas only. Nothing here is approved, scheduled or built, and none of it is FALL.EXE's: these are things the original does not have that would make the game better to play on the machine it is built for. Written for fun, after the moons were tied to the night the same day. Every number below is a proposal to tune; built, each would be a named constant in the header of the module that owns the rule. A function or file named here was checked in the tree on 2026-11-29; what could not be checked says "unverified".
 
-Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. Entry 64, the same day, points to the user's design of talk in the street, `docs/game-street-talk.md`. An entry keeps its number for good; the table gives the rank.
+Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. Entry 64, the same day, points to the user's design of talk in the street, `docs/game-street-talk.md`. Entries 40 and 64 were built that day, with their designs' integration (`docs/game-street-talk-events.md`); the rest remain ideas. An entry keeps its number for good; the table gives the rank.
 
 The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Those met on the way are at the end.
 
@@ -43,9 +43,9 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 | 5 | 34 | Festival streets | The street full on a feast, empty on a day of fear | S | GAME | None |
 | 6 | 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
 | 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
-| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told (now `docs/game-events.md`) | M | GAME | None |
+| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told (**built**, `docs/game-events.md`) | M | GAME | None |
 | 9 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams as it flees | S | GAME | One sound at a blow; the clips read when a place opens |
-| 10 | 64 | Talk in the street | Passers-by stop and talk; you read what they say | M | GAME | A pair looked for twice a second; a few lines of text |
+| 10 | 64 | Talk in the street | Passers-by stop and talk; you read what they say (**built**, `docs/game-street-talk.md`) | M | GAME | A pair looked for twice a second; a few lines of text |
 | 11 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
 | 12 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
 | 13 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
@@ -241,7 +241,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 - **How.** `meal_at` (`people/lodging.c`) charges for the meal, shows its text and restores health, twice the price, as FALL.EXE's `tavern_buy_food` does. Ours adds a flag and the minute it ends, in the save: a new schema.
 - **Cost.** None. Hunger as a penalty is under Considered and dropped; this is its harmless half.
 
-### 64. Talk in the street
+### 64. Talk in the street (built)
 
 - **What you see.** Two passers-by stop facing each other and talk. Their lines show at each one's sprite to be read, not heard: a greeting, a rumour, and they walk on.
 - **The design** is its own document, the user's of 2026-11-30: `docs/game-street-talk.md`. Townspeople, the watch and the adventurers all talk. Every line is FALL.EXE's own TEXT.RSC, the rumours are the factions' and the quests' news and FALL.EXE's gossip it never says, and there is no new prose. How it changes during the region's events and a town's (a killing seen, the watch's hunt) is `docs/game-street-talk-events.md`, built after both.
@@ -405,9 +405,9 @@ FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEX
 
 ## The world's troubles
 
-### 40. The news in the streets
+### 40. The news in the streets (built)
 
-- **Superseded** (2026-11-30) by `docs/game-events.md`, the user's design of the whole system: the events last days, come monthly, and show as a town's mood and props, with the plague's shut shops and the war's 80/20 watch. What follows is the first idea, kept for the record.
+- **Superseded and built** (2026-11-30) by `docs/game-events.md`, the user's design of the whole system: the events last days, come monthly, and show as a town's mood and props, with the plague's shut shops and the war's 80/20 watch. What follows is the first idea, kept for the record.
 
 - **What you see.** A region's troubles show in its towns. At war: more of the street's folk are the armoured looks and the riders. In plague or famine: the streets are thin. In a crime wave: thieves and burglars are abroad in its towns by night. On arrival, one line of the region's notice board is said as a notice, so the player knows why.
 - **The lore.** The game's own. FALL.EXE rolls war, plague, famine, witch burnings, crime waves and persecuted temples for each region and tells them only as rumours and on notice boards (`play/people/politics.c`; the decomp's `docs/world-economy-politics.md`).

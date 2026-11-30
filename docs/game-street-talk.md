@@ -1,10 +1,10 @@
-# Talk in the street: townspeople who talk to each other (2026-11-30, not built)
+# Talk in the street: townspeople who talk to each other (2026-11-30, built)
 
 Two passers-by meet, stop, turn to each other and talk: a greeting, a rumour or two, and they go their ways. The player does not hear them. The player reads them: each line shows at the centre of its speaker's sprite while they say it, for anyone close enough who looks. It makes a town's street a place where people live, and the rumours they pass are real: the factions' wars and peace, the quests running, and FALL.EXE's gossip that it never lets anyone say.
 
 This is the basic system. How the talk changes during a region's or a town's events (war, plague, a killing the town saw, the watch's hunt) is its own document, `docs/game-street-talk-events.md`, built only once this and `docs/game-events.md` are both in place (the user's word).
 
-None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeople talk to each other. It is the user's design, written by DOCUMENTER from the user's words of 2026-11-30, for GAME to build. Every line is FALL.EXE's own text from TEXT.RSC: no new prose. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the header of the module that owns it, with its reason.
+None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeople talk to each other. It is the user's design, written by DOCUMENTER from the user's words of 2026-11-30, built by GAME the same day (slices 3a..3c; the build status below). Every line is FALL.EXE's own text from TEXT.RSC: no new prose. Every number marked "proposal" is a starting value to tune: built, each is a named constant in the header of the module that owns it, with its reason.
 
 ## Build status
 
