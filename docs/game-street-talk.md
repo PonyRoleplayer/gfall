@@ -13,10 +13,20 @@ Built after or beside the region events, before the integration (the user's orde
 | Slice | What | Status |
 |---|---|---|
 | 3a | The `TALK` state: pairing, facing, the held walk frame, the interruptions (4) | **built**, main `9477c1d` (`people_pair`, `people_talk_start`, `people_talk_end`, `people_talking`, `people_talk_point`; reviewed by DOCUMENTER) |
-| 3b | `chatter.c` (lines, topics, macros, the closing line) and `overheard.c` (the text) (5..7, 9, 10) | not started |
+| 3b | `chatter.c` (lines, topics, macros, the closing line) and `overheard.c` (the text) (5..7, 9, 10) | **built**, main `8bb31bc` (`play/people/chatter.c`, `apps/gfall/people/overheard.c`; reviewed by DOCUMENTER) |
 | 3c | The `street_talks` setting and `talk most` (11, 13.3) | not started |
 
 **As built, 3a** (GAME, `9477c1d`): a fourth motor state, `TALK`, in `places/people.c`. `people_pair` finds two walkers on foot (not held, hostile, running, a rider or talking) within `TALK_MEET` of each other, the nearer within `TALK_START_RANGE` of the camera, by day in a town, and asks the game's callback (`PeoplePairOk`: its rests, its noted pairs, its roll) of each pair. `people_talk_start` turns each yaw to the other and leaves it there (the camera walks round them), the walk pose held on `TALK_FRAME` 3, with no stop for a close camera. A talk ends, and both walk on, when the game ends it, or either is scared, held for a fight, laid, felled, made hostile or recycled, the partner is gone, or the camera passes `TALK_DROP_RANGE`; `people_talking` then gives -1. `people_talk_point` is the sprite's centre. Ending the talk when the player uses a talker (4.4) is the app's, with 3b.
+
+**As built, 3b** (GAME, `8bb31bc`; where it differs from 5, 7, 9 and 10, this is the game):
+- **The macros are filled by `chatter.c` itself**, not through `words.c`: `%n` (the listener's first name between friends, else the speaker's manner's address word from the held 7221..7223; in gossip a third name, `name_seeded` with the region's bank), `%pcf` (the listener's first name), `%1com` (the asker's acknowledgement from the held 7218..7220), `%reg`, `%lt1` (`politics_ruler_subject`, shared with "any news"). `words.c`'s nested `%1com` and `%n` read TEXT.RSC at each call and draw from the game's dice; done in the chatter, section 9's no-file rule and the own-stream rule hold. An unknown macro says nothing, as in `words.c`.
+- **The records held**: section 9's, but for 1407..1410, which come stored and expanded through `politics_street_news`. 16 KB, `mem_keep`, read on the first street opened (`chatter_load`) and never again; `textrsc_reads()` counts reads, and `check_chatter` proves a talk reads none.
+- **No new ruler**: 1406 is written with its own kind, `NEWS_RULER_GOSSIP` (101), the same flags and the same player-related gate, so "any news" is as FALL.EXE's; `politics_street_news` passes it over, and 1480, and the round's general gossip.
+- **The draws** are each talk's own (`draw_private`, a seed a talk). The news is picked by `politics_street_news(draw)` and `quest_news_drawn(draw)`, which uses up no rumour.
+- **Pages**: the chatter asks the app's `pages_of` (rows wrapped by words at `df_view_w() / 4`, 3 rows a page) and times each page as 7.3 says.
+- **Drawing**: in `main.c`'s overlay pass, before the notice feed, under no map, screen, console, pause or death, and only with the HUD on. The colour is the notice feed's ink and shadow (`FEED_INK`, `FEED_SHADOW`, now in `apps/gfall/screen/screen.h`): the one yellow the game's talk and notices use. Sight: `gfall_street_sees`, 4 a second a talk, kept per speaker.
+- **Using a talker** (4.4): `gfall_person_used` ends the talk (`gfall_overheard_used`) right after `people_in_view_at`, for a talk or a theft; the talk window opens as before and the other walks on.
+- **Host tests** reach `overheard.c` through `tests/host_card.c`'s stand-ins for the engine's text (`ui_line_height`, `ui_string_width`, `ui_string_shadow`, `hud_shown`).
 
 ## 1. In short
 
