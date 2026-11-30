@@ -24,9 +24,6 @@ static const int g_records[] = {
 #define TEXT_BYTES 16384
 /* A line's pages at most (a long rumour at a quarter of the view's width), and the gossip a talk can tell (seven records). */
 #define PAGES_MOST 8
-/* A number's mix for its manner and a pair's friendship (a Knuth multiplicative hash), and the bits above the shift that decide. */
-#define CHATTER_MIX 2654435761u
-#define CHATTER_MIX_SHIFT 16
 #define PERCENT_TOP 100
 /* The topics of section 6: the factions', the quests', the gossip; then the modifiers' extras. */
 enum { TOPIC_FACTIONS, TOPIC_QUESTS, TOPIC_GOSSIP, TOPICS_BASE };
@@ -121,7 +118,7 @@ static const char *variant_text(int record, int variant)
 
 /* ---- The two talkers ---- */
 
-static df_u32 mix(df_u32 x) { x *= CHATTER_MIX; return x ^ (x >> CHATTER_MIX_SHIFT); }
+static df_u32 mix(df_u32 x) { x *= DF_HASH_MIX; return x ^ (x >> DF_HASH_SHIFT); }
 int chatter_manner(unsigned who) { return (int)(mix(who) % MANNERS); }
 int chatter_friends(unsigned who_a, unsigned who_b) { return mix(mix(who_a ^ who_b) + who_a + who_b) % TALK_FRIENDS_ONE_IN == 0; }
 
@@ -161,18 +158,18 @@ static void fill(const char *raw, const Fill *f, char *out, int cap)
 
 static int draw(df_u32 *state, int least, int most) { return draw_private(state, least, most); }
 
-int chatter_say(int record, int variant, const ChatterTalker *speaker, const ChatterTalker *listener, char *out, int cap)
+/* One variant of a talk's record (-1 draws one), its macros bound to speaker and listener (5.2); every choice from state, the talk's own draw. */
+static int say_record(int record, int variant, const ChatterTalker *speaker, const ChatterTalker *listener, df_u32 *state, char *out, int cap)
 {
-    char name[NAME_BYTES], third[NAME_BYTES], com[CHATTER_LINE];
+    char name[NAME_BYTES], third[NAME_BYTES];
     Fill f;
     int n = chatter_variants(record), manner = speaker ? chatter_manner(speaker->who) : MANNER_PLAIN;
-    df_u32 *state = &g_draw;
 
     out[0] = 0;
     if (n < 1) { return 0; }
     if (variant < 0) { variant = draw(state, 0, n - 1); }
     f.n = f.pcf = f.com = f.fx1 = f.fx2 = f.nrn = f.ptm = "";
-    name[0] = third[0] = com[0] = 0;
+    name[0] = third[0] = 0;
     if (listener) { first_name(listener, name, (int)sizeof(name)); }
     if (record >= RECORD_TALK_HAIL && record <= RECORD_TALK_HAIL + MANNER_BLUNT) {
         /* The hail's %n: the listener's first name between friends, else the speaker's manner's address word (7221..7223). */
@@ -192,6 +189,11 @@ int chatter_say(int record, int variant, const ChatterTalker *speaker, const Cha
     }
     fill(variant_text(record, variant), &f, out, cap);
     return out[0] != 0;
+}
+
+int chatter_say(int record, int variant, const ChatterTalker *speaker, const ChatterTalker *listener, char *out, int cap)
+{
+    return say_record(record, variant, speaker, listener, &g_draw, out, cap);
 }
 
 int chatter_say_words(int record, int variant, const ChatterWords *words, df_u32 *draw, char *out, int cap)
@@ -224,16 +226,7 @@ int chatter_say_words(int record, int variant, const ChatterWords *words, df_u32
 
 static int gossip(df_u32 *state, char *out, int cap)
 {
-    int record = draw(state, RECORD_GOSSIP_FIRST, RECORD_GOSSIP_LAST);
-    df_u32 keep = g_draw;
-    int said;
-
-    /* The line's own draws from the talk's. */
-    g_draw = *state;
-    said = chatter_say(record, -1, 0, 0, out, cap);
-    *state = g_draw;
-    g_draw = keep;
-    return said;
+    return say_record(draw(state, RECORD_GOSSIP_FIRST, RECORD_GOSSIP_LAST), -1, 0, 0, state, out, cap);
 }
 
 /* A topic for the teller, drawn by weight among those not told yet in the talk that have something to say; 1457 when none. Which topic, back in told. */
@@ -260,7 +253,7 @@ static void tell(Talk *t, char *out, int cap)
         if (topic[which].say(&t->draw, out, cap)) { t->told |= 1 << which; return; }
         tried |= 1 << which;
     }
-    chatter_say(RECORD_TALK_KNOW_NONE, -1, &t->t[t->speaker], 0, out, cap);
+    say_record(RECORD_TALK_KNOW_NONE, -1, &t->t[t->speaker], 0, &t->draw, out, cap);
 }
 
 /* ---- A talk's steps (4.3, 7.3) ---- */
@@ -277,29 +270,25 @@ static void make_line(Talk *t)
 {
     const ChatterTalker *me = &t->t[t->speaker], *other = &t->t[1 - t->speaker];
     int manner = chatter_manner(me->who), k;
-    df_u32 keep = g_draw;
+    df_u32 *state = &t->draw;
 
-    g_draw = t->draw;
     t->line[0] = 0;
     switch (t->step) {
-    case TALK_STEP_HAIL: chatter_say(RECORD_TALK_HAIL + manner, -1, me, other, t->line, CHATTER_LINE); break;
-    case TALK_STEP_GREET: chatter_say(chatter_friends(me->who, other->who) ? RECORD_TALK_GREET_FRIEND : RECORD_TALK_GREET_STRANGER, -1, me, other, t->line, CHATTER_LINE); break;
-    case TALK_STEP_ASK: case TALK_STEP_ASK_BACK: chatter_say(RECORD_TALK_ASK + manner, -1, me, other, t->line, CHATTER_LINE); break;
-    case TALK_STEP_TELL: case TALK_STEP_TELL_BACK: t->draw = g_draw; tell(t, t->line, CHATTER_LINE); g_draw = t->draw; t->teller = t->speaker; break;
-    case TALK_STEP_REACT: case TALK_STEP_REACT_BACK: chatter_say(RECORD_TALK_REACT + manner, -1, me, other, t->line, CHATTER_LINE); break;
+    case TALK_STEP_HAIL: say_record(RECORD_TALK_HAIL + manner, -1, me, other, state, t->line, CHATTER_LINE); break;
+    case TALK_STEP_GREET: say_record(chatter_friends(me->who, other->who) ? RECORD_TALK_GREET_FRIEND : RECORD_TALK_GREET_STRANGER, -1, me, other, state, t->line, CHATTER_LINE); break;
+    case TALK_STEP_ASK: case TALK_STEP_ASK_BACK: say_record(RECORD_TALK_ASK + manner, -1, me, other, state, t->line, CHATTER_LINE); break;
+    case TALK_STEP_TELL: case TALK_STEP_TELL_BACK: tell(t, t->line, CHATTER_LINE); t->teller = t->speaker; break;
+    case TALK_STEP_REACT: case TALK_STEP_REACT_BACK: say_record(RECORD_TALK_REACT + manner, -1, me, other, state, t->line, CHATTER_LINE); break;
     case TALK_STEP_CLOSE:
         /* The last teller closes with 7220's ending variants (5.4): all right or okay, a shrug for the blunt. */
         {
-            int pick = draw(&g_draw, 0, manner == MANNER_BLUNT ? 2 : 1);
-            int variant = pick == 0 ? CLOSE_ALL_RIGHT : pick == 1 ? CLOSE_OKAY : CLOSE_WHATEVER;
+            int pick = draw(state, 0, manner == MANNER_BLUNT ? 2 : 1);
 
-            chatter_say(RECORD_TALK_CLOSE, variant, me, other, t->line, CHATTER_LINE);
+            say_record(RECORD_TALK_CLOSE, pick == 0 ? CLOSE_ALL_RIGHT : pick == 1 ? CLOSE_OKAY : CLOSE_WHATEVER, me, other, state, t->line, CHATTER_LINE);
         }
         break;
     default: break;
     }
-    t->draw = g_draw;
-    g_draw = keep;
     t->pages = g_pages ? g_pages(t->line, t->page_chars, PAGES_MOST) : 0;
     if (t->pages < 1) { t->pages = 1; for (t->page_chars[0] = 0; t->line[t->page_chars[0]]; t->page_chars[0]++) { } }
     for (k = 0; k < t->pages; k++) { if (t->page_chars[k] < 0) { t->page_chars[k] = 0; } }
@@ -443,7 +432,7 @@ int chatter_begin(const ChatterTalker *a, const ChatterTalker *b)
     mem_zero(t, sizeof(*t));
     t->used = 1;
     t->t[0] = *a; t->t[1] = *b;
-    t->draw = (df_u32)draw(&g_draw, 0, RAND_MAX_WATCOM) * CHATTER_MIX + 1u;
+    t->draw = (df_u32)draw(&g_draw, 0, RAND_MAX_WATCOM) * DF_HASH_MIX + 1u;
     t->back = draw(&t->draw, 1, PERCENT_TOP) <= TALK_BACK_CHANCE;
     t->step = TALK_STEP_HAIL;
     t->speaker = 0;

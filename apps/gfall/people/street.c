@@ -271,33 +271,6 @@ static int street_turn(int index)
     return foe;
 }
 
-static int street_rally(int gang);
-static int street_at_war(void);
-/*
- * An assault (8.4): the one struck turns on the player. A class folk turns into its class; a guard becomes the watch's fighter and the assault is noted. In peace that is all; at war the
- * whole gang in sight turns, the assault is noted, the watch comes and the street runs. Its creature index, -1 for none.
- */
-static int street_assault(int index)
-{
-    Entity *e = people_at(index);
-    int foe;
-
-    if (people_is_guard(e)) {
-        if (!street_enlist(index)) { return -1; }
-        law_note(CRIME_ASSAULT);
-        foe = dungeon_index(e);
-    } else {
-        foe = street_turn(index);
-    }
-    if (foe >= 0 && street_at_war()) {
-        law_note(CRIME_ASSAULT);
-        street_rally(1);
-        guards_summon(1);
-        people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
-    }
-    return foe;
-}
-
 /* At war (8.4): the mood of the town the player stands in is armoured. */
 static int street_at_war(void)
 {
@@ -340,9 +313,34 @@ static int street_rally(int gang)
         Entity *e = people_at(order[i]);
 
         if (!street_sees(e, eye)) { continue; }
-        if (people_is_guard(e) ? street_enlist(order[i]) : street_turn(order[i]) >= 0) { turned++; }
+        if (people_is_guard(e) ? street_enlist(order[i]) : (street_turn(order[i]) >= 0)) { turned++; }
     }
     return turned;
+}
+
+/*
+ * An assault (8.4): the one struck turns on the player. A class folk turns into its class; a guard becomes the watch's fighter and the assault is noted. In peace that is all; at war the
+ * whole gang in sight turns, the assault is noted, the watch comes and the street runs. Its creature index, -1 for none.
+ */
+static int street_assault(int index)
+{
+    Entity *e = people_at(index);
+    int foe;
+
+    if (people_is_guard(e)) {
+        if (!street_enlist(index)) { return -1; }
+        foe = dungeon_index(e);
+    } else {
+        foe = street_turn(index);
+    }
+    /* A guard struck, or any blow at war, is noted: the watch is in the fight. */
+    if (foe >= 0 && (people_is_guard(e) || street_at_war())) { law_note(CRIME_ASSAULT); }
+    if (foe >= 0 && street_at_war()) {
+        street_rally(1);
+        guards_summon(1);
+        people_scare(e->x, e->z, STREET_SCARE_RADIUS, STREET_SCARE_SECONDS);
+    }
+    return foe;
 }
 
 /*

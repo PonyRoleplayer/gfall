@@ -30,11 +30,11 @@ unsigned talkevents_serial(void) { return g_serial; }
 
 void talkevents_killing(int region, int index, const char *victim)
 {
-    int i, slot = g_crime_next;
+    int i, slot = -1;
 
-    /* The same town again: its newest killing replaces the old. Else the oldest is forgotten first. */
-    for (i = 0; i < TALK_CRIMES_KEPT; i++) { if (g_crime[i].used && g_crime[i].region == region && g_crime[i].index == index) { slot = i; break; } }
-    if (slot == g_crime_next) { g_crime_next = (g_crime_next + 1) % TALK_CRIMES_KEPT; }
+    /* The same town again: its newest killing replaces the old. Else the oldest is forgotten first (the ring's next). */
+    for (i = 0; i < TALK_CRIMES_KEPT && slot < 0; i++) { if (g_crime[i].used && g_crime[i].region == region && g_crime[i].index == index) { slot = i; } }
+    if (slot < 0) { slot = g_crime_next; g_crime_next = (g_crime_next + 1) % TALK_CRIMES_KEPT; }
     g_crime[slot].used = 1; g_crime[slot].region = region; g_crime[slot].index = index;
     g_crime[slot].minute = game_state()->minutes;
     df_copy(g_crime[slot].victim, victim ? victim : "", TALK_VICTIM_NAME);

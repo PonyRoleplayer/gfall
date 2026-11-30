@@ -100,7 +100,7 @@ global configuration and console cheats. Each folder owns a gameplay responsibil
 - `input/` owns controls, activation, steering, movement (wading in the land's water among it) and the player's footsteps (`steps.c`).
 - `items/` owns inventory, descriptions, ground containers and the possessions controller.
 - `magic/` owns effects, casting, equipment enchantments, potions and spell services.
-- `people/` owns dialogue, standing, entry rules, law, guilds, commerce, the politics and the region events (`events.c`, docs/game-events.md).
+- `people/` owns dialogue, standing, entry rules, law, guilds, commerce, the politics, the region events (`events.c` the clock, `eventstown.c` what the towns show; docs/game-events.md) and the street's talk (`chatter.c`, and `talkevents.c` during events; docs/game-street-talk.md).
 - `quests/` owns quest selection, binding, interpretation, events, text and persistence. [Quest machine layout](game-quests.md#implementation-layout) lists each module.
 - `save/` owns the save codec (streamed through a 64 KiB window, no row limits: `docs/game.md`, Saves, streamed) and slot selection.
 - `objects.c` allocates stable pages for the live object store and save staging, and keeps the store's id index (a row by its id without a walk). `state.c` owns live record identity and ownership, and `object_serial`, which tells a caller the rows may have changed.

@@ -1,21 +1,13 @@
-#include "game/dagger/play/people/events.h"
+#include "game/dagger/play/people/events_internal.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/config.h"
-#include "game/dagger/places/people.h"
-#include "game/dagger/play/character/ailments.h"
-#include "game/dagger/play/travel/worldstate.h"
-#include "game/dagger/formats/worldmap.h"
-#include "game/dagger/tables/buildingtypes.h"
-#include "game/dagger/tables/diseases.h"
 #include "engine/ui/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
 
-/* See events.h and docs/game-events.md. */
-
-#define ES (events_state())
+/* See events.h and docs/game-events.md. The clock, the month's roll, the console; what the towns show is eventstown.c. */
 
 static void (*g_changed)(int region);
 
@@ -35,18 +27,17 @@ void events_set_changed(void (*changed)(int region)) { g_changed = changed; }
 static void changed(int region) { if (g_changed && region >= 0 && region < REGIONS) { g_changed(region); } }
 
 static df_u32 today(void) { return game_state()->minutes / MINUTES_PER_DAY; }
-static int range(int least, int most) { return draw_private(&ES->draw, least, most); }
+int events_draw(int least, int most) { return draw_private(&ES->draw, least, most); }
 
-/* The game's stream lent a seed of the events' own while a politics call draws from it (a flag's countdown, a battle, a rumour's words); the stream as it was given back. */
-static df_u32 lend(void)
+df_u32 events_lend(void)
 {
     df_u32 keep = game_state()->random;
 
-    (void)range(0, 0);
+    (void)events_draw(0, 0);
     random_seed(ES->draw);
     return keep;
 }
-static void give_back(df_u32 keep) { random_seed(keep); }
+void events_give_back(df_u32 keep) { random_seed(keep); }
 
 static int multi_stage(int kind) { return kind == EVENT_PLAGUE || kind == EVENT_FAMINE; }
 
@@ -88,7 +79,7 @@ static int countdown(int flag)
     if (most > EVENTS_DAYS_MOST) { most = EVENTS_DAYS_MOST; }
     if (least < 1) { least = 1; }
     if (least > most) { least = most; }
-    return range(least, most);
+    return events_draw(least, most);
 }
 
 /* The plague's and the famine's stage of a whole length (EVENTS_QUARTERS). */
@@ -173,13 +164,14 @@ int events_begin(int region, int kind, int other, int days)
     e = &ES->ev[region][kind];
     if (e->days || flag_set(region, kind)) { return 0; }
     if (kind == EVENT_WAR && (other < 0 || other >= REGIONS || other == region || ES->ev[other][EVENT_WAR].days || flag_set(other, EVENT_WAR))) { return 0; }
-    keep = lend();
+    keep = events_lend();
     e->start_day = day;
     e->other = 0;
     switch (kind) {
     case EVENT_WAR:
-        /* Both sides keep the war: the same start, the same days, each the other's region. total holds a stage's days the console set (0: each stage draws its own). */
-        ES->ev[other][EVENT_WAR] = *e;
+        /* Both sides keep the war: the same start and the same days, each naming the other's region; each keeps its own rest. total holds a stage's days the console set (0: each stage
+         * draws its own). */
+        ES->ev[other][EVENT_WAR].start_day = day;
         e->other = (unsigned char)(other + 1); ES->ev[other][EVENT_WAR].other = (unsigned char)(region + 1);
         e->total = ES->ev[other][EVENT_WAR].total = (unsigned char)(days > 0 ? held(days) : 0);
         war_stage(region, other, EVENT_BEGINNING, REGION_WAR_BEGINNING, REGION_WAR_BEGINNING, days > 0 ? held(days) : countdown(REGION_WAR_BEGINNING));
@@ -206,7 +198,7 @@ int events_begin(int region, int kind, int other, int days)
         break;
     }
     politics_event_news(region, g_news[kind], kind == EVENT_WAR ? other : -1);
-    give_back(keep);
+    events_give_back(keep);
     changed(region);
     return 1;
 }
@@ -252,10 +244,13 @@ static void give_length(int region, int kind, df_u32 day)
         e->total = 0;
         e->days = (unsigned char)countdown(flag);
         for (o = 0; o < REGIONS; o++) {
-            if (o == region || !regions_border(region, o) || !flag_set(o, EVENT_WAR) || ES->ev[o][EVENT_WAR].days) { continue; }
-            ES->ev[o][EVENT_WAR] = *e;
-            ES->ev[o][EVENT_WAR].stage = (unsigned char)flag_stage(o, EVENT_WAR);
-            e->other = (unsigned char)(o + 1); ES->ev[o][EVENT_WAR].other = (unsigned char)(region + 1);
+            RegionEvent *w = &ES->ev[o][EVENT_WAR];
+
+            if (o == region || !regions_border(region, o) || !flag_set(o, EVENT_WAR) || w->days) { continue; }
+            /* Its other side found: the same start and days, its own stage by its flags, its own rest. */
+            w->start_day = day; w->total = 0; w->days = e->days;
+            w->stage = (unsigned char)flag_stage(o, EVENT_WAR);
+            e->other = (unsigned char)(o + 1); w->other = (unsigned char)(region + 1);
             changed(o);
             break;
         }
@@ -366,9 +361,9 @@ static int starts(int region, int kind, int ruler)
 
     if (chance < 0) { return 0; }
     if (kind == EVENT_PLAGUE || kind == EVENT_FAMINE) {
-        return range(1, EVENTS_ROLL_TOP) <= chance && range(0, EVENTS_ROLL_TOP) > politics_factor(ruler) + politics_allies_tenth(ruler);
+        return events_draw(1, EVENTS_ROLL_TOP) <= chance && events_draw(0, EVENTS_ROLL_TOP) > politics_factor(ruler) + politics_allies_tenth(ruler);
     }
-    return range(0, EVENTS_ROLL_TOP) < chance;
+    return events_draw(0, EVENTS_ROLL_TOP) < chance;
 }
 
 /* The month's roll (6.2). */
@@ -392,7 +387,7 @@ static void month_roll(df_u32 day)
         /* Two bordering rulers already enemies, both at peace: a war 1 in EVENTS_WAR_ONE_IN a month. Each pair once, from its lower region. */
         for (o = region + 1; o < REGIONS; o++) {
             if (!regions_border(region, o) || !war_free(region, day) || !war_free(o, day) || !politics_rulers_enemies(region, o)) { continue; }
-            if (range(1, EVENTS_WAR_ONE_IN) == 1) { events_begin(region, EVENT_WAR, o, 0); }
+            if (events_draw(1, EVENTS_WAR_ONE_IN) == 1) { events_begin(region, EVENT_WAR, o, 0); }
         }
     }
 }
@@ -403,7 +398,7 @@ void events_day(df_u32 day)
     df_u32 keep;
 
     if (!events_on()) { return; }
-    keep = lend();
+    keep = events_lend();
     for (region = 0; region < REGIONS; region++) {
         for (kind = 0; kind < EVENTS_KINDS; kind++) {
             RegionEvent *e = &ES->ev[region][kind];
@@ -424,7 +419,7 @@ void events_day(df_u32 day)
         ES->last_roll = day;
         month_roll(day);
     }
-    give_back(keep);
+    events_give_back(keep);
 }
 
 void events_start(df_u32 day)
@@ -448,118 +443,6 @@ int events_valid(const EventsState *s)
     }
     return 1;
 }
-
-/* ---- The street's mood (7.1, 7.2) ---- */
-
-/* One event's row: people, armed, watch of the armed, armoured, festive. */
-static void mood_row(int region, int kind, int stage, TownMood *row)
-{
-    mem_zero(row, sizeof(*row));
-    row->people_percent = MOOD_PEOPLE_USUAL;
-    switch (kind) {
-    case EVENT_WAR:
-        if (stage == EVENT_END && region_flag(region, REGION_WAR_WON)) { row->people_percent = MOOD_WAR_WON_PEOPLE; row->festive = 1; break; }
-        row->armoured = 1;
-        row->watch_of_armed = MOOD_WATCH_OF_ARMED;
-        if (stage == EVENT_END) { row->people_percent = MOOD_WAR_LOST_PEOPLE; row->armed_percent = MOOD_WAR_LOST_ARMED; }
-        else { row->armed_percent = stage == EVENT_BEGINNING ? MOOD_WAR_BEGIN_ARMED : MOOD_WAR_ARMED; }
-        break;
-    case EVENT_PLAGUE: row->people_percent = stage == EVENT_MIDDLE ? MOOD_PLAGUE_PEOPLE : MOOD_PLAGUE_EDGE_PEOPLE; break;
-    case EVENT_FAMINE: row->people_percent = MOOD_FAMINE_PEOPLE; break;
-    default: break;
-    }
-}
-
-/*
- * How many of each prop set an event's stage shows (docs/game-events.md 7.3, proposals): beginning, middle, end; a war's end won, then lost. Per block for the street's sets, per outer block
- * for the graves and the crosses, once a gate for the heads, once a town for the stake, the stocks and the temple's crosses.
- */
-#define PROPS_STAGES 4
-#define PROPS_LOST EVENT_LOST
-static const struct { unsigned char kind, set, count[PROPS_STAGES]; } g_props[] = {
-    { EVENT_PLAGUE, PROPS_PLAGUE_DEAD, { 1, 3, 1, 0 } },
-    { EVENT_PLAGUE, PROPS_PLAGUE_HEAPS, { 0, 1, 0, 0 } },
-    { EVENT_PLAGUE, PROPS_PLAGUE_FIRES, { 0, 1, 1, 0 } },
-    { EVENT_PLAGUE, PROPS_PLAGUE_ASH, { 0, 0, 2, 0 } },
-    { EVENT_PLAGUE, PROPS_CARTS, { 1, 1, 1, 0 } },
-    { EVENT_PLAGUE, PROPS_GRAVES, { 0, 2, 4, 0 } },
-    { EVENT_FAMINE, PROPS_FAMINE_CARTS, { 2, 3, 2, 0 } },
-    { EVENT_FAMINE, PROPS_PENS, { 1, 1, 1, 0 } },
-    { EVENT_WAR, PROPS_GRAVES, { 0, 2, 2, 4 } },
-    { EVENT_WAR, PROPS_CROSSES, { 0, 2, 1, 3 } },
-    { EVENT_WITCHES, PROPS_STAKE, { 0, 1, 0, 0 } },
-    { EVENT_WITCHES, PROPS_STAKE_ASH, { 0, 0, 1, 0 } },
-    { EVENT_CRIME, PROPS_GATE_HEADS, { 1, 1, 1, 0 } },
-    { EVENT_CRIME, PROPS_STOCKS, { 1, 1, 1, 0 } },
-    { EVENT_TEMPLE, PROPS_TEMPLE_CROSSES, { 1, 1, 1, 0 } }
-};
-#define PROPS_ROWS ((int)(sizeof(g_props) / sizeof(g_props[0])))
-/* The props' seed: the town's region and index and the running events' start days, mixed (a Knuth multiplicative hash), so a town's props stand where they stood while its events hold. */
-#define PROPS_SEED_MIX 2654435761u
-
-int events_town_mood(int region, int index, TownMood *out)
-{
-    TownMood row;
-    int kind, stage, count = 0, k, column;
-
-    mem_zero(out, sizeof(*out));
-    out->seed = ((df_u32)region * PEOPLE_TOWN_STRIDE + (df_u32)index) * PROPS_SEED_MIX;
-    for (kind = 0; kind < EVENTS_KINDS; kind++) {
-        if (!events_running(region, kind, &stage)) { continue; }
-        /* The war's end is won or lost; the props' table has both. */
-        column = kind == EVENT_WAR && stage == EVENT_END && region_flag(region, REGION_WAR_LOST) ? PROPS_LOST : stage;
-        for (k = 0; k < PROPS_ROWS; k++) {
-            if (g_props[k].kind == kind && g_props[k].count[column] > out->props[g_props[k].set]) { out->props[g_props[k].set] = g_props[k].count[column]; }
-        }
-        out->seed = (out->seed ^ ES->ev[region][kind].start_day) * PROPS_SEED_MIX;
-        mood_row(region, kind, stage, &row);
-        if (!count || row.people_percent < out->people_percent) { out->people_percent = row.people_percent; }
-        if (row.armed_percent > out->armed_percent) { out->armed_percent = row.armed_percent; out->watch_of_armed = row.watch_of_armed; }
-        out->armoured |= row.armoured;
-        out->festive = (unsigned char)(!count && row.festive);
-        count++;
-    }
-    if (events_running(region, EVENT_TEMPLE, 0)) { out->temple_faction = politics_state()->persecuted[region]; }
-    if (!count) { mem_zero(out, sizeof(*out)); }
-    return count > 0;
-}
-
-/* ---- The rules (8) ---- */
-
-static int shop_type(int type)
-{
-    return type == BUILDING_ALCHEMIST || type == BUILDING_ARMORER || type == BUILDING_BOOKSELLER || type == BUILDING_CLOTHING || type == BUILDING_FURNITURE ||
-        type == BUILDING_GEMS || type == BUILDING_GENERAL || type == BUILDING_PAWN || type == BUILDING_WEAPONS;
-}
-
-int events_building_shut(int region, df_u32 key, int type)
-{
-    int stage;
-    df_u32 h;
-
-    if (!shop_type(type) || !events_running(region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
-    /* The building's key and the plague's start mixed: a third of the shops, the same third all stage. */
-    h = (key ^ ES->ev[region][EVENT_PLAGUE].start_day) * PROPS_SEED_MIX;
-    return (h >> DF_DRAW_SHIFT) % EVENTS_SHUT_ONE_IN == 0;
-}
-
-int events_hour(void)
-{
-    const WorldState *w = world_where();
-    int stage, caught;
-    df_u32 keep;
-
-    if (w->where.kind != WHERE_WORLD || !w->where.located || !events_running(w->where.region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
-    if (!people_settle(worldmap_location_type(w->px, w->py)) || ailments_has(-1, DISEASE_PLAGUE)) { return 0; }
-    if (range(1, EVENTS_ROLL_TOP) > EVENTS_PLAGUE_CATCH) { return 0; }
-    /* The resistance and the disease's days draw from the game's stream: lent and given back. */
-    keep = lend();
-    caught = disease_infect(-1, DISEASE_PLAGUE, 0);
-    give_back(keep);
-    return caught;
-}
-
-int events_crime_wave(int region) { return events_running(region, EVENT_CRIME, 0); }
 
 /* ---- The console (docs/game-events.md 13.3) ---- */
 

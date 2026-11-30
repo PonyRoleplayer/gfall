@@ -15,7 +15,7 @@
 enum { WHERE_STREET, WHERE_OUTSIDE, WHERE_GATE, WHERE_SQUARE, WHERE_TEMPLE };
 #define PROPS_PICS_MOST 7
 /* The sets' pictures (TEXTURE.archive, record) and where they stand, in PROPS_* order. */
-static const struct { df_u8 where, n; df_u16 pic[PROPS_PICS_MOST][2]; } g_set[PROPS_SETS] = {
+static const struct { df_u8 where, n; df_u16 pic[PROPS_PICS_MOST][2]; } g_prop[PROPS_SETS] = {
     { WHERE_STREET, 4, { { 400, 0 }, { 400, 6 }, { 206, 14 }, { 206, 35 } } },                 /* the dead */
     { WHERE_STREET, 4, { { 206, 22 }, { 206, 23 }, { 206, 24 }, { 206, 25 } } },               /* heaps of the dead */
     { WHERE_STREET, 3, { { 210, 1 }, { 212, 11 }, { 212, 12 } } },                             /* a fire burning them, its woodpile beside */
@@ -79,16 +79,48 @@ static const struct { df_u8 where, n; df_u16 pic[PROPS_PICS_MOST][2]; } g_set[PR
 #define PROPS_FLAT_EPSILON 1e-6f
 /* A seeded direction: one of this many. */
 #define PROPS_ANGLES 256
-/* Each block's own draws from the town's seed (a Knuth multiplicative hash of its number). */
-#define PROPS_BLOCK_MIX 2654435761u
+
+/* Where in its town the block stands, for which sets it can place (both the pictures held and the props placed ask it): the middle block (the square), an edge block and which edges, tiles
+ * beyond the walls inside it, a gate, the persecuted temple. */
+typedef struct BlockPlace {
+    int middle, edge_w, edge_e, edge_s, edge_n, deep, gate, temple;
+} BlockPlace;
 
 typedef struct Placer {
     Chunk *c;
     StreamOut *out;
+    BlockPlace at;
     df_u32 draw;
     int used[PROPS_USED_MOST];
     int nused;
 } Placer;
+
+static void block_place(const Chunk *c, BlockPlace *at)
+{
+    int w, h, bx, bz, i;
+
+    mem_zero(at, sizeof(*at));
+    wl_location_size(c->dun, &w, &h);
+    bx = c->dun->block[c->block].x; bz = c->dun->block[c->block].z;
+    at->middle = bx == w / 2 && bz == h / 2;
+    /* Block z grows north: block 0 is the south edge (its last rows), block h - 1 the north (its first). */
+    at->edge_w = bx == 0; at->edge_e = bx == w - 1; at->edge_s = bz == 0; at->edge_n = bz == h - 1;
+    for (i = 0; i < TILES * TILES && !at->deep; i++) { at->deep = c->outside[i]; }
+    at->gate = c->gate[0] || c->gate[1];
+    at->temple = c->temple_found;
+}
+
+/* The set can stand in this block: the street's anywhere; outside where there is wilderness or an edge; the gate's at a gate; the square's in the middle block; the temple's by it. */
+static int placeable(const BlockPlace *at, int set)
+{
+    switch (g_prop[set].where) {
+    case WHERE_OUTSIDE: return at->deep || at->edge_w || at->edge_e || at->edge_s || at->edge_n;
+    case WHERE_GATE: return at->gate;
+    case WHERE_SQUARE: return at->middle;
+    case WHERE_TEMPLE: return at->temple;
+    default: return 1;
+    }
+}
 
 static int draw(Placer *p, int least, int most) { return df_draw(&p->draw, least, most); }
 
@@ -140,8 +172,8 @@ static void put(Placer *p, int set, int pic, float x, float y, float z, int hang
     Flat f;
 
     mem_zero(&f, sizeof(f));
-    f.file = g_set[set].pic[pic][0];
-    f.image = g_set[set].pic[pic][1];
+    f.file = g_prop[set].pic[pic][0];
+    f.image = g_prop[set].pic[pic][1];
     f.x = x; f.y = y; f.z = z;
     /* The flats that give light glow and light the street, as the block's own (rmb.c). */
     f.glow = (df_u16)(f.file == LIGHT_FLATS);
@@ -171,16 +203,16 @@ static int street_cell(Placer *p, int *row, int *col)
 }
 
 /* A free cell outside the walls: deep in the wilderness inside the block, or, on an edge block with none, its outer ring. */
-static int outside_cell(Placer *p, int edge_w, int edge_e, int edge_s, int edge_n, int *row, int *col)
+static int outside_cell(Placer *p, int *row, int *col)
 {
-    int t, deep = 0, i;
+    const BlockPlace *at = &p->at;
+    int t;
 
-    for (i = 0; i < TILES * TILES && !deep; i++) { deep = p->c->outside[i]; }
     for (t = 0; t < PROPS_TRIES; t++) {
         *row = draw(p, 0, CELLS - 1);
         *col = draw(p, 0, CELLS - 1);
         if (taken(p, *row, *col)) { continue; }
-        if (deep) {
+        if (at->deep) {
             int tr = *row / CELLS_PER_TILE, tc = *col / CELLS_PER_TILE;
 
             if (!outside_tile(p->c, tr, tc) || !outside_tile(p->c, tr - 1, tc) || !outside_tile(p->c, tr + 1, tc) || !outside_tile(p->c, tr, tc - 1) || !outside_tile(p->c, tr, tc + 1)) {
@@ -188,8 +220,8 @@ static int outside_cell(Placer *p, int edge_w, int edge_e, int edge_s, int edge_
             }
         } else {
             /* Row 0 is the north edge, column 0 the west. */
-            if (!walkable(p->c, *row, *col) || !((edge_w && *col < PROPS_RING) || (edge_e && *col >= CELLS - PROPS_RING) ||
-                                                   (edge_n && *row < PROPS_RING) || (edge_s && *row >= CELLS - PROPS_RING))) {
+            if (!walkable(p->c, *row, *col) || !((at->edge_w && *col < PROPS_RING) || (at->edge_e && *col >= CELLS - PROPS_RING) ||
+                                                   (at->edge_n && *row < PROPS_RING) || (at->edge_s && *row >= CELLS - PROPS_RING))) {
                 continue;
             }
         }
@@ -213,17 +245,17 @@ static void street_set(Placer *p, int set)
             put(p, set, FIRE_PIC + 1 + draw(p, 0, FIRE_PILES - 1), x, 0.0f, z, 0);
             continue;
         }
-        put(p, set, draw(p, 0, g_set[set].n - 1), x, 0.0f, z, 0);
+        put(p, set, draw(p, 0, g_prop[set].n - 1), x, 0.0f, z, 0);
     }
 }
 
-static void outside_set(Placer *p, int set, int edge_w, int edge_e, int edge_s, int edge_n)
+static void outside_set(Placer *p, int set)
 {
     int k, row, col;
     float x, z;
 
     for (k = 0; k < p->c->mood.props[set]; k++) {
-        if (!outside_cell(p, edge_w, edge_e, edge_s, edge_n, &row, &col)) { return; }
+        if (!outside_cell(p, &row, &col)) { return; }
         cell_point(row, col, &x, &z);
         if (set == PROPS_GRAVES) {
             put(p, set, draw(p, 0, GRAVE_PICS - 1), x, 0.0f, z, 0);
@@ -231,7 +263,7 @@ static void outside_set(Placer *p, int set, int edge_w, int edge_e, int edge_s, 
             if (!k) { beside(p, &x, &z, PROPS_BESIDE); put(p, set, SHOVEL_PIC, x, 0.0f, z, 0); }
             continue;
         }
-        put(p, set, draw(p, 0, g_set[set].n - 1), x, 0.0f, z, 0);
+        put(p, set, draw(p, 0, g_prop[set].n - 1), x, 0.0f, z, 0);
     }
 }
 
@@ -285,7 +317,7 @@ static void gate_set(Placer *p)
             best = -1;
             for (r = grow - PROPS_GATE_REACH; r <= grow + PROPS_GATE_REACH; r++) {
                 for (k = gcol - PROPS_GATE_REACH; k <= gcol + PROPS_GATE_REACH; k++) {
-                    int tr, tc, far, score = -1;
+                    int tr, tc, apart, score = -1;
 
                     if (!walkable(p->c, r, k) || taken(p, r, k)) { continue; }
                     if (head && (r - first_row) * (r - first_row) + (k - first_col) * (k - first_col) < PROPS_GATE_APART * PROPS_GATE_APART) { continue; }
@@ -296,8 +328,8 @@ static void gate_set(Placer *p)
 
                             if (!p->c->outside[tr * TILES + tc]) { continue; }
                             dr = tr * CELLS_PER_TILE + CELLS_PER_TILE / 2 - r; dc = tc * CELLS_PER_TILE + CELLS_PER_TILE / 2 - k;
-                            far = dr * dr + dc * dc;
-                            if (score < 0 || far < score) { score = far; }
+                            apart = dr * dr + dc * dc;
+                            if (score < 0 || apart < score) { score = apart; }
                         }
                     }
                     if (score < 0) { score = (r - grow) * (r - grow) + (k - gcol) * (k - gcol); }
@@ -387,7 +419,6 @@ static void temple_set(Placer *p)
     int row, col;
     float x, z;
 
-    if (!p->c->temple_found) { return; }
     if (near_cell(p, p->c->temple_x, p->c->temple_z, &row, &col)) {
         cell_point(row, col, &x, &z);
         put(p, PROPS_TEMPLE_CROSSES, draw(p, 0, TEMPLE_BODIES - 1), x, 0.0f, z, 0);
@@ -400,34 +431,36 @@ static void temple_set(Placer *p)
 
 void wl_props_hold(Chunk *c)
 {
+    BlockPlace at;
     int set, k;
 
+    if (!c->dun) { return; }
+    block_place(c, &at);
+    /* Only the sets this block can place: a picture held is a chunk's slot and a read under the stream's budget. */
     for (set = 0; set < PROPS_SETS; set++) {
-        if (!c->mood.props[set]) { continue; }
-        for (k = 0; k < g_set[set].n; k++) { wl_hold(c, wres_slot((int)g_set[set].pic[k][0], (int)g_set[set].pic[k][1], WRES_SPRITE)); }
+        if (!c->mood.props[set] || !placeable(&at, set)) { continue; }
+        for (k = 0; k < g_prop[set].n; k++) { wl_hold(c, wres_slot((int)g_prop[set].pic[k][0], (int)g_prop[set].pic[k][1], WRES_SPRITE)); }
     }
 }
 
 void wl_props_place(Chunk *c, StreamOut *out)
 {
     Placer p;
-    int set, w, h, bx, bz, any = 0;
+    int set, any = 0;
 
     for (set = 0; set < PROPS_SETS; set++) { any |= c->mood.props[set]; }
-    if (!any || !c->nav || !c->blk) { return; }
+    if (!any || !c->nav || !c->blk || !c->dun) { return; }
     mem_zero(&p, sizeof(p));
     p.c = c; p.out = out;
-    p.draw = c->mood.seed + (df_u32)c->block * PROPS_BLOCK_MIX;
-    wl_location_size(c->dun, &w, &h);
-    bx = c->dun->block[c->block].x; bz = c->dun->block[c->block].z;
-    /* The square's and the gate's first: they want the best cells. */
-    if (bx == w / 2 && bz == h / 2) { square_sets(&p); }
-    if (c->mood.props[PROPS_GATE_HEADS]) { gate_set(&p); }
-    if (c->mood.props[PROPS_TEMPLE_CROSSES]) { temple_set(&p); }
+    block_place(c, &p.at);
+    p.draw = c->mood.seed + (df_u32)c->block * DF_HASH_MIX;
+    /* The square's, the gate's and the temple's first: they want the best cells. */
+    if (p.at.middle) { square_sets(&p); }
+    if (p.at.gate && c->mood.props[PROPS_GATE_HEADS]) { gate_set(&p); }
+    if (p.at.temple && c->mood.props[PROPS_TEMPLE_CROSSES]) { temple_set(&p); }
     for (set = 0; set < PROPS_SETS; set++) {
-        if (!c->mood.props[set]) { continue; }
-        if (g_set[set].where == WHERE_STREET) { street_set(&p, set); }
-        /* Block z grows north: block 0 is the south edge (its last rows), block h - 1 the north (its first). */
-        if (g_set[set].where == WHERE_OUTSIDE) { outside_set(&p, set, bx == 0, bx == w - 1, bz == 0, bz == h - 1); }
+        if (!c->mood.props[set] || !placeable(&p.at, set)) { continue; }
+        if (g_prop[set].where == WHERE_STREET) { street_set(&p, set); }
+        if (g_prop[set].where == WHERE_OUTSIDE) { outside_set(&p, set); }
     }
 }

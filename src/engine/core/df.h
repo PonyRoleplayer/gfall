@@ -84,6 +84,11 @@ static int df_eq(const char *a, const char *b)
     return a[i] == b[i];
 }
 
+/* Knuth's multiplicative hash: a number times DF_HASH_MIX (2^32 over the golden ratio) spreads its bits, the high ones (from DF_HASH_SHIFT up) the best mixed. A seed made of a place's numbers, a
+ * pick that must be the same each time without a stream. */
+#define DF_HASH_MIX 2654435761u
+#define DF_HASH_SHIFT 16
+
 /*
  * A private stream of draws, least..most, from *state: a linear congruential generator (Numerical Recipes' constants), its high bits used. For a draw that must be its own and the same
  * from the same seed: a game's private streams, a place's seeded props.

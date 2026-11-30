@@ -100,20 +100,24 @@ static int pages_of(const char *text, int *chars, int most)
     return pages;
 }
 
+/* The region's words for the talk: its name (%reg), its ruler's title as a subject (%lt1, as "any news" says it), its bank of names. */
+static void region_words(int region)
+{
+    static char title[FACTION_NAME];
+    const Faction *province = faction_province_of(region);
+
+    politics_ruler_subject(region, title, (int)sizeof(title));
+    chatter_set_town(province ? province->name : "", title, name_bank_of_region(region));
+}
+
 void gfall_overheard_open(void)
 {
-    const Faction *province = faction_province_of(game_state()->region);
-    static char title[FACTION_NAME];
-    int region = game_state()->region;
-
     chatter_load();
     chatter_reset();
     chatter_set_names(talker_name);
     chatter_set_news(factions_news, quests_news);
     chatter_set_pages(pages_of);
-    /* The gossip's %lt1 as "any news" says it. */
-    politics_ruler_subject(region, title, (int)sizeof(title));
-    chatter_set_town(province ? province->name : "", title, name_bank_of_region(region));
+    region_words(game_state()->region);
     mem_zero(g_sight, sizeof(g_sight));
     mem_zero(g_sight_left, sizeof(g_sight_left));
     mem_zero(g_hunt_left, sizeof(g_hunt_left));
@@ -132,7 +136,8 @@ void gfall_overheard_killing(const struct Entity *victim)
     talkevents_killing(world_where()->where.region, world_where()->where.index, name);
 }
 
-/* The town's modifiers worked out again when the town, the day, the killings remembered or the switch changed (4). */
+/* The town's modifiers worked out again when the town, the day, the killings remembered or the switch changed (4); the region's words when the region did (the streamed world crosses
+ * regions with the street open). */
 static void mods_follow(void)
 {
     const PlaceWhere *w = &world_where()->where;
@@ -140,6 +145,7 @@ static void mods_follow(void)
     ChatterMods mods;
 
     if (w->region == g_mods_region && w->index == g_mods_index && w->located == g_mods_town && day == g_mods_day && talkevents_serial() == g_mods_serial && events_on() == g_mods_on) { return; }
+    if (w->region != g_mods_region) { region_words(w->region); }
     g_mods_region = w->region; g_mods_index = w->index; g_mods_town = w->located; g_mods_day = day; g_mods_serial = talkevents_serial(); g_mods_on = events_on();
     talkevents_mods(w->region, w->index, w->located, &mods);
     chatter_set_mods(&mods);

@@ -1,4 +1,4 @@
-#include "game/dagger/places/people.h"
+#include "game/dagger/places/people_internal.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/formats/texture.h"
 #include "game/dagger/places/wild.h"
@@ -35,78 +35,20 @@
 #define DOWNGRADE_CHANCE 0.20f
 /* Seeks with nowhere to go before a person is taken away. */
 #define STUCK 4
-/* Picture sets: a person's archive, its five walking records and its idle one. */
-#define SETS 32
-#define SET_PICTURES 6
-
-enum {
-    SEEK,
-    MOVE,
-    IDLE,
-    /* Talking to another walker (docs/game-street-talk.md 4.2): standing, turned to the other, a walking picture held. */
-    TALK
-};
-/* The street talk's distances and its held frame: people.h. */
-
 /* North, south, east, west: a step in world units, and the facing yaw. */
 static const int g_step_x[4] = { 0, 0, 1, -1 };
 static const int g_step_z[4] = { 1, -1, 0, 0 };
-static const float g_dir_yaw[4] = { 0.0f, DF_TAU * 0.5f, DF_TAU * 0.25f, DF_TAU * 0.75f };
-
-typedef struct Person {
-    int state;
-    int dir;
-    int seeks;
-    int set;
-    /* World centres of the cell it is on and the cell it walks to. */
-    double cx;
-    double cz;
-    double tx;
-    double tz;
-    /* 1: the game's watch owns the step. The street motor does not. */
-    int held;
-    /* 1: hostile to the player. Talk does not open. */
-    int hostile;
-    /* 1: a killed guard, drawn as the city watch's corpse. */
-    int corpse;
-    /* 1: a blood splash, not a person. */
-    int effect;
-    /* A citizen's PEOPLE_CITIZEN_HP. A guard's -1 until a blow rolls it. */
-    int health;
-    /* A class folk's class + 1 (what it turns into when struck), 0 for anyone else. */
-    int cls;
-    /* 1: a folk turned on the player and held for combat (people_hold_folk). */
-    int turned;
-    /* Seconds it still runs from a fight (people_scare), and the world point it runs from. */
-    float flee;
-    double flee_x;
-    double flee_z;
-    /* The one it talks to (docs/game-street-talk.md 4.2), plus one; 0 for none. */
-    int talk;
-} Person;
-
-static void talk_end(int i);
-
-typedef struct Set {
-    int archive;
-    int slot[SET_PICTURES];
-    int next;
-    int ready;
-    /* Records 5..9, the melee views, once someone of the set is called to a fight (arm_set); a rider's second swing, records 10..14, beside them. */
-    int attack[5];
-    int attack2[5];
-    int armed;
-} Set;
+const float pp_dir_yaw[4] = { 0.0f, DF_TAU * 0.5f, DF_TAU * 0.25f, DF_TAU * 0.75f };
 
 /* How far off the line of sight a person can be and still be who the view rests on. */
 #define PEOPLE_WIDTH 32.0f
 
-static int g_on;
+int pp_on;
 static struct Scene *g_scene;
-static Entity g_ent[PEOPLE_MAX];
-static Person g_per[PEOPLE_MAX];
-static Set g_set[SETS];
-static int g_nset;
+Entity pp_ent[PEOPLE_MAX];
+Person pp_per[PEOPLE_MAX];
+Set pp_set[SETS];
+int pp_nset;
 static int g_corpse_slot = -1;
 /* TEXTURE.380: the human blood splash. */
 #define BLOOD_ARCHIVE 380
@@ -141,17 +83,17 @@ void people_begin(struct Scene *scene)
 
     people_end();
     for (i = 0; i < PEOPLE_MAX; i++) {
-        mem_zero(&g_ent[i], sizeof(Entity));
-        mem_zero(&g_per[i], sizeof(Person));
+        mem_zero(&pp_ent[i], sizeof(Entity));
+        mem_zero(&pp_per[i], sizeof(Person));
     }
-    g_nset = 0;
+    pp_nset = 0;
     g_pictures = 0;
     g_tick = 0.0f;
     g_have_last = 0;
     g_scene = scene;
-    scene->entities = g_ent;
+    scene->entities = pp_ent;
     scene->nentities = PEOPLE_MAX;
-    g_on = 1;
+    pp_on = 1;
 }
 
 /* Every set's attack records, held once someone of it was called to a fight, given back. */
@@ -159,22 +101,22 @@ static void release_attack(void)
 {
     int i, k;
 
-    for (i = 0; i < g_nset; i++) {
-        if (!g_set[i].armed) {
+    for (i = 0; i < pp_nset; i++) {
+        if (!pp_set[i].armed) {
             continue;
         }
         for (k = 0; k < 5; k++) {
-            if (g_set[i].attack[k] >= 0) {
-                wres_release(g_set[i].attack[k]);
+            if (pp_set[i].attack[k] >= 0) {
+                wres_release(pp_set[i].attack[k]);
             }
         }
-        g_set[i].armed = 0;
+        pp_set[i].armed = 0;
     }
 }
 
 void people_end(void)
 {
-    if (g_on && g_scene) {
+    if (pp_on && g_scene) {
         g_scene->entities = 0;
         g_scene->nentities = 0;
     }
@@ -182,18 +124,18 @@ void people_end(void)
     wres_release(g_corpse_slot);
     g_corpse_slot = -1;
     /* The pictures are the stream's: they go with it (wres_end). */
-    g_on = 0;
+    pp_on = 0;
     g_scene = 0;
-    g_nset = 0;
+    pp_nset = 0;
 }
 
 void people_shift(float dx, float dz)
 {
     int i;
 
-    for (i = 0; g_on && i < PEOPLE_MAX; i++) {
-        g_ent[i].x -= dx;
-        g_ent[i].z -= dz;
+    for (i = 0; pp_on && i < PEOPLE_MAX; i++) {
+        pp_ent[i].x -= dx;
+        pp_ent[i].z -= dz;
     }
     g_last_x -= dx;
     g_last_z -= dz;
@@ -205,8 +147,8 @@ int people_count(void)
     int n;
 
     n = 0;
-    for (i = 0; g_on && i < PEOPLE_MAX; i++) {
-        n += g_ent[i].live;
+    for (i = 0; pp_on && i < PEOPLE_MAX; i++) {
+        n += pp_ent[i].live;
     }
     return n;
 }
@@ -251,8 +193,7 @@ static const int g_nord[2][4] = { { 387, 388, 389, 390 }, { 392, 393, 451, 452 }
 #define RIDER_SECOND_SWING_RECORD 10
 /* Ours: how much faster than a walk a person runs from a fight (people_scare). */
 #define FLEE_SPEED_FACTOR 1.75f
-/* The mix of a town's number into its draw of folk. */
-#define FOLK_TOWN_MIX 2654435761u
+/* The shift of a town's mixed number (DF_HASH_MIX) into its draw of folk. */
 #define FOLK_TOWN_SHIFT 15
 /* The bits of the mixed number the looks' stride and the first rider are taken from. */
 #define FOLK_STRIDE_SHIFT 8
@@ -284,7 +225,7 @@ static const int g_rider_archive[FOLK_RIDERS_ALL] = { 491, 492, 493, 494, 495 };
 /* The draw of the town the camera is near, for the people made on its streets: the looks' and the riders' places in the tables above. */
 static int g_town_look[FOLK_LOOKS] = { 0, 1, 2 };
 static int g_town_rider[FOLK_RIDERS] = { 0, 1 };
-/* The corner of the town that draw is of (town_near asks the map only when it changes, or when the game's day changed the towns' mood: wild_mood_serial). No load resets it and none needs
+/* The corner of the town that draw is of (pp_town_near asks the map only when it changes, or when the game's day changed the towns' mood: wild_mood_serial). No load resets it and none needs
  * to: the draw is a function of the town and its mood alone, so the town a loaded game stands in gives the same draw whether it is asked again or not. */
 static double g_town_corner_x, g_town_corner_z;
 static int g_town_corner_known;
@@ -300,7 +241,7 @@ static void folk_of_town(unsigned town, int armoured, int look[FOLK_LOOKS], int 
     unsigned h;
     int k, own[FOLK_LOOKS];
 
-    h = town * FOLK_TOWN_MIX;
+    h = town * DF_HASH_MIX;
     h ^= h >> FOLK_TOWN_SHIFT;
     for (k = 0; k < FOLK_LOOKS; k++) { own[k] = look[k] = town ? (int)((h + (unsigned)k * (1u + (h >> FOLK_STRIDE_SHIFT) % (FOLK_LOOKS_ALL - 1))) % FOLK_LOOKS_ALL) : k; }
     for (k = 0; k < FOLK_RIDERS; k++) { rider[k] = town ? (int)(((h >> FOLK_RIDER_SHIFT) + (unsigned)k) % FOLK_RIDERS_ALL) : k; }
@@ -333,14 +274,14 @@ static const int (*people_of(int climate))[4]
 }
 
 static int archive_is_folk(int archive) { return archive >= FOLK_ARCHIVE_FIRST && archive <= FOLK_ARCHIVE_LAST; }
-static int archive_is_rider(int archive) { return archive >= RIDER_ARCHIVE_FIRST && archive <= FOLK_ARCHIVE_LAST; }
+int pp_rider(int archive) { return archive >= RIDER_ARCHIVE_FIRST && archive <= FOLK_ARCHIVE_LAST; }
 
 /* The class a folk archive turns into when struck: a look's classes at random, a rider's the warrior; -1 for a citizen's or a guard's archive. */
 static int folk_class_of(int archive)
 {
     int l;
 
-    if (archive_is_rider(archive)) { return RIDER_CLASS; }
+    if (pp_rider(archive)) { return RIDER_CLASS; }
     for (l = 0; l < FOLK_LOOKS_ALL; l++) {
         if (archive == g_folk_look[l].woman || archive == g_folk_look[l].man) {
             return g_folk_look[l].class_of[pick(g_folk_look[l].classes)];
@@ -357,7 +298,7 @@ static int folk_archive_at(const int look[FOLK_LOOKS], const int rider[FOLK_RIDE
 }
 
 /* 1 for an archive of a woman's outfit, in any climate's list; of a class folk's, the odd one. */
-static int archive_is_woman(int archive)
+int pp_woman(int archive)
 {
     if (archive_is_folk(archive)) {
         return archive & 1;
@@ -413,7 +354,7 @@ static int choose_archive(int climate)
 static int set_record(int archive, int k)
 {
     if (k < 5) { return k; }
-    if (archive_is_rider(archive)) { return 0; }
+    if (pp_rider(archive)) { return 0; }
     return archive == GUARD_ARCHIVE || archive_is_folk(archive) ? FOLK_IDLE_RECORD : 5;
 }
 
@@ -472,15 +413,15 @@ static int set_of(int archive)
     Set *s;
     int i;
 
-    for (i = 0; i < g_nset; i++) {
-        if (g_set[i].archive == archive) {
+    for (i = 0; i < pp_nset; i++) {
+        if (pp_set[i].archive == archive) {
             return i;
         }
     }
-    if (g_nset >= SETS) {
+    if (pp_nset >= SETS) {
         return -1;
     }
-    s = &g_set[g_nset];
+    s = &pp_set[pp_nset];
     s->archive = archive;
     s->next = 0;
     s->ready = 0;
@@ -489,7 +430,7 @@ static int set_of(int archive)
         s->slot[i] = wres_slot(archive, set_record(archive, i), WRES_SPRITE);
         wres_hold(s->slot[i]);
     }
-    return g_nset++;
+    return pp_nset++;
 }
 
 /*
@@ -502,10 +443,10 @@ static int load_one(void)
 {
     int i;
 
-    for (i = 0; i < g_nset; i++) {
+    for (i = 0; i < pp_nset; i++) {
         Set *s;
 
-        s = &g_set[i];
+        s = &pp_set[i];
         while (s->next < SET_PICTURES) {
             if (wres_load(s->slot[s->next])) {
                 return 1;
@@ -557,10 +498,10 @@ static int taken(int self, double cx, double cz)
     for (i = 0; i < PEOPLE_MAX; i++) {
         const Person *p;
 
-        if (i == self || !g_ent[i].live) {
+        if (i == self || !pp_ent[i].live) {
             continue;
         }
-        p = &g_per[i];
+        p = &pp_per[i];
         if ((p->cx == cx && p->cz == cz) || (p->tx == cx && p->tz == cz)) {
             return 1;
         }
@@ -586,14 +527,14 @@ static void set_target(int i, int dir)
 {
     Person *p;
 
-    p = &g_per[i];
+    p = &pp_per[i];
     p->dir = dir;
     p->tx = p->cx + (double)g_step_x[dir] * CELL;
     p->tz = p->cz + (double)g_step_z[dir] * CELL;
     p->state = MOVE;
     p->seeks = 0;
-    g_ent[i].yaw = g_dir_yaw[dir];
-    g_ent[i].moving = 1;
+    pp_ent[i].yaw = pp_dir_yaw[dir];
+    pp_ent[i].moving = 1;
 }
 
 /*
@@ -609,7 +550,7 @@ static void seek(int i)
     int ahead;
     int d;
 
-    p = &g_per[i];
+    p = &pp_per[i];
     p->seeks++;
     for (d = 0; d < 4; d++) {
         double nx;
@@ -679,13 +620,13 @@ static void walk(int i, float secs)
     float d;
     float step;
 
-    p = &g_per[i];
-    e = &g_ent[i];
+    p = &pp_per[i];
+    e = &pp_ent[i];
     stream_local(p->tx, p->tz, &tx, &tz);
     dx = tx - e->x;
     dz = tz - e->z;
     d = df_sqrt(dx * dx + dz * dz);
-    step = WALK_SPEED * secs * (archive_is_rider(g_set[p->set].archive) ? RIDER_SPEED_FACTOR : 1.0f) * (p->flee > 0.0f ? FLEE_SPEED_FACTOR : 1.0f);
+    step = WALK_SPEED * secs * (pp_rider(pp_set[p->set].archive) ? RIDER_SPEED_FACTOR : 1.0f) * (p->flee > 0.0f ? FLEE_SPEED_FACTOR : 1.0f);
     if (d <= step || d < 0.5f) {
         e->x = tx;
         e->z = tz;
@@ -729,12 +670,12 @@ static int dress(Entity *e, const Set *set)
 /* Pictures on, health set: a citizen's 1, a guard's not rolled yet. */
 static int embody(int slot, int set, float lx, float lz, double cx, double cz)
 {
-    Entity *e = &g_ent[slot];
-    Person *p = &g_per[slot];
+    Entity *e = &pp_ent[slot];
+    Person *p = &pp_per[slot];
 
     entity_init(e);
     mem_zero(p, sizeof(Person));
-    if (!dress(e, &g_set[set])) {
+    if (!dress(e, &pp_set[set])) {
         return 0;
     }
     e->x = lx;
@@ -749,10 +690,10 @@ static int embody(int slot, int set, float lx, float lz, double cx, double cz)
     p->cx = p->tx = cx;
     p->cz = p->tz = cz;
     p->dir = pick(4);
-    e->yaw = g_dir_yaw[p->dir];
+    e->yaw = pp_dir_yaw[p->dir];
     p->state = SEEK;
-    p->health = g_set[set].archive == GUARD_ARCHIVE ? -1 : PEOPLE_CITIZEN_HP;
-    p->cls = archive_is_folk(g_set[set].archive) ? folk_class_of(g_set[set].archive) + 1 : 0;
+    p->health = pp_set[set].archive == GUARD_ARCHIVE ? -1 : PEOPLE_CITIZEN_HP;
+    p->cls = archive_is_folk(pp_set[set].archive) ? folk_class_of(pp_set[set].archive) + 1 : 0;
     return 1;
 }
 
@@ -770,7 +711,7 @@ static int spawn(const Camera *cam, double x0, double z0, int climate, int anywh
     int set;
 
     /* A vanishing guard's slot stays reserved until combat drops its reference. */
-    for (slot = 0; slot < PEOPLE_MAX && (g_ent[slot].live || g_per[slot].held); slot++) {
+    for (slot = 0; slot < PEOPLE_MAX && (pp_ent[slot].live || pp_per[slot].held); slot++) {
     }
     if (slot == PEOPLE_MAX) {
         return 0;
@@ -781,9 +722,9 @@ static int spawn(const Camera *cam, double x0, double z0, int climate, int anywh
 
         set = set_of(archive);
         /* An armed look of a war whose pictures are not read yet (a chunk built before the war holds the town's old looks): the watch meanwhile, whose pictures every town holds (7.2). */
-        if (g_mood.armed_percent && archive_is_folk(archive) && (set < 0 || !g_set[set].ready)) { set = set_of(GUARD_ARCHIVE); }
+        if (g_mood.armed_percent && archive_is_folk(archive) && (set < 0 || !pp_set[set].ready)) { set = set_of(GUARD_ARCHIVE); }
     }
-    if (set < 0 || !g_set[set].ready) {
+    if (set < 0 || !pp_set[set].ready) {
         return 0;
     }
     stream_world(cam->x, cam->z, &cwx, &cwz);
@@ -815,7 +756,7 @@ static int spawn(const Camera *cam, double x0, double z0, int climate, int anywh
  * a dungeon's entrance (docs/entities.md). Its corner, its population
  * and its climate; *day 1 from 6:00 to 18:00.
  */
-static int town_near(const Camera *cam, double *x0, double *z0, int *most, int *climate, int *day)
+int pp_town_near(const Camera *cam, double *x0, double *z0, int *most, int *climate, int *day)
 {
     double cwx;
     double cwz;
@@ -870,7 +811,7 @@ void people_fill(const Camera *cam)
     int a;
     int k;
 
-    if (!g_on || !cam || !town_near(cam, &x0, &z0, &most, &climate, &day) || !day) {
+    if (!pp_on || !cam || !pp_town_near(cam, &x0, &z0, &most, &climate, &day) || !day) {
         return;
     }
     /* Every outfit of the climate's people and the guard's, read now (the chunks read most already). */
@@ -898,10 +839,10 @@ void people_update(const Camera *cam, float secs)
     int still;
     int i;
 
-    if (!g_on || !cam) {
+    if (!pp_on || !cam) {
         return;
     }
-    in_town = town_near(cam, &x0, &z0, &most, &climate, &day);
+    in_town = pp_town_near(cam, &x0, &z0, &most, &climate, &day);
     /* Still: the camera has hardly moved since the last frame. */
     still = 0;
     if (g_have_last && secs > 0.0f) {
@@ -920,17 +861,17 @@ void people_update(const Camera *cam, float secs)
      * stream's RAM cap (wres_trim) may free their pictures; the next town
      * asks for its own.
      */
-    if (!in_town && g_nset > 0 && people_count() == 0) {
+    if (!in_town && pp_nset > 0 && people_count() == 0) {
         int s;
         int k;
 
-        for (s = 0; s < g_nset; s++) {
+        for (s = 0; s < pp_nset; s++) {
             for (k = 0; k < SET_PICTURES; k++) {
-                wres_release(g_set[s].slot[k]);
+                wres_release(pp_set[s].slot[k]);
             }
         }
         release_attack();
-        g_nset = 0;
+        pp_nset = 0;
     }
     /* A picture of the clothes asked for, one a frame. */
     load_one();
@@ -949,8 +890,8 @@ void people_update(const Camera *cam, float secs)
         float dz;
         float d2;
 
-        e = &g_ent[i];
-        p = &g_per[i];
+        e = &pp_ent[i];
+        p = &pp_per[i];
         if (!e->live) {
             continue;
         }
@@ -974,7 +915,7 @@ void people_update(const Camera *cam, float secs)
         if ((d2 > PEOPLE_RECYCLE * PEOPLE_RECYCLE || !day || !in_town || (!p->held && p->seeks > STUCK))
             && out_of_sight(cam, e->x, e->z)) {
             /* Recycled: its talk ends, the other walks on (4.4). */
-            talk_end(i);
+            pp_talk_end(i);
             e->live = 0;
             continue;
         }
@@ -983,13 +924,13 @@ void people_update(const Camera *cam, float secs)
         }
         /* Talking: standing where they met, turned to each other, the walk frame held; the close camera does not stop them. The camera far off ends it unseen, as does a partner gone. */
         if (p->state == TALK) {
-            if (d2 > TALK_DROP_RANGE * TALK_DROP_RANGE || people_talking(p->talk - 1) != i) { talk_end(i); }
+            if (d2 > TALK_DROP_RANGE * TALK_DROP_RANGE || people_talking(p->talk - 1) != i) { pp_talk_end(i); }
             if (p->state == TALK) { continue; }
         }
         if (p->flee > 0.0f) { p->flee -= secs; }
         /* A close, still camera: they stop and face it. */
         /* A rider never stops (it has no idle picture: the horse would gallop in place), nor does anyone running from a fight. */
-        if (still && d2 < IDLE_NEAR * IDLE_NEAR && !archive_is_rider(g_set[p->set].archive) && p->flee <= 0.0f) {
+        if (still && d2 < IDLE_NEAR * IDLE_NEAR && !pp_rider(pp_set[p->set].archive) && p->flee <= 0.0f) {
             if (p->state != IDLE) {
                 p->state = IDLE;
             }
@@ -1000,7 +941,7 @@ void people_update(const Camera *cam, float secs)
         if (p->state == IDLE) {
             p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK;
             e->moving = 1;
-            e->yaw = g_dir_yaw[p->dir];
+            e->yaw = pp_dir_yaw[p->dir];
         }
         if (p->state == SEEK) {
             seek(i);
@@ -1013,130 +954,15 @@ void people_update(const Camera *cam, float secs)
 
 static int slot_of(const Entity *e)
 {
-    if (!g_on || !e || e < g_ent || e >= g_ent + PEOPLE_MAX) {
+    if (!pp_on || !e || e < pp_ent || e >= pp_ent + PEOPLE_MAX) {
         return -1;
     }
-    return (int)(e - g_ent);
+    return (int)(e - pp_ent);
 }
 
-static int living(int i)
+int pp_living(int i)
 {
-    return i >= 0 && i < PEOPLE_MAX && g_ent[i].live && !g_ent[i].dead;
-}
-
-/* A person's number, what their name is made from (people_in_view_at, people_who): their slot mixed (a Knuth multiplicative hash) with their clothes. */
-#define PEOPLE_WHO_MIX 2654435761u
-static unsigned who_of(int i) { return (unsigned)i * PEOPLE_WHO_MIX + (unsigned)g_per[i].set; }
-
-int people_who(int i, unsigned *who, int *female)
-{
-    /* A person struck down keeps their number until the slot is used again: the town names its victim (docs/game-street-talk-events.md 6.2). */
-    if (i < 0 || i >= PEOPLE_MAX || g_per[i].effect || g_per[i].set < 0 || g_per[i].set >= g_nset) { return 0; }
-    *who = who_of(i);
-    *female = archive_is_woman(g_set[g_per[i].set].archive);
-    return 1;
-}
-
-void people_talk_end_who(unsigned who)
-{
-    int i;
-
-    for (i = 0; i < PEOPLE_MAX; i++) { if (living(i) && g_per[i].talk && who_of(i) == who) { talk_end(i); return; } }
-}
-
-/* ---- Talk in the street (docs/game-street-talk.md 4) ---- */
-
-/* A walker that may talk: a living person of the street on foot, not held, hostile, running, a corpse, a splash or a rider (a held gallop would hang mid-stride: it has no standing picture). */
-static int may_talk(int i)
-{
-    const Person *p = &g_per[i];
-
-    return living(i) && !g_ent[i].dead && !p->held && !p->hostile && !p->corpse && !p->effect && p->flee <= 0.0f && !p->talk && !archive_is_rider(g_set[p->set].archive);
-}
-
-/* Back to walking, as leaving IDLE does: to the cell it was making for, or a new one. */
-static void talk_release(int i)
-{
-    Person *p = &g_per[i];
-
-    p->talk = 0;
-    g_ent[i].hold = 0;
-    if (!living(i) || p->held || p->state != TALK) { return; }
-    p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK;
-    g_ent[i].moving = 1;
-    g_ent[i].yaw = g_dir_yaw[p->dir];
-}
-
-/* Ends i's talk, and the other's. */
-static void talk_end(int i)
-{
-    int other;
-
-    if (i < 0 || i >= PEOPLE_MAX || !g_per[i].talk) { return; }
-    other = g_per[i].talk - 1;
-    talk_release(i);
-    if (other >= 0 && other < PEOPLE_MAX && g_per[other].talk == i + 1) { talk_release(other); }
-}
-
-int people_talk_start(int a, int b)
-{
-    float dx, dz;
-
-    if (!g_on || a < 0 || b < 0 || a >= PEOPLE_MAX || b >= PEOPLE_MAX || a == b || !may_talk(a) || !may_talk(b)) { return 0; }
-    dx = g_ent[b].x - g_ent[a].x; dz = g_ent[b].z - g_ent[a].z;
-    g_per[a].talk = b + 1; g_per[b].talk = a + 1;
-    g_per[a].state = g_per[b].state = TALK;
-    /* Each turned to the other and fixed there: from the side the two stand ->  <- , and the camera walks round them (4.2). */
-    g_ent[a].yaw = df_atan2(dx, dz);
-    g_ent[b].yaw = df_atan2(-dx, -dz);
-    g_ent[a].moving = g_ent[b].moving = 1;
-    g_ent[a].hold = g_ent[b].hold = 1;
-    g_ent[a].frame = g_ent[b].frame = TALK_FRAME;
-    return 1;
-}
-
-void people_talk_end(int i) { talk_end(i); }
-
-int people_talking(int i)
-{
-    return i >= 0 && i < PEOPLE_MAX && living(i) && g_per[i].talk && g_per[i].state == TALK ? g_per[i].talk - 1 : -1;
-}
-
-int people_talk_point(int i, float *out)
-{
-    if (i < 0 || i >= PEOPLE_MAX || !living(i)) { return 0; }
-    out[0] = g_ent[i].x;
-    out[1] = g_ent[i].y + entity_height(&g_ent[i]) * 0.5f;
-    out[2] = g_ent[i].z;
-    return 1;
-}
-
-int people_pair(const Camera *cam, PeoplePairOk ok, void *user, int *a, int *b)
-{
-    double x0, z0;
-    int most, climate, day, i, j;
-
-    if (!g_on || !cam || !town_near(cam, &x0, &z0, &most, &climate, &day) || !day) { return 0; }
-    for (i = 0; i < PEOPLE_MAX; i++) {
-        float ci, ei;
-
-        if (!may_talk(i)) { continue; }
-        ci = (g_ent[i].x - cam->x) * (g_ent[i].x - cam->x) + (g_ent[i].z - cam->z) * (g_ent[i].z - cam->z);
-        for (j = i + 1; j < PEOPLE_MAX; j++) {
-            float dx, dz, cj;
-
-            if (!may_talk(j)) { continue; }
-            dx = g_ent[j].x - g_ent[i].x; dz = g_ent[j].z - g_ent[i].z;
-            if (dx * dx + dz * dz > TALK_MEET * TALK_MEET) { continue; }
-            cj = (g_ent[j].x - cam->x) * (g_ent[j].x - cam->x) + (g_ent[j].z - cam->z) * (g_ent[j].z - cam->z);
-            ei = ci < cj ? ci : cj;
-            if (ei > TALK_START_RANGE * TALK_START_RANGE) { continue; }
-            if (ok && !ok(i, j, user)) { continue; }
-            *a = i; *b = j;
-            return 1;
-        }
-    }
-    return 0;
+    return i >= 0 && i < PEOPLE_MAX && pp_ent[i].live && !pp_ent[i].dead;
 }
 
 int people_scare(float x, float z, float radius, float seconds)
@@ -1144,20 +970,20 @@ int people_scare(float x, float z, float radius, float seconds)
     double wx, wz;
     int i, n = 0;
 
-    if (!g_on) { return 0; }
+    if (!pp_on) { return 0; }
     stream_world(x, z, &wx, &wz);
     for (i = 0; i < PEOPLE_MAX; i++) {
-        Person *p = &g_per[i];
+        Person *p = &pp_per[i];
         float dx, dz;
 
         /* The watch stands its ground, and so does whoever is held, hostile, dead or no person at all. */
-        if (!living(i) || p->held || p->hostile || p->corpse || p->effect || g_set[p->set].archive == GUARD_ARCHIVE) { continue; }
-        dx = g_ent[i].x - x; dz = g_ent[i].z - z;
+        if (!pp_living(i) || p->held || p->hostile || p->corpse || p->effect || pp_set[p->set].archive == GUARD_ARCHIVE) { continue; }
+        dx = pp_ent[i].x - x; dz = pp_ent[i].z - z;
         if (dx * dx + dz * dz > radius * radius) { continue; }
         /* A talk broken off: both run, or the other walks on (4.4). */
-        talk_end(i);
+        pp_talk_end(i);
         p->flee = seconds; p->flee_x = wx; p->flee_z = wz;
-        if (p->state == IDLE) { p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK; g_ent[i].moving = 1; }
+        if (p->state == IDLE) { p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK; pp_ent[i].moving = 1; }
         n++;
     }
     return n;
@@ -1167,15 +993,15 @@ int people_fleeing(const Entity *e)
 {
     int i = people_index(e);
 
-    return i >= 0 && g_per[i].flee > 0.0f;
+    return i >= 0 && pp_per[i].flee > 0.0f;
 }
 
 Entity *people_at(int index)
 {
-    if (!g_on || index < 0 || index >= PEOPLE_MAX) {
+    if (!pp_on || index < 0 || index >= PEOPLE_MAX) {
         return 0;
     }
-    return &g_ent[index];
+    return &pp_ent[index];
 }
 
 int people_index(const Entity *e)
@@ -1188,7 +1014,7 @@ int people_is_guard(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return living(i) && !g_per[i].effect && !g_per[i].corpse && g_set[g_per[i].set].archive == GUARD_ARCHIVE;
+    return pp_living(i) && !pp_per[i].effect && !pp_per[i].corpse && pp_set[pp_per[i].set].archive == GUARD_ARCHIVE;
 }
 
 int people_is_citizen(const Entity *e)
@@ -1196,7 +1022,7 @@ int people_is_citizen(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return living(i) && !g_per[i].effect && !g_per[i].corpse && g_set[g_per[i].set].archive != GUARD_ARCHIVE;
+    return pp_living(i) && !pp_per[i].effect && !pp_per[i].corpse && pp_set[pp_per[i].set].archive != GUARD_ARCHIVE;
 }
 
 int people_health(const Entity *e)
@@ -1207,7 +1033,7 @@ int people_health(const Entity *e)
     if (i < 0) {
         return 0;
     }
-    return g_per[i].health;
+    return pp_per[i].health;
 }
 
 void people_set_health(Entity *e, int health)
@@ -1216,7 +1042,7 @@ void people_set_health(Entity *e, int health)
 
     i = slot_of(e);
     if (i >= 0) {
-        g_per[i].health = health;
+        pp_per[i].health = health;
     }
 }
 
@@ -1225,7 +1051,7 @@ int people_hostile(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return living(i) && g_per[i].hostile;
+    return pp_living(i) && pp_per[i].hostile;
 }
 
 void people_set_hostile(Entity *e, int on)
@@ -1233,9 +1059,9 @@ void people_set_hostile(Entity *e, int on)
     int i;
 
     i = slot_of(e);
-    if (living(i) && !g_per[i].effect) {
-        if (on) { talk_end(i); }
-        g_per[i].hostile = on ? 1 : 0;
+    if (pp_living(i) && !pp_per[i].effect) {
+        if (on) { pp_talk_end(i); }
+        pp_per[i].hostile = on ? 1 : 0;
     }
 }
 
@@ -1244,8 +1070,8 @@ void people_unhold(Entity *e)
     int i;
 
     i = slot_of(e);
-    if (living(i) && !g_per[i].corpse) {
-        g_per[i].held = 0;
+    if (pp_living(i) && !pp_per[i].corpse) {
+        pp_per[i].held = 0;
     }
 }
 
@@ -1257,12 +1083,12 @@ void people_fell(Entity *e)
     if (i < 0) {
         return;
     }
-    talk_end(i);
-    g_ent[i].dead = 1;
-    g_ent[i].radius = 0.0f;
-    g_ent[i].live = 0;
-    g_per[i].held = 0;
-    g_per[i].hostile = 0;
+    pp_talk_end(i);
+    pp_ent[i].dead = 1;
+    pp_ent[i].radius = 0.0f;
+    pp_ent[i].live = 0;
+    pp_per[i].held = 0;
+    pp_per[i].hostile = 0;
 }
 
 int people_lay_corpse(Entity *e)
@@ -1275,8 +1101,8 @@ int people_lay_corpse(Entity *e)
 
     i = slot_of(e);
     /* Its talk ends first: the corpse holds its own frame. */
-    if (i >= 0) { talk_end(i); }
-    if (i < 0 || !e->live || g_per[i].effect || (g_set[g_per[i].set].archive != GUARD_ARCHIVE && g_per[i].cls <= 0)) {
+    if (i >= 0) { pp_talk_end(i); }
+    if (i < 0 || !e->live || pp_per[i].effect || (pp_set[pp_per[i].set].archive != GUARD_ARCHIVE && pp_per[i].cls <= 0)) {
         return 0;
     }
     if (g_corpse_slot < 0) {
@@ -1301,7 +1127,7 @@ int people_lay_corpse(Entity *e)
     e->moving = 0;
     e->radius = 0.0f;
     e->live = 1;
-    p = &g_per[i];
+    p = &pp_per[i];
     p->held = 1;
     p->hostile = 0;
     p->corpse = 1;
@@ -1318,7 +1144,7 @@ int people_is_corpse(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return i >= 0 && g_ent[i].live && g_ent[i].dead && g_per[i].corpse;
+    return i >= 0 && pp_ent[i].live && pp_ent[i].dead && pp_per[i].corpse;
 }
 
 Entity *people_blood(float x, float y, float z, int record)
@@ -1329,21 +1155,21 @@ Entity *people_blood(float x, float y, float z, int record)
     df_u16 w;
     df_u16 h;
 
-    if (!g_on) {
+    if (!pp_on) {
         return 0;
     }
     slot = wres_slot(BLOOD_ARCHIVE, record, WRES_SPRITE);
     if (slot < 0 || !wres_acquire(slot) || !size_of(slot, &w, &h)) {
         return 0;
     }
-    for (i = 0; i < PEOPLE_MAX && (g_ent[i].live || g_per[i].held); i++) {
+    for (i = 0; i < PEOPLE_MAX && (pp_ent[i].live || pp_per[i].held); i++) {
     }
     if (i == PEOPLE_MAX) {
         return 0;
     }
-    e = &g_ent[i];
+    e = &pp_ent[i];
     entity_init(e);
-    mem_zero(&g_per[i], sizeof(Person));
+    mem_zero(&pp_per[i], sizeof(Person));
     e->pose[ENTITY_WALK].slot[0] = (df_u16)slot;
     e->pose[ENTITY_WALK].w[0] = w;
     e->pose[ENTITY_WALK].h[0] = h;
@@ -1353,7 +1179,7 @@ Entity *people_blood(float x, float y, float z, int record)
     e->z = z;
     e->moving = 1;
     e->live = 1;
-    g_per[i].effect = 1;
+    pp_per[i].effect = 1;
     return e;
 }
 
@@ -1362,7 +1188,7 @@ int people_is_effect(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return i >= 0 && g_ent[i].live && g_per[i].effect;
+    return i >= 0 && pp_ent[i].live && pp_per[i].effect;
 }
 
 int people_nearest_guard(float x, float z)
@@ -1373,16 +1199,16 @@ int people_nearest_guard(float x, float z)
 
     best = -1;
     best_d = 0.0f;
-    for (i = 0; g_on && i < PEOPLE_MAX; i++) {
+    for (i = 0; pp_on && i < PEOPLE_MAX; i++) {
         float dx;
         float dz;
         float d;
 
-        if (!living(i) || g_set[g_per[i].set].archive != GUARD_ARCHIVE) {
+        if (!pp_living(i) || pp_set[pp_per[i].set].archive != GUARD_ARCHIVE) {
             continue;
         }
-        dx = g_ent[i].x - x;
-        dz = g_ent[i].z - z;
+        dx = pp_ent[i].x - x;
+        dz = pp_ent[i].z - z;
         d = dx * dx + dz * dz;
         if (best < 0 || d < best_d) {
             best = i;
@@ -1395,7 +1221,7 @@ int people_nearest_guard(float x, float z)
 /* Records 5..9 of a person's archive, the five melee views, so the existing foe swing can play: read once per set, put on the person. */
 static void arm_set(Entity *e, int set)
 {
-    Set *s = &g_set[set];
+    Set *s = &pp_set[set];
     int k;
 
     if (!s->armed) {
@@ -1417,7 +1243,7 @@ static void arm_set(Entity *e, int set)
         for (k = 0; k < 5; k++) {
             int spins;
 
-            s->attack2[k] = archive_is_rider(s->archive) ? wres_slot(s->archive, RIDER_SECOND_SWING_RECORD + k, WRES_SPRITE) : -1;
+            s->attack2[k] = pp_rider(s->archive) ? wres_slot(s->archive, RIDER_SECOND_SWING_RECORD + k, WRES_SPRITE) : -1;
             if (s->attack2[k] < 0) {
                 continue;
             }
@@ -1454,7 +1280,7 @@ static void load_set(int set)
 {
     Set *s;
 
-    s = &g_set[set];
+    s = &pp_set[set];
     while (s->next < SET_PICTURES) {
         if (wres_load(s->slot[s->next])) {
             continue;
@@ -1473,20 +1299,20 @@ int people_hold_guard(int index)
     Entity *e;
     int set;
 
-    if (!living(index) || g_per[index].effect) {
+    if (!pp_living(index) || pp_per[index].effect) {
         return 0;
     }
     /* Called to a fight: its talk ends (docs/game-street-talk.md 4.4). */
-    talk_end(index);
-    p = &g_per[index];
-    e = &g_ent[index];
-    if (g_set[p->set].archive != GUARD_ARCHIVE) {
+    pp_talk_end(index);
+    p = &pp_per[index];
+    e = &pp_ent[index];
+    if (pp_set[p->set].archive != GUARD_ARCHIVE) {
         set = set_of(GUARD_ARCHIVE);
         if (set < 0) {
             return 0;
         }
         load_set(set);
-        if (!dress(e, &g_set[set])) {
+        if (!dress(e, &pp_set[set])) {
             return 0;
         }
         p->set = set;
@@ -1502,14 +1328,14 @@ int people_is_folk(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return living(i) && !g_per[i].effect && !g_per[i].corpse && g_per[i].cls > 0;
+    return pp_living(i) && !pp_per[i].effect && !pp_per[i].corpse && pp_per[i].cls > 0;
 }
 
 int people_is_rider(const Entity *e)
 {
     int i = slot_of(e);
 
-    return i >= 0 && archive_is_rider(g_set[g_per[i].set].archive);
+    return i >= 0 && pp_rider(pp_set[pp_per[i].set].archive);
 }
 
 int people_archive(const Entity *e)
@@ -1517,7 +1343,7 @@ int people_archive(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return i >= 0 ? g_set[g_per[i].set].archive : -1;
+    return i >= 0 ? pp_set[pp_per[i].set].archive : -1;
 }
 
 int people_folk_class(const Entity *e)
@@ -1525,20 +1351,20 @@ int people_folk_class(const Entity *e)
     int i;
 
     i = slot_of(e);
-    return i >= 0 && g_per[i].cls > 0 ? g_per[i].cls - 1 : -1;
+    return i >= 0 && pp_per[i].cls > 0 ? pp_per[i].cls - 1 : -1;
 }
 
 int people_hold_folk(int index)
 {
     Person *p;
 
-    if (!living(index) || g_per[index].effect || g_per[index].cls <= 0) {
+    if (!pp_living(index) || pp_per[index].effect || pp_per[index].cls <= 0) {
         return 0;
     }
-    talk_end(index);
-    p = &g_per[index];
-    if (!g_set[p->set].ready) { load_set(p->set); }
-    arm_set(&g_ent[index], p->set);
+    pp_talk_end(index);
+    p = &pp_per[index];
+    if (!pp_set[p->set].ready) { load_set(p->set); }
+    arm_set(&pp_ent[index], p->set);
     p->held = 1;
     p->turned = 1;
     p->health = -1;
@@ -1559,7 +1385,7 @@ static int room_for_guard(const Camera *cam)
     int i;
 
     for (i = 0; i < PEOPLE_MAX; i++) {
-        if (!g_ent[i].live && !g_per[i].held) {
+        if (!pp_ent[i].live && !pp_per[i].held) {
             return i;
         }
     }
@@ -1574,9 +1400,9 @@ static int room_for_guard(const Camera *cam)
         float d;
         int hidden;
 
-        e = &g_ent[i];
-        p = &g_per[i];
-        if (!e->live || e->dead || p->effect || p->held || p->hostile || g_set[p->set].archive == GUARD_ARCHIVE) {
+        e = &pp_ent[i];
+        p = &pp_per[i];
+        if (!e->live || e->dead || p->effect || p->held || p->hostile || pp_set[p->set].archive == GUARD_ARCHIVE) {
             continue;
         }
         dx = e->x - cam->x;
@@ -1590,7 +1416,7 @@ static int room_for_guard(const Camera *cam)
         }
     }
     if (best >= 0) {
-        g_ent[best].live = 0;
+        pp_ent[best].live = 0;
     }
     return best;
 }
@@ -1609,14 +1435,14 @@ int people_spawn_guard(const Camera *cam)
     int pass;
     int attempt;
 
-    if (!g_on || !cam || !town_near(cam, &x0, &z0, &most, &climate, &day)) {
+    if (!pp_on || !cam || !pp_town_near(cam, &x0, &z0, &most, &climate, &day)) {
         return -1;
     }
     set = set_of(GUARD_ARCHIVE);
     if (set < 0) {
         return -1;
     }
-    if (!g_set[set].ready) {
+    if (!pp_set[set].ready) {
         load_set(set);
     }
     slot = room_for_guard(cam);
@@ -1687,7 +1513,7 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
     int found;
     int i;
 
-    if (!g_on || !cam || reach <= 0.0f) {
+    if (!pp_on || !cam || reach <= 0.0f) {
         return 0;
     }
     camera_basis(cam, &b);
@@ -1711,8 +1537,8 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
         const Entity *e;
         float dx, dz, along, side, height;
 
-        e = &g_ent[i];
-        if (!e->live || e->dead || g_per[i].effect) {
+        e = &pp_ent[i];
+        if (!e->live || e->dead || pp_per[i].effect) {
             continue;
         }
         dx = e->x - cam->x;
@@ -1728,12 +1554,12 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
             found = i;
         }
     }
-    if (found < 0 || g_per[found].hostile) {
+    if (found < 0 || pp_per[found].hostile) {
         return 0;
     }
-    *female = archive_is_woman(g_set[g_per[found].set].archive);
-    *archive = g_set[g_per[found].set].archive;
-    *who = who_of(found);
+    *female = pp_woman(pp_set[pp_per[found].set].archive);
+    *archive = pp_set[pp_per[found].set].archive;
+    *who = pp_who(found);
     *dist = best;
     return 1;
 }
