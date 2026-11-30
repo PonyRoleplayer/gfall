@@ -154,6 +154,8 @@ int possessions_potion(void);
  */
 int possessions_spellshop(const int *ids, int count, void (*buy)(int id));
 int possessions_trade(int mode, const ShopState *shop, df_u32 shelves);
+/* Info on an item, as a click on it in Info mode gives it: the first box in the notice, a second (a recipe's ingredients, an enchanted thing's powers) after the first is let go. */
+void possessions_item_info(df_u32 item);
 /* The rows on one side of the inventory, with the category applied only to the pack. */
 int possessions_inventory_rows(int remote, int first, df_u32 *ids, int capacity);
 /*

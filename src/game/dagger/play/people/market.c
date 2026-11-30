@@ -41,6 +41,11 @@ static int in_pack(const ObjectInfo *item)
     return item->parent == game_state()->inventory_id;
 }
 
+int market_for_sale(const ObjectInfo *item)
+{
+    return g_mode == MARKET_BUY && item && (item->parent == g_shelves || (item->flags & ITEM_UNPAID));
+}
+
 int market_buys(const ObjectInfo *item)
 {
     if (g_mode != MARKET_SELL || !item) {

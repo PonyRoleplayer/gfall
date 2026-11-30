@@ -2142,6 +2142,8 @@ Shop shelves, corrected: in the original a shelf (`shelf_open_stock`) opens the 
 free to take, so theft) when it is closed. Record 37, "private property", with its alarm roll, belongs to the furniture in other people's houses
 (models 418 and 410), not to a shop's shelves. Neither the closed shop nor the house furniture is built yet.
 
+A recipe for sale (2026-11-29, ours): Info on a recipe still the shop's names its potion and gives no list of ingredients (`market_for_sale`); FALL.EXE shows it whole to anyone.
+
 What a shop buys (2026-11-29): while selling, the player's side of the screen lists only the things the shop buys, and nothing else can go on the
 counter (`market_buys`, `market_take`; FALL.EXE's `inv_list_left_item` and `trade_shop_takes_group`). A shop buys the item groups of its building
 type's stock list (`shop_takes_group`, `tables/shopdefs.h` has the lists by type: a pawn shop the most, none everything); the Thieves Guild's fence

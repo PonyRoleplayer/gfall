@@ -169,6 +169,8 @@ static void show_item_info(const ObjectInfo *item)
 
         if (recipe >= 0) {
             log_format(possessions_view.notice,sizeof(possessions_view.notice),"Recipe for Potion of %s.",potion_name(recipe));
+            /* Ours: a recipe still the shop's says what it is for and no more; the ingredients are what is being sold (market_for_sale). */
+            if (market_for_sale(item)) { return; }
             n = potion_ingredients(recipe,group,index,RECIPE_INGREDIENTS);
             for (k = at = 0; k < n; k++) {
                 const ItemDef *def = item_def(group[k],index[k]);
@@ -446,6 +448,13 @@ int possessions_drop_gold(int value)
     character_state()->gold -= value;
     state_event(EVENT_GOLD,id,possessions_view.remote,-value);
     return 1;
+}
+
+void possessions_item_info(df_u32 id)
+{
+    const ObjectInfo *item = object_at(id);
+
+    if (item && item->type == RECORD_ITEM) { show_item_info(item); }
 }
 
 void possessions_inventory_notice_closed(void)

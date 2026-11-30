@@ -36,6 +36,11 @@ int market_mode(void);
  * things only, of any group. 1 for every item when no selling session is open.
  */
 int market_buys(const ObjectInfo *item);
+/*
+ * 1 while a thing is still the shop's in a buying session: on its shelves, or in the basket unpaid. Ours: what such a thing is for sale for is not given away by looking (a recipe's
+ * ingredients, possessions' Info); FALL.EXE's inv_item_info (inven.c 911..925) shows a recipe whole to anyone who clicks it, bought or not.
+ */
+int market_for_sale(const ObjectInfo *item);
 /* Buying: move a shelf item into the pack, unpaid. Selling: put a pack item on the counter. 0 when refused (the carry limit, wrong place, a thing the shop does not buy). */
 int market_take(df_u32 item);
 /* The way back: an unpaid item to the shelves, a counter item to the pack. */

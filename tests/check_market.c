@@ -15,6 +15,7 @@
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/magic/itemmaker.h"
+#include "game/dagger/play/magic/potion.h"
 #include "game/dagger/tables/shopdefs.h"
 #include "game/dagger/formats/cif.h"
 #include "game/dagger/play/ui/screen.h"
@@ -404,6 +405,52 @@ static void check_cart_icon(const ShopState *shop)
  * The shop screen driven by clicks, through the real controller: the original's button column
  * (inv_mode_buttons), Select moving an item, Buy and its offer box, Accept and Reject, Clear, Exit.
  */
+/*
+ * A recipe still the shop's (ours, market_for_sale): Info says what potion it is for and gives no second box; once paid for, the second box is its ingredients. Reported from the VM on
+ * 2026-11-29: a recipe could be read on the shelf, which made buying it pointless. RECIPE_TEST is any recipe's number.
+ */
+#define RECIPE_TEST 3
+static void check_recipe_unbought(void)
+{
+    ShopState shop = neutral();
+    const Possessions *view;
+    df_u32 shelf, recipe;
+    int gold = character_state()->gold;
+
+    possessions_reset();
+    character_state()->gold = 5000;
+    shop.type = BUILDING_ALCHEMIST;
+    shelf = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+    recipe = shelf ? recipe_create(shelf, RECIPE_TEST) : 0;
+    check_expect(shelf && recipe && recipe_of(recipe) == RECIPE_TEST, "recipe: could not put a recipe on a shelf");
+    if (!shelf || !recipe) { character_state()->gold = gold; return; }
+    check_expect(!market_for_sale(object_at(recipe)), "recipe: a thing is for sale with no shop open");
+    check_expect(possessions_trade(MARKET_BUY, &shop, shelf), "recipe: the alchemist's shop did not open");
+    view = possessions_state();
+    /* On the shelf: the first box names the potion, and letting it go shows nothing more. */
+    check_expect(market_for_sale(object_at(recipe)), "recipe: a recipe on the shop's shelf is not for sale");
+    possessions_item_info(recipe);
+    check_expect(strstr(view->notice, "Recipe for Potion of") != 0, "recipe: Info on the shelf does not say what the recipe is for");
+    click(160, 100);
+    check_expect(!view->notice[0], "recipe: a recipe on the shelf showed its ingredients");
+    /* In the basket, unpaid: the same. */
+    check_expect(market_take(recipe) && market_for_sale(object_at(recipe)), "recipe: an unpaid recipe in the basket is not for sale");
+    possessions_item_info(recipe);
+    click(160, 100);
+    check_expect(!view->notice[0], "recipe: an unpaid recipe showed its ingredients");
+    /* Paid for: the ingredients are the second box. */
+    check_expect(market_offer() && market_confirm(1) > 0 && !market_for_sale(object_at(recipe)), "recipe: the recipe could not be bought");
+    possessions_item_info(recipe);
+    check_expect(strstr(view->notice, "Recipe for Potion of") != 0, "recipe: Info on a bought recipe does not say what it is for");
+    click(160, 100);
+    check_expect(view->notice[0] != 0, "recipe: a bought recipe does not show its ingredients");
+    click(160, 100);
+    market_close();
+    possessions_reset();
+    object_purge(recipe); object_purge(shelf);
+    character_state()->gold = gold;
+}
+
 void check_market_screen(void)
 {
     ShopState shop;
@@ -463,4 +510,5 @@ void check_market_screen(void)
     check_expect(view->page == VIEW_NONE && view->trade == 0 && market_mode() == MARKET_NONE, "screen: Exit did not leave the shop");
     shelf_discard(shelf);
     check_cart_icon(&shop);
+    check_recipe_unbought();
 }
