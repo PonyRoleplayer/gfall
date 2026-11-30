@@ -27,6 +27,8 @@ void name_seeded(int bank, int female, df_u32 seed, char *out, int cap);
 /* The title named by FACTION.TXT's ruler field. Missing entries use Lord. */
 const char *name_ruler_title(int ruler);
 
+/* A person's record type (NpcName.type): 8 a person of a town (the street's walkers, a building's people), 53 a quest's. */
+#define NPC_TYPE_PERSON 8
 typedef struct NpcName {
     /* The person's record type (8 person, 53 a quest's person), faction id (0 none) and what the faction table says of it. */
     int type, faction, faction_is_individual;

@@ -230,6 +230,8 @@ typedef struct Rumour {
 const Rumour *rumour_at(int i);
 /* rumor_pick_news: one rumour of the news kind, at random, not yet gone stale; 0 when there is none. */
 int quest_news(int faction, char *out, int cap);
+/* The same with a caller's own draw (a street talk's, docs/game-street-talk.md 6): the game's stream is not moved, and the rumour stays to be asked about. */
+int quest_news_drawn(df_u32 *draw, char *out, int cap);
 /* rumor_find_for_npc: the questor's own rumour (the person is the one who gave the quest); 0 when there is none. */
 int quest_rumour_for(int who, char *out, int cap);
 

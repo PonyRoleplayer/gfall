@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "game/dagger/play/play.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/tables/combatdefs.h"
@@ -480,6 +481,20 @@ int quest_news(int faction, char *out, int cap)
     for (i = 0; i < RUMOURS; i++) { if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes) { n++; } }
     if (!n) { return 0; }
     pick = random_range(0, n - 1);
+    for (i = 0; i < RUMOURS; i++) {
+        if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes && pick-- == 0) { log_format(out, cap, "%s", quest_runtime.rumours[i].text); return 1; }
+    }
+    return 0;
+}
+
+int quest_news_drawn(df_u32 *draw, char *out, int cap)
+{
+    int i, n, pick;
+
+    n = 0;
+    for (i = 0; i < RUMOURS; i++) { if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes) { n++; } }
+    if (!n) { return 0; }
+    pick = draw_private(draw, 0, n - 1);
     for (i = 0; i < RUMOURS; i++) {
         if (quest_runtime.rumours[i].used && (quest_runtime.rumours[i].flags & RUMOUR_NEWS) && quest_runtime.rumours[i].expires > game_state()->minutes && pick-- == 0) { log_format(out, cap, "%s", quest_runtime.rumours[i].text); return 1; }
     }

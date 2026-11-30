@@ -1,4 +1,5 @@
 #include "game/dagger/play/people/politics.h"
+#include "game/dagger/play/play.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/events.h"
@@ -225,7 +226,7 @@ static void rumour_add(int f1, int f2, int kind, int region, int text)
     int i, tries, slot, noble, said_ok;
 
     if (!g_writing) { return; }
-    if (kind == NEWS_GOSSIP && !g_free_gossip && !player_related(f1) && !player_related(f2)) { return; }
+    if ((kind == NEWS_GOSSIP || kind == NEWS_RULER_GOSSIP) && !g_free_gossip && !player_related(f1) && !player_related(f2)) { return; }
     if (region < 0 && f1 >= 0) { region = region_of(f1); }
     if (region < 0 && f2 >= 0) { region = region_of(f2); }
     if (region < 0) { region = rolled(0, REGIONS - 1); }
@@ -318,13 +319,18 @@ static int gossip(char *out, int cap)
     mem_zero(&w, sizeof(w));
     province = faction_province_of(region);
     w.region = province ? province->name : "";
-    df_copy(title, GOSSIP_SUBJECT, (int)sizeof(title));
-    df_copy(title + GOSSIP_SUBJECT_LENGTH, name_ruler_title(region % RULER_TITLES + 1), (int)sizeof(title) - GOSSIP_SUBJECT_LENGTH);
+    politics_ruler_subject(region, title, (int)sizeof(title));
     w.title = title;
     words_use(&w);
     for (tries = 0; tries < SAY_TRIES && !said; tries++) { said = words_say_plain(rolled(TEXT_GOSSIP_FIRST, TEXT_GOSSIP_LAST), out, cap) > 0; }
     words_use(0);
     return said;
+}
+
+void politics_ruler_subject(int region, char *out, int cap)
+{
+    df_copy(out, GOSSIP_SUBJECT, cap);
+    if (cap > GOSSIP_SUBJECT_LENGTH) { df_copy(out + GOSSIP_SUBJECT_LENGTH, name_ruler_title(region % RULER_TITLES + 1), cap - GOSSIP_SUBJECT_LENGTH); }
 }
 
 int politics_news(char *out, int cap)
@@ -559,7 +565,7 @@ void politics_round(df_u32 now, int write)
             if (is_noble(f)) { rumour_add(f, -1, NEWS_NEW_RULER, region_of(f), TEXT_NEWS_NEW_RULER); }
             PS->factor[f] = (unsigned char)(rolled(0, 50) + 20);
             PS->seed[f] = (PS->seed[f] << 16) | (df_u32)rolled(0, 32767);
-            rumour_add(f, -1, NEWS_GOSSIP, 0, TEXT_NEWS_RULER_GOSSIP);
+            rumour_add(f, -1, NEWS_RULER_GOSSIP, 0, TEXT_NEWS_RULER_GOSSIP);
         }
         /* D. The region's events (nobles only); under the region events, their month's roll instead. */
         if (is_noble(f) && !own_events()) { events(f); }
@@ -731,6 +737,27 @@ void politics_event_news(int region, int kind, int other)
         rumour_add(f, -1, kind, region, text[kind]);
     }
     g_writing = was;
+}
+
+int politics_street_news(df_u32 *draw, char *out, int cap)
+{
+    int i, n = 0, pick, ok[RUMOURS_MOST];
+
+    for (i = 0; i < RUMOURS_MOST; i++) {
+        const NewsRumour *r = &PS->rumour[i];
+
+        ok[i] = 0;
+        if (!r->used || !(r->flags & NEWSFLAG_FACTION) || r->expires <= game_state()->minutes) { continue; }
+        if (r->kind == NEWS_NEW_RULER || r->kind == NEWS_RULER_GOSSIP || (r->kind == NEWS_GOSSIP && !r->faction1 && !r->faction2)) { continue; }
+        if (r->faction1 && (faction_def(faction_index(r->faction1))->flags & NEWSFLAG_HUSH) && draw_private(draw, 1, ROLL_TOP) <= RUMOUR_HUSH_ROLL) { continue; }
+        ok[i] = 1; n++;
+    }
+    if (!n) { return 0; }
+    pick = draw_private(draw, 0, n - 1);
+    for (i = 0; i < RUMOURS_MOST; i++) {
+        if (ok[i] && pick-- == 0) { df_copy(out, PS->rumour[i].text, cap); return 1; }
+    }
+    return 0;
 }
 
 int politics_events_board(int region, char *out, int cap)

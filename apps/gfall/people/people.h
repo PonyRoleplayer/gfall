@@ -13,5 +13,16 @@ void gfall_people_install(void);
 void gfall_street_open(void);
 void gfall_street_tick(float seconds);
 void gfall_street_install(void);
+/* A ray from a person of the street's chest to the eye that no wall stops (the street's witnesses, the overheard lines). */
+struct Entity;
+int gfall_street_sees(const struct Entity *e, const float *eye);
+/*
+ * Talk in the street (docs/game-street-talk.md; overheard.c): the street opens (a town's streamed world), each world frame the talks are stepped and paired, and after the 3D frame their
+ * lines are drawn over the speakers' sprites. gfall_overheard_used: the player used a person of the street (who, people_in_view_at's number): their talk ends first (4.4).
+ */
+void gfall_overheard_open(void);
+void gfall_overheard_step(const Camera *camera, float seconds);
+void gfall_overheard_draw(void);
+void gfall_overheard_used(unsigned who);
 
 #endif

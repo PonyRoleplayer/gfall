@@ -554,7 +554,7 @@ static void quest_person_name(int who, int faction, int female, char *out, int c
 
     mem_zero(&npc, sizeof(npc));
     f = faction ? faction_def(faction_index(faction)) : 0;
-    npc.type = 8; npc.region = travel_region(); npc.id = (unsigned)who; npc.female = female;
+    npc.type = NPC_TYPE_PERSON; npc.region = travel_region(); npc.id = (unsigned)who; npc.female = female;
     npc.faction = faction; npc.faction_is_individual = f && f->type == FACTION_INDIVIDUAL; npc.faction_name = f ? f->name : 0;
     npc_name(&npc, out, cap);
 }

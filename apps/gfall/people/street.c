@@ -43,6 +43,8 @@ static int guards_count(void)
  * the pictures nor the walking of the people are GFALL's.
  */
 /* collide_line_of_sight: a ray from the person's chest to the player's eye that no wall stops. */
+static int street_sees(const Entity *e, const float *eye);
+int gfall_street_sees(const struct Entity *e, const float *eye) { return street_sees(e, eye); }
 static int street_sees(const Entity *e, const float *eye)
 {
     UseHit hit;

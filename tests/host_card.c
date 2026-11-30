@@ -58,3 +58,11 @@ void sky_set_body(int slot, const SkyBody *b)
     g_host_body_shown[slot] = b != 0;
     if (b) { g_host_body[slot] = *b; }
 }
+
+/* The engine's text (engine/ui/font.c) is the card's: the host draws none. A glyph is HOST_GLYPH pixels a side, as the built-in face, so a line wraps (overheard.c) as on the target. */
+#define HOST_GLYPH 8
+int ui_line_height(void) { return HOST_GLYPH; }
+int ui_string_width(const char *s) { int n = 0; while (s && s[n]) { n++; } return n * HOST_GLYPH; }
+void ui_string_shadow(int x, int top, const char *s, int alpha, df_u32 rgb, df_u32 shadow) { (void)x; (void)top; (void)s; (void)alpha; (void)rgb; (void)shadow; }
+/* The HUD is on. */
+int hud_shown(void) { return 1; }

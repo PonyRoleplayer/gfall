@@ -55,6 +55,9 @@ static int find_record(VfsFile *file, int id, df_u32 *from, df_u32 *to)
 /* The longest record, the class questions', is 29 KB. */
 static df_u8 g_record[32768];
 
+static df_u32 g_reads;
+df_u32 textrsc_reads(void) { return g_reads; }
+
 /* Record id's bytes of file name in g_record; how many, -1 when it does not read. */
 static int read_record(const char *name, int id)
 {
@@ -62,6 +65,7 @@ static int read_record(const char *name, int id)
     df_u32 from;
     df_u32 to;
 
+    g_reads++;
     file = vfs_open(name);
     if (!file) {
         return -1;

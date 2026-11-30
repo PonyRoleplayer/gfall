@@ -61,6 +61,7 @@
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
 #include "game/dagger/play/people/events.h"
+#include "game/dagger/play/people/chatter.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/tables/datedefs.h"
@@ -1022,6 +1023,9 @@ static void street_arrival_check(void)
 /* Talk in the street (docs/game-street-talk.md 4.1, 4.2, 4.4): every pair the street offers is two walkers on foot within TALK_MEET, near the camera, none a rider, held, hostile or
  * running; started, the two stand turned to each other, the walk frame held; they stay put; a scare ends it; ended, both walk. */
 #define TALK_TEST_FRAMES 10
+/* Pairs set a step apart before the camera, and the frames the app's step is given to start a talk among them (20 s). */
+#define OVERHEARD_TEST_PAIRS 4
+#define OVERHEARD_TEST_FRAMES 400
 #define TALK_TEST_STEP 0.1f
 /* A half turn, within a hundredth of a radian: the two face each other. */
 #define TALK_TEST_FACING 0.01f
@@ -1081,6 +1085,36 @@ static void street_talk_check(void)
     if (people_talk_start(a, b)) {
         people_talk_end(a);
         check_expect(people_talking(a) < 0 && people_talking(b) < 0 && !ea->hold && !eb->hold && ea->moving && eb->moving, "street talk: an ended talk did not let both walk on");
+    }
+    /* The app's side (overheard.c): stepped in the street with pairs a step apart before the camera, a talk starts and says its line; using a talker ends it, the other walks on. */
+    {
+        ChatterMods mods;
+        ChatterTalker ta, tb;
+        char line[CHATTER_LINE];
+        int slot, speaker, said = 0, pairs = 0;
+
+        gfall_overheard_open();
+        mem_zero(&mods, sizeof(mods)); mods.chance_percent = MODS_CHANCE_MOST; chatter_set_mods(&mods);
+        for (i = 0; i < PEOPLE_MAX && pairs < OVERHEARD_TEST_PAIRS * 2; i++) {
+            Entity *e = people_at(i);
+
+            if (!e || !people_is_citizen(e) || people_is_rider(e) || dungeon_index(e) >= 0) { continue; }
+            e->x = view.x + TALK_MEET * df_sin(view.yaw) + TALK_MEET * 2.0f * (float)(pairs / 2) + (pairs & 1 ? TALK_MEET * 0.5f : 0.0f);
+            e->z = view.z + TALK_MEET * df_cos(view.yaw);
+            pairs++;
+        }
+        for (frame = 0; frame < OVERHEARD_TEST_FRAMES && !said; frame++) {
+            gfall_overheard_step(&g_camera, TALK_TEST_STEP);
+            for (slot = 0; slot < CHATTER_TALKS; slot++) { said |= chatter_line(slot, &speaker, line, (int)sizeof(line)); }
+        }
+        check_expect(said && chatter_running() > 0, "overheard: no talk started and said a line in a busy street");
+        for (slot = 0; slot < CHATTER_TALKS && !chatter_talk(slot, &ta, &tb, 0); slot++) { }
+        if (slot < CHATTER_TALKS) {
+            gfall_overheard_used(ta.who);
+            gfall_overheard_step(&g_camera, TALK_TEST_STEP);
+            check_expect(people_talking(ta.pool) < 0 && people_talking(tb.pool) < 0 && !chatter_talk(slot, 0, 0, 0), "overheard: using a talker did not end the talk");
+        }
+        chatter_reset();
     }
     seed_stream_end();
 }

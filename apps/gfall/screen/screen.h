@@ -19,4 +19,9 @@ void gfall_screen_install_background(void);
 /* The art palette (768 bytes, RGB) lit by the light at the eye, 0xRRGGBB with white unlit: what a hand picture is painted with (overlays.c). Entry 0 is kept. */
 void gfall_hand_tint(const df_u8 *art, df_u32 eye, df_u8 *out);
 
+/* The game's text over the world, the notification feed and the street's overheard lines: its yellow (the parchment's, 231 231 0) over its dark brown shadow (ART_PAL's 156). The
+ * engine's own text, the console and the FPS counter, stays white. */
+#define FEED_INK 0xE7E700u
+#define FEED_SHADOW 0x5D4E0Eu
+
 #endif

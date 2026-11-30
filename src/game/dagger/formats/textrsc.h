@@ -1,6 +1,8 @@
 #ifndef DF_TEXTRSC_H
 #define DF_TEXTRSC_H
 
+#include "engine/core/df.h"
+
 /*
  * TEXT.RSC: classic's own words, by record number. Read from ARENA2 when
  * wanted, never copied. The races' descriptions are records 2000 and on
@@ -31,5 +33,7 @@ int textrsc_variant(int id, int which, char *out, int cap);
 int textrsc_read_in(const char *name, int id, char *out, int cap);
 int textrsc_variants_in(const char *name, int id);
 int textrsc_variant_in(const char *name, int id, int which, char *out, int cap);
+/* How many records have been read from the files so far (a check that a running feature reads none: the street's talk, docs/game-street-talk.md 9). */
+df_u32 textrsc_reads(void);
 
 #endif

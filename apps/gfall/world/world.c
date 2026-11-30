@@ -572,6 +572,7 @@ static int seam_world_art(void)
     }
     object_edit(WORLD_ROOT)->place_key = GROUND_KEY_BIT;
     gfall_street_open();
+    gfall_overheard_open();
     dungeon_open_street(&hold_level.scene); dungeon_blood(-1,-1);
     encounter_open_outdoors(&hold_level.scene,&outdoors);
     hold_arrow_model_stream();
@@ -598,6 +599,7 @@ void seam_world_step(Camera *camera, float seconds)
 
     gfall_people_set_camera(camera);
     gfall_street_tick(seconds);
+    gfall_overheard_step(camera, seconds);
     gfall_building_frame();
     hold_palace();
     if (!hold_open || !hold_level.streamed) { return; }

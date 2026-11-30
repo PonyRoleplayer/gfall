@@ -31,7 +31,9 @@ enum {
 #define GROUP_WAR 0
 #define GROUP_FAMINE 2
 /* NewsRumour kinds (rumor_add_faction's): the flags a kind gives (func_0001D66C): regional for these, else a faction's news. */
-enum { NEWS_WAR = 0, NEWS_PLAGUE = 4, NEWS_FAMINE = 7, NEWS_WITCHES = 10, NEWS_CRIME = 11, NEWS_NEW_RULER = 12, NEWS_TEMPLE = 18, NEWS_ALLIANCE = 26, NEWS_ENEMIES = 27, NEWS_WAR_STATE = 28, NEWS_GOSSIP = 100 };
+enum { NEWS_WAR = 0, NEWS_PLAGUE = 4, NEWS_FAMINE = 7, NEWS_WITCHES = 10, NEWS_CRIME = 11, NEWS_NEW_RULER = 12, NEWS_TEMPLE = 18, NEWS_ALLIANCE = 26, NEWS_ENEMIES = 27, NEWS_WAR_STATE = 28, NEWS_GOSSIP = 100,
+       /* Ours: FALL.EXE writes the new ruler's gossip (1406) as NEWS_GOSSIP; its own kind lets the street talk leave it out (docs/game-street-talk.md 6). Faction news as before. */
+       NEWS_RULER_GOSSIP = 101 };
 enum { NEWSFLAG_REGIONAL = 1, NEWSFLAG_FACTION = 8 };
 /* The texts (TEXT.RSC) the rounds write. */
 #define TEXT_NEWS_WITCHES 1475
@@ -147,6 +149,11 @@ int politics_rulers_enemies(int a, int b);
 void politics_flag_days(int flag, int *least, int *most);
 /* An event's news as part D writes it, at the minute now: kind NEWS_*; NEWS_WAR_STATE is a war with other (the gossip, and both regions' boards). */
 void politics_event_news(int region, int kind, int other);
+/* A faction's stored news for a street talk (docs/game-street-talk.md 6), with the talk's own draw: never a new ruler (1406, 1480: the user's word on lore), nor the general gossip (the talk
+ * has its own); a hushed faction's on FALL.EXE's roll. 0 when none. */
+int politics_street_news(df_u32 *draw, char *out, int cap);
+/* The gossip's %lt1 for a region, its simulated ruler's title as a subject: "The " and name_ruler_title by the region (as rumour_add titles it), "The Duke". */
+void politics_ruler_subject(int region, char *out, int cap);
 /* The board's lines of the region's events alone (9: what is said on arrival); the length, 0 when none. */
 int politics_events_board(int region, char *out, int cap);
 /* An event's rumours gone (9): the region's of that kind; a war's NEWS_WAR and NEWS_WAR_STATE both. */

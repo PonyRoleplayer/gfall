@@ -43,6 +43,7 @@
 
 #include "seam.h"
 #include "screen/screen.h"
+#include "people/people.h"
 #include "screen/ship.h"
 #include "world/world.h"
 
@@ -131,9 +132,7 @@ static void fill_in(PlayIn *in, const Input *keys, float dt)
     }
 }
 
-/* The notification feed's ink and its shadow: the game's text yellow (the parchment's, 231 231 0) over its dark brown shadow (ART_PAL's 156). The engine's own text, the console and the FPS counter, stays white. */
-#define FEED_INK 0xE7E700u
-#define FEED_SHADOW 0x5D4E0Eu
+/* The notification feed's ink and its shadow: screen/screen.h (FEED_INK, FEED_SHADOW). */
 /* The classic screen's height, the message rows' unit. */
 #define CLASSIC_SCREEN_H 200
 
@@ -203,6 +202,8 @@ static void extra(void)
         return;
     }
     crosshair();
+    /* The street's talk, read over the speakers (docs/game-street-talk.md 7): under no menu, map, screen or console, not while dying. */
+    if (!maps_up() && !seam_screen_covers() && !console_open() && !play_paused() && !death_dying()) { gfall_overheard_draw(); }
     line = status_line();
     if (line && line[0]) {
         const char *entry;

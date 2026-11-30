@@ -565,12 +565,14 @@ int gfall_person_used(const Camera *aim, int mode)
     if (!people_in_view_at(aim, TALK_REACH, &female, &who, &along, &archive)) {
         return 0;
     }
+    /* Used while talking to another walker: that talk ends first, the other walks on (docs/game-street-talk.md 4.4). */
+    gfall_overheard_used(who);
     people = faction_people_of(travel_region());
     if (!people) {
         return 0;
     }
     mem_zero(&npc, sizeof(npc));
-    npc.type = 8;
+    npc.type = NPC_TYPE_PERSON;
     npc.region = travel_region();
     npc.id = who;
     npc.female = female;
@@ -714,7 +716,7 @@ static int potential_questor(char *name, int ncap, char *place, int pcap)
     for (i = 0; i < count; i++) {
         if (!(building_marked(gfall_building_id(&rows[i]), rows[i].type, faction_def(faction_index(rows[i].faction))) && !mark_cleared(gfall_building_id(&rows[i]))) || pick-- != 0) { continue; }
         mem_zero(&npc, sizeof(npc));
-        npc.type = 8; npc.region = travel_region(); npc.id = gfall_building_id(&rows[i]) * 31u + (unsigned)(game_state()->minutes / 1440u); npc.faction = rows[i].faction;
+        npc.type = NPC_TYPE_PERSON; npc.region = travel_region(); npc.id = gfall_building_id(&rows[i]) * 31u + (unsigned)(game_state()->minutes / 1440u); npc.faction = rows[i].faction;
         npc_name(&npc, name, ncap);
         talk_building_name(gfall_building_id(&rows[i]), place, pcap);
         return 1;
@@ -758,7 +760,7 @@ int gfall_talk_used(const Usable *u, int mode, float dist, const Camera *cam)
     g_met.who = quest ? (unsigned)qwho : (unsigned)u->tag * 31u + (unsigned)what;
     g_met.cam = *cam;
     mem_zero(&npc, sizeof(npc));
-    npc.type = 8;
+    npc.type = NPC_TYPE_PERSON;
     f = faction_def(faction_index(what));
     if (!f) {
         const Faction *people = faction_people_of(travel_region());

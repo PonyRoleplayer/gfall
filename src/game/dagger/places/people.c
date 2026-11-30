@@ -1024,6 +1024,25 @@ static int living(int i)
     return i >= 0 && i < PEOPLE_MAX && g_ent[i].live && !g_ent[i].dead;
 }
 
+/* A person's number, what their name is made from (people_in_view_at, people_who): their slot mixed (a Knuth multiplicative hash) with their clothes. */
+#define PEOPLE_WHO_MIX 2654435761u
+static unsigned who_of(int i) { return (unsigned)i * PEOPLE_WHO_MIX + (unsigned)g_per[i].set; }
+
+int people_who(int i, unsigned *who, int *female)
+{
+    if (i < 0 || i >= PEOPLE_MAX || !living(i) || g_per[i].effect) { return 0; }
+    *who = who_of(i);
+    *female = archive_is_woman(g_set[g_per[i].set].archive);
+    return 1;
+}
+
+void people_talk_end_who(unsigned who)
+{
+    int i;
+
+    for (i = 0; i < PEOPLE_MAX; i++) { if (living(i) && g_per[i].talk && who_of(i) == who) { talk_end(i); return; } }
+}
+
 /* ---- Talk in the street (docs/game-street-talk.md 4) ---- */
 
 /* A walker that may talk: a living person of the street on foot, not held, hostile, running, a corpse, a splash or a rider (a held gallop would hang mid-stride: it has no standing picture). */
@@ -1713,7 +1732,7 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
     }
     *female = archive_is_woman(g_set[g_per[found].set].archive);
     *archive = g_set[g_per[found].set].archive;
-    *who = (unsigned)found * 2654435761u + (unsigned)g_per[found].set;
+    *who = who_of(found);
     *dist = best;
     return 1;
 }

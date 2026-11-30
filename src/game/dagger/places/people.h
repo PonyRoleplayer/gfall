@@ -163,6 +163,10 @@ typedef int (*PeoplePairOk)(int a, int b, void *user);
 int people_pair(const Camera *cam, PeoplePairOk ok, void *user, int *a, int *b);
 int people_talk_start(int a, int b);
 void people_talk_end(int i);
+/* A person of the pool's number (people_in_view_at's who, what the name is made from) and sex; 0 for no person. */
+int people_who(int i, unsigned *who, int *female);
+/* The talk of the person with that number ends (the player used them, 4.4). */
+void people_talk_end_who(unsigned who);
 /* The one i talks to, -1 for none. */
 int people_talking(int i);
 int people_talk_point(int i, float *out);
