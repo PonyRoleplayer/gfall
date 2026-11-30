@@ -138,15 +138,20 @@ void check_entry(void)
         check_expect(entry_access(house, day) == 0 && entry_access(tavern, day) == ACCESS_FULL, "access: leaving did not end the grant of that building alone");
         check_expect(entry_trespass(5, ACCESS_VISITOR, 0) == 0 && entry_trespass(10, ACCESS_VISITOR, 0) == CRIME_TRESPASS && entry_trespass(10, ACCESS_VISITOR, 1) == CRIME_BREAKING &&
                      entry_trespass(45, ACCESS_FULL, 0) == 0 && entry_trespass(5, 0, 0) == CRIME_TRESPASS, "access: a point over the grant is not crime 2, then 3");
-        check_expect(entry_inside_access(shop, BUILDING_ALCHEMIST, 0, day + noon) == ACCESS_FULL &&
-                     entry_inside_access(shop, BUILDING_ALCHEMIST, 0, day + 23u * 60u) == 0,
+        check_expect(entry_inside_access(shop, BUILDING_ALCHEMIST, 0, 0, day + noon) == ACCESS_FULL &&
+                     entry_inside_access(shop, BUILDING_ALCHEMIST, 0, 0, day + 23u * 60u) == 0,
                      "access: an open shop should let visitors walk through high restriction points");
+        /* A Fighters Guild's pest in a shop, gone into at night by op 81's open door: the shop is shut, the visitor's grant ended at closing, and every step was trespass. */
+        entry_grant(shop, BUILDING_ALCHEMIST, ACCESS_VISITOR, day + 23u * 60u);
+        check_expect(entry_trespass(ACCESS_VISITOR * 2, entry_inside_access(shop, BUILDING_ALCHEMIST, 0, entry_quest_lets_in(BUILDING_ALCHEMIST, 1, 0), day + 23u * 60u), 1) == 0 &&
+                     entry_quest_lets_in(BUILDING_ALCHEMIST, 0, 1) == 0 && entry_quest_lets_in(BUILDING_HOUSE1, 0, 1) == 1,
+                     "access: a shop a quest opened at night is trespass inside");
         {
             GuildStep joined;
 
             guild_join(GUILD_FIGHTERS, FACTION_FIGHTERS_GUILD, noon, &joined);
-            check_expect(entry_inside_access(705u, BUILDING_GUILD_HALL, FACTION_FIGHTERS_GUILD, night) == ACCESS_FULL &&
-                         entry_inside_access(706u, BUILDING_GUILD_HALL, FACTION_MAGES_GUILD, night) == 0,
+            check_expect(entry_inside_access(705u, BUILDING_GUILD_HALL, FACTION_FIGHTERS_GUILD, 0, night) == ACCESS_FULL &&
+                         entry_inside_access(706u, BUILDING_GUILD_HALL, FACTION_MAGES_GUILD, 0, night) == 0,
                          "access: a guild member should have full access only in their own hall after closing");
             guilds_clear();
         }

@@ -93,6 +93,9 @@ void entry_reset(void);
  * While a public building is open it permits unrestricted access. A guild member also has full access in their own hall or temple.
  * Each frame the nearest restriction point of the interior (rmb_restrictions) less the grant is the trespass: any over 0 is crime CRIME_TRESPASS the first frame and
  * CRIME_BREAKING after, and the watch is called. GFALL's tavern grant accommodates the higher restriction values at some entrances and beds.
+ * Ours: a building a running quest let the player into (entry_quest_lets_in) grants ACCESS_FULL until they leave. FALL.EXE grants the visitor's 5 only until closing
+ * (building_enter, maplogic.c 401: game_minutes + building_minutes_to_close, which is 0 for a shut shop), so a quest's shop entered at night by op 81's open door was
+ * trespass from the first step, Breaking and Entering after, and the watch came for a player sent there.
  */
 #define ACCESS_VISITOR 5
 #define ACCESS_FULL 255
@@ -103,7 +106,10 @@ void entry_reset(void);
 void entry_grant(df_u32 building, int type, int level, df_u32 now);
 void entry_leave(df_u32 building);
 int entry_access(df_u32 building, df_u32 now);
-int entry_inside_access(df_u32 building, int type, int faction, df_u32 now);
+/* 1 when a running quest lets the player through the building's door at any hour: op 81's mark (quest_open), or, ours, a house that is a quest's site (quest_expected). */
+int entry_quest_lets_in(int type, int quest_open, int quest_expected);
+/* quest_let_in: entry_quest_lets_in when the player came in. */
+int entry_inside_access(df_u32 building, int type, int faction, int quest_let_in, df_u32 now);
 /* The trespass of standing where the restriction is: 0 for none, else the crime to note; was is whether the last frame was one. */
 int entry_trespass(int restriction, int access, int was);
 void entry_set_bashed(df_u32 building);

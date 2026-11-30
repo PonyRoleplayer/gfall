@@ -2180,7 +2180,7 @@ rank each guild and the steps come from FALL.EXE (`tables/guilddata.h`).
   (`guild_invitation`; delivering the letter is not built).
 - Memberships feed the rest: the talk rules get the factions the player belongs to and a local temple's rank, the court the ranks that free a Brotherhood or Thieves member from a crime,
   a local knight rests free in an order's rooms, and the standing rules find the player's temple (`standing_set_membership`).
-- Conversations fill `%fnpc` from the faction the NPC speaks for. Open public buildings allow visitors through their interior restriction points. Members can move freely inside their own halls and temples, including after closing. Street doors still use the regular opening hours and guild rank rules.
+- Conversations fill `%fnpc` from the faction the NPC speaks for. Open public buildings allow visitors through their interior restriction points. Members can move freely inside their own halls and temples, including after closing. A building a running quest let the player into (op 81's open door, or our quest house) is open to them until they leave (`entry_quest_lets_in`), not trespass once it has shut. Street doors still use the regular opening hours and guild rank rules.
 
 The hall (`hall_enter` in the seam): npc_click_service sends the Thieves' and the Brotherhood's people to their guild when the player is a member (a Brotherhood stranger only
 talks) and every person of a guild hall (type 11) or temple (14) to the menu. The menu is `GILD00I0.IMG` for a stranger and `GILD01I0.IMG` for a member, with Join (shut to a member), Talk,

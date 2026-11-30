@@ -60,9 +60,17 @@ int entry_access(df_u32 building, df_u32 now)
     return 0;
 }
 
-int entry_inside_access(df_u32 building, int type, int faction, df_u32 now)
+int entry_quest_lets_in(int type, int quest_open, int quest_expected)
+{
+    /* Op 81's mark lets any building in. Ours: a house that is a running quest's site too, the quest files' missing op 81 (entry.h, quest_building_expected); under the first house the hours answer. */
+    return quest_open || (quest_expected && type >= BUILDING_HOUSE1);
+}
+
+int entry_inside_access(df_u32 building, int type, int faction, int quest_let_in, df_u32 now)
 {
     if (type == BUILDING_ALWAYS_OPEN || building_minutes_to_close(type, now) > 0) { return ACCESS_FULL; }
+    /* Ours: a building a quest let the player into is open to them while they are in it (entry.h, the access grant). */
+    if (quest_let_in) { return ACCESS_FULL; }
     if (type == BUILDING_GUILD_HALL || type == BUILDING_TEMPLE) {
         int kind = guild_kind_of_faction(faction);
 
@@ -132,9 +140,7 @@ int building_try_enter(const EntryBuilding *b, const EntryPlayer *p, df_u32 now,
     if (b->type < BUILDING_HOUSE1 && building_open(b->type, b->faction, b->id, now, p->daytime, &hours)) { out->allow = 1; return 1; }
     if (b->type < BUILDING_HOUSE1 && (b->flags & BUILDING_FLAG_OPEN)) { return 0; }
     if (b->flags & BUILDING_FLAG_OPEN) { out->allow = 1; return 1; }
-    if (b->quest_open) { out->allow = 1; return 1; }
-    /* Ours: a house that is a running quest's site lets the player in, the quest files' missing op 81 (entry.h, quest_building_expected). Under the first house the hours above have answered. */
-    if (b->quest_expected && b->type >= BUILDING_HOUSE1) { out->allow = 1; return 1; }
+    if (entry_quest_lets_in(b->type, b->quest_open, b->quest_expected)) { out->allow = 1; return 1; }
     if (p->lock_spell) {
         out->spent_spell = 1;
         out->allow = 1;
