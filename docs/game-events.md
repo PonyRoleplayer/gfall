@@ -12,7 +12,7 @@ The user's word (2026-11-30): build everything documented, the standalone system
 |---|---|---|
 | 1 | The street's blows in peace (8.4, the peace column) | **built**, main `47805ae` (`street_assault`, `street_rally`, `street_killing`; reviewed by DOCUMENTER) |
 | 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | **built**, main `0fce34a` (`play/people/events.c`; reviewed by DOCUMENTER) |
-| 2b | The mood and who walks (7.1, 7.2) | not started |
+| 2b | The mood and who walks (7.1, 7.2) | **built**, main `1697de8` (`TownMood` in `places/wild.h`, `events_town_mood`, `people.c`; reviewed by DOCUMENTER) |
 | 2c | The props (7.3, 7.4) | not started |
 | 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | not started |
 | 2e | The arrival line and the gossip (9) | not started |
@@ -26,6 +26,12 @@ The user's word (2026-11-30): build everything documented, the standalone system
 - **Power costs** as part D takes them: at a start, the plague (ruler and temple, and again at each stage step), the crime wave (ruler), the witches (coven), the persecution (temple, and the outlawing). A held event costs again at each month's roll: persecution the temple 1, a crime wave the ruler 1, witch burnings the coven 1.
 - **Part B 6's new bordering enemies** start a war under the switch only when both regions are at peace and not resting (`events_war_declared`). The battle writes 1407 (a truce) or 1408 (a rout), as part B 5.
 - **The save** is schema 29: section 10's block plus the generator's 4 bytes.
+
+**As built, 2b** (GAME, `1697de8`):
+- `TownMood`, `wild_set_mood`, `wild_mood`, `wild_mood_changed` in `places/wild.h`; the street sees a change through `wild_mood_serial()`. The game's rows are `MOOD_*` in `events.h`, combined as 7.1 says, festive only when it is the one event. `events_set_changed` tells the street only for the player's region.
+- An armed walker is the watch `watch_of_armed` in 100, else a rider (`FOLK_RIDER_PERCENT`, 15 in 100) or one of the two plate looks; an unarmed walker is a townsperson. An armed look whose pictures are not read yet walks as the watch.
+- `armoured` puts the plate look (487/488) and the sorcerer's (477/478) in place of two of the town's three looks, keeping one of its own; `people_slots` asks the chunk's own town's mood, so a war's chunks hold the plate pictures. **The kept third look is held but not worn** while the war lasts: the armed are plate or riders, the unarmed townspeople, as "20 in 100 civilians" says.
+- Measured on Daggerfall under a war's mood: 768 walkers, 623 armed (81 in 100), 321 of those the watch (52 in 100), no folk out of plate. `pick(32)` is `PEOPLE_GUARD_ONE_IN`.
 
 ## 1. In short
 
