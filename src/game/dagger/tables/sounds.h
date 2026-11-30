@@ -23,9 +23,19 @@ enum {
  */
 void sounds_scape(Soundscape *sc, int kind, int index);
 /*
+ * A dungeon's soundscape: sounds_scape(SCAPE_DUNGEON) with the dungeon's own song when it is one of the nine that have one. outside is the number of the location the dungeon lies
+ * under (Dungeon.exterior_id; FALL.EXE's location id >> 16, music_dungeon_song). Its noises are FALL.EXE's fifteen.
+ */
+void sounds_dungeon(Soundscape *sc, int index, int outside);
+/* The song of a palace block inside a dungeon (run_00077B9E.c 136: before the dungeon's own): the name the game gives ambience_set_song while the player stands in one. */
+const char *sounds_palace(void);
+/*
  * The inside of a building: its song by what it is (building, the RMB
- * BuildingTypes) and whose (faction), as Daggerfall Unity's SongManager
- * chooses; no weather and no noises round it.
+ * BuildingTypes) and whose (faction); no weather and no noises round it.
+ * A temple's is its god's (FALL.EXE run_00077B9E.c 227..243): the faction
+ * looked up among the eight temple orders, then among their gods, gives
+ * the good, the bad or the neutral song; a knightly order's hall, and a
+ * faction in neither list, play 17.
  */
 void sounds_house(Soundscape *sc, int building, int faction, int index);
 /*

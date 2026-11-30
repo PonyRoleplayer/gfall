@@ -57,6 +57,7 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/places/wild.h"
+#include "game/dagger/play/noises.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/places/terrain.h"
 #include "game/dagger/play/input/steer.h"
@@ -2880,6 +2881,79 @@ static void check_every_service(void)
     check_expect(g_svc_ok > 0 && g_svc_bad == 0, "services: a service of Daggerfall's buildings does nothing (the \"service:\" lines say which)");
 }
 
+/*
+ * A dungeon's own song and its palace blocks (tables/sounds.h, world_block_special): Castle Daggerfall plays its own song; in a block whose start marker has the special flag the
+ * palace's song plays and the dungeon's noises are silenced, and both come back outside it. PALACE_MARKS is the most start markers looked at.
+ */
+#define CASTLE_DAGGERFALL_OUTSIDE 50026
+#define PALACE_MARKS 64
+static void check_palace_music(void)
+{
+    static DunRef refs[CURSE_ARRIVAL_REFS];
+    const World *world;
+    const Level *level;
+    Weather weather;
+    float mx, my, mz, palace[3] = {0, 0, 0}, plain[3] = {0, 0, 0};
+    int n, i, have_palace = 0, have_plain = 0, noises;
+    /* The game's random stream is put back at the end: the suites after this one draw from it, and a visit to the castle takes from it. */
+    df_u32 stream = ((GameState *)game_state())->random;
+
+    n = dungeon_list(refs, CURSE_ARRIVAL_REFS);
+    for (i = 0; i < n && !(refs[i].region == 17 && refs[i].exterior_id == CASTLE_DAGGERFALL_OUTSIDE); i++) { }
+    if (i == n || !travel_go_into_dungeon(refs[i].region, refs[i].index, 0) || !change() || world_where()->where.kind != WHERE_DUNGEON) { check_expect(0, "palace: Castle Daggerfall did not open"); random_seed(stream); return; }
+    world = travel_whole_world(); level = seam_level();
+    weather_state(&weather);
+    for (i = 0; i < PALACE_MARKS && world_dungeon_marker(world, 10, i, &mx, &my, &mz); i++) {
+        if (world_block_special(world, mx, mz)) { if (!have_palace) { palace[0] = mx; palace[1] = my; palace[2] = mz; have_palace = 1; } }
+        else if (!have_plain) { plain[0] = mx; plain[1] = my; plain[2] = mz; have_plain = 1; }
+    }
+    check_expect(have_palace && have_plain, "palace: Castle Daggerfall does not have both palace blocks and plain ones");
+    if (!have_palace || !have_plain) { random_seed(stream); return; }
+    noises = level->sound->naround;
+    check_expect(noises == 15 && !strcmp(level->sound->song(level->sound, 0, 0), music_kind() == MUSIC_FM ? "D7FM.HMI" : "D7.HMI"), "palace: Castle Daggerfall does not have its own song and the fifteen noises");
+    /* In a plain block: the dungeon's song and its noises. */
+    move_place(plain[0], plain[1]+WALK_EYE, plain[2], 0); move_camera(&g_camera);
+    seam_world_step(&g_camera, 0.0f); ambience_frame(level, &g_camera, &weather, 0, 0, 0);
+    check_expect(!strcmp(music_name(), level->sound->song(level->sound, 0, 0)) && level->sound->naround == noises, "palace: a plain block does not play the dungeon's own song with its noises");
+    /* In a palace block: the palace's song, and no noises. */
+    move_place(palace[0], palace[1]+WALK_EYE, palace[2], 0); move_camera(&g_camera);
+    seam_world_step(&g_camera, 0.0f); ambience_frame(level, &g_camera, &weather, 0, 0, 0);
+    check_expect(!strcmp(music_name(), sounds_palace()) && level->sound->naround == 0, "palace: a palace block does not play the palace's song, or the dungeon's noises go on");
+    /* Out again: both back. */
+    move_place(plain[0], plain[1]+WALK_EYE, plain[2], 0); move_camera(&g_camera);
+    seam_world_step(&g_camera, 0.0f); ambience_frame(level, &g_camera, &weather, 0, 0, 0);
+    check_expect(!strcmp(music_name(), level->sound->song(level->sound, 0, 0)) && level->sound->naround == noises, "palace: leaving the palace block did not bring the dungeon's song and noises back");
+    random_seed(stream);
+}
+
+/* The game's noises (play/noises.h): where each may sound, and which clop a mount makes. */
+static void check_noise_rules(void)
+{
+    NoisePlace place;
+
+    mem_zero(&place, sizeof(place));
+    check_expect(!noise_allowed(NOISE_BIRD, &place) && !noise_allowed(NOISE_HOWL, &place) && !noise_allowed(NOISE_WATER, &place) && !noise_allowed(NOISE_BUBBLES, &place) &&
+                 !noise_allowed(NOISE_BELLS, &place) && !noise_allowed(NOISE_WHINNY, &place) && !noise_allowed(NOISE_BEAST, &place), "noises: one sounds in a place that has none");
+    place.graveyard = 1;
+    check_expect(noise_allowed(NOISE_BIRD, &place) && noise_allowed(NOISE_HOWL, &place) && !noise_allowed(NOISE_BELLS, &place), "noises: a graveyard does not have its bird and its howl alone");
+    place.graveyard = 0; place.dungeon_water = 1;
+    check_expect(noise_allowed(NOISE_WATER, &place) && !noise_allowed(NOISE_BUBBLES, &place), "noises: water in the block is not the gentle water alone");
+    place.head_under = 1;
+    check_expect(noise_allowed(NOISE_BUBBLES, &place), "noises: no bubbles with the head under water");
+    place.dungeon_water = place.head_under = 0; place.bookseller = 1;
+    check_expect(noise_allowed(NOISE_BELLS, &place) && !noise_allowed(NOISE_BIRD, &place), "noises: a bookseller's has no bells");
+    place.bookseller = 0; place.mount = MOUNT_HORSE;
+    check_expect(!noise_allowed(NOISE_WHINNY, &place), "noises: a horse whinnies indoors");
+    place.outdoors = 1;
+    check_expect(noise_allowed(NOISE_WHINNY, &place), "noises: a horse does not whinny out of doors");
+    place.mount = MOUNT_FOOT; place.beast = 1;
+    check_expect(noise_allowed(NOISE_BEAST, &place) && !noise_allowed(NOISE_WHINNY, &place), "noises: a beast's form has no sound of its own");
+    /* The clop: none on foot or standing; the walk, the faster gait past three quarters of the mount's speed; the cart's own at any speed. */
+    check_expect(noise_clop(MOUNT_FOOT, 100.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 0.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 300.0f, 400.0f) == NOISE_ID_HORSE_CLOP &&
+                 noise_clop(MOUNT_HORSE, 301.0f, 400.0f) == NOISE_ID_HORSE_CLOP_FAST && noise_clop(MOUNT_CART, 10.0f, 400.0f) == NOISE_ID_HORSE_AND_CART &&
+                 noise_clop(MOUNT_CART, 399.0f, 400.0f) == NOISE_ID_HORSE_AND_CART, "noises: the clop is not the mount's by its speed");
+}
+
 void check_world(const char *root)
 {
     char resolved[4096];
@@ -3521,6 +3595,8 @@ void check_world(const char *root)
     }
     folk_checks();
     check_castle_entry();
+    check_palace_music();
+    check_noise_rules();
     check_wading();
     check_stranded_creature();
     check_sunk_start();

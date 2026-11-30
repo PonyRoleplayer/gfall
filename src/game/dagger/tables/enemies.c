@@ -267,6 +267,16 @@ int enemy_water(const Marker *marks, int n)
     return ENEMY_DRY;
 }
 
+int enemy_block_special(const Marker *marks, int n)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (marks[i].record == 10) { return (int)(marks[i].id & BLOCK_SPECIAL_MASK); }
+    }
+    return 0;
+}
+
 int enemy_at(const Marker *mk, int water, int *female, int *passive)
 {
     int kind;

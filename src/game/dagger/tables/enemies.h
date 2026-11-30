@@ -238,5 +238,11 @@ int enemy_encounter(int dungeon_type, int level, df_u32 seed);
 
 /* A block's water level from its start marker (record 10), classic's sense; ENEMY_DRY for none. */
 int enemy_water(const Marker *marks, int n);
+/*
+ * A block's special flag from the same start marker: the low byte of its id, FALL.EXE's magnitude (func_00036233.c 92: D_001962A1). Not 0 in a castle's peaceful blocks, the palace
+ * inside a dungeon: there the song is the palace's and the dungeon's noises are not heard (run_00077B9E.c 136, click.c 1228). 0 for none.
+ */
+#define BLOCK_SPECIAL_MASK 0xffu
+int enemy_block_special(const Marker *marks, int n);
 
 #endif

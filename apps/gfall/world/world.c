@@ -14,6 +14,8 @@
 
 #include "engine/core/mem.h"
 #include "engine/sound/sound.h"
+#include "engine/sound/ambience.h"
+#include "game/dagger/tables/sounds.h"
 #include "engine/scene/collide.h"
 #include "engine/scene/light.h"
 #include "engine/scene/stream.h"
@@ -151,6 +153,9 @@ static int hold_actions(void)
     return actions_open(&hold_level.scene,actions,count);
 }
 
+/* 1 while the player stands in a dungeon's palace block (hold_palace, below). */
+static int g_palace;
+
 int seam_open_place(int restoring, int changing, float *x, float *y, float *z)
 {
     float sx;
@@ -163,6 +168,8 @@ int seam_open_place(int restoring, int changing, float *x, float *y, float *z)
     /* A session begins (a new game or a load): what the app's modules remember by object id is the game played before's. It is let go before the old place closes, since closing acts
      * on those ids and the objects under them are already the new game's. */
     if (!changing) { gfall_people_session(); gfall_building_session(restoring); }
+    /* The place before's palace song goes with it. */
+    if (g_palace) { g_palace = 0; ambience_set_song(0); }
     if (changing && hold_open) {
         Camera from;
         place_leave(object_at(WORLD_ROOT)->place_key);
@@ -516,6 +523,20 @@ static int seam_world_art(void)
     return 1;
 }
 int seam_next_world(void) { return travel_next_is_world(); }
+/*
+ * A castle's palace block inside a dungeon (world_block_special): while the player stands in one the song is the palace's and the dungeon's noises are not heard, as FALL.EXE has it
+ * (run_00077B9E.c 136, click.c 1228); out of it the dungeon's own song and noises come back.
+ */
+static void hold_palace(void)
+{
+    int in = hold_open && world_where()->where.kind == WHERE_DUNGEON && world_block_special(hold_world, move_body()->feet[0], move_body()->feet[2]) != 0;
+
+    if (in == g_palace) { return; }
+    g_palace = in;
+    ambience_set_song(in ? sounds_palace() : 0);
+    world_set_noises(hold_world, !in);
+}
+
 void seam_world_step(Camera *camera, float seconds)
 {
     float dx, dz;
@@ -523,6 +544,7 @@ void seam_world_step(Camera *camera, float seconds)
     gfall_people_set_camera(camera);
     gfall_street_tick(seconds);
     gfall_building_frame();
+    hold_palace();
     if (!hold_open || !hold_level.streamed) { return; }
     travel_update(camera,1,2,seconds,&dx,&dz);
     if (dx || dz) {

@@ -191,13 +191,23 @@ It writes what it mixed, to listen to: `build/snd0.wav` beside a torch in the ho
 
 Heard on the 233 with the AWE64 and a Voodoo 2 under Glide: the effects, the weather's loops and thunder, the torches and the animals, and the songs, which loop since the done callback. A good first version.
 
+## The game's part (2026-11-30)
+
+What FALL.EXE picks by the place, built in the game's layer on the user's choices (the decomp's `docs/sound-and-music.md` has each rule with its file line):
+
+- **A dungeon's own song.** Nine dungeons have one, by the number of the location each lies under (`sounds_dungeon`, `tables/sounds.c`: Castle Llugwych, Shedungent, Orsinium, Woodborne Hall, Direnni Tower, Lysandus' Tomb, Castle Daggerfall, Castle Wayrest, Castle Sentinel). Ours: General MIDI plays `dN.HMI` and FM `dNFM.HMI`; FALL.EXE has the two tables the other way round. `d8` has no dungeon (FALL.EXE lists Castle Daggerfall twice).
+- **A palace block.** A block whose start marker has the special flag (`enemy_block_special`, `world_block_special`) is a castle's palace inside a dungeon: while the player stands in one the song is `GPALAC` (the app's `hold_palace` gives it to `ambience_set_song`) and the dungeon's noises are silenced (`world_set_noises`); both come back outside it.
+- **A temple's song by its god.** The building's faction among the eight temple orders, then among their gods: good (Arkay, Mara, Dibella), bad (Z'en, Julianos, Stendarr) or neutral (Akatosh, Kynareth); a knightly order's hall, and a faction in neither list, play `17` (`sounds_house`).
+- **A dungeon's noises** are FALL.EXE's fifteen (sounds 329..343), not Daggerfall Unity's fourteen: four of the fifteen are the same gust, as in the original. The engine's timing (4 to 35 seconds) and its placing round the listener are kept.
+- **Noises now and then** (`play/noises.c`): a graveyard's bird and howl, gentle water at the water's level under the player and bubbles with the head under it, a bookseller's bells, the horse's whinny, a beast form's move. FALL.EXE rolls a chance each frame; ours draws the wait round the same average (55, 33, 16, 16, 20 and 33 seconds), asks whether the noise may sound only when it is due, and places the ones that are "about" 400 to 800 units off at a drawn bearing. The draws are the module's own, not the game's stream.
+- **The clop** (`noise_clop`): one loop at the listener while riding and moving, the walk's, the faster gait's past three quarters of the mount's speed, or the cart's; it stops when the mount stands (`set_sound_loop`, the app's `play_loop`).
+
+Kept as they were, on the user's word: the storm songs, the thunder, the wind under snow, and the engine's timed noises in three dimensions. Not decided, so untouched: the day's seed outdoors, FALL.EXE's dungeon seed, night songs in dungeon grounds by day, the court's song, and the tavern's by the day.
+
 ## Not done
 
 - **A real muffle, by MMX (an idea, not started).** Behind a wall a voice is only quieter. A wall takes the high frequencies too, and that wants a low-pass filter on the voices marked as walled. A one-pole filter works each sample from the last result, so MMX gains little; a short moving average, four samples say, has no such chain and MMX can do four 16-bit samples at a time (`paddw`, `psraw`). If the clips are about 11 kHz, four samples cuts from about 1 kHz. It needs a C version rounding alike, as the mixer's rule is bit for bit; a few samples kept per voice; and a fade across a few milliseconds when a voice goes behind a wall or comes out, or it clicks. The cost is a guess until the sound stage measures it. Filtering a copy of each clip at load was the other way, cheaper to mix but double the memory.
 
 - Locks, bashing and picking have their sounds in the file (316, 7), not played yet.
-- A castle's peaceful blocks still get the dungeon's noises; Daggerfall Unity skips them (a start marker with a magnitude marks the block).
-- The water: Daggerfall Unity plays gentle water near a block's water level, and bubbles under it.
 - Enemies' own sounds. (The player's footsteps and the splash of wading are the game's since 2026-11-29: `play/input/steps.c`, `docs/game.md`.)
 - A calendar: Daggerfall seeds the playlist with the day; the place's number stands in.
-- Graveyards' howls and creepy birds.

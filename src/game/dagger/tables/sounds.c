@@ -86,22 +86,25 @@ static const char *const g_tavern[] = {
 static const char *const g_mages[] = { "GMAGE_3.HMI", "MAGIC_2.HMI" };
 static const char *const g_palace[] = { "06.HMI" };
 static const char *const g_temple[] = { "GNEUT.HMI" };
+static const char *const g_temple_good[] = { "GGOOD.HMI" };
+static const char *const g_temple_bad[] = { "GBAD.HMI" };
 static const char *const g_knight[] = { "17.HMI" };
 static const char *const g_inside[] = { "23.HMI" };
 static const char *const g_shop_fm[] = { "FM_SQR_2.HMI" };
 static const char *const g_mages_fm[] = { "FM_NITE3.HMI" };
 static const char *const g_palace_fm[] = { "06FM.HMI" };
 static const char *const g_temple_fm[] = { "FNEUT.HMI" };
+static const char *const g_temple_good_fm[] = { "FGOOD.HMI" };
+static const char *const g_temple_bad_fm[] = { "FBAD.HMI" };
 static const char *const g_knight_fm[] = { "17FM.HMI" };
 static const char *const g_inside_fm[] = { "23FM.HMI" };
 
-/* BuildingTypes, and the two guilds whose halls have their own song. */
+/* BuildingTypes, and the guild whose hall has its own song. */
 #define BLD_TEMPLE 14
 #define BLD_TAVERN 15
 #define BLD_PALACE 16
 #define BLD_GUILD 11
 #define FACTION_MAGES 40
-#define FACTION_FIGHTERS 41
 
 enum {
     HOUSE_INSIDE,
@@ -110,8 +113,32 @@ enum {
     HOUSE_MAGES,
     HOUSE_PALACE,
     HOUSE_TEMPLE,
-    HOUSE_KNIGHT
+    HOUSE_KNIGHT,
+    HOUSE_TEMPLE_GOOD,
+    HOUSE_TEMPLE_BAD
 };
+
+/*
+ * A temple's song (run_00077B9E.c 227..243; sound-and-music.md 2.4): the building's faction among the eight temple orders, then among their gods (FACTION.TXT: each god is its
+ * order's parent), the two lists in one order, and that place's song. Arkay, Mara and Dibella have the good one, Z'en, Julianos and Stendarr the bad, Akatosh and Kynareth the neutral.
+ */
+static const df_u16 g_temple_order[] = { 82, 84, 88, 92, 94, 98, 106, 36 };
+static const df_u16 g_temple_god[] = { 21, 22, 24, 26, 27, 29, 33, 35 };
+static const df_u8 g_temple_song[] = { HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE };
+/* in_knightly_order_hall (0x196263): the building's faction is one of FALL.EXE's 21 knightly orders (D_00187644; 83 is there twice), whose halls play 17. */
+static const df_u16 g_knightly[] = { 83, 93, 99, 37, 83, 85, 89, 95, 67, 414, 408, 416, 418, 368, 413, 410, 409, 415, 417, 411, 412 };
+
+/*
+ * The dungeons with a song of their own (music_special_dungeon_ids, 0x187894; music_dungeon_song, click.c 1547), by the number of the location each lies under: Castle Llugwych,
+ * Shedungent, Orsinium, Woodborne Hall, Direnni Tower, Lysandus' Tomb, Castle Daggerfall, (Castle Daggerfall again: the eighth song is never reached), Castle Wayrest, Castle
+ * Sentinel. Ours: General MIDI plays dN.HMI and FM dNFM.HMI; FALL.EXE has the two tables the other way round (the user's choice, 2026-11-30).
+ */
+static const df_u16 g_special_id[] = { 50002, 50004, 50014, 50018, 50020, 50024, 50026, 50026, 50028, 50032 };
+static const char *const g_special[] = { "D1.HMI", "D2.HMI", "D3.HMI", "D4.HMI", "D5.HMI", "D6.HMI", "D7.HMI", "D8.HMI", "D9.HMI", "D10.HMI" };
+static const char *const g_special_fm[] = { "D1FM.HMI", "D2FM.HMI", "D3FM.HMI", "D4FM.HMI", "D5FM.HMI", "D6FM.HMI", "D7FM.HMI", "D8FM.HMI", "D9FM.HMI", "D10FM.HMI" };
+/* FALL.EXE's dungeon noises (ambient_dungeon_sounds, click.c 1228): the fifteen sounds numbered from here, one of them at random. Two of them (330 and 338..340) are the same gust. */
+#define DUNGEON_NOISE_FIRST 329
+#define DUNGEON_NOISES 15
 
 /* The sneaking songs (run_00077B9E.c 196..201: environment 2 while trespassing): sneak[rand() % 7], General MIDI then FM (the FM list repeats FSNEAK2). */
 static const char *const g_sneak[] = { "GSNEAK2.HMI", "SNEAKING.HMI", "SNEAKNG2.HMI", "16.HMI", "09.HMI", "25.HMI", "30.HMI" };
@@ -151,6 +178,14 @@ static Playlist house_list(int which, int fm)
     case HOUSE_KNIGHT:
         p.n = fm ? COUNT(g_knight_fm) : COUNT(g_knight);
         p.names = fm ? g_knight_fm : g_knight;
+        break;
+    case HOUSE_TEMPLE_GOOD:
+        p.n = fm ? COUNT(g_temple_good_fm) : COUNT(g_temple_good);
+        p.names = fm ? g_temple_good_fm : g_temple_good;
+        break;
+    case HOUSE_TEMPLE_BAD:
+        p.n = fm ? COUNT(g_temple_bad_fm) : COUNT(g_temple_bad);
+        p.names = fm ? g_temple_bad_fm : g_temple_bad;
         break;
     default:
         p.n = fm ? COUNT(g_inside_fm) : COUNT(g_inside);
@@ -212,6 +247,10 @@ static const char *pick_song(const Soundscape *sc, int weather, int night)
     Playlist p;
     df_u32 h;
 
+    /* A dungeon with a song of its own keeps it (detail is its place in the list, from 1). */
+    if (sc->kind == SCAPE_DUNGEON && sc->detail > 0 && sc->detail <= COUNT(g_special)) {
+        return (music_kind() == MUSIC_FM ? g_special_fm : g_special)[sc->detail - 1];
+    }
     if (sc->kind == SCAPE_HOUSE) {
         p = house_list(sc->detail, music_kind() == MUSIC_FM);
     } else {
@@ -262,9 +301,11 @@ void sounds_scape(Soundscape *sc, int kind, int index)
         return;
     }
     if (kind == SCAPE_DUNGEON) {
-        /* The dungeon preset's one-shots, 63 to 76: drips, moans, a door, a roar, coins, a bird. */
-        for (i = SND_DRIP_SHORT; i <= SND_DOOR_CLOSE_FAR; i++) {
-            add(sc->around, &sc->naround, i);
+        /* FALL.EXE's fifteen: a clip Daggerfall Unity has no name for, the gust, then drips, moans, a door, a grind, strumming, three gusts, a roar, coins, a bird. */
+        for (i = 0; i < DUNGEON_NOISES; i++) {
+            int position = sndfile_by_id((df_u32)(DUNGEON_NOISE_FIRST + i));
+
+            if (position >= 0) { add(sc->around, &sc->naround, position); }
         }
         return;
     }
@@ -277,6 +318,32 @@ void sounds_scape(Soundscape *sc, int kind, int index)
     add(sc->thunder, &sc->nthunder, SND_THUNDER_ROLL);
     add(sc->day, &sc->nday, SND_BIRD_1);
     add(sc->day, &sc->nday, SND_BIRD_2);
+}
+
+void sounds_dungeon(Soundscape *sc, int index, int outside)
+{
+    int i;
+
+    sounds_scape(sc, SCAPE_DUNGEON, index);
+    for (i = 0; i < COUNT(g_special_id); i++) {
+        if ((int)g_special_id[i] == outside) { sc->detail = i + 1; break; }
+    }
+}
+
+const char *sounds_palace(void)
+{
+    return music_kind() == MUSIC_FM ? "FPALAC.HMI" : "GPALAC.HMI";
+}
+
+/* A temple building's song: a knightly order's hall and a faction in neither list play 17; else the god's. */
+static int temple_song(int faction)
+{
+    int i;
+
+    for (i = 0; i < COUNT(g_knightly); i++) { if ((int)g_knightly[i] == faction) { return HOUSE_KNIGHT; } }
+    for (i = 0; i < COUNT(g_temple_order); i++) { if ((int)g_temple_order[i] == faction) { return g_temple_song[i]; } }
+    for (i = 0; i < COUNT(g_temple_god); i++) { if ((int)g_temple_god[i] == faction) { return g_temple_song[i]; } }
+    return HOUSE_KNIGHT;
 }
 
 void sounds_house(Soundscape *sc, int building, int faction, int index)
@@ -308,8 +375,7 @@ void sounds_house(Soundscape *sc, int building, int faction, int index)
         which = HOUSE_PALACE;
         break;
     case BLD_TEMPLE:
-        /* The god's alignment picks good, neutral or bad; the gods are not read yet. */
-        which = faction == FACTION_FIGHTERS ? HOUSE_KNIGHT : HOUSE_TEMPLE;
+        which = temple_song(faction);
         break;
     default:
         which = HOUSE_INSIDE;

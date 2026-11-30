@@ -265,6 +265,8 @@ static World *assemble(const Dungeon *hold, int require_start, int inside_block,
             level = enemy_water(block->marker, block->nmarker);
             world->block_wet[b] = (df_u8)(level != ENEMY_DRY);
             world->block_water[b] = (float)-level;
+            world->block_special[b] = (df_u8)enemy_block_special(block->marker, block->nmarker);
+            if (b >= world->block_count) { world->block_count = b + 1; }
             world->block_gx[b] = hold->block[b].x;
             world->block_gz[b] = hold->block[b].z;
         }
@@ -372,7 +374,9 @@ static World *assemble(const Dungeon *hold, int require_start, int inside_block,
         /* Indoors, so always lit; a house has no light records, only its candles. */
         wld_add_lamps(world);
     } else {
-        sounds_scape(&world->scape, hold->outdoor ? SCAPE_TOWN : SCAPE_DUNGEON, hold->location_id);
+        if (hold->outdoor) { sounds_scape(&world->scape, SCAPE_TOWN, hold->location_id); }
+        else { sounds_dungeon(&world->scape, hold->location_id, hold->exterior_id); }
+        world->noises = world->scape.naround;
     }
     if (world->place == PLACE_TOWN) {
         /* The clock's season: CLOCK_* and SEASON_* are Daggerfall's one order. */
@@ -745,6 +749,40 @@ int world_building(const World *world, int *faction)
         *faction = world ? world->faction : 0;
     }
     return world && world->place == PLACE_INSIDE ? world->building : -1;
+}
+
+/* The block of a dungeon a point stands in, -1 for none: blocks are TILE squares on the grid the dungeon's record gives. */
+static int block_at(const World *world, float x, float z)
+{
+    int gx, gz, b;
+
+    if (!world || world->place != PLACE_DUNGEON) { return -1; }
+    gx = df_ifloor(x / (float)TILE); gz = df_ifloor(z / (float)TILE);
+    for (b = 0; b < world->block_count; b++) {
+        if (world->block_gx[b] == gx && world->block_gz[b] == gz) { return b; }
+    }
+    return -1;
+}
+
+int world_block_special(const World *world, float x, float z)
+{
+    int b = block_at(world, x, z);
+
+    return b >= 0 ? world->block_special[b] : 0;
+}
+
+int world_block_water(const World *world, float x, float z, float *level)
+{
+    int b = block_at(world, x, z);
+
+    if (b < 0 || !world->block_wet[b]) { return 0; }
+    *level = world->block_water[b];
+    return 1;
+}
+
+void world_set_noises(World *world, int on)
+{
+    if (world && world->place == PLACE_DUNGEON) { world->scape.naround = on ? world->noises : 0; }
 }
 
 int world_restriction_at(const World *world, const float feet[3])

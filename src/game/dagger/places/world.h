@@ -72,6 +72,13 @@ int world_passage(const World *world, int what, float x, float y, float z);
 int world_building(const World *world, int *faction);
 /* Nearest interior restriction in the same coordinates as the building's models and markers. */
 int world_restriction_at(const World *world, const float feet[3]);
+/*
+ * A dungeon's blocks, by a point in one (0 outside a dungeon or its blocks): the block's special flag, not 0 in a castle's palace block (enemy_block_special); and its water's
+ * level, 1 when the block has water. world_set_noises silences the dungeon's now-and-then noises and gives them back: FALL.EXE plays none in a palace block.
+ */
+int world_block_special(const World *world, float x, float z);
+int world_block_water(const World *world, float x, float z, float *level);
+void world_set_noises(World *world, int on);
 /* 1 for an RMB place, under the sky. */
 int world_outdoor(const World *world);
 /* The sky an outdoor place draws; 0 indoors. */

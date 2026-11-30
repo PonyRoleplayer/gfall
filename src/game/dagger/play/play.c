@@ -28,6 +28,7 @@
 #include "game/dagger/play/ui/hud.h"
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/input/steps.h"
+#include "game/dagger/play/noises.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/config.h"
@@ -69,6 +70,9 @@ void sound_at(int id, float x, float y, float z)
     if (g_sound_at) { g_sound_at(id,x,y,z); }
     else { play_sound(id); }
 }
+static void (*g_sound_loop)(int id);
+void set_sound_loop(void (*fn)(int id)) { g_sound_loop = fn; }
+void sound_loop(int id) { if (g_sound_loop) { g_sound_loop(id); } }
 int play_dead(void) { return g_world && character_state()->health <= 0; }
 
 void play_sound(int id)
@@ -667,6 +671,8 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     }
     /* footstep_sounds: the player's steps, and the splash of wading (steps.h). */
     footsteps_frame();
+    /* The game's noises now and then, and the horse's clop (noises.h). */
+    noises_frame(in->dt);
     if (cam) {
         move_camera(cam);
         if (possessions_state()->page) {

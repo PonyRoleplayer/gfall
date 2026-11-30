@@ -65,6 +65,16 @@ void gfall_play_sound(int id)
     }
 }
 
+/* The game's one loop at the listener (the horse's clop): a new one takes the old one's place, 0 stops it. */
+static int g_loop;
+static void play_loop(int id)
+{
+    const SoundClip *clip = id ? clip_of(id) : 0;
+
+    if (g_loop) { sound_stop(g_loop); g_loop = 0; }
+    if (clip) { g_loop = sound_play(clip, 1.0f, 0.0f, SOUND_LOOP); }
+}
+
 static void play_sound_at(int id, float x, float y, float z)
 {
     const SoundClip *clip;
@@ -172,6 +182,7 @@ int seam_boot(void)
     gfall_play_startup();
     set_sound(gfall_play_sound);
     set_sound_at(play_sound_at);
+    set_sound_loop(play_loop);
     gfall_screen_install_draw();
     set_save_capture(seam_capture_world);
     set_words(textrsc_read);

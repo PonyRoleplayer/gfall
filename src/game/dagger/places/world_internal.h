@@ -151,6 +151,12 @@ struct World {
     df_u8 block_wet[DUN_MAX_BLOCKS];
     int block_gx[DUN_MAX_BLOCKS];
     int block_gz[DUN_MAX_BLOCKS];
+    /* Each block's special flag (enemy_block_special): a castle's palace block when not 0. */
+    df_u8 block_special[DUN_MAX_BLOCKS];
+    /* How many blocks those arrays hold: the dungeon record's. */
+    int block_count;
+    /* The dungeon's noises as the soundscape was made, kept while they are silenced (world_set_noises). */
+    int noises;
     Water *water;
     int nwater;
     /* A dungeon's editor markers, every block's, and their blocks: teleports' targets. */

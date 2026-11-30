@@ -1126,6 +1126,42 @@ static void check_sound_files(void)
         for (k = 0; k < 8; k++) { ok &= hmi_load(sounds_sneak((unsigned)k), 0, &sneak) != 0; }
         check_expect(ok && df_eq(sounds_sneak(7), sounds_sneak(0)) && !df_eq(sounds_sneak(0), sounds_sneak(1)), "sounds: a sneaking song is not in MIDI.BSA, or the pick does not wrap");
     }
+    /*
+     * The songs FALL.EXE picks by the place (sound-and-music.md 2.3, 2.4): a temple's by its god, the knightly orders' halls, the nine dungeons with a song of their own, a palace
+     * block's; and a dungeon's fifteen noises. The names are the General MIDI ones or the FM ones by the device; each is a song of MIDI.BSA.
+     */
+    {
+        static const struct { int faction; const char *gm, *fm; } temple[] = {
+            { 82, "GGOOD.HMI", "FGOOD.HMI" }, { 21, "GGOOD.HMI", "FGOOD.HMI" }, { 88, "GGOOD.HMI", "FGOOD.HMI" }, { 98, "GGOOD.HMI", "FGOOD.HMI" },
+            { 84, "GBAD.HMI", "FBAD.HMI" }, { 27, "GBAD.HMI", "FBAD.HMI" }, { 106, "GBAD.HMI", "FBAD.HMI" },
+            { 92, "GNEUT.HMI", "FNEUT.HMI" }, { 36, "GNEUT.HMI", "FNEUT.HMI" }, { 35, "GNEUT.HMI", "FNEUT.HMI" },
+            /* A knightly order's hall (the Knights of the Flame), and a faction in neither list (the Fighters Guild): 17. */
+            { 410, "17.HMI", "17FM.HMI" }, { 41, "17.HMI", "17FM.HMI" }
+        };
+        static const struct { int outside; const char *gm, *fm; } own[] = {
+            { 50002, "D1.HMI", "D1FM.HMI" }, { 50024, "D6.HMI", "D6FM.HMI" }, { 50026, "D7.HMI", "D7FM.HMI" }, { 50028, "D9.HMI", "D9FM.HMI" }, { 50032, "D10.HMI", "D10FM.HMI" }
+        };
+        Soundscape sc;
+        Song song;
+        int k, fm = music_kind() == MUSIC_FM, good = 1;
+
+        for (k = 0; k < (int)(sizeof(temple)/sizeof(temple[0])); k++) {
+            sounds_house(&sc, 14, temple[k].faction, 1);
+            good &= df_eq(sc.song(&sc, 0, 0), fm ? temple[k].fm : temple[k].gm) && hmi_load(temple[k].gm, 0, &song) && hmi_load(temple[k].fm, 0, &song);
+        }
+        check_expect(good, "sounds: a temple's song is not its god's, or a knightly order's hall does not play 17");
+        good = 1;
+        for (k = 0; k < (int)(sizeof(own)/sizeof(own[0])); k++) {
+            sounds_dungeon(&sc, 7, own[k].outside);
+            good &= df_eq(sc.song(&sc, 0, 0), fm ? own[k].fm : own[k].gm) && df_eq(sc.song(&sc, 4, 1), sc.song(&sc, 0, 0)) && hmi_load(own[k].gm, 0, &song) && hmi_load(own[k].fm, 0, &song);
+        }
+        check_expect(good, "sounds: a dungeon with a song of its own does not play it");
+        /* Privateer's Hold lies under 50049: no song of its own, one of the dungeons' list, and the fifteen noises. */
+        sounds_dungeon(&sc, 7, 50049);
+        check_expect(sc.song(&sc, 0, 0) && hmi_load(sc.song(&sc, 0, 0), 0, &song) && !df_eq(sc.song(&sc, 0, 0), fm ? "D7FM.HMI" : "D7.HMI"), "sounds: an ordinary dungeon has no song, or a special dungeon's");
+        check_expect(sc.naround == 15 && sc.detail == 0, "sounds: a dungeon does not have FALL.EXE's fifteen noises");
+        check_expect(df_eq(sounds_palace(), fm ? "FPALAC.HMI" : "GPALAC.HMI") && hmi_load("GPALAC.HMI", 0, &song) && hmi_load("FPALAC.HMI", 0, &song), "sounds: the palace block's song is not gpalac");
+    }
     ok = 1;
     most_events = 0;
     most_notes = 0;
@@ -1210,8 +1246,9 @@ static void check_sound_hold(const World *world)
     printf("hold emitters %d\n", world_emitter_count(world));
     check_expect(world_emitter_count(world) > 10 && hl.scene.nemitters == world_emitter_count(world)
                  && hl.sound == sc, "the hold's torches make no sound");
-    check_expect(sc && sc->kind == SCAPE_DUNGEON && sc->naround == 14 && !sc->rain,
-                 "the hold's soundscape is not the dungeon's fourteen noises");
+    /* FALL.EXE's fifteen (ambient_dungeon_sounds): Daggerfall Unity's list had fourteen. */
+    check_expect(sc && sc->kind == SCAPE_DUNGEON && sc->naround == 15 && !sc->rain,
+                 "the hold's soundscape is not the dungeon's fifteen noises");
     name = sc ? sc->song(sc, -1, 0) : 0;
     {
         Song song;
