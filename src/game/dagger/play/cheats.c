@@ -4,6 +4,7 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/character/vitals.h"
 #include "game/dagger/play/magic/magic.h"
+#include "game/dagger/play/people/events.h"
 #include "engine/ui/cmd.h"
 #include "engine/core/log.h"
 
@@ -53,6 +54,7 @@ void cheats_startup(void)
     quest_commands();
     cmd_add("gold",gold_command,"amount","Add gold to the player (a negative amount takes it away).");
     curse_commands();
+    events_commands();
     if (cmd_var("tgm",god_mode,god_set,0,1,"God mode: certain hits and protected vitals.")) {
         cmd_toggles("tgm");
     }

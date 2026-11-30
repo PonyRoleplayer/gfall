@@ -151,6 +151,11 @@ PoliticsState *politics_state(void)
     return &g_state.politics;
 }
 
+EventsState *events_state(void)
+{
+    return &g_state.events;
+}
+
 CurseState *curse_state(void)
 {
     return &g_state.curse;
@@ -667,6 +672,7 @@ int state_begin(void)
     g_state.ready = 1;
     /* init_game_data: the factions' politics, twelve rounds, before the title (main, func_00010010.c 98..102). */
     politics_start(g_state.minutes);
+    events_start(g_state.minutes / MINUTES_PER_DAY);
     progress_begin();
     automap_clear();
     state_calendar();
@@ -1133,7 +1139,7 @@ int state_valid(const GameState *snapshot, const ObjectStore *objects)
         character_valid(snapshot) && clock_and_view_valid(snapshot) && objects_valid(snapshot, objects) &&
         saved_world_valid(snapshot, objects) && encounters_valid(&snapshot->encounters) &&
         magic_valid(&snapshot->magic) && world_valid(&snapshot->world_state) && magic_references_valid(snapshot, objects) && inventory_valid(snapshot, objects) &&
-        (!snapshot->standing.ready || standing_valid(&snapshot->standing)) && bank_valid(&snapshot->bank) && lodging_valid(&snapshot->lodging) && law_valid(&snapshot->law) && guilds_valid(&snapshot->guilds) && politics_valid(&snapshot->politics) && curse_valid(&snapshot->curse);
+        (!snapshot->standing.ready || standing_valid(&snapshot->standing)) && bank_valid(&snapshot->bank) && lodging_valid(&snapshot->lodging) && law_valid(&snapshot->law) && guilds_valid(&snapshot->guilds) && politics_valid(&snapshot->politics) && events_valid(&snapshot->events) && curse_valid(&snapshot->curse);
 }
 
 int state_restore(const GameState *snapshot, ObjectStore *objects)

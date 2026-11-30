@@ -25,18 +25,11 @@ static const int g_sound_of[NOISE_KINDS] = {
 static float g_wait[NOISE_KINDS];
 static int g_armed;
 
-/*
- * The noises' own draws: not the game's stream, which the rules' rolls and the seeded places take from; a noise must not move what a blow or a shelf draws. A linear congruential
- * generator (Numerical Recipes' constants), its high bits used.
- */
-#define NOISE_RAND_MULTIPLIER 1664525u
-#define NOISE_RAND_ADD 1013904223u
-#define NOISE_RAND_SHIFT 16
+/* The noises' own draws (draw_private): not the game's stream, which the rules' rolls and the seeded places take from; a noise must not move what a blow or a shelf draws. */
 static df_u32 g_draw = 1u;
 static int noise_range(int least, int most)
 {
-    g_draw = g_draw * NOISE_RAND_MULTIPLIER + NOISE_RAND_ADD;
-    return least + (int)((g_draw >> NOISE_RAND_SHIFT) % (df_u32)(most - least + 1));
+    return draw_private(&g_draw, least, most);
 }
 
 /* The next wait of a kind: its average, half to half again. */

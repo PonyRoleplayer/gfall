@@ -707,6 +707,22 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     if (w->version >= 26) { wire_u32(w, &s->law.wanted_until); }
     /* The guards chasing the player (schema 28): made again after the load. */
     if (w->version >= 28) { wire_int(w, &s->law.pursuers); }
+    /* The region events (schema 29; docs/game-events.md 10): the last roll, their own generator, then each region's six, 12 bytes each. */
+    if (w->version >= 29) {
+        EventsState *ev = &s->events;
+        int r, k;
+
+        wire_u32(w, &ev->last_roll); wire_u32(w, &ev->draw);
+        for (r = 0; r < REGIONS; r++) {
+            for (k = 0; k < EVENTS_KINDS; k++) {
+                RegionEvent *e = &ev->ev[r][k];
+
+                wire_u32(w, &e->start_day);
+                wire_bytes(w, &e->days, 1); wire_bytes(w, &e->total, 1); wire_bytes(w, &e->stage, 1); wire_bytes(w, &e->other, 1);
+                wire_u32(w, &e->rest_until);
+            }
+        }
+    }
 
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
     if (w->version >= 25) {

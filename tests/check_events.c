@@ -1,0 +1,289 @@
+#include <stdio.h>
+#include <string.h>
+#include "check_events.h"
+#include "check_util.h"
+#include "game/dagger/play/people/events.h"
+#include "game/dagger/play/people/politics.h"
+#include "game/dagger/play/people/standing.h"
+#include "game/dagger/play/state.h"
+#include "game/dagger/play/config.h"
+#include "engine/core/mem.h"
+
+/*
+ * The region events (docs/game-events.md 13.1): the stages' days, the end within EVENTS_DAYS_MOST, the war's battle, a flag given a length, the board's rumour while an event runs, the
+ * switch, the chains, a resting event, and the share of region-days with an event over years of rolls (the user's 1 town in 10).
+ */
+
+/* How often (6.2): the years of month's rolls the test plays, and the share of region-days with an event it accepts round the user's 1 in 10 (EVENTS_TEST_SHARE_*, in a thousand). */
+#define EVENTS_TEST_YEARS 30
+#define EVENTS_TEST_SHARE_LEAST 70
+#define EVENTS_TEST_SHARE_MOST 135
+#define EVENTS_TEST_PERMILLE 1000
+/* A day far into a game, the tests' start (any day past the rests works). */
+#define EVENTS_TEST_DAY 1000u
+/* The plague's lengths whose quarters 6.1 states: 5 days are 1, 3 and 1; 30 are 7, 15 and 8. */
+#define EVENTS_TEST_SHORT 5
+#define EVENTS_TEST_LONG 30
+static const int g_short_stages[3] = { 1, 3, 1 };
+static const int g_long_stages[3] = { 7, 15, 8 };
+/* Powers that make a rout certain (one side a hundred, the other the floor) and a truce certain (both alike), allies taken away. */
+#define EVENTS_TEST_STRONG 100
+#define EVENTS_TEST_WEAK 1
+#define EVENTS_TEST_EVEN 50
+
+/* The clock moved as the tests of the law move it (the state is the game's, read-only but for them). */
+#define STATE_EDIT ((GameState *)game_state())
+static void set_day(df_u32 day) { STATE_EDIT->minutes = day * MINUTES_PER_DAY; }
+
+/* One day of the clock at its minute, as politics_minute calls it. */
+static void day_step(df_u32 *day)
+{
+    (*day)++;
+    set_day(*day);
+    events_day(*day);
+}
+
+static void fresh(df_u32 day)
+{
+    standing_defaults(standing_state());
+    politics_defaults(politics_state());
+    set_day(day);
+    events_start(day);
+}
+
+/* A region with a ruler, and a bordering one with a ruler (for a war). */
+static int ruled_pair(int *a, int *b)
+{
+    int r, o;
+
+    for (r = 0; r < REGIONS; r++) {
+        if (politics_ruler(r) < 0) { continue; }
+        for (o = 0; o < REGIONS; o++) {
+            if (o != r && politics_ruler(o) >= 0 && regions_border(r, o)) { *a = r; *b = o; return 1; }
+        }
+    }
+    return 0;
+}
+
+/* A plague's stages, day by day: their lengths from its whole. */
+static void check_quarters(int region, int total, const int *expect)
+{
+    df_u32 day = EVENTS_TEST_DAY;
+    int stage, last = EVENT_BEGINNING, length = 0, ok = 1, seen = 0, guard;
+    char what[96];
+
+    fresh(day);
+    check_expect(events_begin(region, EVENT_PLAGUE, -1, total), "events: a plague did not begin");
+    for (guard = 0; guard <= EVENTS_DAYS_MOST + 1; guard++) {
+        if (!events_running(region, EVENT_PLAGUE, &stage)) { break; }
+        if (stage != last) { ok &= length == expect[last]; last = stage; length = 0; seen++; }
+        length++;
+        day_step(&day);
+    }
+    ok &= seen == 2 && length == expect[EVENT_END] && guard == total;
+    sprintf(what, "events: a plague of %d days is not %d, %d and %d", total, expect[0], expect[1], expect[2]);
+    check_expect(ok, what);
+    check_expect(!region_flag(region, REGION_PLAGUE_BEGINNING) && !region_flag(region, REGION_PLAGUE_ONGOING) && !region_flag(region, REGION_PLAGUE_ENDING),
+                 "events: a plague over left a flag set");
+}
+
+/* Every event, drawn its own length, ends within EVENTS_DAYS_MOST days of its start; the persecution's 10..100 is held to 30. */
+static void check_ends(int region, int other)
+{
+    df_u32 day;
+    int kind, days, ok = 1, tries;
+
+    for (tries = 0; tries < 20; tries++) {
+        for (kind = 0; kind < EVENTS_KINDS; kind++) {
+            day = EVENTS_TEST_DAY;
+            fresh(day);
+            if (!events_begin(region, kind, kind == EVENT_WAR ? other : -1, 0)) { ok = 0; continue; }
+            for (days = 0; days <= EVENTS_DAYS_MOST && events_running(region, kind, 0); days++) { day_step(&day); }
+            ok &= !events_running(region, kind, 0);
+        }
+    }
+    check_expect(ok, "events: an event did not end within 30 days of its start");
+}
+
+/* The war: declared, ongoing, then the battle; a rout is won and lost on the two, a truce clears both and both rest. */
+static void check_war(int a, int b)
+{
+    StandingState *st = standing_state();
+    int fa = politics_ruler(a), fb = politics_ruler(b), j, stage;
+    df_u32 day = EVENTS_TEST_DAY;
+
+    fresh(day);
+    for (j = 0; j < FACTION_LINKS; j++) { st->ally[fa][j] = st->ally[fb][j] = -1; }
+    st->power[fa] = EVENTS_TEST_STRONG; st->power[fb] = EVENTS_TEST_WEAK;
+    check_expect(events_begin(a, EVENT_WAR, b, 1) && events_war_other(a) == b && events_war_other(b) == a &&
+                 region_flag(a, REGION_WAR_BEGINNING) && region_flag(b, REGION_WAR_BEGINNING), "events: a war did not begin on both sides");
+    day_step(&day);
+    check_expect(events_running(a, EVENT_WAR, &stage) && stage == EVENT_MIDDLE && region_flag(b, REGION_WAR_ONGOING), "events: a war declared did not go on");
+    day_step(&day);
+    check_expect(region_flag(a, REGION_WAR_WON) && region_flag(b, REGION_WAR_LOST) && events_running(b, EVENT_WAR, &stage) && stage == EVENT_END,
+                 "events: a rout did not set won and lost");
+    day_step(&day);
+    check_expect(!events_running(a, EVENT_WAR, 0) && !region_flag(a, REGION_WAR_WON) && !region_flag(b, REGION_WAR_LOST) &&
+                 events_state()->ev[b][EVENT_WAR].stage == EVENT_LOST && events_state()->ev[a][EVENT_WAR].rest_until > day,
+                 "events: a war won and lost did not end, rest and remember the loss");
+    check_expect(events_chance(b, EVENT_FAMINE) == EVENTS_GATE + EVENTS_CHAIN_WAR_FAMINE, "events: a war lost did not raise the famine's gate by its chain");
+    /* A truce: alike, no rout. */
+    day = EVENTS_TEST_DAY;
+    fresh(day);
+    for (j = 0; j < FACTION_LINKS; j++) { st->ally[fa][j] = st->ally[fb][j] = -1; }
+    st->power[fa] = st->power[fb] = EVENTS_TEST_EVEN;
+    events_begin(a, EVENT_WAR, b, 1);
+    day_step(&day); day_step(&day);
+    check_expect(!events_running(a, EVENT_WAR, 0) && !events_running(b, EVENT_WAR, 0) && !region_flag(a, REGION_WAR_ONGOING) && !region_flag(b, REGION_WAR_ONGOING) &&
+                 events_state()->ev[a][EVENT_WAR].rest_until > day && events_state()->ev[b][EVENT_WAR].rest_until > day,
+                 "events: a war with no rout did not end in a truce, both resting");
+    check_expect(!events_war_declared(a, b), "events: a war began between regions resting from one");
+}
+
+/* The board (9): the event's rumour while it runs, gone the day it clears. A flag with no length is given one; with the switch off nothing moves. */
+static void check_board_and_flags(int region)
+{
+    PoliticsState *po = politics_state();
+    char board[RUMOUR_TEXT * 4];
+    df_u32 day = EVENTS_TEST_DAY;
+    int i, days;
+
+    fresh(day);
+    for (i = 0; i < RUMOURS_MOST; i++) { po->rumour[i].used = 0; }
+    events_begin(region, EVENT_WITCHES, -1, 2);
+    check_expect(politics_board(region, board, sizeof(board)) > 0, "events: witch burnings begun wrote nothing on the board");
+    day_step(&day); day_step(&day);
+    check_expect(!events_running(region, EVENT_WITCHES, 0) && !politics_board(region, board, sizeof(board)), "events: the board kept an event's rumour after it cleared");
+    /* A flag FALL.EXE's rounds set, with no length: the next day gives it one, within the cap. */
+    fresh(day);
+    region_flag_set(region, REGION_FAMINE_ONGOING);
+    check_expect(!events_running(region, EVENT_FAMINE, 0), "events: a flag with no length counted as running before the day gave it one");
+    day_step(&day);
+    days = events_days_left(region, EVENT_FAMINE);
+    check_expect(events_running(region, EVENT_FAMINE, &i) && i == EVENT_MIDDLE && days >= 1 && days <= EVENTS_DAYS_MOST, "events: a flag with no length was not given one");
+    /* The switch off: the day's step and the roll do nothing. */
+    {
+        Config c = *game_config();
+
+        c.flags |= CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+        day_step(&day);
+        check_expect(events_state()->ev[region][EVENT_FAMINE].days == days && !events_running(region, EVENT_FAMINE, 0), "events: the day's step ran with the switch off");
+        c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    }
+}
+
+/* The chains raise exactly their constants (6.3), and a resting event does not start (6.1). */
+static void check_chains(int a, int b)
+{
+    df_u32 day = EVENTS_TEST_DAY;
+    int base, k, started;
+
+    fresh(day);
+    base = events_chance(a, EVENT_PLAGUE);
+    region_flag_set(a, REGION_FAMINE_ONGOING);
+    check_expect(events_chance(a, EVENT_PLAGUE) == base + EVENTS_CHAIN_FAMINE_PLAGUE, "events: a famine did not raise the plague's gate by its chain");
+    region_flag_clear(a, REGION_FAMINE_ONGOING);
+    region_flag_set(b, REGION_PLAGUE_ONGOING);
+    check_expect(events_chance(a, EVENT_PLAGUE) == base + EVENTS_CHAIN_SPREAD, "events: a neighbour's plague did not raise the gate by its chain");
+    region_flag_clear(b, REGION_PLAGUE_ONGOING);
+    base = events_chance(a, EVENT_CRIME);
+    region_flag_set(a, REGION_FAMINE_BEGINNING);
+    check_expect(events_chance(a, EVENT_CRIME) == base + EVENTS_CHAIN_HUNGER_CRIME, "events: a famine did not raise the crime wave's roll by its chain");
+    if (events_chance(a, EVENT_TEMPLE) >= 0) {
+        region_flag_clear(a, REGION_FAMINE_BEGINNING);
+        base = events_chance(a, EVENT_TEMPLE);
+        region_flag_set(a, REGION_PLAGUE_BEGINNING);
+        check_expect(events_chance(a, EVENT_TEMPLE) == base + EVENTS_CHAIN_SCAPEGOAT, "events: a plague did not raise the persecution's roll by its chain");
+    }
+    /* Resting: a region whose six all rest starts none over many months. */
+    fresh(day);
+    for (k = 0; k < EVENTS_KINDS; k++) { events_state()->ev[a][k].rest_until = day + EVENTS_ROLL_DAYS * EVENTS_TEST_YEARS; }
+    started = 0;
+    for (k = 0; k < EVENTS_ROLL_DAYS * EVENTS_TEST_YEARS / 2; k++) {
+        int kind;
+
+        day_step(&day);
+        for (kind = 0; kind < EVENTS_KINDS; kind++) { started |= events_running(a, kind, 0); }
+    }
+    check_expect(!started, "events: a resting event started");
+}
+
+/* The same seed rolls the same events. */
+static void check_seeded(void)
+{
+    static EventsState first;
+    static PoliticsState first_politics;
+    df_u32 day;
+    int pass;
+
+    df_u32 stream = game_state()->random;
+
+    for (pass = 0; pass < 2; pass++) {
+        day = EVENTS_TEST_DAY;
+        /* The politics' defaults draw from the game's stream: both passes from the same. */
+        STATE_EDIT->random = stream;
+        fresh(day);
+        events_state()->draw = 1u;
+        events_state()->last_roll = 0;
+        day_step(&day);
+        if (!pass) { first = *events_state(); memcpy(first_politics.flags, politics_state()->flags, sizeof(first_politics.flags)); }
+    }
+    check_expect(!memcmp(&first, events_state(), sizeof(first)) && !memcmp(first_politics.flags, politics_state()->flags, sizeof(first_politics.flags)),
+                 "events: the same seed did not roll the same events");
+}
+
+/* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
+static void check_share(void)
+{
+    df_u32 day, end, minute;
+    long region_days = 0, troubled = 0;
+    int region, kind, ruled[REGIONS], share;
+    long per_kind[EVENTS_KINDS];
+
+    standing_defaults(standing_state());
+    set_day(EVENTS_TEST_DAY);
+    politics_start(game_state()->minutes);
+    events_start(EVENTS_TEST_DAY);
+    for (region = 0; region < REGIONS; region++) { ruled[region] = politics_ruler(region) >= 0; }
+    for (kind = 0; kind < EVENTS_KINDS; kind++) { per_kind[kind] = 0; }
+    end = EVENTS_TEST_DAY + EVENTS_TEST_YEARS * DAYS_PER_YEAR;
+    for (day = EVENTS_TEST_DAY + 1; day <= end; day++) {
+        minute = day * MINUTES_PER_DAY;
+        STATE_EDIT->minutes = minute;
+        politics_minute(minute);
+        for (region = 0; region < REGIONS; region++) {
+            int any = 0;
+
+            if (!ruled[region]) { continue; }
+            region_days++;
+            for (kind = 0; kind < EVENTS_KINDS; kind++) { if (events_running(region, kind, 0)) { any = 1; per_kind[kind]++; } }
+            troubled += any;
+        }
+    }
+    share = region_days ? (int)(troubled * EVENTS_TEST_PERMILLE / region_days) : 0;
+    printf("events: %d in 1000 region-days with an event over %d years (war %ld, plague %ld, famine %ld, witches %ld, crime %ld, temple %ld region-days)\n",
+           share, EVENTS_TEST_YEARS, per_kind[EVENT_WAR], per_kind[EVENT_PLAGUE], per_kind[EVENT_FAMINE], per_kind[EVENT_WITCHES], per_kind[EVENT_CRIME], per_kind[EVENT_TEMPLE]);
+    check_expect(share >= EVENTS_TEST_SHARE_LEAST && share <= EVENTS_TEST_SHARE_MOST, "events: the share of towns with an event is not near the user's 1 in 10");
+}
+
+void check_events(void)
+{
+    df_u32 minutes = game_state()->minutes, random = game_state()->random;
+    int a, b;
+
+    if (!ruled_pair(&a, &b)) { check_expect(0, "events: no two bordering regions with rulers"); return; }
+    check_quarters(a, EVENTS_TEST_SHORT, g_short_stages);
+    check_quarters(a, EVENTS_TEST_LONG, g_long_stages);
+    check_ends(a, b);
+    check_war(a, b);
+    check_board_and_flags(a);
+    check_chains(a, b);
+    check_seeded();
+    check_share();
+    /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
+    standing_defaults(standing_state());
+    politics_defaults(politics_state());
+    events_start(0);
+    STATE_EDIT->minutes = minutes;
+    STATE_EDIT->random = random;
+}

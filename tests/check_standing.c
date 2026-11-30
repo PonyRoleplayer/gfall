@@ -6,6 +6,7 @@
 #include "game/dagger/play/state.h"
 #include "engine/core/mem.h"
 #include "game/dagger/play/people/politics.h"
+#include "game/dagger/play/config.h"
 
 /*
  * The rules of docs/ai-social-math.md ("Faction reputation") on a table small enough to work by hand:
@@ -184,7 +185,16 @@ void check_standing_real(void)
         roots += faction_def(i)->parent == 0;
     }
     check_expect(roots >= 1, "standing: no root faction");
-    check_politics();
+    /* FALL.EXE's politics, as the region events' switch off leaves them (docs/game-events.md 13.1: these tests pass unchanged). */
+    {
+        Config off = *game_config();
+
+        off.flags |= CONFIG_FLAG_NO_REGION_EVENTS;
+        config_set(&off);
+        check_politics();
+        off.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS;
+        config_set(&off);
+    }
     standing_defaults(standing_state());
     {
         int knight, before;

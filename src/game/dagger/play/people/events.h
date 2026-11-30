@@ -1,0 +1,114 @@
+#ifndef GFALL_EVENTS_H
+#define GFALL_EVENTS_H
+
+/*
+ * Region events in the towns (docs/game-events.md, the user's design of 2026-11-30): war, plague, famine, witch burnings, a crime wave and a persecuted temple, lasting days, not years. Not
+ * FALL.EXE's: built on its region flags (politics.h's REGION_*, set and cleared through region_flag_set, so the board, %prg/%ptm, the powers and the prices read the same flags), its odds
+ * (part D of faction_politics_update, politics.c's events()) and the countdown region_flag_set writes and nothing reads (0x178EAF, politics_flag_days), taken as days and capped at
+ * EVENTS_DAYS_MOST.
+ *
+ * The clock (6.1): each game day every running event takes a day off; at 0 it moves on (beginning, ongoing, ending for the plague and the famine; beginning, ongoing, then the battle for a war;
+ * the others clear), and one that clears rests EVENTS_REST_DAYS before it can start again there. A flag set with no length (FALL.EXE's twelve rounds at a new game, or a game played with the
+ * switch off) is given one. The roll (6.2): every EVENTS_ROLL_DAYS days each region with a regional ruler rolls for each event not running and not resting, with FALL.EXE's formulas and
+ * EVENTS_GATE, EVENTS_TROUBLE_BONUS and the chains (6.3) added, tuned so that about 1 town in 10 has an event (the user's target; tests/check_events.c counts it).
+ *
+ * The switch: region_events in the settings (CONFIG_FLAG_NO_REGION_EVENTS: set is off). Off, nothing here runs and politics_round is FALL.EXE's. On, the round leaves part D and the war
+ * steps to this clock.
+ *
+ * The draws are the events' own (EventsState.draw, a generator saved with them), never the game's stream that the rules' rolls and the seeded places share; where a politics call draws from the
+ * game's stream (a flag's countdown, a battle, a rumour's words), the stream is lent a seed of the events' and given back.
+ */
+#include "engine/core/df.h"
+#include "game/dagger/play/people/standing.h"
+
+/* The six events, in this order everywhere (the save, the console's words). */
+enum { EVENT_WAR, EVENT_PLAGUE, EVENT_FAMINE, EVENT_WITCHES, EVENT_CRIME, EVENT_TEMPLE, EVENTS_KINDS };
+/*
+ * A running event's stage: the props' beginning, middle and end (docs/game-events.md 7.3). A war: declared, ongoing, then won or lost; the plague and the famine their three flags; the
+ * single-flag events middle for the first half of their days and end after (the witch's stake burns, then stands in ash). EVENT_LOST marks, on a war no longer running, that the region lost
+ * it, for the famine's chain until its rest ends.
+ */
+enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
+
+/* The longest stage a FALL.EXE countdown may give, in days: the user's "30 days at most" (2026-11-30), so a persecution's 10..100 is drawn 10..30. A war's three stages and a plague's whole
+ * length each stay within it. */
+#define EVENTS_DAYS_MOST 30
+/* Days an event that cleared waits before it can start again in that region (6.1, proposal). */
+#define EVENTS_REST_DAYS 30
+/* Days between the months' rolls (6.2, proposal). */
+#define EVENTS_ROLL_DAYS 30
+/* The plague's and the famine's first gate, in 100 a month (FALL.EXE: 2 in 100 a round of 266 days). Tuned to the user's 1 town in 10. */
+#define EVENTS_GATE 15
+/* Added to the witch burnings', the crime wave's and the persecution's FALL.EXE rolls, in 100 a month. Tuned with the gate. */
+#define EVENTS_TROUBLE_BONUS 4
+/* Two bordering regional rulers already enemies, both at peace and resting from none, start a war 1 in this many months (ours; FALL.EXE starts one only when they newly become enemies). */
+#define EVENTS_WAR_ONE_IN 8
+/* The chains (6.3, ours), added to a gate or a roll: famine ongoing to the plague; each bordering region with a plague ongoing to the plague; a war lost, until its rest ends, to the famine;
+ * plague or famine to the witch burnings and the persecution (scapegoats); famine to the crime wave. */
+#define EVENTS_CHAIN_FAMINE_PLAGUE 10
+#define EVENTS_CHAIN_SPREAD 5
+#define EVENTS_CHAIN_WAR_FAMINE 10
+#define EVENTS_CHAIN_SCAPEGOAT 3
+#define EVENTS_CHAIN_HUNGER_CRIME 3
+/* FALL.EXE's rolls (part D, func_00019676.c): rand_range(1, 100) for a gate, rand_range(0, 100) against a sum; a trouble's chance is (its power - the ruler's + EVENTS_TROUBLE_EDGE)
+ * / EVENTS_TROUBLE_DIV; a temple is persecuted only while its power is under EVENTS_TEMPLE_RULER_TIMES the ruler's. */
+#define EVENTS_ROLL_TOP 100
+#define EVENTS_TROUBLE_EDGE 5
+#define EVENTS_TROUBLE_DIV 5
+#define EVENTS_TEMPLE_RULER_TIMES 2
+/* The plague's and the famine's whole length cut in quarters (6.1): a quarter beginning (at least a day), the last quarter, rounded up, ending, the rest ongoing: 5 days are 1, 3 and 1, 30
+ * are 7, 15 and 8. */
+#define EVENTS_QUARTERS 4
+
+/* One event in one region: RegionEvent's 12 bytes in the save (EVENT_WIRE_BYTES), the block the last roll, the generator and every region's six (EVENTS_WIRE_BYTES). */
+#define EVENT_WIRE_BYTES 12
+#define EVENTS_WIRE_BYTES (4 + 4 + REGIONS * EVENTS_KINDS * EVENT_WIRE_BYTES)
+typedef struct RegionEvent {
+    df_u32 start_day;      /* the day it began: the props' seed */
+    unsigned char days;    /* days left in the stage; 0 not running */
+    unsigned char total;   /* the whole length drawn: the plague's and the famine's quarters, a single-flag event's half */
+    unsigned char stage;   /* EVENT_BEGINNING.. EVENT_END; EVENT_LOST on a war lost and at rest */
+    unsigned char other;   /* a war: the other region plus one (both sides keep it), 0 for none; else 0 */
+    df_u32 rest_until;     /* the day it may start again */
+} RegionEvent;
+
+typedef struct EventsState {
+    df_u32 last_roll;      /* the day of the last month's roll */
+    df_u32 draw;           /* the events' own generator */
+    RegionEvent ev[REGIONS][EVENTS_KINDS];
+} EventsState;
+
+EventsState *events_state(void);
+/* 1 while the region_events switch is on (the settings' CONFIG_FLAG_NO_REGION_EVENTS clear). */
+int events_on(void);
+/* A new game: no event, the first roll EVENTS_ROLL_DAYS after day. */
+void events_start(df_u32 day);
+/* A save's events: the stages and days in range. An event whose flag is not set is cleared by the next day's step and is not running meanwhile (events_running). */
+int events_valid(const EventsState *s);
+/* The day's step (6.1) and, every EVENTS_ROLL_DAYS, the month's roll (6.2). politics_minute calls it at each day's minute while the switch is on. */
+void events_day(df_u32 day);
+/* 1 while the event runs in the region (its days left and its flag set); its stage. */
+int events_running(int region, int kind, int *stage);
+/* A war's other region, -1 for none or no war. */
+int events_war_other(int region);
+/* The event's days left in its stage, 0 when not running. */
+int events_days_left(int region, int kind);
+/* The chance in 100 of an event's start roll this month (6.2, the chains included): the plague's and the famine's first gate, a trouble's whole roll; -1 when it cannot start there (no
+ * ruler, no coven, no temple, a temple too strong). For the tests and the console. */
+int events_chance(int region, int kind);
+/* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */
+void events_set_changed(void (*changed)(int region));
+/*
+ * Start one now (the console, the tests, the month's roll, and politics_round's new enemies under the switch): its first stage, its rumour on the board, its power losses. days > 0 is the
+ * length to use instead of a draw, held to EVENTS_DAYS_MOST: a plague's or a famine's whole length (cut in quarters), each of a war's stages, the others' whole. A war needs other, a region
+ * not at war; the others ignore it. 1 when started (not when one already runs).
+ */
+int events_begin(int region, int kind, int other, int days);
+/* A war begun by politics_round when two bordering rulers become enemies (part B 6), under the switch: only when both are at peace and resting from none. 1 when it began. */
+int events_war_declared(int region, int other);
+/* Every event of the region ends now (the console): flags cleared, rumours gone, no rest. */
+void events_clear(int region);
+/* The console's event and events commands (docs/game-events.md 13.3). */
+void events_commands(void);
+
+#endif

@@ -10,6 +10,7 @@
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/play/people/politics.h"
+#include "game/dagger/play/people/events.h"
 #include "engine/core/df.h"
 #include "game/dagger/tables/tables.h"
 #include "game/dagger/play/input/move.h"
@@ -40,7 +41,7 @@
 #define MINUTES_PER_WEEK 10080u
 #define MONTHS 12
 
-#define STATE_VERSION 28
+#define STATE_VERSION 29
 #define STATE5_WIRE_BYTES 348
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
@@ -220,6 +221,8 @@ typedef struct GameState {
     GuildsState guilds;
     /* The politics, region flags and news (schema 20). */
     PoliticsState politics;
+    /* The region events' days, stages and rests (schema 29; docs/game-events.md 10). */
+    EventsState events;
     /* Vampirism and lycanthropy (schema 18): the infection, the form, the bonuses and the saved class. */
     CurseState curse;
     CustomSpell custom_spell[CUSTOM_SPELLS];

@@ -1,6 +1,7 @@
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/people/guild.h"
+#include "game/dagger/play/people/events.h"
 #include "game/dagger/play/ui/words.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/formats/factionfile.h"
@@ -14,6 +15,10 @@
 /* Rumours are kept only in a round that writes them (the start-up rounds 1..11 do not). */
 static int g_writing;
 static df_u32 g_now;
+/* Set through politics_start's twelve rounds, which stay FALL.EXE's whatever the region events' switch says (docs/game-events.md 6.4). */
+static int g_starting;
+/* The round leaves the regional events to events.c (docs/game-events.md 4). */
+static int own_events(void) { return events_on() && !g_starting; }
 /* The most tries at a text with a macro a rumour cannot say (a variant naming a person), and at a random faction of a kind. */
 #define SAY_TRIES 8
 #define RANDOM_FACTION_TRIES 4096
@@ -269,7 +274,14 @@ static void rumour_add(int f1, int f2, int kind, int region, int text)
     for (i = 0; said[i] && i < RUMOUR_TEXT - 1; i++) { r->text[i] = said[i]; }
 }
 
-/* rumor_file_purge: a faction's rumours stay while they last, every regional one goes. */
+/* An event's regional rumour (war, plague, famine, witches, a persecuted temple): its kind is the first flag of its group (NEWS_WAR_STATE, 28, is the war's group too). */
+static int event_rumour(const NewsRumour *r)
+{
+    return r->kind == NEWS_WAR || r->kind == NEWS_WAR_STATE || r->kind == NEWS_PLAGUE || r->kind == NEWS_FAMINE || r->kind == NEWS_WITCHES || r->kind == NEWS_TEMPLE;
+}
+
+/* rumor_file_purge: a faction's rumours stay while they last, every regional one goes. Under the region events an event's own stays while its flags are set: events.c drops it when the event
+ * clears (docs/game-events.md 9). */
 static void purge(void)
 {
     int i;
@@ -277,7 +289,9 @@ static void purge(void)
     for (i = 0; i < RUMOURS_MOST; i++) {
         NewsRumour *r = &PS->rumour[i];
 
-        if (r->used && ((r->flags & NEWSFLAG_REGIONAL) || !(r->flags & NEWSFLAG_FACTION) || r->expires <= g_now)) { r->used = 0; }
+        if (!r->used) { continue; }
+        if (own_events() && event_rumour(r) && r->region < REGIONS && PS->groups[r->region][g_flag_group[r->kind]]) { continue; }
+        if ((r->flags & NEWSFLAG_REGIONAL) || !(r->flags & NEWSFLAG_FACTION) || r->expires <= g_now) { r->used = 0; }
     }
 }
 
@@ -465,8 +479,8 @@ void politics_round(df_u32 now, int write)
         else { add_power(f, -1); }
         if (power(f) < max_child_power(f)) { add_power(f, 1); }
         bonus = power(f) / 5;
-        /* B. Between factions. War declared becomes war ongoing, directly. */
-        if (is_noble(f) && PS->flags[region_of(f)][REGION_WAR_BEGINNING]) { PS->flags[region_of(f)][REGION_WAR_BEGINNING] = 0; PS->flags[region_of(f)][REGION_WAR_ONGOING] = 1; }
+        /* B. Between factions. War declared becomes war ongoing, directly (not under the region events: their clock moves a war on). */
+        if (!own_events() && is_noble(f) && PS->flags[region_of(f)][REGION_WAR_BEGINNING]) { PS->flags[region_of(f)][REGION_WAR_BEGINNING] = 0; PS->flags[region_of(f)][REGION_WAR_ONGOING] = 1; }
         for (j = 0; j < FACTION_LINKS; j++) {
             o = ST->ally[f][j];
             if (o >= 0 && (shared(f, o) + PS->factor[f] + bonus) / 5 + 70 < rolled(0, ROLL_TOP)) { break_alliance(f, j); }
@@ -486,7 +500,7 @@ void politics_round(df_u32 now, int write)
             make_alliance(f, j, o);
             break;
         }
-        for (j = 0; j < FACTION_LINKS; j++) { if (can_war(f, ST->enemy[f][j])) { war(f, ST->enemy[f][j]); break; } }
+        for (j = 0; !own_events() && j < FACTION_LINKS; j++) { if (can_war(f, ST->enemy[f][j])) { war(f, ST->enemy[f][j]); break; } }
         for (j = 0; j < FACTION_LINKS; j++) {
             int relation, k, skip;
 
@@ -502,7 +516,10 @@ void politics_round(df_u32 now, int write)
             if (is_noble(f)) { rumour_add(f, o, NEWS_ENEMIES, region_of(f), TEXT_NEWS_ENEMIES); }
             if (is_noble(o)) { rumour_add(o, f, NEWS_ENEMIES, region_of(o), TEXT_NEWS_ENEMIES); }
             make_enemies(f, j, o);
-            if (is_noble(f) && is_noble(o) && borders(f, o)) {
+            if (own_events() && is_noble(f) && is_noble(o) && borders(f, o)) {
+                /* Under the region events the war is theirs, begun only between two regions at peace and resting (events_war_declared writes these same rumours). */
+                (void)events_war_declared(region_of(f), region_of(o));
+            } else if (is_noble(f) && is_noble(o) && borders(f, o)) {
                 rumour_add(f, o, NEWS_GOSSIP, 0, TEXT_NEWS_WAR_GOSSIP);
                 rumour_add(f, o, NEWS_WAR_STATE, region_of(f), TEXT_NEWS_WAR);
                 rumour_add(o, f, NEWS_WAR_STATE, region_of(o), TEXT_NEWS_WAR);
@@ -517,8 +534,8 @@ void politics_round(df_u32 now, int write)
             PS->seed[f] = (PS->seed[f] << 16) | (df_u32)rolled(0, 32767);
             rumour_add(f, -1, NEWS_GOSSIP, 0, TEXT_NEWS_RULER_GOSSIP);
         }
-        /* D. The region's events (nobles only). */
-        if (is_noble(f)) { events(f); }
+        /* D. The region's events (nobles only); under the region events, their month's roll instead. */
+        if (is_noble(f) && !own_events()) { events(f); }
     }
     /* E. The Thieves and the Brotherhood by the crime waves, the Merchants by prices and by war and famine. */
     count = 0; for (j = 0; j < REGIONS; j++) { count += PS->flags[j][REGION_CRIME_WAVE]; }
@@ -564,7 +581,10 @@ void politics_prices(void)
 void politics_minute(df_u32 minute)
 {
     if (!ST->ready || !PS->ready) { return; }
-    if (minute % MINUTES_PER_DAY == 0) { politics_prices(); }
+    if (minute % MINUTES_PER_DAY == 0) {
+        politics_prices();
+        if (events_on()) { events_day(minute / MINUTES_PER_DAY); }
+    }
     if (minute % POLITICS_PERIOD == 0) { politics_round(minute, 1); }
 }
 
@@ -598,5 +618,130 @@ void politics_start(df_u32 now)
     politics_defaults(PS);
     /* init_game_data: every region starts at a price of 750..1250. */
     for (i = 0; i < REGIONS; i++) { ST->price[i] = (unsigned short)(random_range(0, 500) + 750); }
+    g_starting = 1;
     for (i = 0; i < POLITICS_START_ROUNDS; i++) { politics_round(now, i == POLITICS_START_ROUNDS - 1); }
+    g_starting = 0;
+}
+
+/* ---- For the region events (see politics.h) ---- */
+
+int politics_ruler(int region)
+{
+    int i;
+
+    if (region < 0 || region >= REGIONS) { return -1; }
+    for (i = 0; i < total(); i++) { if (is_noble(i) && region_of(i) == region) { return i; } }
+    return -1;
+}
+
+int politics_power(int faction) { return faction >= 0 && faction < total() ? power(faction) : 0; }
+void politics_lose_power(int faction, int amount) { if (faction >= 0 && faction < total()) { lose_power(faction, amount); } }
+int politics_factor(int faction) { return faction >= 0 && faction < total() ? PS->factor[faction] : 0; }
+int politics_allies_tenth(int faction) { return faction >= 0 && faction < total() ? sum_allies(faction) / 10 : 0; }
+
+int politics_coven(int region)
+{
+    int k;
+
+    for (k = 0; k < total(); k++) { const FactionDef *d = def(k); if (d && d->type == TYPE_COVEN && d->region == region) { return k; } }
+    return -1;
+}
+
+/* Part D's temple: the region's god's order, when it is a temple (region 17's is a Daedra prince, no temple). */
+int politics_temple(int region)
+{
+    int temple;
+    const FactionDef *d;
+
+    if (region < 0 || region >= REGIONS || !g_temple_by_region[region]) { return -1; }
+    temple = faction_index(g_temple_by_region[region]);
+    d = def(temple);
+    return d && d->type == TYPE_TEMPLE ? temple : -1;
+}
+
+int politics_underworld(void) { return (power(faction_index(FACTION_THIEVES_GUILD)) + power(faction_index(FACTION_DARK_BROTHERHOOD))) / 2; }
+
+void politics_persecute(int region)
+{
+    int temple = politics_temple(region);
+
+    if (temple >= 0) { PS->persecuted[region] = def(temple)->id; }
+}
+
+int politics_rulers_enemies(int a, int b)
+{
+    int f = politics_ruler(a), o = politics_ruler(b);
+
+    return f >= 0 && o >= 0 && has_enemy(f, o);
+}
+
+void politics_flag_days(int flag, int *least, int *most)
+{
+    *least = *most = 0;
+    if (flag < 0 || flag >= POLITICS_FLAGS) { return; }
+    *least = g_flag_duration[flag][0]; *most = g_flag_duration[flag][1];
+}
+
+/* A rumour written outside a round: at the minute now, kept. */
+static int writing_open(void) { int was = g_writing; g_writing = 1; g_now = game_state()->minutes; return was; }
+
+void politics_event_news(int region, int kind, int other)
+{
+    int f = politics_ruler(region), o = politics_ruler(other), was;
+    static const short text[POLITICS_FLAGS] = { TEXT_NEWS_WAR, 0, 0, 0, TEXT_NEWS_PLAGUE, 0, 0, TEXT_NEWS_FAMINE, 0, 0, TEXT_NEWS_WITCHES, TEXT_NEWS_CRIME, 0, 0, 0, 0, 0, 0, TEXT_NEWS_TEMPLE };
+
+    if (region < 0 || region >= REGIONS) { return; }
+    was = writing_open();
+    if (kind == NEWS_WAR_STATE) {
+        /* Part B 6's three: the war's gossip, and the war on both boards. */
+        rumour_add(f, o, NEWS_GOSSIP, 0, TEXT_NEWS_WAR_GOSSIP);
+        rumour_add(f, o, NEWS_WAR_STATE, region, TEXT_NEWS_WAR);
+        if (other >= 0 && other < REGIONS) { rumour_add(o, f, NEWS_WAR_STATE, other, TEXT_NEWS_WAR); }
+    } else if (kind == NEWS_CRIME) {
+        rumour_add(-1, -1, NEWS_CRIME, region, TEXT_NEWS_CRIME);
+    } else if (kind >= 0 && kind < POLITICS_FLAGS && text[kind]) {
+        rumour_add(f, -1, kind, region, text[kind]);
+    }
+    g_writing = was;
+}
+
+void politics_news_drop(int region, int kind)
+{
+    int i;
+
+    for (i = 0; i < RUMOURS_MOST; i++) {
+        NewsRumour *r = &PS->rumour[i];
+
+        if (!r->used || r->region != region) { continue; }
+        if (r->kind == kind || ((kind == NEWS_WAR || kind == NEWS_WAR_STATE) && (r->kind == NEWS_WAR || r->kind == NEWS_WAR_STATE))) { r->used = 0; }
+    }
+}
+
+int politics_battle(int a, int b)
+{
+    int f = politics_ruler(a), e = politics_ruler(b), strength, enemy_strength, winner, was;
+
+    if (f < 0 || e < 0) { return -1; }
+    was = writing_open();
+    winner = -1;
+    strength = sum_allies(f) / 5 + power(f);
+    enemy_strength = sum_allies(e) / 5 + power(e);
+    /* A battle costs each side 1 to a tenth of its strength (war(), part B 5). */
+    lose_power(f, rolled(1, strength / 10 > 1 ? strength / 10 : 1));
+    lose_power(e, rolled(1, enemy_strength / 10 > 1 ? enemy_strength / 10 : 1));
+    if (enemy_strength - strength > strength) {
+        rumour_add(e, f, NEWS_GOSSIP, 0, TEXT_NEWS_WAR_WON);
+        add_power(e, power(f) / 2);
+        region_flag_set(b, REGION_WAR_WON); region_flag_set(a, REGION_WAR_LOST);
+        winner = b;
+    } else if (strength - enemy_strength > enemy_strength) {
+        rumour_add(f, e, NEWS_GOSSIP, 0, TEXT_NEWS_WAR_WON);
+        add_power(f, power(e) / 2);
+        region_flag_set(b, REGION_WAR_LOST); region_flag_set(a, REGION_WAR_WON);
+        winner = a;
+    } else {
+        rumour_add(f, e, NEWS_GOSSIP, 0, TEXT_NEWS_WAR_GOSSIP);
+    }
+    g_writing = was;
+    return winner;
 }

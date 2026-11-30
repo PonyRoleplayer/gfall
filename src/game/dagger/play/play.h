@@ -105,6 +105,9 @@ const char *words_variant(int id, int variant);
  * said moves no rule's roll. words_state keeps the first variant for the texts that must read the same each time.
  */
 const char *words_any(int id);
+/* A private stream of draws, least..most, from *state (a linear congruential generator): for a feature whose draws must not move the game's stream (random_range), which the rules'
+ * rolls, the quests and the seeded places share. The noises, words_any and the region events keep their own. */
+int draw_private(df_u32 *state, int least, int most);
 void pic_set(int slot, int id);
 int play_pic(int slot);
 /* One compass frame. CMPA00I0 is 32 frames and too tall for one picture. */

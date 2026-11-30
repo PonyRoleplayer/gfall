@@ -121,4 +121,33 @@ int politics_board(int region, char *out, int cap);
 /* The rumours held (tests). */
 int politics_rumours(void);
 
+/*
+ * For the region events (events.c, docs/game-events.md 6, 9). Under the switch (events_on, and not during politics_start's rounds, which stay FALL.EXE's), politics_round leaves part D and
+ * the war steps (B 1, B 5) to events.c, makes its new bordering enemies' war through events_war_declared, and its purge keeps a regional rumour while its event's flags are set.
+ */
+/* The region's regional ruler (a faction of type 7 there), its index; -1 for none. */
+int politics_ruler(int region);
+/* A faction's power by index (0 for none), and a direct loss held at the floor (a round's power--). */
+int politics_power(int faction);
+void politics_lose_power(int faction, int amount);
+/* Part D's terms for a ruler: its politics factor, and a tenth of its allies' power. */
+int politics_factor(int faction);
+int politics_allies_tenth(int faction);
+/* The region's coven (type 8) and temple (its god's order, when that is a temple), indices, -1 for none; the Thieves Guild's and the Dark Brotherhood's mean power. */
+int politics_coven(int region);
+int politics_temple(int region);
+int politics_underworld(void);
+/* The region's temple outlawed (PoliticsState.persecuted), as part D does it. */
+void politics_persecute(int region);
+/* The two regions' rulers are each other's enemies. */
+int politics_rulers_enemies(int a, int b);
+/* FALL.EXE's countdown range of a flag (0x178EAF), in what events.c reads as days. */
+void politics_flag_days(int flag, int *least, int *most);
+/* An event's news as part D writes it, at the minute now: kind NEWS_*; NEWS_WAR_STATE is a war with other (the gossip, and both regions' boards). */
+void politics_event_news(int region, int kind, int other);
+/* An event's rumours gone (9): the region's of that kind; a war's NEWS_WAR and NEWS_WAR_STATE both. */
+void politics_news_drop(int region, int kind);
+/* One battle of a war (part B 5): each side's losses; a rout sets won and lost, gives the winner half the loser's power and writes 1408, the winner's region back; no rout writes 1407, -1. */
+int politics_battle(int a, int b);
+
 #endif

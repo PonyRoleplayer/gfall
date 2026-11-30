@@ -191,18 +191,25 @@ const char *words_state(int id)
     return words_variant(id,0);
 }
 
-/* words_any's draws: Numerical Recipes' linear congruential constants, the high bits used. */
-#define WORDS_DRAW_MULTIPLIER 1664525u
-#define WORDS_DRAW_ADD 1013904223u
-#define WORDS_DRAW_SHIFT 16
+/* draw_private: Numerical Recipes' linear congruential constants, the high bits used. */
+#define PRIVATE_DRAW_MULTIPLIER 1664525u
+#define PRIVATE_DRAW_ADD 1013904223u
+#define PRIVATE_DRAW_SHIFT 16
+
+int draw_private(df_u32 *state, int least, int most)
+{
+    *state = *state * PRIVATE_DRAW_MULTIPLIER + PRIVATE_DRAW_ADD;
+    if (most <= least) { return least; }
+    return least + (int)((*state >> PRIVATE_DRAW_SHIFT) % (df_u32)(most - least + 1));
+}
+
 static df_u32 g_words_draw = 1u;
 
 const char *words_any(int id)
 {
     int n = textrsc_variants(id);
 
-    g_words_draw = g_words_draw * WORDS_DRAW_MULTIPLIER + WORDS_DRAW_ADD;
-    return words_variant(id, n > 1 ? (int)((g_words_draw >> WORDS_DRAW_SHIFT) % (df_u32)n) : 0);
+    return words_variant(id, draw_private(&g_words_draw, 0, n > 1 ? n - 1 : 0));
 }
 
 void pic_set(int slot, int id)

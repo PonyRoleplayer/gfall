@@ -12,7 +12,9 @@
 #define CONFIG_FLAG_NO_HAND_LIGHT 8
 /* Bit 4, ours: no crosshair at the middle of the view while a bow is ready (`crosshair=off`; on by default, so the flag is the exception). */
 #define CONFIG_FLAG_NO_CROSSHAIR 16
-#define CONFIG_FLAGS_MOST 31
+/* Bit 5, ours: the region events are off (`region_events=off`; docs/game-events.md 4: on by default, so a settings file without it keeps them on; off is FALL.EXE's politics exactly). */
+#define CONFIG_FLAG_NO_REGION_EVENTS 32
+#define CONFIG_FLAGS_MOST 63
 enum { BOW_STYLE_AUTO, BOW_STYLE_CLASSIC, BOW_STYLE_DRAW, BOW_STYLES };
 typedef struct Config {
     int flags, mouse_mode, bow_style;

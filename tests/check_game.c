@@ -11,6 +11,7 @@
 #include "check_util.h"
 #include "check_state.h"
 #include "check_standing.h"
+#include "check_events.h"
 #include "check_trade.h"
 #include "check_ui.h"
 
@@ -1569,6 +1570,7 @@ void check_game(const char *root)
         return;
     }
     check_standing_real();
+    check_events();
     chargen_seed(1);
     check_steer();
     check_hud();
