@@ -244,7 +244,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 ### 64. Talk in the street
 
 - **What you see.** Two passers-by stop facing each other and talk. Their lines show at each one's sprite to be read, not heard: a greeting, a rumour, and they walk on.
-- **The design** is its own document, the user's of 2026-11-30: `docs/game-street-talk.md`. Every line is FALL.EXE's own TEXT.RSC, the rumours are the region's events, the factions' and the quests' news and FALL.EXE's gossip it never says, and there is no new prose.
+- **The design** is its own document, the user's of 2026-11-30: `docs/game-street-talk.md`. Townspeople, the watch and the adventurers all talk. Every line is FALL.EXE's own TEXT.RSC, the rumours are the factions' and the quests' news and FALL.EXE's gossip it never says, and there is no new prose. How it changes during the region's events and a town's (a holiday, a killing seen, the watch's hunt) is `docs/game-street-talk-events.md`, built after both.
 - **Cost.** A pair looked for twice a second, a sight ray a few times a second per talk, a few lines of text a frame: a VM check.
 - **Watch for.** Entry 9 (rumours overheard in a tavern) and entry 10 (greetings by standing) are near it and stay their own ideas.
 

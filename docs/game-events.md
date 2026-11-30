@@ -2,7 +2,7 @@
 
 War, plague, famine, witch burnings, crime waves and persecuted temples, seen and lived in the towns. FALL.EXE rolls them for every region and only writes about them: a line on a notice board, a piece of news. This design makes them visible in the streets, makes each last days, not years, and makes them come often enough to be met.
 
-None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, durations and texts, which GFALL already has (`play/people/politics.c`). It is the user's design, written by DOCUMENTER from the user's choices of 2026-11-30, for GAME to build. It replaces entry 40 of `docs/game-additions.md`, "The news in the streets". Every number marked "proposal" is a starting value to tune: built, each is a named constant in `play/people/events.h` with this comment's reason.
+None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, durations and texts, which GFALL already has (`play/people/politics.c`). It is the user's design, written by DOCUMENTER from the user's choices of 2026-11-30, for GAME to build. It replaces entry 40 of `docs/game-additions.md`, "The news in the streets". How the street's talk (`docs/game-street-talk.md`) changes during these events is `docs/game-street-talk-events.md`, built only once both systems are in place. Every number marked "proposal" is a starting value to tune: built, each is a named constant in `play/people/events.h` with this comment's reason.
 
 ## 1. In short
 
@@ -252,7 +252,7 @@ typedef struct RegionEvent {
     unsigned char days;    /* days left in the stage; 0 not running */
     unsigned char total;   /* the whole length drawn (plague, famine), for the quarters */
     unsigned char stage;   /* 0 beginning, 1 middle, 2 end */
-    unsigned char pad;
+    unsigned char other;   /* a war: the region it is with (both sides keep it); else 0 */
     df_u32 rest_until;     /* the day it may start again */
 } RegionEvent;            /* 12 bytes */
 typedef struct EventsState {
@@ -281,7 +281,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 
 | File | What it gets |
 |---|---|
-| `play/people/events.c`, `events.h` (new) | The clock (6.1), the roll (6.2), the chains (6.3), the stages, the mood (`events_town_mood`), shut shops (`events_building_shut`), the Plague's roll, the rumours added and removed, the state and its constants |
+| `play/people/events.c`, `events.h` (new) | The clock (6.1), the roll (6.2), the chains (6.3), the stages, the mood (`events_town_mood`), shut shops (`events_building_shut`), the Plague's roll, the rumours added and removed, the state and its constants. `events_running(region, kind, &stage)` and a war's `other`, which the street talk's integration reads (`docs/game-street-talk-events.md` 3) |
 | `play/people/politics.c` | Under the switch, `politics_round` skips part D and the war steps; `politics_minute` calls the day's step; `politics_news` adds the gossip; a rumour can be removed by its flag and region; the war's battle callable alone |
 | `play/config.c`, `config.h` | `CONFIG_FLAG_NO_REGION_EVENTS`, `region_events=off` |
 | `play/save/save.c` | The events' block, the schema bump |
