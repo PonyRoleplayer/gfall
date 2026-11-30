@@ -11,11 +11,21 @@ The user's word (2026-11-30): build everything documented, the standalone system
 | Slice | What | Status |
 |---|---|---|
 | 1 | The street's blows in peace (8.4, the peace column) | **built**, main `47805ae` (`street_assault`, `street_rally`, `street_killing`; reviewed by DOCUMENTER) |
-| 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | not started |
+| 2a | The clock, the roll, the chains, the switch, the save, the console, the board kept true; `events_running`, `RegionEvent.other` | **built**, main `0fce34a` (`play/people/events.c`; reviewed by DOCUMENTER) |
 | 2b | The mood and who walks (7.1, 7.2) | not started |
 | 2c | The props (7.3, 7.4) | not started |
 | 2d | The rules: shut shops, the Plague, night thieves, the war's gang (8) | not started |
 | 2e | The arrival line and the gossip (9) | not started |
+
+**As built, 2a** (GAME, `0fce34a`; where it differs from the text below, this is what the game does):
+- **The constants tuned to the user's 1 town in 10**: `EVENTS_GATE` 15, `EVENTS_TROUBLE_BONUS` 4, `EVENTS_WAR_ONE_IN` 8. `tests/check_events.c` plays 30 years of the minute's step, rounds included, over the ruled regions: 99 region-days in 1000 have an event, in an accepted band of 70..135. The first guess, 10 / 2 / 12, gave 66.
+- **A war's other side** is kept as region + 1 (0 is none, since region 0 is a real one), read through `events_war_other()`, which gives -1 for none.
+- **`events_running`** is true only while the event has days left and its flags are set. **A single-flag event's stage** is the middle for the first half of its days and the end after, so the witch's stake burns, then stands in ash. **`EVENT_LOST`** stays on a lost war through its rest, for the famine's chain.
+- **Own draws**: every roll and length comes from the events' own generator (`EventsState.draw`, saved). Where a politics call draws from the game's stream (a flag's countdown, a battle, a rumour's words), that stream is lent a seed and given back, so the events never move what quests, blows or seeded places draw. FALL.EXE's part D used its one shared `rand`.
+- **The board's line is written once**, at the event's start: part D wrote one at each stage step. Under the switch the round's purge keeps a running event's regional rumour and drops it when the event clears.
+- **Power costs** as part D takes them: at a start, the plague (ruler and temple, and again at each stage step), the crime wave (ruler), the witches (coven), the persecution (temple, and the outlawing). A held event costs again at each month's roll: persecution the temple 1, a crime wave the ruler 1, witch burnings the coven 1.
+- **Part B 6's new bordering enemies** start a war under the switch only when both regions are at peace and not resting (`events_war_declared`). The battle writes 1407 (a truce) or 1408 (a rout), as part B 5.
+- **The save** is schema 29: section 10's block plus the generator's 4 bytes.
 
 ## 1. In short
 
