@@ -106,6 +106,7 @@ void draw_lights(const Camera *cam, const Basis *basis)
     df_u32 lamp;
     int outdoor;
     int i;
+    int r;
 
     if (!light_active() || !g_light_ready) {
         return;
@@ -113,15 +114,11 @@ void draw_lights(const Camera *cam, const Basis *basis)
     outdoor = light_outdoor();
     /* Outdoors the lamps fade in by the hour, flame-coloured. */
     lamp = (df_u32)light_lamps();
-    pull[0] = basis->rx * DECAL_PULL;
-    pull[1] = 0.0f;
-    pull[2] = basis->rz * DECAL_PULL;
-    pull[3] = -basis->sp * basis->fx * DECAL_PULL;
-    pull[4] = basis->cp * DECAL_PULL;
-    pull[5] = -basis->sp * basis->fz * DECAL_PULL;
-    pull[6] = basis->cp * basis->fx * DECAL_PULL;
-    pull[7] = basis->sp * DECAL_PULL;
-    pull[8] = basis->cp * basis->fz * DECAL_PULL;
+    /* The view's rows, its roll in them (camera_rows): the right row has a y part once it rolls. */
+    camera_rows(basis, pull);
+    for (r = 0; r < 9; r++) {
+        pull[r] *= DECAL_PULL;
+    }
     glide_decal(1);
     for (i = 0; i < light_count(); i++) {
         const Decal *d;
@@ -204,7 +201,7 @@ void draw_lights(const Camera *cam, const Basis *basis)
                 x = c[0] - cam->x;
                 y = c[1] - cam->y;
                 z = c[2] - cam->z;
-                v[q].x = pull[0] * x + pull[2] * z;
+                v[q].x = pull[0] * x + pull[1] * y + pull[2] * z;
                 v[q].y = pull[3] * x + pull[4] * y + pull[5] * z;
                 v[q].z = pull[6] * x + pull[7] * y + pull[8] * z;
                 v[q].u = c[3];

@@ -152,50 +152,50 @@ static void plane_through(Plane *p, float nx, float ny, float nz,
     p->d = -(p->nx * px + p->ny * py + p->nz * pz);
 }
 
+/* The view's roll, radians (scene_set_roll): the cull's and the occlusion cells' view turn with it. */
+float sc_roll;
+
+void scene_set_roll(float radians)
+{
+    sc_roll = radians;
+}
+
+/* The camera's basis with the view's roll (sc_roll), for the frustum and the cells. */
+void sc_basis(const Camera *cam, Basis *basis)
+{
+    camera_basis(cam, basis);
+    camera_roll(basis, sc_roll);
+}
+
 /*
  * Screen edges, not the Glide guard. The guard is wide so a triangle
  * that crosses the picture stays inside +/-2048. A box that misses the
  * picture has no pixels. Slopes match camera_project: half the view
  * divided by the focal length.
  */
-/* The view's roll's |sine| and cosine (scene_set_roll): the screen turned on the glass. */
-static float g_roll_sin;
-static float g_roll_cos = 1.0f;
-
-void scene_set_roll(float radians)
-{
-    float s;
-
-    s = df_sin(radians);
-    g_roll_sin = s < 0.0f ? -s : s;
-    g_roll_cos = df_cos(radians);
-}
-
 static void frustum_planes(const Camera *cam, float far, Plane *p)
 {
     Basis basis;
+    float rows[9];
     float fx, fy, fz;
     float rx, ry, rz;
     float ux, uy, uz;
     float sx, sy;
 
-    camera_basis(cam, &basis);
-    fx = basis.fx * basis.cp;
-    fy = basis.sp;
-    fz = basis.fz * basis.cp;
-    rx = basis.rx;
-    ry = 0.0f;
-    rz = basis.rz;
-    ux = -basis.sp * basis.fx;
-    uy = basis.cp;
-    uz = -basis.sp * basis.fz;
-    /*
-     * The screen's half sides as slopes; with a roll, those of the box
-     * round the screen turned back into the view (cx cos + cy |sin| across,
-     * cx |sin| + cy cos up), so all it shows is inside.
-     */
-    sx = (df_view_cx() * g_roll_cos + df_view_cy() * g_roll_sin) / camera_focal();
-    sy = (df_view_cx() * g_roll_sin + df_view_cy() * g_roll_cos) / camera_focal();
+    sc_basis(cam, &basis);
+    /* The view's rows, rolled: the side planes are the turned screen's own edges, exactly. */
+    camera_rows(&basis, rows);
+    rx = rows[0];
+    ry = rows[1];
+    rz = rows[2];
+    ux = rows[3];
+    uy = rows[4];
+    uz = rows[5];
+    fx = rows[6];
+    fy = rows[7];
+    fz = rows[8];
+    sx = df_view_cx() / camera_focal();
+    sy = df_view_cy() / camera_focal();
 
     /* Far first: a city is mostly past this plane. */
     plane_through(&p[0], -fx, -fy, -fz,

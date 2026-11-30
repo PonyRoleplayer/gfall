@@ -75,6 +75,38 @@ void camera_basis(const Camera *cam, Basis *basis)
     basis->rz = -sy;
     basis->sp = df_sin(cam->pitch);
     basis->cp = df_cos(cam->pitch);
+    basis->cr = 1.0f;
+    basis->sr = 0.0f;
+}
+
+void camera_roll(Basis *basis, float radians)
+{
+    if (radians == 0.0f) {
+        basis->cr = 1.0f;
+        basis->sr = 0.0f;
+        return;
+    }
+    basis->cr = df_cos(radians);
+    basis->sr = df_sin(radians);
+}
+
+void camera_rows(const Basis *basis, float rows[9])
+{
+    int c;
+
+    rows[0] = basis->rx;
+    rows[1] = 0.0f;
+    rows[2] = basis->rz;
+    rows[3] = -basis->sp * basis->fx;
+    rows[4] = basis->cp;
+    rows[5] = -basis->sp * basis->fz;
+    rows[6] = basis->cp * basis->fx;
+    rows[7] = basis->sp;
+    rows[8] = basis->cp * basis->fz;
+    /* The roll mixes the right and up rows, column by column: camera_turn on each. */
+    for (c = 0; c < 3; c++) {
+        camera_turn(basis, &rows[c], &rows[3 + c]);
+    }
 }
 
 void camera_view(const Camera *cam, const Basis *basis,
@@ -95,6 +127,8 @@ void camera_view(const Camera *cam, const Basis *basis,
     *vx = x1;
     *vy = dy * basis->cp - z1 * basis->sp;
     *vz = dy * basis->sp + z1 * basis->cp;
+    /* The roll last, so a model's corners (modelview_build) and a flat's centre turn alike. */
+    camera_turn(basis, vx, vy);
 }
 
 int camera_project(float vx, float vy, float vz,

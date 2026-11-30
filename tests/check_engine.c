@@ -101,20 +101,23 @@ static void check_rotation(void)
  * A model's composed way to the view (modelview.h) against the two steps
  * it replaced, instance_point then camera_view, and its face test against
  * instance_faces: a few hundred turns of model and camera, far from the
- * world's origin as a streamed town is. Faces within a hair of edge-on
- * are not compared: there the two round apart, and such a face covers no
- * pixel either way.
+ * world's origin as a streamed town is, every other one with the view
+ * rolled (camera_roll) any way round, and camera_rows against camera_view
+ * for the same point. Faces within a hair of edge-on are not compared:
+ * there the two round apart, and such a face covers no pixel either way.
  */
 static void check_modelview(void)
 {
     df_u32 seed;
     float worst;
+    float rworst;
     int flips;
     int edge;
     int i;
 
     seed = 12345u;
     worst = 0.0f;
+    rworst = 0.0f;
     flips = 0;
     edge = 0;
     for (i = 0; i < 400; i++) {
@@ -143,6 +146,9 @@ static void check_modelview(void)
         camera_set(&cam, in.x + (r[6] - 0.5f) * 3000.0f, in.y + (r[7] - 0.5f) * 600.0f,
                    in.z + (r[8] - 0.5f) * 3000.0f, r[9] * DF_TAU, (r[10] - 0.5f) * 3.0f);
         camera_basis(&cam, &basis);
+        if (i & 1) {
+            camera_roll(&basis, (r[7] - 0.5f) * 2.0f * DF_TAU);
+        }
         modelview_build(&mv, &in, &cam, &basis);
         /* A corner. */
         ax = (r[11] - 0.5f) * 2000.0f;
@@ -150,6 +156,22 @@ static void check_modelview(void)
         az = (r[1] - 0.5f) * 2000.0f;
         instance_point(&in, ax, ay, az, &wx, &wy, &wz);
         camera_view(&cam, &basis, wx, wy, wz, &bx, &by, &bz);
+        {
+            float rows[9];
+            float dx, dy, dz;
+
+            /* The rows camera_rows gives are camera_view's turn: the cull and the decals lean on them. */
+            camera_rows(&basis, rows);
+            dx = wx - cam.x;
+            dy = wy - cam.y;
+            dz = wz - cam.z;
+            rworst = df_absf(rows[0] * dx + rows[1] * dy + rows[2] * dz - bx) > rworst
+                ? df_absf(rows[0] * dx + rows[1] * dy + rows[2] * dz - bx) : rworst;
+            rworst = df_absf(rows[3] * dx + rows[4] * dy + rows[5] * dz - by) > rworst
+                ? df_absf(rows[3] * dx + rows[4] * dy + rows[5] * dz - by) : rworst;
+            rworst = df_absf(rows[6] * dx + rows[7] * dy + rows[8] * dz - bz) > rworst
+                ? df_absf(rows[6] * dx + rows[7] * dy + rows[8] * dz - bz) : rworst;
+        }
         modelview_point(&mv, ax, ay, az, &wx, &wy, &wz);
         worst = df_absf(wx - bx) > worst ? df_absf(wx - bx) : worst;
         worst = df_absf(wy - by) > worst ? df_absf(wy - by) : worst;
@@ -173,9 +195,10 @@ static void check_modelview(void)
         flips += modelview_faces(&mv, nx, ny, nz, ax, ay, az)
             != instance_faces(&in, &cam, &basis, nx, ny, nz, ax, ay, az);
     }
-    printf("modelview: 400 models, a corner at most %.4f units from the two-step answer, %d faces differ (%d edge-on skipped)\n",
-           (double)worst, flips, edge);
+    printf("modelview: 400 models, half rolled, a corner at most %.4f units from the two-step answer (rows %.4f), %d faces differ (%d edge-on skipped)\n",
+           (double)worst, (double)rworst, flips, edge);
     check_expect(worst < 0.02f, "a model's composed transform put a corner elsewhere");
+    check_expect(rworst < 0.02f, "the view's rows are not camera_view's turn");
     check_expect(flips == 0, "a face's side in the model's frame is not its side in the view");
     {
         Instance in;
@@ -193,6 +216,22 @@ static void check_modelview(void)
                      "a wall facing the camera is not the one kept");
         check_expect(modelview_faces(&mv, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f),
                      "a face with no normal was dropped");
+        {
+            float vx, vy, vz;
+
+            /*
+             * The roll's way round (gfx_set_roll): rolled right a quarter
+             * turn, the camera on its right side, a point right of the
+             * middle goes to the top of the glass (view y up), the picture
+             * turned counter-clockwise; the depth is the same.
+             */
+            camera_roll(&basis, DF_TAU / 4.0f);
+            camera_view(&cam, &basis, 50.0f, 0.0f, 100.0f, &vx, &vy, &vz);
+            check_expect(df_absf(vx) < 0.01f && df_absf(vy - 50.0f) < 0.01f && df_absf(vz - 200.0f) < 0.01f,
+                         "a quarter roll right did not take a point on the right to the top");
+            camera_roll(&basis, 0.0f);
+            check_expect(basis.cr == 1.0f && basis.sr == 0.0f, "no roll left the basis turned");
+        }
         check_expect(df_negative(-1.0f) == 1u && df_negative(1.0f) == 0u && df_negative(0.0f) == 0u
                      && df_negative(2.0f - 2.0f) == 0u,
                      "df_negative is not the sign");
@@ -743,19 +782,36 @@ static void check_cull(void)
                  "frustum kept a model outside the view");
 
     /*
-     * The view's roll (scene_set_roll): a model just past the screen's
-     * right edge at mid height, 200 ahead (the edge at 153.5 there), is
-     * dropped unrolled; rolled two degrees, the screen turned on the glass
-     * brings that side out to 157.4 and it is kept.
+     * The view's roll (scene_set_roll): the frustum is the turned screen's
+     * own. 200 ahead the screen reaches 153.5 across and 115.1 up. A model
+     * 140 up is above it; on the view's side, a quarter roll either way,
+     * the screen is 153.5 tall and shows it. A model 140 to the right is
+     * on it; a quarter roll lays the screen's 115.1 that way and drops it.
+     * At 45 degrees a model 110 right and 110 up is inside the box round
+     * the turned screen (189.9 a side) but off the screen's corner (155.6
+     * up its turned side): dropped, where the box kept it.
      */
-    place_at(&models[0], mesh, 156.2f, 0.0f, 200.0f);
+    place_at(&models[0], mesh, 0.0f, 140.0f, 200.0f);
     scene.nmodels = 1;
     n = scene_visible_models(&scene, &cam, order, 4);
-    check_expect(n == 0, "roll: a model past the screen's edge was kept with no roll");
-    scene_set_roll(2.0f * DF_TAU / 360.0f);
+    check_expect(n == 0, "roll: a model above the screen was kept with no roll");
+    scene_set_roll(DF_TAU / 4.0f);
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 1, "roll: a model a quarter roll right brings on was dropped");
+    scene_set_roll(-DF_TAU / 4.0f);
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 1, "roll: a model a quarter roll left brings on was dropped");
+    place_at(&models[0], mesh, 140.0f, 0.0f, 200.0f);
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 0, "roll: a model a quarter roll takes off the screen was kept");
+    scene_set_roll(0.0f);
+    n = scene_visible_models(&scene, &cam, order, 4);
+    check_expect(n == 1, "roll: a model on the screen was dropped with no roll");
+    place_at(&models[0], mesh, 110.0f, 110.0f, 200.0f);
+    scene_set_roll(DF_TAU / 8.0f);
     n = scene_visible_models(&scene, &cam, order, 4);
     scene_set_roll(0.0f);
-    check_expect(n == 1, "roll: a model the turned screen shows was dropped");
+    check_expect(n == 0, "roll: a model off the turned screen's corner was kept");
     place_at(&models[0], mesh, 0.0f, 0.0f, 200.0f);
 
     place_at(&models[0], mesh, 0.0f, 900.0f, 30.0f);
@@ -7671,23 +7727,27 @@ static void check_flora_thinning(void)
 
 /*
  * A flat stands where it is at any pitch (docs/sprites.md, Upright): the
- * card draw_flat sends (flat_view_up, flat_view_corners) has its corners
+ * card draw_flat sends (flat_view_axes, flat_view_corners) has its corners
  * at the world points of an upright picture facing the camera's yaw, the
  * bottom two on the floor under its edges. So its feet go on the glass
  * where the floor there does, and its depth is where it stands: none of
- * it is pushed into the wall it stands against. The lean (flatlean) lifts
- * the feet off the floor, which this sees.
+ * it is pushed into the wall it stands against, at any roll of the view
+ * too (camera_roll: the card stays upright in the world, its picture turns
+ * on the glass). The lean (flatlean) lifts the feet off the floor, which
+ * this sees.
  */
 static void check_flat_anchor(void)
 {
     static const float pitches[4] = {0.0f, -0.5235988f, -1.2217305f, 0.6981317f};
+    /* No roll, Daggerfall's sway's most, a lean of 35 degrees, a fall on the side, and upside down. */
+    static const float rolls[5] = {0.0f, 0.0214675f, -0.6108652f, 1.5707963f, 3.1415927f};
     /* A 60 x 100 flat, its feet on the floor at y 0, so its centre 50 up; the camera in front, a little aside and turned. */
     const float hx = 30.0f;
     const float hy = 50.0f;
     const float yaw = 0.2f;
     Camera cam;
     Basis basis;
-    float up[3];
+    FlatAxes axes;
     float at[4][3];
     float cx, cy, cz;
     float worst;
@@ -7696,14 +7756,15 @@ static void check_flat_anchor(void)
     int i;
 
     worst = 0.0f;
-    for (p = 0; p < 4; p++) {
+    for (p = 0; p < 4 * 5; p++) {
         float want[4][3];
 
-        camera_set(&cam, 40.0f, 64.0f, -300.0f, yaw, pitches[p]);
+        camera_set(&cam, 40.0f, 64.0f, -300.0f, yaw, pitches[p % 4]);
         camera_basis(&cam, &basis);
-        flat_view_up(&cam, &basis, up);
+        camera_roll(&basis, rolls[p / 4]);
+        flat_view_axes(&cam, &basis, &axes);
         camera_view(&cam, &basis, 0.0f, hy, 0.0f, &cx, &cy, &cz);
-        flat_view_corners(up, cx, cy, cz, hx, hy, at);
+        flat_view_corners(&axes, cx, cy, cz, hx, hy, at);
         /* The upright picture in the world: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left; the bottom at y 0. */
         for (k = 0; k < 4; k++) {
             float side;
@@ -7726,9 +7787,9 @@ static void check_flat_anchor(void)
     scene_set_flat_lean(1);
     camera_set(&cam, 40.0f, 64.0f, -300.0f, yaw, pitches[2]);
     camera_basis(&cam, &basis);
-    flat_view_up(&cam, &basis, up);
+    flat_view_axes(&cam, &basis, &axes);
     camera_view(&cam, &basis, 0.0f, hy, 0.0f, &cx, &cy, &cz);
-    flat_view_corners(up, cx, cy, cz, hx, hy, at);
+    flat_view_corners(&axes, cx, cy, cz, hx, hy, at);
     {
         float fx, fy, fz;
 
@@ -7737,7 +7798,8 @@ static void check_flat_anchor(void)
                      "flat: the lean did not lift the feet, so this test cannot see it");
     }
     scene_set_flat_lean(0);
-    printf("flat: upright on its floor at 0, -30, -70 and 40 degrees, within %.4f units\n", (double)worst);
+    printf("flat: upright on its floor at 0, -30, -70 and 40 degrees, rolled 0, 1.23, -35, 90 and 180, within %.4f units\n",
+           (double)worst);
 }
 
 static void check_flat_facing(void)

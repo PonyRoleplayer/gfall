@@ -369,6 +369,11 @@ void gfx_fade_in(float secs)
     draw_fade_in(secs);
 }
 
+void gfx_set_fade(float amount)
+{
+    draw_set_fade(amount);
+}
+
 void gfx_prime(const Level *level, const Camera *cam)
 {
     g_load_prime = prof_now();

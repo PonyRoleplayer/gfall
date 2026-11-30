@@ -111,6 +111,16 @@ int gfx_fps_limit(void);
 void gfx_hold(const char *text);
 void gfx_fade_in(float secs);
 /*
+ * The whole frame washed toward black: 0 (default) none, 1 black, clamped
+ * to 0..1. Drawn last, over the world, the HUD and the game's overlays
+ * (its HUD bar, the hand, its pages), never over the console. It stays
+ * until set again, on a place's frames and a screen's (gfx_frame(cam, 0))
+ * alike: a game ramping it to black sets it back to 0 before what comes
+ * next is to be seen. A fade-in (gfx_fade_in) at the same time shows the
+ * darker of the two. docs/pictures.md, The game's fade.
+ */
+void gfx_set_fade(float amount);
+/*
  * A place before its first frame (under the hold), from cam: its song
  * read and its sounds started, and, where pictures are on the card by
  * distance (a streamed world; a place loaded whole, its entities'),
@@ -162,12 +172,13 @@ df_u32 gfx_eye_light(void);
  */
 void gfx_set_pause(int on);
 /*
- * The view's roll in radians, positive rolling it right (the picture
- * turns counter-clockwise): the scene's 3D passes turn on the screen
- * about its middle, the HUD, the game's overlays and the console do not.
- * At most the clip's margin allows (draw_set_roll); 0 (default) is none.
- * A game sets it each frame it sways, as Daggerfall's view does wading
- * and swimming. docs/glide.md, The view's roll.
+ * The view's roll in radians, any angle, positive rolling it right (the
+ * picture turns counter-clockwise): the camera turns about its own axis,
+ * so the world, the sky, the flats and the creatures turn with it, and the
+ * clip and the cull follow; the HUD, the game's overlays, a model in a
+ * rectangle and the console do not. 0 (default) is none. A game sets it
+ * each frame it wants it, as Daggerfall's view sways wading and swimming,
+ * or a player falls dead on their side. docs/glide.md, The view's roll.
  */
 void gfx_set_roll(float radians);
 /*

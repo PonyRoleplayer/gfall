@@ -182,6 +182,9 @@ extern View sc_last_view;
 extern int sc_last_ok;
 void occ_reset(void);
 void sc_view_build(View *v, const Camera *cam);
+/* The view's roll (scene_set_roll), and the camera's basis rolled by it. */
+extern float sc_roll;
+void sc_basis(const Camera *cam, Basis *basis);
 void occ_build(const Scene *scene, const View *v, const int *idx, int n);
 int occ_hides(const View *v, float cx, float cy, float cz, float ex, float ey, float ez);
 int occ_filter(const Scene *scene, const View *v, int *idx, int n, int sprites);

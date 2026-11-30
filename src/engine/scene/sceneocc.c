@@ -109,20 +109,23 @@ int sc_last_ok;
 void sc_view_build(View *v, const Camera *cam)
 {
     Basis b;
+    float rows[9];
 
-    camera_basis(cam, &b);
+    /* Rolled with the view (sc_basis), so a cell is where the card puts its pixels. */
+    sc_basis(cam, &b);
+    camera_rows(&b, rows);
     v->ex = cam->x;
     v->ey = cam->y;
     v->ez = cam->z;
-    v->rx = b.rx;
-    v->ry = 0.0f;
-    v->rz = b.rz;
-    v->ux = -b.sp * b.fx;
-    v->uy = b.cp;
-    v->uz = -b.sp * b.fz;
-    v->fx = b.cp * b.fx;
-    v->fy = b.sp;
-    v->fz = b.cp * b.fz;
+    v->rx = rows[0];
+    v->ry = rows[1];
+    v->rz = rows[2];
+    v->ux = rows[3];
+    v->uy = rows[4];
+    v->uz = rows[5];
+    v->fx = rows[6];
+    v->fy = rows[7];
+    v->fz = rows[8];
     v->focal = camera_focal();
 }
 

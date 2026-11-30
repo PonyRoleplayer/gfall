@@ -369,10 +369,8 @@ int instance_faces(const Instance *in, const Camera *cam, const Basis *basis,
                    float nx, float ny, float nz,
                    float lx, float ly, float lz)
 {
+    float wnx, wny, wnz;
     float wx, wy, wz;
-    float vx, vy, vz;
-    float x1, z1;
-    float vnx, vny, vnz;
 
     if (!in || !cam || !basis) {
         return 1;
@@ -380,17 +378,16 @@ int instance_faces(const Instance *in, const Camera *cam, const Basis *basis,
     if (nx * nx + ny * ny + nz * nz < 1.0e-8f) {
         return 1;
     }
-    wx = in->m[0] * nx + in->m[1] * ny + in->m[2] * nz;
-    wy = in->m[3] * nx + in->m[4] * ny + in->m[5] * nz;
-    wz = in->m[6] * nx + in->m[7] * ny + in->m[8] * nz;
-    x1 = wx * basis->rx + wz * basis->rz;
-    z1 = wx * basis->fx + wz * basis->fz;
-    vnx = x1;
-    vny = wy * basis->cp - z1 * basis->sp;
-    vnz = wy * basis->sp + z1 * basis->cp;
+    /*
+     * The normal and the point from the eye, both in the world: the view's
+     * turn (yaw, pitch and roll) is a rotation, which keeps their dot
+     * product, so the answer is the view's without working the view out.
+     */
+    wnx = in->m[0] * nx + in->m[1] * ny + in->m[2] * nz;
+    wny = in->m[3] * nx + in->m[4] * ny + in->m[5] * nz;
+    wnz = in->m[6] * nx + in->m[7] * ny + in->m[8] * nz;
     instance_point(in, lx, ly, lz, &wx, &wy, &wz);
-    camera_view(cam, basis, wx, wy, wz, &vx, &vy, &vz);
-    return vnx * vx + vny * vy + vnz * vz < 0.0f;
+    return wnx * (wx - cam->x) + wny * (wy - cam->y) + wnz * (wz - cam->z) < 0.0f;
 }
 
 static int mesh_box(Mesh *mesh, float *cx, float *cy, float *cz,

@@ -155,18 +155,18 @@ void draw_prime(const Level *level, const Camera *cam)
 float dr_anim_time;
 
 /*
- * Every flat of a frame faces the camera the same way, so its up axis in
- * view space is worked out once (dr_flats_face, flat_view_up), not for each
- * flat; a flat's corners are then its centre, turned to the view once,
- * plus and minus half its width and height (flat_view_corners). Each flat
- * used to work out a sine and a cosine for the lean (a hundred cycles
- * each on the Pentium) and turn four world corners.
+ * Every flat of a frame faces the camera the same way, so its up and right
+ * axes in view space are worked out once (dr_flats_face, flat_view_axes),
+ * not for each flat; a flat's corners are then its centre, turned to the
+ * view once, plus and minus half its width and height (flat_view_corners).
+ * Each flat used to work out a sine and a cosine for the lean (a hundred
+ * cycles each on the Pentium) and turn four world corners.
  */
-static float g_flat_up[3];
+static FlatAxes g_flat_axes;
 
 void dr_flats_face(const Camera *cam, const Basis *basis)
 {
-    flat_view_up(cam, basis, g_flat_up);
+    flat_view_axes(cam, basis, &g_flat_axes);
 }
 
 /* The frame an animated flat shows now, 0 for a still one. */
@@ -213,9 +213,9 @@ void draw_flat(const Camera *cam, const Basis *basis, const Level *level,
     }
     hx = flat->w * 0.5f;
     hy = flat->h * 0.5f;
-    /* Its centre in view space; right is the view's x, up world up (or leaned, flatlean; dr_flats_face). */
+    /* Its centre in view space; right is the view's x and up world up (or leaned, flatlean), both rolled with the view (dr_flats_face). */
     camera_view(cam, basis, flat->x, flat->y, flat->z, &cx, &cy, &cz);
-    flat_view_corners(g_flat_up, cx, cy, cz, hx, hy, at);
+    flat_view_corners(&g_flat_axes, cx, cy, cz, hx, hy, at);
     /*
      * Half a card texel in from every edge. Bilinear filtering at the
      * very edge mixes in the next texel over, which for a sprite is the

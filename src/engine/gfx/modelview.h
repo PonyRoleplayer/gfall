@@ -43,7 +43,7 @@ static void modelview_build(ModelView *mv, const Instance *in, const Camera *cam
     const float *im;
     float dx, dy, dz;
     float z1;
-    /* The camera's rows: view = v * (world - camera). Row x has no y part. */
+    /* The camera's rows before the roll: view = v * (world - camera). Row x has no y part until it. */
     float yx, yz;
     float zx, zz;
     int c;
@@ -66,6 +66,15 @@ static void modelview_build(ModelView *mv, const Instance *in, const Camera *cam
     mv->tx = dx * b->rx + dz * b->rz;
     mv->ty = dy * b->cp - z1 * b->sp;
     mv->tz = dy * b->sp + z1 * b->cp;
+    /*
+     * The view's roll (camera_roll) last, as camera_view turns a point: it
+     * mixes the x and y rows and the origin's x and y, once a model, so a
+     * corner costs nothing more. With no roll the numbers are unchanged.
+     */
+    for (c = 0; c < 3; c++) {
+        camera_turn(b, &mv->m[c], &mv->m[3 + c]);
+    }
+    camera_turn(b, &mv->tx, &mv->ty);
     /* The inverse of a rotation is its transpose: columns dotted with (camera - model). */
     mv->ex = -(im[0] * dx + im[3] * dy + im[6] * dz);
     mv->ey = -(im[1] * dx + im[4] * dy + im[7] * dz);

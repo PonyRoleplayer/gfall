@@ -250,7 +250,10 @@ Ground is not one 4096-wide mesh. `add_ground` emits 512-unit patches, each with
 
 `grCullMode` stays `GR_CULL_DISABLE`. The Voodoo cull would run after the Pentium had already built the triangle.
 
-With the view rolled (`gfx_set_roll`, `docs/glide.md`, The view's roll), the frustum's side planes are those of the box round the turned screen: half sides `cx cos + cy |sin|` across and `cx |sin| + cy cos` up, over the focal length (`scene_set_roll`). Tested in `check_cull`: a model 2.7 units past the right edge 200 ahead, dropped unrolled, kept at two degrees.
+With the view rolled (`gfx_set_roll`, `docs/glide.md`, The view's roll), the frustum is built from the camera's basis rolled the same way (`scene_set_roll`, `sc_basis`, `camera_rows`). Its side planes are the turned screen's own edges at any angle, with the same slopes as unrolled. A model in the turned screen's corners is kept, and one only in the box round it is dropped. The occlusion cells' view (`sc_view_build`) takes the same rows. Tested in `check_cull`:
+- 200 ahead, a model 140 up is kept at a quarter roll either way;
+- one 140 to the right is dropped by a quarter roll;
+- at 45 degrees, one 110 right and 110 up is off the turned screen's corner and dropped.
 
 ## The scene's files
 

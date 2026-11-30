@@ -140,7 +140,7 @@ void draw_view(float *far_now, float *fog_near, float *fog_far)
     *fog_far = g_fog_now;
 }
 
-/* The view's roll, as the game set it (draw_set_roll); clamped to the margin at the frame. */
+/* The view's roll, as the game set it (draw_set_roll): any angle, in the frame's basis (camera_roll). */
 static float g_roll;
 
 void draw_set_roll(float radians)
@@ -151,21 +151,6 @@ void draw_set_roll(float radians)
 float draw_roll(void)
 {
     return g_roll;
-}
-
-/*
- * The roll this frame: within the margin the clip leaves round the
- * picture (draw_set_roll). sin(roll) is under roll, so roll itself is
- * kept under the bound.
- */
-static float roll_now(void)
-{
-    float most;
-    float half;
-
-    half = dr_proj_cx > dr_proj_cy ? dr_proj_cx : dr_proj_cy;
-    most = half > 0.0f ? CLIP_MARGIN / half : 0.0f;
-    return g_roll > most ? most : (g_roll < -most ? -most : g_roll);
 }
 
 float draw_far(void)
@@ -452,14 +437,48 @@ static void wash_glass(int alpha)
 
 /* Holding a passage's last frame dims it this much; the next place comes up from black. */
 #define HOLD_DIM 150
+/* The wash's alpha at black: a fade's 1. */
+#define WASH_BLACK 255.0f
 
 static float g_fade_left;
 static float g_fade_total;
+/* The game's own fade to black (draw_set_fade), 0..1: held until it sets another. */
+static float g_fade_out;
 
 void draw_fade_in(float secs)
 {
     g_fade_total = secs > 0.0f ? secs : 0.0f;
     g_fade_left = g_fade_total;
+}
+
+void draw_set_fade(float amount)
+{
+    g_fade_out = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
+}
+
+float draw_fade(void)
+{
+    return g_fade_out;
+}
+
+/*
+ * The black wash over this frame, 0..255: a passage's fade-in, run down
+ * by secs, or the game's fade (draw_set_fade), whichever is darker. Drawn
+ * last, over the HUD and the game's pictures; the console's frame is
+ * apart and never under it.
+ */
+static int frame_wash(float secs)
+{
+    int alpha;
+    int game;
+
+    alpha = 0;
+    if (g_fade_left > 0.0f && g_fade_total > 0.0f) {
+        alpha = df_iround(WASH_BLACK * g_fade_left / g_fade_total);
+        g_fade_left -= secs;
+    }
+    game = df_iround(WASH_BLACK * g_fade_out);
+    return game > alpha ? game : alpha;
 }
 
 void draw_hold(const char *text)
@@ -615,10 +634,7 @@ static void draw_screen(const Camera *cam)
     glide_level_palette();
     shot_note();
     build_legend();
-    if (g_fade_left > 0.0f && g_fade_total > 0.0f) {
-        wash_glass(df_iround(255.0f * g_fade_left / g_fade_total));
-        g_fade_left -= secs;
-    }
+    wash_glass(frame_wash(secs));
     glide_swap();
 }
 
@@ -831,15 +847,15 @@ void draw_frame(const Camera *cam, const Level *level)
     }
     glide_clear();
     clip_slopes();
-    /* The view's roll for the 3D passes alone (gfx_set_roll): turned off again before the overlay. */
-    {
-        float roll;
-
-        roll = roll_now();
-        glide_set_roll(roll);
-        scene_set_roll(roll);
-    }
+    /*
+     * The view's roll (gfx_set_roll) is in the frame's basis, so every 3D
+     * pass, the cull and the cells turn with the camera and the clip cuts
+     * to the screen itself. The overlay after them takes no basis: the
+     * HUD, the game's pictures and the console never turn.
+     */
+    scene_set_roll(g_roll);
     camera_basis(cam, &basis);
+    camera_roll(&basis, g_roll);
     dr_flats_face(cam, &basis);
     /* Before the sky: the HUD may have left blending or a fade on. */
     glide_sprite_alpha(0);
@@ -971,8 +987,6 @@ void draw_frame(const Camera *cam, const Level *level)
     draw_sound_voices(cam, &basis);
     draw_use_view(cam, &basis, &level->scene);
     draw_trigger_view(cam, &basis, &level->scene);
-    /* The 3D passes are done: what follows is the screen's, not turned. */
-    glide_set_roll(0.0f);
     draw_saying();
     if (g_under) {
         g_under();
@@ -992,12 +1006,10 @@ void draw_frame(const Camera *cam, const Level *level)
      * Coming through a passage: the new place comes up from black (draw_hold).
      * In real seconds: a page that pauses the game as the place opens (the
      * new game's first message) is under the wash, and on world time the
-     * wash never lifted until the page was closed.
+     * wash never lifted until the page was closed. The game's own fade
+     * (draw_set_fade) is the same wash, the darker of the two.
      */
-    if (g_fade_left > 0.0f && g_fade_total > 0.0f) {
-        wash_glass(df_iround(255.0f * g_fade_left / g_fade_total));
-        g_fade_left -= real_secs;
-    }
+    wash_glass(frame_wash(real_secs));
     prof_end(PROF_OVERLAY);
     /*
      * A streamed world: sharper copies of what was drawn near, after the

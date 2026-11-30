@@ -195,11 +195,33 @@ A Voodoo 1 or 2 is a second card behind a pass-through cable, and Glide owns the
 
 ## The view's roll
 
-A game can roll the view a little (`gfx_set_roll`, radians; positive rolls it right, the picture turning counter-clockwise): Daggerfall's slow sway of about a degree either way while wading or swimming. It is not part of the camera's transform. The 3D passes' corners are turned on the screen about its middle, in `fill_vertex` before the 1/16-pixel snap, so every pass turns alike and a corner two faces share is the same after it. `draw_frame` turns it on after the clip's slopes and off once the diagnostic views are drawn (`glide_set_roll`), so the saying, the HUD, the game's overlays, a model in a rectangle (`gfx_model_view`) and the console never turn.
-- **Kept within the clip's margin.** Polygons are cut to the picture plus `CLIP_MARGIN` (16 pixels). Turned, the picture's corners swing out, so the roll is held to sin(roll) at most `CLIP_MARGIN` over the view's larger half side (`draw_set_roll`): 2.9 degrees at 640 × 480, 2.3 at 800 × 600, past Daggerfall's sway.
-- **The cull widens with it.** The frustum's side planes take the box round the turned screen (`scene_set_roll`, `docs/culling.md`), so a model only a turned corner shows is kept.
-- **Not modelled: the occlusion cells.** They stay in the unturned screen. A box partly in a corner the turn brings in can be judged hidden by what covers its part in the cells, a few pixels at the screen's corners while the view sways.
-- **Cost.** A test of one flag a corner when it is off; when on, four multiplies and two adds a corner, about a thousand faces' corners a frame.
+A game can roll the view any angle (`gfx_set_roll`, radians; positive rolls the camera right, so the picture turns counter-clockwise). Daggerfall's slow sway while wading or swimming is about a degree either way. A player who dies falls a full quarter turn onto their side, and can lie there looking about.
+
+The roll is part of the camera's transform. `draw_frame` rolls the frame's basis (`camera_roll`: the roll's cosine and sine, `Basis.cr` and `.sr`, 1 and 0 from `camera_basis`). Everything built on that basis turns with it:
+- `camera_view` turns a point's view x and y last (`camera_turn`), after the yaw and pitch.
+- `modelview_build` turns a model's x and y rows and its origin the same way, once a model, so a corner costs nothing more and lands where `camera_view` puts the same point.
+- `camera_rows` is the rotation as nine numbers: the decals' pull (`drawlight.c`), the cull's planes and the occlusion cells' view. With a roll, the right row has a y part, which `draw_lights` now multiplies.
+- The flats' axes (`flat_view_axes`, `docs/sprites.md`): up and right both turn, so a card stays upright in the world and only its picture turns on the glass.
+- The sky's panels and bodies, rain and snow go through `camera_view` and turn with the world. A snowflake is a square a few pixels across about its turned centre.
+
+The clip still cuts to the picture plus `CLIP_MARGIN`, its slopes as before: the view space it cuts in is the rolled one, so that is the screen itself, and nothing off the glass is sent at any angle.
+
+The cull and the cells take the same roll (`scene_set_roll`, set by `draw_frame` with the basis; `sc_basis` in `scenecull.c`). The frustum's side planes are the turned screen's own edges, not a box round it (`docs/culling.md`, Planes). The occlusion cells are filled and read in the rolled view, which is where the card puts the pixels.
+
+`instance_faces` takes the dot product of the face's normal and the point from the eye in the world. A rotation keeps that dot product, so the answer is the same at any roll, and the automap's own basis, with no roll, gets the same answer.
+
+What never turns: the overlay after the 3D passes takes no basis. That covers the saying, the HUD, the game's pictures (`gfx_set_under`, `gfx_set_extra`), a model in a rectangle (`gfx_model_view`, its own transform), the fade, the notes and the console. A basis anyone else builds (`camera_basis`: movement, the use ray, the automap, a game's pointer) has no roll: forward and right are the same at any roll. A game that picks with the pointer under a roll would need the roll in its own basis.
+
+- **Cost.** At any angle, per frame:
+  - about a dozen multiplies a model (`modelview_build`) and four a `camera_view` (each flat, sky corner, drop);
+  - nothing more a corner;
+  - the cull and the cells as tight as unrolled.
+
+  It was a turn in `fill_vertex` before, four multiplies a corner, held under three degrees. Turning the finished picture cannot fill the glass past the clip's margin, and turning only at the card leaves the clip, the cull and the cells in the unturned screen.
+- **Tests.**
+  - `check_modelview`: 200 of its 400 models rolled any way round, each corner against `camera_view` and `camera_rows`, and the faces against `instance_faces`; a quarter roll right takes a point on the right to the top.
+  - `check_flat_anchor`: rolled 0, 1.23, -35, 90 and 180 degrees, a card's corners are the upright picture's world points.
+  - `check_cull`: a model above the screen kept at a quarter roll either way, one at the right dropped by it, one off the turned screen's corner at 45 degrees dropped.
 
 ## Draw's files
 

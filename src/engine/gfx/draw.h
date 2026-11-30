@@ -35,10 +35,9 @@ void draw_set_under(void (*fn)(void));
 void draw_set_far(float far);
 float draw_far(void);
 /*
- * The view's roll (gfx_set_roll), radians, kept within the clip's margin:
- * the scene turned on the screen must still fill it, so a corner may move
- * no more than CLIP_MARGIN pixels, sin(roll) at most CLIP_MARGIN over the
- * view's larger half side (2.9 degrees at 640 x 480, 2.3 at 800 x 600).
+ * The view's roll (gfx_set_roll), radians, any angle: the frame's basis is
+ * rolled by it (camera_roll), so the 3D passes and the cull turn with the
+ * camera; the overlay does not (docs/glide.md, The view's roll).
  */
 void draw_set_roll(float radians);
 float draw_roll(void);
@@ -82,6 +81,13 @@ df_u32 draw_eye_light(void);
 void draw_hold(const char *text);
 /* The next secs of frames fade in from black. 0 cancels a fade. */
 void draw_fade_in(float secs);
+/*
+ * The game's fade to black (gfx_set_fade): 0 none, 1 black, clamped. Held
+ * until set again, over places and screens alike; the darker of it and a
+ * fade-in is drawn, last, over the HUD and the game's pictures.
+ */
+void draw_set_fade(float amount);
+float draw_fade(void);
 /* The render passes at the x87's 24-bit precision: 1 (default), or 0 to compare. */
 void draw_set_fpu_single(int on);
 int draw_fpu_single(void);

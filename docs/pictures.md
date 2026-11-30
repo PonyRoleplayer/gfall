@@ -36,6 +36,15 @@ Leaving it for a place is as between places:
 2. The game loads the place, then calls `gfx_prepare(level)`. The pictures it keeps go back on the card in the new room.
 3. It sets the camera, then calls `gfx_prime` and `gfx_fade_in`.
 
+## The game's fade
+
+`gfx_set_fade(amount)` washes the whole frame toward black: 0 (default) none, 1 black, clamped to 0..1.
+- **One quad, drawn last.** It is the passage's fade-in's wash (`wash_glass` in `draw.c`), black at the alpha of the amount, over the world, the HUD, the game's pictures (`gfx_set_under`, `gfx_set_extra`), the counter, the notes and the build stamp. The console's frame is apart and never under it.
+- **Held.** It stays until the game sets it again, on a place's frames and on a screen's (`gfx_frame(cam, 0)`) alike. A game ramping it to black, a death before the funeral movie, sets it back to 0 before the next thing is to be seen.
+- **With a fade-in.** When a passage's fade-in (`gfx_fade_in`) runs as well, the darker of the two is drawn.
+- **Cost.** A full screen of blended fill, 307,200 pixels at 640 × 480, only while it is above 0.
+- **Not on the host.** `draw.c` is the target's alone; the target check is the death's checklist row.
+
 ## On the card
 
 - **Opaque pictures** go on the card as P_8, 1 byte a texel, read through their own palette.
