@@ -20,6 +20,7 @@
 #include "game/dagger/places/doors.h"
 #include "game/dagger/places/travel.h"
 #include "game/dagger/places/town.h"
+#include "game/dagger/places/wild.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/travel/dunmap.h"
@@ -544,8 +545,75 @@ static void check_people_in_town(void)
     printf("people in town: Daggerfall's armorer, quality %d, %d shelves, %d people\n", quality, shelves, folk);
 }
 
+/* The highest-silled door into a building in the stream round the player: its sill above the land at its step. */
+static const Usable *raised_door(const Level *level, float *rise)
+{
+    const Usable *best = 0;
+    int i;
+
+    *rise = 0.0f;
+    for (i = 0; i < level->scene.nusables; i++) {
+        const Usable *u = &level->scene.usables[i];
+        double wx, wz;
+        float r;
+
+        if (u->reach <= 0.0f || u->kind != USE_PASSAGE || u->what != DOOR_ENTER) {
+            continue;
+        }
+        stream_world(u->cx + u->nx * TRAVEL_LAND_OUT, u->cz + u->nz * TRAVEL_LAND_OUT, &wx, &wz);
+        r = u->cy - u->hh - wild_ground(wx, wz);
+        if (!best || r > *rise) { best = u; *rise = r; }
+    }
+    return best;
+}
+
+/* Out of a building whose door is up a flight (Castle Daggerfall's): on the sill's step, not on the land under the stairs. */
+static void check_out_of_a_raised_door(void)
+{
+    Level level;
+    Camera cam;
+    TravelPose at;
+    const Usable *door;
+    float rise, sill;
+    int index, i;
+
+    index = daggerfall_index();
+    if (index < 0 || !travel_go_to_place(17, index, 0) || !travel_go(&level, &cam, &at)) {
+        check_expect(0, "door out: Daggerfall did not open");
+        return;
+    }
+    door = raised_door(&level, &rise);
+    if (!door || rise <= WALK_STEP) {
+        check_expect(0, "door out: Daggerfall's middle has no door up a flight");
+        travel_leave();
+        return;
+    }
+    sill = door->cy - door->hh;
+    if (travel_use(door) || !travel_go(&level, &cam, &at)) {
+        check_expect(0, "door out: the raised door did not lead in");
+        travel_leave();
+        return;
+    }
+    door = 0;
+    for (i = 0; i < level.scene.nusables; i++) {
+        const Usable *u = &level.scene.usables[i];
+
+        if (u->reach > 0.0f && u->kind == USE_PASSAGE && u->what == DOOR_LEAVE) { door = u; break; }
+    }
+    if (!door || travel_use(door) || !travel_go(&level, &cam, &at)) {
+        check_expect(0, "door out: the building has no way out");
+        travel_leave();
+        return;
+    }
+    check_expect(at.y - WALK_EYE > sill - WALK_STEP && at.y - WALK_EYE < sill + WALK_STEP,
+                 "door out: out of a door up a flight, the player stands on the land under its stairs");
+    printf("door out: a door %.0f above the land, out at %.0f, its sill %.0f\n", rise, at.y - WALK_EYE, sill);
+    travel_leave();
+}
+
 void check_maps(void)
 {
+    check_out_of_a_raised_door();
     check_words();
     check_marker();
     check_dunmap();

@@ -65,6 +65,9 @@ typedef struct TravelPose {
 /* Out of a door three body radii, into a house a radius and 0.4 m: Daggerfall Unity's. */
 #define TRAVEL_LAND_OUT (3.0f * WALK_RADIUS)
 #define TRAVEL_LAND_INTO (WALK_RADIUS + 16.0f)
+/* How far a kept step outside may lie from the step its door gives and still be that door's:
+   the step is the door's own, but a save keeps it in whole units (save.c). Ours. */
+#define TRAVEL_BACK_NEAR WALK_RADIUS
 
 /* The next place is the new game's: Privateer's Hold, at its start. */
 void travel_start_game(void);

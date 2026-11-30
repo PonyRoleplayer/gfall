@@ -699,6 +699,23 @@ void travel_land(const Level *level, Camera *cam, float eye, TravelPose *out)
     if (g_land == LAND_GATE) { p.y += eye; }
     camera_set(cam, p.x, p.y, p.z, p.yaw, p.pitch);
     fill_round(cam);
+    if (g_land == LAND_START && g_here.kind == TRAVEL_WORLD && g_here.has_back) {
+        const Usable *u;
+
+        /* Out of a building: the step kept is only x and z, and wild_open_at stood it on the land.
+           A door up a flight (Castle Daggerfall's) has its sill above the land, so the door the step
+           was taken from gives the height, and the player is not left under its stairs. */
+        u = travel_nearest_passage(&level->scene, DOOR_ENTER, p.x, p.z);
+        if (u) {
+            float dx = u->cx + u->nx * TRAVEL_LAND_OUT - p.x;
+            float dz = u->cz + u->nz * TRAVEL_LAND_OUT - p.z;
+
+            if (dx * dx + dz * dz <= TRAVEL_BACK_NEAR * TRAVEL_BACK_NEAR) {
+                p.y = u->cy - u->hh + eye;
+                camera_set(cam, p.x, p.y, p.z, p.yaw, p.pitch);
+            }
+        }
+    }
     if (g_land == LAND_GATE) {
         float ground = p.y - eye, floor;
 
