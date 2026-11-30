@@ -16,7 +16,8 @@
  *   3. DEATH_DOWN: lying there. The player may look about with the mouse, nothing else; the world goes on round them
  *      (the creatures, which no longer have a target in the dead, the street, the clock). After DEATH_DOWN_GRACE a key
  *      or a button goes on.
- *   4. DEATH_FADE: the whole frame fades to black in DEATH_FADE_SECONDS (death_fade, 0..1).
+ *   4. DEATH_FADE: the whole frame fades to black in DEATH_FADE_SECONDS (death_fade, 0..1; 0 again from the funeral on,
+ *      so the movie and the choice are seen: the program gives it to gfx_set_fade every frame).
  *   5. DEATH_FUNERAL: the funeral movie (MOVIE_DEATH), once.
  *   6. DEATH_CHOICE: the choice screen (load, a new game, quit): play_dead() is 1 from here only.
  *

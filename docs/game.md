@@ -1091,7 +1091,8 @@ goes on (the creatures, which take no dead player for a target, the street, the 
 black (1 s), the funeral plays (ANIM0012), and the choice screen follows. The weapon's hand and the crosshair go from the first frame. The music
 is cut and the death song plays from the first frame through the choice (`D8.HMI`, FM `D8FM.HMI`: the eighth special dungeon song, which
 FALL.EXE never reaches; ours, as FALL.EXE has none). `play_dead()` is the choice screen only; `death_dying()` the sequence before it. The roll
-goes to the engine through `move_roll` and `gfx_set_roll`; the fade waits for the engine's call (`docs/gaps-to-fix.md`).
+goes to the engine through `move_roll` and `gfx_set_roll` (a true roll of the view since ENGINE's 8bf45e6: the world, the sky and the sprites roll,
+the HUD does not); the fade through `death_fade` and `gfx_set_fade`, set every frame (the engine holds it), 0 again from the funeral on.
 
 Schema **4** remains sufficient. Entity `Keep.game` bytes carry a combat marker,
 alert flag and current/max health. Engine keep fields carry position and corpse

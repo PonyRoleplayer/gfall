@@ -386,6 +386,8 @@ static int gfall_main(void *instance)
         /* No world behind a map, or behind a page that covers the whole screen (seam_screen_covers). */
         /* The view's roll (move_roll: the water's sway, a death's reel and fall): the engine turns the 3D passes by it, never the HUD. */
         gfx_set_roll(have ? move_roll() : 0.0f);
+        /* A death's fade to black over the whole frame, HUD included (death_fade: 0 but while it fades; the engine holds what it was given). */
+        gfx_set_fade(death_fade());
         gfx_frame(&cam,have && !maps_up() && !seam_screen_covers() ? seam_level() : 0);
     }
     input_keys_attach(0);

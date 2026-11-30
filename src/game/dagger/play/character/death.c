@@ -105,7 +105,7 @@ float death_fade(void)
 {
     float f;
 
-    if (g_phase >= DEATH_FUNERAL) { return 1.0f; }
+    /* Only while it fades: the funeral and the choice must be seen (the engine holds a fade until it is set again). */
     if (g_phase != DEATH_FADE) { return 0.0f; }
     f = g_time / DEATH_FADE_SECONDS;
     return f > 1.0f ? 1.0f : f;

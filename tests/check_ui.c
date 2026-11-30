@@ -1357,7 +1357,12 @@ static void check_death(void)
         check_expect(death_phase() == DEATH_DOWN && death_fade() == 0.0f, "death: lying there went on by itself");
         input.ch = ' '; frame(&input); input.ch = 0;
         check_expect(death_phase() == DEATH_FADE, "death: a key once down does not fade to black");
-        for (t = 0.0f; death_phase() == DEATH_FADE && t < DEATH_FADE_SECONDS * 2.0f; t += DEATH_TEST_STEP) { frame(&input); }
+        {
+            float most = 0.0f;
+
+            for (t = 0.0f; death_phase() == DEATH_FADE && t < DEATH_FADE_SECONDS * 2.0f; t += DEATH_TEST_STEP) { frame(&input); if (death_fade() > most) { most = death_fade(); } }
+            check_expect(most > 0.9f && death_fade() == 0.0f, "death: the fade does not reach black, or is still held as the funeral begins");
+        }
         /* The funeral movie: skipped as a player would. */
         for (skips = 0; !play_dead() && skips < DEATH_TEST_SKIPS; skips++) { key(27,27); }
         set_sound(gfall_play_sound);
