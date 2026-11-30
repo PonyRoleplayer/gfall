@@ -1,4 +1,5 @@
 #include "game/dagger/play/state.h"
+#include "game/dagger/play/people/market.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
@@ -379,6 +380,8 @@ static void place_sweep_containers(df_u32 epoch)
         if (kind != PLACE_KEY_KIND_GROUND && kind != PLACE_KEY_KIND_BUILDING) { continue; }
         /* The player's own: the house, the ship, a room still rented. */
         if (bank_owns_place(o->place_key) || room_rented(o->place_key, g_state.minutes)) { continue; }
+        /* A shop's pile with a thing still in repair, or done and not yet lost (market.h, Repair). */
+        if (o->thing_key == SHOP_REPAIR_THING && market_repairs_waiting(o->id)) { continue; }
         /* One with no stamp (made before it was kept, or by another way) is stamped now and kept this time. */
         if (!o->message) { object_edit(o->id)->message = (int)epoch; continue; }
         if ((df_u32)o->message + PLACE_GRACE_EPOCHS < epoch) { object_purge(o->id); }

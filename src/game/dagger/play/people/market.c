@@ -8,6 +8,7 @@
 #include "game/dagger/play/people/steal.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/shopdefs.h"
+#include "game/dagger/tables/buildingtypes.h"
 
 /* See market.h. */
 
@@ -46,6 +47,75 @@ int market_for_sale(const ObjectInfo *item)
     return g_mode == MARKET_BUY && item && (item->parent == g_shelves || (item->flags & ITEM_UNPAID));
 }
 
+int market_in_repair(const ObjectInfo *item)
+{
+    return item && item->type == RECORD_ITEM && (item->flags & ITEM_IN_REPAIR) != 0;
+}
+
+int market_repair_days(const ObjectInfo *item)
+{
+    df_u32 now = game_state()->minutes;
+    int days;
+
+    if (!market_in_repair(item) || now >= item->thing_key) { return 0; }
+    days = (int)((item->thing_key-now)/(df_u32)REPAIR_DAY);
+    return days ? days : 1;
+}
+
+int market_repairs_waiting(df_u32 pile)
+{
+    df_u32 now = game_state()->minutes;
+    int i;
+
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+
+        if (item->id && item->parent == pile && market_in_repair(item) && now < item->thing_key+REPAIR_LOST_MINUTES) { return 1; }
+    }
+    return 0;
+}
+
+/* The condition a thing lacks. */
+static int damage_of(const ObjectInfo *item)
+{
+    return item->max_condition > item->condition ? item->max_condition-item->condition : 0;
+}
+
+/* trade_mark_in_repair with trade_schedule_repair: every thing on the pile not yet in repair is, from now, with its due minute (market.h, Repair). */
+static void start_repairs(void)
+{
+    df_u32 now = game_state()->minutes;
+    int i, longest = 0, total = 0, waiting = 0;
+
+    /* The pile's time: the longest thing whole and each other its own less REPAIR_SHOP_SAVED, which is every thing's time less one saving for each but one. */
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+        int full;
+
+        if (!item->id || item->type != RECORD_ITEM || item->parent != g_shelves || market_in_repair(item)) { continue; }
+        full = damage_of(item)*REPAIR_DAY/REPAIR_SHOP_DIVISOR+REPAIR_DAY;
+        if (full > longest) { longest = full; }
+        total += full;
+        waiting++;
+    }
+    if (waiting > 1) { total -= REPAIR_SHOP_SAVED*(waiting-1); }
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+        ObjectInfo *edit;
+        int full, minutes;
+
+        if (!item->id || item->type != RECORD_ITEM || item->parent != g_shelves || market_in_repair(item)) { continue; }
+        if (g_shop.type == BUILDING_GUILD_HALL) {
+            minutes = damage_of(item)/(g_shop.rank+1)*REPAIR_DAY/REPAIR_GUILD_DIVISOR+REPAIR_DAY;
+        } else {
+            full = damage_of(item)*REPAIR_DAY/REPAIR_SHOP_DIVISOR+REPAIR_DAY;
+            minutes = longest ? (int)((double)full*(double)total/(double)longest) : full;
+        }
+        edit = object_edit(item->id);
+        if (edit) { edit->flags |= ITEM_IN_REPAIR; edit->thing_key = now+(df_u32)minutes; }
+    }
+}
+
 int market_buys(const ObjectInfo *item)
 {
     if (g_mode != MARKET_SELL || !item) {
@@ -66,6 +136,7 @@ int market_take(df_u32 id)
         return 0;
     }
     g_offered = 0;
+    g_refusal = 0;
     if (g_mode == MARKET_BUY) {
         if (item->parent != g_shelves || item->group == ITEM_GROUP_CURRENCY) { return 0; }
         object_edit(id)->flags |= ITEM_UNPAID;
@@ -79,6 +150,8 @@ int market_take(df_u32 id)
     if (!in_pack(item) || (item->flags & ITEM_UNPAID) || item->group == ITEM_GROUP_CURRENCY || !market_buys(item)) {
         return 0;
     }
+    /* A thing with nothing to mend is not taken for repair (inven.c 1762: TEXT.RSC 24). */
+    if (g_mode == MARKET_REPAIR && !damage_of(item)) { g_refusal = TEXT_REPAIR_NOT_DAMAGED; return 0; }
     return inventory_transfer(id, g_shelves);
 }
 
@@ -98,7 +171,17 @@ int market_return(df_u32 id)
         object_edit(id)->flags &= ~ITEM_UNPAID;
         return inventory_transfer(id, g_shelves);
     }
-    return item->parent == g_shelves && inventory_transfer(id, game_state()->inventory_id);
+    if (item->parent != g_shelves) { return 0; }
+    if (market_in_repair(item)) {
+        ObjectInfo *edit;
+
+        /* inv_click_right_item: a thing in repair is not given back before its due; after, it is whole (market.h, Repair). */
+        if (market_repair_days(item) || !inventory_transfer(id, game_state()->inventory_id)) { return 0; }
+        edit = object_edit(id);
+        if (edit) { edit->condition = edit->max_condition; edit->flags &= ~ITEM_IN_REPAIR; edit->thing_key = 0; }
+        return 1;
+    }
+    return inventory_transfer(id, game_state()->inventory_id);
 }
 
 /* Every item in the pack or on the counter, as the original's object_foreach does. */
@@ -122,7 +205,8 @@ static int lines(void)
                 stack = item->group == ARROW_GROUP && item->index == ARROW_INDEX;
                 sum += trade_buy_line(&g_shop, item->value, stack ? item->count : item->condition, item->group, item->index, stack);
             }
-        } else if (item->parent == g_shelves && !(item->flags & ITEM_UNPAID)) {
+        } else if (item->parent == g_shelves && !(item->flags & ITEM_UNPAID) && !market_in_repair(item)) {
+            /* A thing already in repair was paid for. */
             sum += g_mode == MARKET_SELL ? item->value : trade_repair_line(item->value, item_enchanted(item->id));
         }
     }
@@ -211,6 +295,7 @@ int market_confirm(int yes)
         }
     } else {
         character_state()->gold -= q.price;
+        if (g_mode == MARKET_REPAIR) { start_repairs(); }
         if (g_mode == MARKET_BUY) {
             /* The shelf is no longer as its seed made it: it is kept as it is. */
             if (object_edit(g_shelves)) { object_edit(g_shelves)->flags |= BOX_MODIFIED; }
@@ -266,7 +351,8 @@ void market_clear(void)
         }
         if (g_mode == MARKET_BUY && in_pack(item) && (item->flags & ITEM_UNPAID)) {
             market_return(item->id);
-        } else if (g_mode != MARKET_BUY && item->parent == g_shelves) {
+        } else if (g_mode != MARKET_BUY && item->parent == g_shelves && !market_in_repair(item)) {
+            /* What is in repair stays with the shop. */
             inventory_transfer(item->id, game_state()->inventory_id);
         }
     }

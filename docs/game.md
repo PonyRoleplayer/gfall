@@ -2142,6 +2142,8 @@ Shop shelves, corrected: in the original a shelf (`shelf_open_stock`) opens the 
 free to take, so theft) when it is closed. Record 37, "private property", with its alarm roll, belongs to the furniture in other people's houses
 (models 418 and 410), not to a shop's shelves. Neither the closed shop nor the house furniture is built yet.
 
+Repair, the rest of it (2026-11-29): a thing paid for stays on the shop's own pile (`SHOP_REPAIR_THING` under the building's key), in repair (`ITEM_IN_REPAIR`, its due minute in the item's `thing_key`), is not given back before its due, and comes back whole when taken after it; the cell shows the days left or DONE. A guild's hall takes a day and a little, by the member's rank (`ShopState.rank`); a shop a day and the damage's share, longer for several things. The sweep keeps a pile while a thing waits; a thing left 180 days past its due is lost. `people/market.h` has the rule and the numbers.
+
 A recipe for sale (2026-11-29, ours): Info on a recipe still the shop's names its potion and gives no list of ingredients (`market_for_sale`); FALL.EXE shows it whole to anyone.
 
 What a shop buys (2026-11-29): while selling, the player's side of the screen lists only the things the shop buys, and nothing else can go on the

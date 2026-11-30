@@ -203,6 +203,73 @@ static void check_market_buys(void)
     object_purge(sword); object_purge(plate); object_purge(book); object_purge(gem); object_purge(shirt); object_purge(herb); object_purge(charm); object_purge(counter);
 }
 
+/*
+ * Repair (market.h): a thing paid for stays on the shop's pile, in repair, until its due minute; it is not given back before; once due it comes back whole. Reported from the VM on
+ * 2026-11-29: a useless bow was paid for at the Fighters Guild and handed straight back as it was. REPAIR_TEST_PLACE is a building's key for the test's shop.
+ */
+#define REPAIR_TEST_PLACE 0xC0000999u
+static void check_market_repair(void)
+{
+    ShopState shop = neutral();
+    GameState *state = (GameState *)game_state();
+    df_u32 pack = state->inventory_id, pile, bow, whole, spare, other, minutes = state->minutes, due;
+    int gold = character_state()->gold, price, damage, worn, full_a, full_b;
+
+    character_state()->gold = 5000;
+    shop.type = BUILDING_GUILD_HALL; shop.rank = 0; shop.place = REPAIR_TEST_PLACE;
+    pile = loot_container(shop.place, SHOP_REPAIR_THING, 0.0f, 0.0f, 0.0f, -1);
+    bow = item_create(pack, ITEM_GROUP_WEAPON, 0, 0);
+    whole = item_create(pack, ITEM_GROUP_WEAPON, 1, 0);
+    spare = item_create(pack, ITEM_GROUP_WEAPON, 2, 0);
+    other = item_create(pack, ITEM_GROUP_ARMOR, 0, 0);
+    check_expect(pile && bow && whole && spare && other && object_at(bow)->max_condition > 0, "repair: could not make the pile and the things to mend");
+    if (!(pile && bow && whole && spare && other)) { character_state()->gold = gold; return; }
+    object_edit(bow)->condition = 0;
+    damage = object_at(bow)->max_condition;
+    object_edit(spare)->condition = object_at(spare)->max_condition/2; worn = object_at(spare)->condition;
+
+    check_expect(market_open(MARKET_REPAIR, &shop, pile), "repair: the guild's repair did not open");
+    /* A thing with nothing to mend is refused with the original's line; a useless one goes on the pile, not yet in repair. */
+    check_expect(!market_take(whole) && market_refusal() == TEXT_REPAIR_NOT_DAMAGED && object_at(whole)->parent == pack, "repair: a thing in full condition was taken for repair");
+    check_expect(market_take(bow) && object_at(bow)->parent == pile && !market_in_repair(object_at(bow)), "repair: the useless thing did not go on the pile");
+    price = market_quote().price;
+    check_expect(price > 0 && market_offer() && market_confirm(1) == price && character_state()->gold == 5000-price, "repair: the repair was not paid for");
+    /* Paid: in repair until a day and the guild's share of the damage from now, on the pile, not to be had back, and not charged again. */
+    due = minutes+(df_u32)(damage/(shop.rank+1)*REPAIR_DAY/REPAIR_GUILD_DIVISOR+REPAIR_DAY);
+    check_expect(market_in_repair(object_at(bow)) && object_at(bow)->thing_key == due && object_at(bow)->parent == pile && object_at(bow)->condition == 0, "repair: the thing paid for is not in repair until its due minute");
+    check_expect(market_repair_days(object_at(bow)) == 1 && !market_return(bow) && object_at(bow)->parent == pile, "repair: a thing in repair was given back before its due, or does not say a day");
+    check_expect(market_quote().total == 0, "repair: a thing already in repair is charged again");
+    /* A thing put on the pile and not paid for goes back when the screen is left; the one in repair stays with the shop. */
+    check_expect(market_take(spare) && object_at(spare)->parent == pile, "repair: a second thing did not go on the pile");
+    market_close();
+    check_expect(object_at(spare)->parent == pack && object_at(spare)->condition == worn && object_at(bow)->parent == pile && market_in_repair(object_at(bow)), "repair: leaving did not give back the unpaid thing alone");
+    check_expect(market_repairs_waiting(pile), "repair: the pile with a thing in repair does not count as waiting (the sweep would take it)");
+    /* At its due minute, back at the shop: done, taken back whole. */
+    state->minutes = due;
+    check_expect(market_open(MARKET_REPAIR, &shop, pile) && market_repair_days(object_at(bow)) == 0 && market_return(bow), "repair: the thing was not given back at its due");
+    check_expect(object_at(bow)->parent == pack && object_at(bow)->condition == object_at(bow)->max_condition && !market_in_repair(object_at(bow)), "repair: the thing did not come back whole");
+    market_close();
+    /* A shop that is no guild's hall, two things at once: each alone a day and its damage's share; together the longer whole and the other less the saving, every thing's time scaled alike. */
+    shop.type = BUILDING_ARMORER;
+    object_edit(bow)->condition = 0; object_edit(other)->condition = object_at(other)->max_condition/2;
+    full_a = object_at(bow)->max_condition*REPAIR_DAY/REPAIR_SHOP_DIVISOR+REPAIR_DAY;
+    full_b = (object_at(other)->max_condition-object_at(other)->condition)*REPAIR_DAY/REPAIR_SHOP_DIVISOR+REPAIR_DAY;
+    check_expect(market_open(MARKET_REPAIR, &shop, pile) && market_take(bow) && market_take(other) && market_offer() && market_confirm(1) > 0, "repair: the armourer did not take two things");
+    {
+        int longest = full_a > full_b ? full_a : full_b, total = full_a+full_b-REPAIR_SHOP_SAVED;
+
+        check_expect(object_at(bow)->thing_key == state->minutes+(df_u32)((double)full_a*(double)total/(double)longest) &&
+                     object_at(other)->thing_key == state->minutes+(df_u32)((double)full_b*(double)total/(double)longest), "repair: two things at a shop are not due by the pile's shared time");
+    }
+    market_close();
+    /* Long after its due a thing is lost: the pile no longer waits, and the sweep may take it. */
+    state->minutes = (object_at(bow)->thing_key > object_at(other)->thing_key ? object_at(bow)->thing_key : object_at(other)->thing_key)+REPAIR_LOST_MINUTES;
+    check_expect(!market_repairs_waiting(pile), "repair: a pile waits for things lost long ago");
+    state->minutes = minutes;
+    object_purge(pile); object_purge(whole); object_purge(spare);
+    character_state()->gold = gold;
+}
+
 void check_market(void)
 {
     ShopState shop;
@@ -297,6 +364,7 @@ void check_market(void)
     check_market_transport();
     check_market_arrows();
     check_market_buys();
+    check_market_repair();
 }
 
 /* The composed 320 x 200 screen, to look at (build/gfall-<name>.ppm). */

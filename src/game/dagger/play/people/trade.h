@@ -29,6 +29,8 @@ typedef struct ShopState {
     df_u32 place;
     /* 1 for the Thieves Guild's fence: it buys enchanted things only, of any group, where a shop buys by its type (market_buys). */
     int fence;
+    /* The player's rank in the guild whose hall this is, 0 elsewhere: a guild hall's repair is the quicker for it (market.h, Repair). */
+    int rank;
 } ShopState;
 
 /* A quote: the total before the buyer's skills, and the price they pay. */

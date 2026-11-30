@@ -58,6 +58,11 @@ static df_u32 sell_counter(void)
     }
     return id;
 }
+/* The shop's pile of things in repair (market.h, Repair): its own container under the building's key, there again on the next visit; the plain counter for a shop with no key. */
+static df_u32 repair_pile(const ShopState *shop)
+{
+    return shop->place ? loot_container(shop->place, SHOP_REPAIR_THING, 0.0f, 0.0f, 0.0f, -1) : sell_counter();
+}
 /* A guild counter's thing number in its building's key (service added), kept apart from a shelf's (the high bit) and the sold goods'. */
 #define COUNTER_THING_BASE 0x20000000u
 
@@ -79,6 +84,7 @@ static int shop_here(ShopState *shop)
     shop->scale = 256;
     shop->place = place;
     shop->fence = 0;
+    shop->rank = 0;
     return 1;
 }
 
@@ -126,7 +132,7 @@ void gfall_service_act(int what)
     if (!shop_here(&shop)) {
         return;
     }
-    counter = sell_counter();
+    counter = what == SERVICE_REPAIR_ITEM ? repair_pile(&shop) : sell_counter();
     if (!counter) {
         interact_say("There is no room for another counter.");
         return;
@@ -842,7 +848,8 @@ static void hall_run(void)
             /* The Fighters mend at a member's price ((10 - rank) / 10); the Thieves buy at half, and enchanted things only (market_buys). */
             shop.scale = service == SVC_REPAIRS ? guild_price_scale(rank) : 128;
             shop.fence = service == SVC_FENCE;
-            df_u32 counter = sell_counter();
+            shop.rank = rank;
+            df_u32 counter = service == SVC_REPAIRS ? repair_pile(&shop) : sell_counter();
 
             if (counter) {
                 possessions_trade(service == SVC_REPAIRS ? MARKET_REPAIR : MARKET_SELL, &shop, counter);

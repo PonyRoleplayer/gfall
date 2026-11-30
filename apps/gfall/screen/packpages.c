@@ -137,6 +137,13 @@ void paint_inventory(void)
         for (i = 0; i < 4 && view->scroll[side]+i < n; i++) {
             item = object_at(rows[i]);
             paint_item_cell(item,x,48+i*38,view->trade == MARKET_BUY && (side || (item->flags & ITEM_UNPAID)));
+            /* inv_draw_item_cell: a thing in repair says "DONE" or the days left, at the cell's corner (func_000934F6.c 89..99; FALL.EXE's two strings). */
+            if (side && view->trade == MARKET_REPAIR && market_in_repair(item)) {
+                int days = market_repair_days(item);
+
+                if (days) { log_format(line,sizeof(line),"%d days",days); } else { log_format(line,sizeof(line),"DONE"); }
+                gfall_screen_text_at(x+3,48+i*38+2,line);
+            }
         }
         {
             char weight[24];

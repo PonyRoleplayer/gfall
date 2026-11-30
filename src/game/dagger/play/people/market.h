@@ -24,6 +24,34 @@ enum { MARKET_NONE, MARKET_BUY, MARKET_SELL, MARKET_REPAIR };
 /* The text ids (TEXT.RSC) the box shows after Pay: a refusal for want of gold. */
 #define TEXT_CANNOT_AFFORD 454
 
+/*
+ * Repair (inventory_frame's mode 3: trade_schedule_repair and trade_mark_in_repair, inven.c 1769..1790; inv_click_right_item, inven_000945C0.c; inv_draw_item_cell,
+ * func_000934F6.c 89..99; store_repair_item_cb, support.c 1109..1118). A thing put on the shop's pile and paid for stays there, in repair, until its due minute; it cannot be taken
+ * back before, and once due it is whole again (its condition its most) and can be taken. The pile is the shop's own container (SHOP_REPAIR_THING under the building's key), so it is
+ * there on a later visit; a thing not fetched REPAIR_LOST_MINUTES after its due is lost with the pile. A thing in full condition is refused (TEXT_REPAIR_NOT_DAMAGED).
+ *
+ * How long, with d the condition missing: in a guild's hall (building type 11) a day and d / (rank + 1) * REPAIR_DAY / REPAIR_GUILD_DIVISOR minutes, each thing by itself. Elsewhere
+ * (trade_schedule_shop_repairs, func_0009830F.c) a thing alone takes a day and d * REPAIR_DAY / REPAIR_SHOP_DIVISOR minutes; with several on the pile the longest counts whole and each
+ * other adds its own time less REPAIR_SHOP_SAVED, and every thing's time is scaled by that sum over the longest.
+ *
+ * Ours: the thing in repair is told by the record flag ITEM_IN_REPAIR (the original changes the record's type to 54) with its due minute in the item's thing_key (unused on an item);
+ * the condition is made whole when the thing is taken back (the original does it when the repair screen draws the thing after its due); the sum for several things starts at the longest
+ * (the original's `total` is read before it is set).
+ */
+#define ITEM_IN_REPAIR 0x1000
+#define SHOP_REPAIR_THING 0x30000000u
+#define REPAIR_DAY 1440
+#define REPAIR_GUILD_DIVISOR 144000
+#define REPAIR_SHOP_DIVISOR 1000
+#define REPAIR_SHOP_SAVED 720
+#define REPAIR_LOST_MINUTES 259200u
+#define TEXT_REPAIR_NOT_DAMAGED 24
+/* 1 when a thing is in repair, and the days until it is done: 0 when it is (the cell says DONE), else at least 1. */
+int market_in_repair(const ObjectInfo *item);
+int market_repair_days(const ObjectInfo *item);
+/* 1 while a shop's pile still holds a thing in repair that is not yet lost: the sweep leaves such a pile alone. */
+int market_repairs_waiting(df_u32 pile);
+
 /* Begin a session. shelves is the shop's container (buying) or the empty counter (selling). 0 when one is open or the mode is not one. */
 int market_open(int mode, const ShopState *shop, df_u32 shelves);
 int market_mode(void);

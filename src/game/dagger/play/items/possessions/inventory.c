@@ -348,6 +348,8 @@ static void select_item(df_u32 id, int remote)
             if (!moved && remote == (possessions_view.trade == MARKET_BUY) && inventory_error()[0]) {
                 df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice));
             }
+            /* The shop's own refusal of a thing (one with nothing to mend, market.h): its line. */
+            if (!moved && !remote && market_refusal()) { df_copy(possessions_view.notice, words_state(market_refusal()), sizeof(possessions_view.notice)); }
         }
         possessions_view.revision++;
         return;
