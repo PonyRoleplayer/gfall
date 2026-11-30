@@ -22,6 +22,7 @@ None of it is FALL.EXE's. It is built on FALL.EXE's own region flags, odds, dura
 | A war's look | "War could spawn crosses outside, and change the proportion of guards to 80/20 to make it look like a warzone." |
 | How long | "Ingame YEARS? No way, maybe 30 days at most lol. Same with plagues, if it takes too much time it gets boring." |
 | How many | "There are SO many events, none of them were implemented? Those would make cities more fun" |
+| Catching the Plague (8.2) | "Yes, keep it": 2 in 100 each game hour outdoors in a plague town |
 | The system | "Document a WELL DOCUMENTED system for all of this, making it dynamic and good. Don't do the new ruler ones since they will break lore probably. The others are probably good." |
 
 The others the user called good were DOCUMENTER's proposals of the same day: famine's empty carts, the witch burnings' stake, the crime wave's heads at the gate, the persecuted temple's gallows, festive streets after a war won, the gossip in "any news", and the monthly roll.
@@ -221,11 +222,11 @@ While a plague is ongoing in the region, 1 in `EVENTS_SHUT_ONE_IN` (proposal 3) 
 - **How**: the play side answers `events_building_shut(region, key, type)`, and `building_open` (`play/people/hours.h`) is asked through it, so the door says what it says for a shop out of hours, and the shelves are not for sale.
 - The persecuted temple does not shut: `docs/game-additions.md` dropped that as a rule too many, and this design keeps it out.
 
-### 8.2 Catching the Plague (the user's to decide)
+### 8.2 Catching the Plague (the user's choice: kept)
 
-While a plague is ongoing, each game hour outdoors in a town of the region rolls `EVENTS_PLAGUE_CATCH` (proposal 2) in 100 for the disease Plague (`DISEASE_PLAGUE`, `disease_infect` with resistance). Never at level 1 (`AILMENT_PROTECTED_LEVEL`). The temples already cure it.
+While a plague is ongoing, each game hour outdoors in a town of the region rolls `EVENTS_PLAGUE_CATCH` (2, the user's) in 100 for the disease Plague (`DISEASE_PLAGUE`, `disease_infect` with resistance). Never at level 1 (`AILMENT_PROTECTED_LEVEL`). The temples already cure it.
 
-It makes the plague a danger, not a picture. Whether it is wanted is open (section 15).
+It makes the plague a danger, not a picture. The user kept it, at 2 in 100 an hour (2026-11-30: "Yes, keep it").
 
 ### 8.3 Thieves by night in a crime wave
 
@@ -327,7 +328,7 @@ Nothing reads a file or walks the world in a frame (`docs/game-performance-audit
 
 ## 15. Open questions for the user
 
-1. **Catching the Plague** in a plague town (8.2): yes, and at 2 in 100 an hour?
+1. **Catching the Plague** in a plague town (8.2): answered, kept at 2 in 100 an hour (the user, 2026-11-30).
 2. **Shut shops**: 1 shop in 3 while the plague is ongoing (8.1)?
 3. **80/20**: read here as 80 walkers in 100 being the watch while a war is ongoing (7.2). Or the armoured class folk too?
 4. **How often**: a town in trouble about one visit in ten, more where the chains run (6.2). More, or less?
