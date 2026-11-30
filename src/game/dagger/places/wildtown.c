@@ -56,7 +56,7 @@ static DunEnt *location(int region, int index)
 }
 
 /* A location's size in blocks, from its blocks' places. */
-static void location_size(const Dungeon *dun, int *w, int *h)
+void wl_location_size(const Dungeon *dun, int *w, int *h)
 {
     int i;
 
@@ -91,7 +91,7 @@ int wl_town_flat(int px, int py, TerrainFlat *f, const Dungeon **dun)
     if (!d || !d->outdoor || d->nblocks < 1) {
         return 0;
     }
-    location_size(d, &w, &h);
+    wl_location_size(d, &w, &h);
     /* Centred: (128 - width x 16) / 2 tiles from the pixel's corner (GetLocationTerrainTileOrigin). */
     f->x0 = (double)(px * WORLDMAP_BLOCKS * STREAM_CHUNK + (WORLDMAP_BLOCKS - w) * STREAM_CHUNK / 2);
     f->z0 = (double)((WORLDMAP_H - 1 - py) * WORLDMAP_BLOCKS * STREAM_CHUNK
@@ -315,6 +315,17 @@ int wl_read_block(Chunk *c, int cx, int cz)
                                      cz * TERRAIN_TILES + (int)(fl->z / (float)TERRAIN_TILE));
         }
     }
+    /* The town's mood as the block is read (docs/game-events.md 7.1), and, for a persecution, where its temple stands in this block (the building record of that faction). */
+    wild_mood(c->dun->region, c->dun->index, &c->mood);
+    c->temple_found = 0;
+    if (c->mood.props[PROPS_TEMPLE_CROSSES] && c->mood.temple_faction) {
+        int type, faction, quality;
+        float x, z;
+
+        for (i = 0; !c->temple_found && rmb_building_at(bytes, size, i, &type, &faction, &quality, &x, &z); i++) {
+            if (faction == c->mood.temple_faction) { c->temple_found = 1; c->temple_x = x; c->temple_z = z; }
+        }
+    }
     /* The ground's patches are the chunk's own: their faces' pictures in its heap. */
     for (i = 0; c->blk && i < c->blk->ninst; i++) {
         if (c->blk->inst[i].mesh->id == 0) {
@@ -361,6 +372,7 @@ void wl_hold_flats(Chunk *c)
             wres_hold((int)c->folk[i]);
         }
     }
+    wl_props_hold(c);
 }
 
 /* Step: the block's buildings and props, after the far ground; their pictures held. */
@@ -402,7 +414,66 @@ void wl_place_rest(Chunk *c, StreamOut *out)
     }
 }
 
-/* Step: the block's flats (their pictures read): sprites standing on their base, lamps, torches and animals heard. */
+int wl_place_one(Chunk *c, StreamOut *out, const Flat *src, int hang)
+{
+    Flat *fl;
+    const Image *img;
+    int slot;
+    int w;
+    int h;
+
+    if (out->sprites_n >= CAP_SPRITES) {
+        return 0;
+    }
+    fl = &out->sprites[out->sprites_n];
+    *fl = *src;
+    fl->x += c->bx;
+    fl->y += c->town_y;
+    fl->z += c->bz;
+    slot = wres_slot((int)fl->file, (int)fl->image, WRES_SPRITE);
+    wl_hold(c, slot);
+    img = wres_image(slot);
+    if (!img) {
+        return 0;
+    }
+    w = texture_extent(img->width, img->xscale);
+    h = texture_extent(img->height, img->yscale);
+    if (w < 1 || h < 1) {
+        return 0;
+    }
+    fl->slot = (df_u16)slot;
+    fl->w = (float)w;
+    fl->h = (float)h;
+    /* An RMB flat's point is its base (docs/sprites.md); a hanging one's is its top. */
+    fl->y += (float)h * (hang ? -0.5f : 0.5f);
+    fl->rate = 0;
+    fl->phase = 0;
+    if (img->frames > 1) {
+        fl->rate = (df_u8)(fl->file == LIGHT_FLATS ? FLAME_RATE : FLAT_RATE);
+        fl->phase = (df_u8)(((unsigned int)df_iround(fl->x) * 7u
+                             + (unsigned int)df_iround(fl->z) * 13u) & 255u);
+    }
+    if (fl->glow && out->lights_n < CAP_LIGHTS) {
+        Light *li;
+
+        li = &out->lights[out->lights_n++];
+        li->x = fl->x;
+        li->y = fl->y + fl->h * 0.25f;
+        li->z = fl->z;
+        li->radius = LAMP_RADIUS;
+        li->flicker = (df_u8)(img->frames > 1);
+        li->rgb = 0;
+    }
+    if (out->emitters_n < CAP_EMITTERS
+        && sounds_flat((int)fl->file, (int)fl->image, fl->x, fl->y, fl->z,
+                       &out->emitters[out->emitters_n])) {
+        out->emitters_n++;
+    }
+    out->sprites_n++;
+    return 1;
+}
+
+/* Step: the block's flats (their pictures read): sprites standing on their base, lamps, torches and animals heard; then the props of the town's events after them. */
 void wl_place_flats(Chunk *c, StreamOut *out)
 {
     Block *b;
@@ -410,57 +481,10 @@ void wl_place_flats(Chunk *c, StreamOut *out)
 
     b = c->blk;
     for (i = 0; b && i < b->nflat && out->sprites_n < CAP_SPRITES; i++) {
-        Flat *fl;
-        const Image *img;
-        int slot;
-        int w;
-        int h;
-
-        fl = &out->sprites[out->sprites_n];
-        *fl = b->flat[i];
-        fl->x += c->bx;
-        fl->y += c->town_y;
-        fl->z += c->bz;
-        slot = wres_slot((int)fl->file, (int)fl->image, WRES_SPRITE);
-        wl_hold(c, slot);
-        img = wres_image(slot);
-        if (!img) {
-            continue;
-        }
-        w = texture_extent(img->width, img->xscale);
-        h = texture_extent(img->height, img->yscale);
-        if (w < 1 || h < 1) {
-            continue;
-        }
-        fl->slot = (df_u16)slot;
-        fl->w = (float)w;
-        fl->h = (float)h;
-        /* An RMB flat's point is its base (docs/sprites.md). */
-        fl->y += (float)h * 0.5f;
-        fl->rate = 0;
-        fl->phase = 0;
-        if (img->frames > 1) {
-            fl->rate = (df_u8)(fl->file == LIGHT_FLATS ? FLAME_RATE : FLAT_RATE);
-            fl->phase = (df_u8)(((unsigned int)df_iround(fl->x) * 7u
-                                 + (unsigned int)df_iround(fl->z) * 13u) & 255u);
-        }
-        if (fl->glow && out->lights_n < CAP_LIGHTS) {
-            Light *li;
-
-            li = &out->lights[out->lights_n++];
-            li->x = fl->x;
-            li->y = fl->y + fl->h * 0.25f;
-            li->z = fl->z;
-            li->radius = LAMP_RADIUS;
-            li->flicker = (df_u8)(img->frames > 1);
-            li->rgb = 0;
-        }
-        if (out->emitters_n < CAP_EMITTERS
-            && sounds_flat((int)fl->file, (int)fl->image, fl->x, fl->y, fl->z,
-                           &out->emitters[out->emitters_n])) {
-            out->emitters_n++;
-        }
-        out->sprites_n++;
+        wl_place_one(c, out, &b->flat[i], 0);
+    }
+    if (b) {
+        wl_props_place(c, out);
     }
 }
 

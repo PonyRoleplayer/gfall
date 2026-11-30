@@ -3,6 +3,7 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/config.h"
+#include "game/dagger/places/people.h"
 #include "engine/ui/cmd.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
@@ -464,15 +465,48 @@ static void mood_row(int region, int kind, int stage, TownMood *row)
     }
 }
 
+/*
+ * How many of each prop set an event's stage shows (docs/game-events.md 7.3, proposals): beginning, middle, end; a war's end won, then lost. Per block for the street's sets, per outer block
+ * for the graves and the crosses, once a gate for the heads, once a town for the stake, the stocks and the temple's crosses.
+ */
+#define PROPS_STAGES 4
+#define PROPS_LOST EVENT_LOST
+static const struct { unsigned char kind, set, count[PROPS_STAGES]; } g_props[] = {
+    { EVENT_PLAGUE, PROPS_PLAGUE_DEAD, { 1, 3, 1, 0 } },
+    { EVENT_PLAGUE, PROPS_PLAGUE_HEAPS, { 0, 1, 0, 0 } },
+    { EVENT_PLAGUE, PROPS_PLAGUE_FIRES, { 0, 1, 1, 0 } },
+    { EVENT_PLAGUE, PROPS_PLAGUE_ASH, { 0, 0, 2, 0 } },
+    { EVENT_PLAGUE, PROPS_CARTS, { 1, 1, 1, 0 } },
+    { EVENT_PLAGUE, PROPS_GRAVES, { 0, 2, 4, 0 } },
+    { EVENT_FAMINE, PROPS_FAMINE_CARTS, { 2, 3, 2, 0 } },
+    { EVENT_FAMINE, PROPS_PENS, { 1, 1, 1, 0 } },
+    { EVENT_WAR, PROPS_GRAVES, { 0, 2, 2, 4 } },
+    { EVENT_WAR, PROPS_CROSSES, { 0, 2, 1, 3 } },
+    { EVENT_WITCHES, PROPS_STAKE, { 0, 1, 0, 0 } },
+    { EVENT_WITCHES, PROPS_STAKE_ASH, { 0, 0, 1, 0 } },
+    { EVENT_CRIME, PROPS_GATE_HEADS, { 1, 1, 1, 0 } },
+    { EVENT_CRIME, PROPS_STOCKS, { 1, 1, 1, 0 } },
+    { EVENT_TEMPLE, PROPS_TEMPLE_CROSSES, { 1, 1, 1, 0 } }
+};
+#define PROPS_ROWS ((int)(sizeof(g_props) / sizeof(g_props[0])))
+/* The props' seed: the town's region and index and the running events' start days, mixed (a Knuth multiplicative hash), so a town's props stand where they stood while its events hold. */
+#define PROPS_SEED_MIX 2654435761u
+
 int events_town_mood(int region, int index, TownMood *out)
 {
     TownMood row;
-    int kind, stage, count = 0;
+    int kind, stage, count = 0, k, column;
 
-    (void)index;
     mem_zero(out, sizeof(*out));
+    out->seed = ((df_u32)region * PEOPLE_TOWN_STRIDE + (df_u32)index) * PROPS_SEED_MIX;
     for (kind = 0; kind < EVENTS_KINDS; kind++) {
         if (!events_running(region, kind, &stage)) { continue; }
+        /* The war's end is won or lost; the props' table has both. */
+        column = kind == EVENT_WAR && stage == EVENT_END && region_flag(region, REGION_WAR_LOST) ? PROPS_LOST : stage;
+        for (k = 0; k < PROPS_ROWS; k++) {
+            if (g_props[k].kind == kind && g_props[k].count[column] > out->props[g_props[k].set]) { out->props[g_props[k].set] = g_props[k].count[column]; }
+        }
+        out->seed = (out->seed ^ ES->ev[region][kind].start_day) * PROPS_SEED_MIX;
         mood_row(region, kind, stage, &row);
         if (!count || row.people_percent < out->people_percent) { out->people_percent = row.people_percent; }
         if (row.armed_percent > out->armed_percent) { out->armed_percent = row.armed_percent; out->watch_of_armed = row.watch_of_armed; }

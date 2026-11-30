@@ -84,6 +84,22 @@ static int df_eq(const char *a, const char *b)
     return a[i] == b[i];
 }
 
+/*
+ * A private stream of draws, least..most, from *state: a linear congruential generator (Numerical Recipes' constants), its high bits used. For a draw that must be its own and the same
+ * from the same seed: a game's private streams, a place's seeded props.
+ */
+#define DF_DRAW_MULTIPLIER 1664525u
+#define DF_DRAW_ADD 1013904223u
+#define DF_DRAW_SHIFT 16
+static int df_draw(df_u32 *state, int least, int most)
+{
+    *state = *state * DF_DRAW_MULTIPLIER + DF_DRAW_ADD;
+    if (most <= least) {
+        return least;
+    }
+    return least + (int)((*state >> DF_DRAW_SHIFT) % (df_u32)(most - least + 1));
+}
+
 static void df_copy(char *dst, const char *src, int n)
 {
     int i;

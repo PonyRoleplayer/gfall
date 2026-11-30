@@ -191,6 +191,7 @@ PLACES_SRC := \
 	src/game/dagger/places/wild.c \
 	src/game/dagger/places/wildland.c \
 	src/game/dagger/places/wildtown.c \
+	src/game/dagger/places/props.c \
 	src/game/dagger/places/wildflora.c \
 	src/game/dagger/places/people.c \
 	src/game/dagger/places/terrain.c \

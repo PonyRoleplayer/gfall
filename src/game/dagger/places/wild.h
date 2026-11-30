@@ -113,15 +113,24 @@ int wild_model_building(int model, int *block, int *record);
  * What a town shows of its region's events (docs/game-events.md 7.1): the flags live in the game, the street and the blocks here, which may not include the game, so the game installs a hook
  * (wild_set_mood) that answers for a town by its region and index. A zeroed mood, and 0 back, for an ordinary day, no hook or the switch off: every caller then does exactly what it did.
  */
+/*
+ * The prop sets (docs/game-events.md 7.3): ARENA2's flats a town's blocks place under its mood, where each belongs (places/props.c). The famine's carts carry sacks; the witch's stake
+ * burns, then stands in ash: each its own set.
+ */
+enum {
+    PROPS_PLAGUE_DEAD, PROPS_PLAGUE_HEAPS, PROPS_PLAGUE_FIRES, PROPS_PLAGUE_ASH, PROPS_CARTS, PROPS_FAMINE_CARTS, PROPS_PENS,
+    PROPS_GRAVES, PROPS_CROSSES, PROPS_STAKE, PROPS_STAKE_ASH, PROPS_GATE_HEADS, PROPS_STOCKS, PROPS_TEMPLE_CROSSES, PROPS_SETS
+};
 typedef struct TownMood {
     unsigned char people_percent;  /* of the town's usual day count (people.c's most); 0 is the usual */
     unsigned char armed_percent;   /* of the walkers drawn, how many are armed: the watch or the armoured folk (0: FALL.EXE's 1 guard in 32, no more) */
     unsigned char watch_of_armed;  /* of the armed, how many in 100 are the watch; the rest the armoured folk and the riders */
     unsigned char armoured;        /* 1: the town's three looks of class folk are the two in plate and one of its own (7.2) */
     unsigned char festive;         /* 1: the count may pass the usual, up to PEOPLE_MAX */
-    unsigned short props;          /* PROPS_* bits: which prop sets the town's blocks place */
-    unsigned char stage;           /* 0 beginning, 1 middle, 2 end: how many props of each set */
-    df_u32 seed;                   /* the props' places: from the location and the event's start day */
+    /* How many of each prop set (PROPS_*), the game's count for the event's stage: per block (the street), per outer block (outside the walls), per gate (two heads and a cage where it
+     * has an arch), once for the town (the square, the temple). */
+    unsigned char props[PROPS_SETS];
+    df_u32 seed;                   /* the props' places: from the location and the events' start days */
     short temple_faction;          /* the persecuted temple's faction, 0 for none */
 } TownMood;
 typedef int (*TownMoodFn)(int region, int index, TownMood *out);

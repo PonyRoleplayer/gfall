@@ -191,16 +191,10 @@ const char *words_state(int id)
     return words_variant(id,0);
 }
 
-/* draw_private: Numerical Recipes' linear congruential constants, the high bits used. */
-#define PRIVATE_DRAW_MULTIPLIER 1664525u
-#define PRIVATE_DRAW_ADD 1013904223u
-#define PRIVATE_DRAW_SHIFT 16
-
+/* draw_private: the engine's df_draw. */
 int draw_private(df_u32 *state, int least, int most)
 {
-    *state = *state * PRIVATE_DRAW_MULTIPLIER + PRIVATE_DRAW_ADD;
-    if (most <= least) { return least; }
-    return least + (int)((*state >> PRIVATE_DRAW_SHIFT) % (df_u32)(most - least + 1));
+    return df_draw(state, least, most);
 }
 
 static df_u32 g_words_draw = 1u;

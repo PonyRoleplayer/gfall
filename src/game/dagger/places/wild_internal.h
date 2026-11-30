@@ -146,6 +146,10 @@ typedef struct Chunk {
     df_u8 flora_thin[FLORA_MAX];
     int nflora;
     int nature;
+    /* Its town's mood as the block is read (docs/game-events.md 7.1): the props it places (props.c); and the persecuted temple's place in the block, when the block has it. */
+    TownMood mood;
+    int temple_found;
+    float temple_x, temple_z;
 } Chunk;
 
 typedef struct DunEnt {
@@ -186,6 +190,14 @@ void wl_hold_flats(Chunk *c);
 void wl_place_rest(Chunk *c, StreamOut *out);
 void wl_place_flats(Chunk *c, StreamOut *out);
 void wl_place_doors(Chunk *c, StreamOut *out);
+/* A location's size in blocks. */
+void wl_location_size(const Dungeon *dun, int *w, int *h);
+/* One flat placed as the block's own are (its picture read): src in the block's frame, its point its base, or with hang its top (a cage under an arch). 1 when it stood. */
+int wl_place_one(Chunk *c, StreamOut *out, const Flat *src, int hang);
+
+/* props.c: the props of the town's events (docs/game-events.md 7.3, 7.4). The pictures of the sets the mood shows held, then the props placed after the block's own flats. */
+void wl_props_hold(Chunk *c);
+void wl_props_place(Chunk *c, StreamOut *out);
 
 /* wildflora.c. */
 /* The climate id of the map pixel chunk cx, cz falls in: its flora's and its block's own trees' (their nature archive). */

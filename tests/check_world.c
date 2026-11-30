@@ -807,6 +807,122 @@ static void street_mood_check(void)
     wild_set_mood(events_town_mood);
 }
 
+/* The props' test: a seed, and room for the flats of the prop pictures a rebuilt Daggerfall stands. */
+#define PROPS_TEST_SEED 12345u
+#define PROPS_TEST_MOST 4096
+/* A walking cell's side (64 units): the stake's fire stands within one of its cross. */
+#define WALK_CELL_TEST 64.0f
+/* Every prop set at once, for every town (docs/game-events.md 7.3): the street's two a block, the rest one. */
+static int props_mood(int region, int index, TownMood *out)
+{
+    int set;
+
+    (void)region; (void)index;
+    mem_zero(out, sizeof(*out));
+    for (set = 0; set < PROPS_SETS; set++) { out->props[set] = 1; }
+    out->props[PROPS_PLAGUE_DEAD] = out->props[PROPS_CARTS] = 2;
+    out->seed = PROPS_TEST_SEED;
+    return 1;
+}
+typedef struct PropSeen { int file, image; float x, z; } PropSeen;
+/* The pictures of the props (props.c's sets), and of those that hang from a gate's arch. */
+static int prop_picture(int file, int image)
+{
+    static const int pics[][2] = {
+        { 400, 0 }, { 400, 6 }, { 206, 14 }, { 206, 35 }, { 206, 22 }, { 206, 23 }, { 206, 24 }, { 206, 25 }, { 210, 1 }, { 212, 11 }, { 212, 12 }, { 212, 7 }, { 200, 17 },
+        { 205, 27 }, { 205, 28 }, { 205, 19 }, { 205, 20 }, { 212, 15 }, { 212, 16 }, { 206, 19 }, { 206, 20 }, { 206, 21 }, { 214, 0 }, { 211, 32 }, { 206, 15 }, { 206, 16 },
+        { 206, 7 }, { 206, 9 }, { 206, 2 }, { 206, 17 }, { 206, 18 }, { 206, 26 }, { 211, 34 }, { 211, 18 }
+    };
+    int i;
+
+    for (i = 0; i < (int)(sizeof(pics) / sizeof(pics[0])); i++) { if (pics[i][0] == file && pics[i][1] == image) { return 1; } }
+    return 0;
+}
+static int hanging_picture(int file, int image) { return (file == 206 && image == 26) || (file == 211 && image == 34); }
+/* The flats of prop pictures the streamed scene stands, in world units. */
+static int props_seen(PropSeen *out, int cap)
+{
+    const Scene *sc = &seam_level()->scene;
+    int s, k, n = 0;
+
+    for (s = 0; sc->sprite_spans && s < sc->nspans; s++) {
+        for (k = sc->spans[s].sfirst; k < sc->spans[s].sfirst + sc->spans[s].scount && n < cap; k++) {
+            const Flat *fl = &sc->sprites[k];
+            double wx, wz;
+
+            if (!prop_picture(fl->file, fl->image) || fl->w <= 0.0f) { continue; }
+            stream_world(fl->x, fl->z, &wx, &wz);
+            out[n].file = fl->file; out[n].image = fl->image; out[n].x = (float)wx; out[n].z = (float)wz;
+            n++;
+        }
+    }
+    return n;
+}
+static int seen_in(const PropSeen *list, int n, const PropSeen *one)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (list[i].file == one->file && list[i].image == one->image && df_absf(list[i].x - one->x) < 1.0f && df_absf(list[i].z - one->z) < 1.0f) { return 1; }
+    }
+    return 0;
+}
+static void street_props_check(void)
+{
+    static PropSeen before[PROPS_TEST_MOST], first[PROPS_TEST_MOST], again[PROPS_TEST_MOST];
+    int nb, nf, na, i, props = 0, misplaced = 0, moved = 0;
+
+    cmd_run("goto Daggerfall"); change();
+    nb = props_seen(before, PROPS_TEST_MOST);
+    wild_set_mood(props_mood);
+    wild_restart(&g_camera);
+    nf = props_seen(first, PROPS_TEST_MOST);
+    for (i = 0; i < nf; i++) {
+        if (seen_in(before, nb, &first[i])) { continue; }
+        props++;
+        /* On the town's walkable ground or outside its walls; a cage hangs from a gate's arch. */
+        if (!hanging_picture(first[i].file, first[i].image) && !wild_nav(first[i].x, first[i].z) && !wild_outside(first[i].x, first[i].z)) { misplaced++; }
+    }
+    check_expect(props > 0, "street props: a town under every set's mood stood no props");
+    check_expect(!misplaced, "street props: a prop stood off the walkable ground and outside the walls");
+    /* The same seed, the same props. */
+    wild_restart(&g_camera);
+    na = props_seen(again, PROPS_TEST_MOST);
+    for (i = 0; i < nf; i++) { moved += !seen_in(again, na, &first[i]); }
+    check_expect(na == nf && !moved, "street props: the same seed did not stand the same props in the same places");
+    /* An ordinary day again: none. */
+    wild_set_mood(events_town_mood);
+    wild_restart(&g_camera);
+    check_expect(props_seen(again, PROPS_TEST_MOST) == nb, "street props: an ordinary day kept props");
+    /* The square of the town's middle block: the stake (its cross with its fire a step off) and the stocks. */
+    wild_set_mood(props_mood);
+    {
+        double wx, wz, x0, z0, x1, z1;
+        float lx, lz;
+        int blocks, climate, type, w, h, stocks = 0, stake = 0, j;
+
+        stream_world(g_camera.x, g_camera.z, &wx, &wz);
+        if (wild_town(wx, wz, &x0, &z0, &x1, &z1, &blocks, &climate, &type)) {
+            w = (int)((x1 - x0) / STREAM_CHUNK); h = (int)((z1 - z0) / STREAM_CHUNK);
+            stream_local(x0 + ((double)(w / 2) + 0.5) * STREAM_CHUNK, z0 + ((double)(h / 2) + 0.5) * STREAM_CHUNK, &lx, &lz);
+            move_place(lx, g_camera.y, lz, 0); move_camera(&g_camera);
+            wild_restart(&g_camera);
+            na = props_seen(again, PROPS_TEST_MOST);
+            for (i = 0; i < na; i++) {
+                stocks += again[i].file == 211 && again[i].image == 18;
+                if (again[i].file != 211 || again[i].image != 32) { continue; }
+                for (j = 0; j < na; j++) {
+                    if (again[j].file == 210 && again[j].image == 1 && df_absf(again[j].x - again[i].x) < WALK_CELL_TEST && df_absf(again[j].z - again[i].z) < WALK_CELL_TEST) { stake = 1; }
+                }
+            }
+        }
+        check_expect(stocks > 0 && stake, "street props: the middle block's square has no stake with its fire beside it, or no stocks");
+    }
+    wild_set_mood(events_town_mood);
+    wild_restart(&g_camera);
+    printf("street props: %d props over Daggerfall's blocks (%d of the pictures there before), %d misplaced\n", props, nb, misplaced);
+}
+
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
 /* The class folk (docs/entities.md, Class folk): talk like anyone; struck, they turn into the creature of their class where they stand, hostile, alone (in peace nothing noted, no watch); killed,
  * murder, the folk in sight turn and the watch comes. A guard of the street struck fights back alone (docs/game-events.md 8.4). */
@@ -3948,6 +4064,7 @@ void check_world(const char *root)
     }
     folk_checks();
     street_mood_check();
+    street_props_check();
     check_castle_entry();
     check_palace_music();
     check_noise_rules();
