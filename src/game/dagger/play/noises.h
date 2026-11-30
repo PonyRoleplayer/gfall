@@ -17,7 +17,8 @@
  *   - in a beast's form, anywhere: the werewolf's move.
  *
  * The clop: while riding and moving, a loop at the listener: the horse's walk, its faster gait once the speed passes NOISE_CLOP_FAST hundredths of the mount's own, or the cart's
- * rattle; it stops when the mount stands. The loop is the app's (set_sound_loop).
+ * rattle; it stops when the mount stands (ours: under NOISE_CLOP_STILL units a second; FALL.EXE: at speed 0). noise_clop is the rule; the loop itself is the program's
+ * (gfall_mount_sound, apps/gfall/world/transport.c), which also stops it under a pause and the console.
  *
  * The numbers are DAGGER.SND's sound numbers, as play_sound takes them.
  */
@@ -44,6 +45,7 @@
 #define NOISE_NEAR 400
 #define NOISE_FAR 800
 #define NOISE_CLOP_FAST 75
+#define NOISE_CLOP_STILL 2.0f
 
 enum {
     NOISE_BIRD, NOISE_HOWL, NOISE_WATER, NOISE_BUBBLES, NOISE_BELLS, NOISE_WHINNY, NOISE_BEAST,
@@ -63,9 +65,9 @@ typedef struct NoisePlace {
 int noise_allowed(int kind, const NoisePlace *place);
 /* The clop's sound for a mount (MOUNT_*) moving at speed out of top, 0 for none (on foot, or standing). */
 int noise_clop(int mount, float speed, float top);
-/* One frame of play, after the walk, dt seconds: the noises that are due, and the clop. */
+/* One frame of play, after the walk, dt seconds: the noises that are due. */
 void noises_frame(float dt);
-/* A session's start (state.c): the clocks start afresh and the clop stops. */
+/* A session's start (state.c): the clocks start afresh. */
 void noises_reset(void);
 
 #endif

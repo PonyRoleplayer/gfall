@@ -1913,9 +1913,14 @@ static void check_wading(void)
     int town, ox, oz, i, dx, dz, have_dry = 0, splashes = 0, others = 0, land_first = 0, land_second = 0;
 
     /* The kinds of step, each way (footstep_sounds). */
-    check_expect(footstep_kind(WHERE_WORLD, WATER_DRY, 0, 0) == STEP_LAND && footstep_kind(WHERE_WORLD, WATER_DRY, 1, 0) == STEP_SNOW && footstep_kind(WHERE_INSIDE, WATER_DRY, 1, 0) == STEP_WOOD &&
-                 footstep_kind(WHERE_DUNGEON, WATER_DRY, 0, 0) == STEP_STONE && footstep_kind(WHERE_DUNGEON, WATER_FEET, 0, 0) == STEP_SHALLOW && footstep_kind(WHERE_DUNGEON, WATER_WAIST, 0, 0) == STEP_SPLASH &&
-                 footstep_kind(WHERE_DUNGEON, WATER_HEAD, 0, 0) < 0 && footstep_kind(WHERE_WORLD, WATER_DRY, 1, 1) == STEP_SPLASH, "steps: a place's kind of step is not the original's");
+    check_expect(footstep_kind(WHERE_WORLD, 0, WATER_DRY, 0, 0) == STEP_LAND && footstep_kind(WHERE_WORLD, 0, WATER_DRY, 1, 0) == STEP_SNOW && footstep_kind(WHERE_INSIDE, 0, WATER_DRY, 1, 0) == STEP_WOOD &&
+                 footstep_kind(WHERE_DUNGEON, 0, WATER_DRY, 0, 0) == STEP_STONE && footstep_kind(WHERE_DUNGEON, 0, WATER_FEET, 0, 0) == STEP_SHALLOW && footstep_kind(WHERE_DUNGEON, 0, WATER_WAIST, 0, 0) == STEP_SPLASH &&
+                 footstep_kind(WHERE_DUNGEON, 0, WATER_HEAD, 0, 0) < 0 && footstep_kind(WHERE_WORLD, 0, WATER_DRY, 1, 1) == STEP_SPLASH, "steps: a place's kind of step is not the original's");
+    /* A dungeon floor's own kind: wood and earth by the plane's byte, stone for a byte past the five; a floor's kind means nothing out of a dungeon. */
+    check_expect(footstep_kind(WHERE_DUNGEON, STEP_WOOD, WATER_DRY, 0, 0) == STEP_WOOD && footstep_kind(WHERE_DUNGEON, STEP_LAND, WATER_DRY, 0, 0) == STEP_LAND &&
+                 footstep_kind(WHERE_DUNGEON, STEP_SPLASH, WATER_DRY, 0, 0) == STEP_STONE && footstep_kind(WHERE_DUNGEON, 200, WATER_DRY, 0, 0) == STEP_STONE &&
+                 footstep_kind(WHERE_WORLD, STEP_WOOD, WATER_DRY, 0, 0) == STEP_LAND && footstep_kind(WHERE_INSIDE, STEP_LAND, WATER_DRY, 0, 0) == STEP_WOOD &&
+                 footstep_kind(WHERE_DUNGEON, STEP_WOOD, WATER_FEET, 0, 0) == STEP_SHALLOW, "steps: a dungeon floor's own kind does not pick its step");
     check_expect(footstep_sound(STEP_STONE, 0) == 53 && footstep_sound(STEP_STONE, 1) == 74 && footstep_sound(STEP_WOOD, 0) == 57 && footstep_sound(STEP_WOOD, 1) == 77 && footstep_sound(STEP_LAND, 0) == 54 &&
                  footstep_sound(STEP_LAND, 1) == 75 && footstep_sound(STEP_SNOW, 0) == 55 && footstep_sound(STEP_SNOW, 1) == 76 && footstep_sound(STEP_SHALLOW, 0) == 56 && footstep_sound(STEP_SHALLOW, 1) == 78 &&
                  footstep_sound(STEP_SPLASH, 0) == 90 && footstep_sound(STEP_SPLASH, 1) == 90 && footstep_sound(STEP_KINDS, 0) == 0, "steps: the clips are not footstep_sound_ids'");
@@ -1951,6 +1956,18 @@ static void check_wading(void)
     check_expect(move_wading() && !move_in_water(), "wading: standing on the pond is not wading");
     check_expect(check_near(cam.y-move_body()->feet[1], WALK_EYE-WADE_EYE_DROP, 0.5f), "wading: the view did not sink by the drop");
     check_expect(!rest_open(scene, &cam), "wading: a rest was allowed in the land's water");
+    /* The view sways while wading: over four seconds the roll goes both ways and never past the table's most; on dry land (below) it is none. */
+    {
+        float least = 0.0f, most = 0.0f, limit = (float)SWAY_ROLL_MOST * (DF_TAU / (float)ANGLE_FULL);
+        int f;
+
+        for (f = 0; f < WADE_FRAMES * 4; f++) {
+            move_frame(scene, &in);
+            if (move_roll() < least) { least = move_roll(); }
+            if (move_roll() > most) { most = move_roll(); }
+        }
+        check_expect(most > limit * 0.9f && most <= limit * 1.001f && least < -limit * 0.9f && least >= -limit * 1.001f, "wading: the view does not sway a degree and a quarter either way");
+    }
     /* The crouch key does nothing; a second forward, with the run key held, is the swimmer's walk and no faster. */
     pressed[CROUCH] = 1; move_frame(scene, &in); pressed[CROUCH] = 0;
     check_expect(!move_crouched(), "wading: the crouch key crouched in the water");
@@ -1974,6 +1991,7 @@ static void check_wading(void)
         for (i = 0; i < WADE_FRAMES; i++) { move_frame(scene, &in); footsteps_frame(); }
         move_camera(&cam);
         check_expect(!move_wading() && check_near(cam.y-move_body()->feet[1], WALK_EYE, 0.5f), "wading: dry land beside the pond wades, or the view stayed sunk");
+        check_expect(move_roll() == 0.0f, "wading: the view sways on dry land");
         g_wade_nheard = 0; held[FORWARD] = 1;
         for (i = 0; i < WADE_FRAMES*2 && !move_wading(); i++) { move_frame(scene, &in); footsteps_frame(); }
         held[FORWARD] = 0;

@@ -1,3 +1,4 @@
+#include "game/dagger/play/noises.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/ui/msg.h"
@@ -76,21 +77,15 @@ void gfall_transport(void)
     possessions_transport(enabled, transport_chosen);
 }
 
+/* player_horse_sounds (intrface.c 680): the mount's clop, one loop at the listener while it moves, by the rule in play/noises.h (noise_clop); silent under a pause and the console. */
 void gfall_mount_sound(int active)
 {
-    enum { HORSE_WALK_SOUND = 365, HORSE_TROT_SOUND = 366, CART_SOUND = 372 };
     static int handle, playing;
-    float speed = active ? move_mount_speed() : 0;
-    int sound = 0;
+    int mount = move_mounted();
+    /* The mount's own top speed: the walk's with the mount's share (move.h). */
+    float top = (float)(ground_speed(character_state()->attribute[ATTR_SPD], 0, 0, 0, 0, 0) + (mount == MOUNT_CART ? CART_SPEED_ADD : HORSE_SPEED_ADD));
+    int sound = active ? noise_clop(mount, move_mount_speed(), top) : 0;
 
-    if (speed > 2) {
-        if (move_mounted() == MOUNT_CART) { sound = CART_SOUND; }
-        else {
-            int walk = ground_speed(character_state()->attribute[ATTR_SPD], 0, 0, 0, 0, 0);
-
-            sound = speed > (walk + HORSE_SPEED_ADD) * 0.75f ? HORSE_TROT_SOUND : HORSE_WALK_SOUND;
-        }
-    }
     if (sound != playing) { sound_stop(handle); handle = 0; playing = sound; }
     if (sound && !sound_playing(handle)) {
         handle = sound_play(sndfile_clip(sndfile_by_id((df_u32)sound)), 1, 0, SOUND_LOOP);

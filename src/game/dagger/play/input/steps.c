@@ -16,7 +16,7 @@ static const unsigned char g_step_sound[STEP_KINDS][2] = {
 static float g_step_x, g_step_z;
 static int g_step_have, g_step_second;
 
-int footstep_kind(int where, int depth, int snowing, int wading)
+int footstep_kind(int where, int surface, int depth, int snowing, int wading)
 {
     int kind;
 
@@ -25,7 +25,8 @@ int footstep_kind(int where, int depth, int snowing, int wading)
     } else if (where == WHERE_INSIDE) {
         kind = STEP_WOOD;
     } else {
-        kind = STEP_STONE;
+        /* The floor's own kind; a byte past the five is stone (click.c 1263). */
+        kind = surface >= STEP_STONE && surface <= STEP_SHALLOW ? surface : STEP_STONE;
         if (depth == WATER_FEET) { kind = STEP_SHALLOW; }
         if (depth == WATER_WAIST) { kind = STEP_SPLASH; }
         if (depth == WATER_HEAD) { return -1; }
@@ -64,7 +65,7 @@ void footsteps_frame(void)
     g_step_x = body->feet[0]; g_step_z = body->feet[2];
     if (dx*dx+dz*dz > FOOTSTEP_JUMP*FOOTSTEP_JUMP) { return; }
     weather_state(&weather);
-    kind = footstep_kind(world_where()->where.kind, depth, weather.kind == WEATHER_SNOW, move_wading());
+    kind = footstep_kind(world_where()->where.kind, body->surface, depth, weather.kind == WEATHER_SNOW, move_wading());
     if (kind < 0 || move_mounted()) { return; }
     play_sound(footstep_sound(kind, g_step_second));
     g_step_second = !g_step_second;

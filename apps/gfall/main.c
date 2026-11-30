@@ -374,6 +374,8 @@ static int gfall_main(void *instance)
         gfx_set_pause(play_paused());
         gfall_mount_sound(have && !play_paused() && !console_open());
         /* No world behind a map, or behind a page that covers the whole screen (seam_screen_covers). */
+        /* The view's sway in water (move_roll): the engine turns the 3D passes by it, never the HUD. */
+        gfx_set_roll(have ? move_roll() : 0.0f);
         gfx_frame(&cam,have && !maps_up() && !seam_screen_covers() ? seam_level() : 0);
     }
     input_keys_attach(0);

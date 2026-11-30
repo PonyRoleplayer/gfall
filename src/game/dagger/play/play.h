@@ -90,9 +90,6 @@ void play_set_transport(void (*go)(void));
 void play_sound(int id);
 void set_sound_at(void (*fn)(int id, float x, float y, float z));
 void sound_at(int id, float x, float y, float z);
-/* One loop of the game's own at the listener (the horse's clop, noises.h): a sound's number starts it in place of the one playing, 0 stops it. The app's. */
-void set_sound_loop(void (*fn)(int id));
-void sound_loop(int id);
 int play_dead(void);
 void set_save_capture(int (*fn)(void));
 /* -1 means the ordinary arrow; 0..8 select PNTER.CIF. */

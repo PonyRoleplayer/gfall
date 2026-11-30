@@ -161,8 +161,7 @@ int move_water_depth(void);
  * tile under its feet water (ground_tile_at 0: the sea, a lake, a town's pond or canal), the player is in outdoor water. The ground there is as flat as beside it; what changes is the
  * player: the view sinks WADE_EYE_DROP (main.c 316..327: xn_cam_y += 50), the walk is the swimmer's quarter speed unless water-walking (func_00010585.c 104), running and the crouch key
  * do nothing (run_00042F0F.c 174, 217), the footstep is a splash (steps.h), no rest is allowed (guilds.c 531) and no creature comes (mplace.c 382). A rider's horse wades at its own
- * speed. Kept as the original has it: a water-walker still sinks and splashes, only the speed is spared. Not done: the view's slow roll of a degree either way (main.c 331..338; the
- * engine's camera has no roll), which a swimmer in a dungeon lacks too.
+ * speed. Kept as the original has it: a water-walker still sinks and splashes, only the speed is spared.
  *
  * Ours: the view eases down and up at WADE_EYE_SPEED (the original jumps), and never sinks under WADE_EYE_LEAST above the ground (the original puts a croucher's view under it).
  */
@@ -172,6 +171,18 @@ int move_water_depth(void);
 /* The feet are on the land when no higher over its level than this (a float's noise; a pier stands far over it). */
 #define WADE_GROUND_REACH 4.0f
 int move_wading(void);
+/*
+ * The sway of the view in water (main.c 331..338): wading in the land's water or swimming in a dungeon's, a clock runs SWAY_PER_SECOND a second round SWAY_TURN, and its SWAY_STEPS
+ * steps give the view's roll from one table (a slow rock of SWAY_ROLL_MOST classic angle units either way, about a degree and a quarter, there and back in four seconds) and, for the
+ * swimmer alone, the eye's bob from another (the table's entry doubled, less SWAY_BOB_DOWN, in classic's units down). move_roll is the roll now in radians, 0 out of the water: the
+ * program gives it to the engine each frame (gfx_set_roll). Ours: the value is taken between two steps of the table, so it does not jump eight times a second.
+ */
+#define SWAY_PER_SECOND 2048.0f
+#define SWAY_TURN 8192.0f
+#define SWAY_STEPS 32
+#define SWAY_ROLL_MOST 7
+#define SWAY_BOB_DOWN 3.0f
+float move_roll(void);
 /* 1 on the frame the body enters water. Sound 86. */
 int move_splashed(void);
 /* Carried weight. Over 250 sinks unless float-down is held. */

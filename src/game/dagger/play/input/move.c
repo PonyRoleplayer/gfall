@@ -79,6 +79,11 @@ static int g_depth;
 static int g_wade;
 static float g_wade_drop;
 static int g_tile_x, g_tile_z, g_tile = -1;
+/* The sway in water (move.h): the clock, whether it runs this frame, and whether the body swims (the bob is the swimmer's). FALL.EXE's two tables, D_00178968 and D_001788E8. */
+static float g_sway_clock;
+static int g_sway, g_swims;
+static const signed char g_sway_roll[SWAY_STEPS] = { 1, 2, 3, 4, 5, 6, SWAY_ROLL_MOST, 6, 5, 4, 3, 2, 1, 0, 0, 0, -1, -2, -3, -4, -5, -6, -SWAY_ROLL_MOST, -6, -5, -4, -3, -2, -1, 0, 0, 0 };
+static const signed char g_sway_bob[SWAY_STEPS] = { -1, -1, -2, -2, -2, -1, -1, 0, 1, 1, 1, 2, 2, 2, 1, 1, 2, 2, 1, 1, 0, 0, -1, -1, -2, -2, -1, -1, 0, -1, -1, 0 };
 static int g_climb;
 static int g_weight;
 static const ObjectInfo *g_mount;
@@ -159,6 +164,8 @@ void move_init(void)
     g_wade = 0;
     g_wade_drop = 0.0f;
     g_tile = -1;
+    g_sway = g_swims = 0;
+    g_sway_clock = 0.0f;
     g_climb = 0;
     g_weight = 0;
     g_mount = 0;
@@ -255,7 +262,7 @@ int move_take_teleport(void)
     survival_state()->climbing = survival_state()->climb_failed = 0;
     survival_state()->climb_time = 0;
     g_air = g_climb = g_water = g_splash = 0;
-    g_depth = WATER_DRY; g_wade = 0; g_wade_drop = 0.0f; g_tile = -1;
+    g_depth = WATER_DRY; g_wade = 0; g_wade_drop = 0.0f; g_tile = -1; g_sway = g_swims = 0;
     g_vx = g_vz = 0;
     reset_bob();
     g_prev_x = x; g_prev_z = z;
@@ -296,6 +303,22 @@ int move_water_depth(void)
 int move_wading(void)
 {
     return g_wade;
+}
+
+/* A sway table's value now: between the clock's step and the next. */
+static float sway_at(const signed char *table)
+{
+    float at = g_sway_clock * (float)SWAY_STEPS / SWAY_TURN;
+    int step = df_ifloor(at);
+    float part = at - (float)step;
+
+    step &= SWAY_STEPS - 1;
+    return (float)table[step] + ((float)table[(step + 1) & (SWAY_STEPS - 1)] - (float)table[step]) * part;
+}
+
+float move_roll(void)
+{
+    return g_sway ? sway_at(g_sway_roll) * (DF_TAU / (float)ANGLE_FULL) : 0.0f;
 }
 
 /* 1 when the body stands on the land's own water tile (move.h). The tile under the feet is looked up when they come onto another tile, and every frame only while it is water. */
@@ -773,6 +796,13 @@ int move_frame(const Scene *scene, const MoveIn *in)
     g_wade = !wet && wading(scene);
     wade_ease(in->dt);
     swimming = water_depth >= WATER_WAIST;
+    /* The sway's clock runs while wading or swimming (main.c 331). */
+    g_swims = swimming;
+    g_sway = swimming || g_wade;
+    if (g_sway) {
+        g_sway_clock += SWAY_PER_SECOND * in->dt;
+        while (g_sway_clock >= SWAY_TURN) { g_sway_clock -= SWAY_TURN; }
+    }
     if (mounted && swimming) {
         move_mount(0, 0);
         mounted = 0;
@@ -962,8 +992,9 @@ void move_camera(Camera *cam)
     yaw = (float)g_yaw * (DF_TAU / (float)ANGLE_FULL);
     pitch = (float)g_pitch * (DF_TAU / (float)ANGLE_FULL);
     /* Sway across the view (its right is (cos yaw, -sin yaw)), the bob and a stair's step up and down, a nod in pitch. */
-    /* Wading sinks the view, not the body (move.h). */
-    camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset - g_wade_drop, z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
+    /* Wading sinks the view, not the body; a swimmer's eye bobs with the sway (move.h: the table's entry doubled, less SWAY_BOB_DOWN, is classic's way down). */
+    camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset - g_wade_drop - (g_sway && g_swims ? sway_at(g_sway_bob) * 2.0f - SWAY_BOB_DOWN : 0.0f),
+               z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
 }
 
 void move_capture(MotionState *out)

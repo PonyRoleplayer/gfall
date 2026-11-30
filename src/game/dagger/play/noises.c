@@ -21,10 +21,9 @@ static const int g_sound_of[NOISE_KINDS] = {
     NOISE_ID_CREEPY_BIRD, NOISE_ID_DISTANT_HOWL, NOISE_ID_WATER_GENTLE, NOISE_ID_WATER_BUBBLES, NOISE_ID_BELLS, NOISE_ID_HORSE_WHINNY, NOISE_ID_BEAST_MOVE
 };
 
-/* Seconds until each kind is due; 0 or less with g_armed clear means not drawn yet. The clop now playing, 0 for none. */
+/* Seconds until each kind is due, drawn when g_armed is clear. */
 static float g_wait[NOISE_KINDS];
 static int g_armed;
-static int g_clop;
 
 /*
  * The noises' own draws: not the game's stream, which the rules' rolls and the seeded places take from; a noise must not move what a blow or a shelf draws. A linear congruential
@@ -62,7 +61,7 @@ int noise_allowed(int kind, const NoisePlace *place)
 
 int noise_clop(int mount, float speed, float top)
 {
-    if (mount == MOUNT_FOOT || speed <= 0.0f) { return 0; }
+    if (mount == MOUNT_FOOT || speed <= NOISE_CLOP_STILL) { return 0; }
     if (mount == MOUNT_CART) { return NOISE_ID_HORSE_AND_CART; }
     return speed * (float)PERCENT > top * (float)NOISE_CLOP_FAST ? NOISE_ID_HORSE_CLOP_FAST : NOISE_ID_HORSE_CLOP;
 }
@@ -70,7 +69,6 @@ int noise_clop(int mount, float speed, float top)
 void noises_reset(void)
 {
     g_armed = 0;
-    if (g_clop) { sound_loop(0); g_clop = 0; }
 }
 
 /* Where the player is, as the rules ask it. Gathered only when a noise is due. */
@@ -114,8 +112,7 @@ static void sound_noise(int kind, const NoisePlace *place)
 void noises_frame(float dt)
 {
     NoisePlace place;
-    int kind, gathered = 0, clop, mount;
-    float top;
+    int kind, gathered = 0;
 
     if (!g_armed) {
         for (kind = 0; kind < NOISE_KINDS; kind++) { g_wait[kind] = next_wait(kind); }
@@ -128,9 +125,4 @@ void noises_frame(float dt)
         if (!gathered) { place_now(&place); gathered = 1; }
         if (noise_allowed(kind, &place)) { sound_noise(kind, &place); }
     }
-    /* The clop: the mount's own speed, its top the walk's with the mount's share (move.h). */
-    mount = move_mounted();
-    top = mount == MOUNT_FOOT ? 0.0f : (float)(ground_speed(character_state()->attribute[ATTR_SPD], 0, 0, 0, 0, 0) + (mount == MOUNT_HORSE ? HORSE_SPEED_ADD : CART_SPEED_ADD));
-    clop = noise_clop(mount, move_mount_speed(), top);
-    if (clop != g_clop) { sound_loop(clop); g_clop = clop; }
 }
