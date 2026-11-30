@@ -8,7 +8,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 
 ## 1. In short
 
-- **Meeting.** Two people walking near each other may stop to talk, by day, near the player, two talks at most in a town at a time.
+- **Meeting.** Two people walking near each other may stop to talk, by day, near the player, as many talks at a time as the `street_talks` setting allows (0 to 4, 2 by default, to be measured on the 233).
 - **Facing each other.** Each turns to the other, so from the side they stand `->  <-`, drawn in their walking pictures' five views with the frame held. Not in the idle picture, which only ever faces the camera.
 - **The lines.** A hails, B greets back, A asks for news, B tells a rumour, A reacts. Sometimes B asks back and A tells one too. Then they part without a word and walk on. Every line is a TEXT.RSC record the talk window already uses, with the names bound to the two of them, never to the player.
 - **Who talks.** Everyone the street walks on foot: townspeople, the watch and the adventurers (the class folk). The user's word: guards are people too.
@@ -26,6 +26,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 | Facing | "Entities have an orientation. 'Facing each other' means that they're like this -> <- when you look at them from the side." |
 | Why | "It should make towns more lively." |
 | Who talks | "Guards are people, they also talk. Also, the adventurers should also talk." |
+| How many | "How many should there be? Maybe do it configurable, so we can measure how much we should do for mmx233" |
 | How far | "Yes, 16 m": read in full to 10 m, fading out by 16 m |
 | Events | "There should be modifiers during city-wide or region-wide events. I'd first document the basic system, then another document for integration. Integration cannot be done until both systems are in place." |
 
@@ -45,7 +46,7 @@ None of it is FALL.EXE's: neither FALL.EXE nor Daggerfall Unity has its townspeo
 
 ### 4.1 Meeting
 
-Every `TALK_TICK` (proposal 0.5 s) the street looks for a pair, if fewer than `TALKS_MOST` (proposal 2) talks are running. Two walkers A and B are a pair when all of these hold:
+Every `TALK_TICK` (proposal 0.5 s) the street looks for a pair, if fewer than `street_talks` talks are running: a setting, 0 to `TALKS_MOST_CAP`, 2 by default until the 233 says otherwise (section 11). Two walkers A and B are a pair when all of these hold:
 
 - both are living people of the street on foot: townspeople, the watch or the adventurers (the class folk), in any mix: two guards, a guard and a baker, a knight and a thief;
 - neither is a rider: a rider's walking pictures are a galloping horse, and one held still would hang mid-stride (it has no standing picture, `people.c:920`). Nor held by the game, hostile, running from a fight, a corpse or a blood splash;
@@ -180,7 +181,7 @@ The basic system knows no events. It takes a set of modifiers, all neutral here,
 /* play/people/chatter.h: what the town's state does to its talk. Neutral: { 100, 0, 0, 0 }. */
 typedef struct ChatterMods {
     unsigned char chance_percent;   /* of TALK_CHANCE: 0 no talk starts, 100 the basic chance, up to 200 */
-    signed char most_extra;         /* added to TALKS_MOST, held to 0..TALKS_MOST_CAP */
+    signed char most_extra;         /* added to the street_talks setting, held to 0..TALKS_MOST_CAP */
     unsigned char extra_topics;     /* how many of extra_topic[] are in use */
     unsigned char pad;
     ChatterTopic extra_topic[CHATTER_EXTRA_TOPICS];  /* a source and its weight, drawn with section 6's */
@@ -206,24 +207,30 @@ The layers (`docs/architecture.md`): `places/` owns the walkers and may not incl
 | `play/people/chatter.c`, `chatter.h` (new) | The talk itself, plain C and host-tested. The pairs noted and the rests. The roll. The steps and their timing (4.3, 7.3). Manners and knowing each other from the numbers. The records held, their variants and the allowed ones (5.3, 9). The macros bound (5.2). The topic drawn (6) through callbacks for the news and the quests. The modifiers (8), neutral. No entity, no drawing: it is given two numbers and their sexes, and gives the current line, its speaker and its time |
 | `apps/gfall/people/overheard.c` (new) | Each frame, the pairs asked of `people.c` and given to `chatter.c`. The sight rays. The line projected, wrapped, faded and drawn after the 3D frame, where the HUD's notices are drawn. The callbacks installed (`politics_news`, `quest_news`). The switch obeyed |
 | `apps/gfall/people/people.c` | Using a talker ends its talk first (4.4) |
-| `play/config.c`, `config.h` | `CONFIG_FLAG_NO_STREET_TALK` (the next free bit, after the region events' if they are built first), `street_talk=off` |
+| `play/config.c`, `config.h` | `Config.street_talks`, `street_talks=0..4` in the settings file (section 11) |
 | Engine | Nothing new: `camera_view`, `camera_project`, `ui_string_shadow`, `interact_cast` |
 
-## 11. The switch
+## 11. The setting: how many talks at once
 
-`street_talk` in `gfall\settings.cfg`, on by default. A set bit means off, so an older settings file keeps it on. It changes no rule; it has a switch because it costs frames (ground rule 1 of `docs/game-additions.md`). Off, the street is today's: nobody stops for anyone but the player.
+The user's word (2026-11-30): "Maybe do it configurable, so we can measure how much we should do for mmx233."
+
+- **`street_talks`** in `gfall\settings.cfg`, a number from 0 to `TALKS_MOST_CAP` (4): how many talks a town may run at once. **0 is off**: the street is today's, nobody stops for anyone but the player. It is the street talk's only switch (ground rule 1 of `docs/game-additions.md`: no rule changes, but it costs frames).
+- **2 by default**, until the VM's measure (13.2) says what the 233 and the Voodoo carry. The measure sets the default; the player can go lower or higher.
+- **A settings file without the key** takes the default. One with a number past the cap is held to it.
+- **The console changes it for the session** (13.3), so the VM can try every number in one sitting without leaving the game.
+- **The integration's modifiers** add to it (a won war's +1, `docs/game-street-talk-events.md`), and the sum is still held to `TALKS_MOST_CAP`.
 
 ## 12. On the 233
 
 | What | When | Cost |
 |---|---|---|
 | Looking for a pair | twice a second | at most 96 × 95 / 2 distance tests, fewer by the walking cells |
-| The talk's step | each frame, two talks | a timer each |
+| The talk's step | each frame, a talk at most `street_talks` | a timer each |
 | A line made | when a line starts | one variant drawn, its macros filled: no file |
 | The sight ray | 4 times a second a talk | one `interact_cast` each |
-| The text | each frame a line shows | at most 2 lines × 3 rows × some 30 glyphs, twice for the shadow: some 360 glyph quads, the HUD's own path |
+| The text | each frame a line shows | for each talk, at most 3 rows × some 30 glyphs, twice for the shadow: some 180 glyph quads a talk (360 at the default of 2, 720 at 4), the HUD's own path |
 
-The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a frame is more than the notice feed draws. If the 233 or the Voodoo minds, `TALK_PAGE_LINES` and `TALKS_MOST` come down first. A VM row (13.2).
+The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a frame is more than the notice feed draws. Each talk adds at most 3 rows of some 30 glyphs, twice for the shadow: about 180 quads a talk. If the 233 or the Voodoo minds, `street_talks` comes down first, then `TALK_PAGE_LINES`. A VM row (13.2) measures it.
 
 ## 13. Checking it
 
@@ -234,7 +241,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 - The topics: the weights renormalise; 1406 and 1480 never come; a quest rumour told is still there after.
 - The modifiers: neutral changes nothing; `chance_percent` 0 starts no talk; `most_extra` is held to `TALKS_MOST_CAP`; an extra topic is drawn by its weight.
 - Manners and friendship are stable for the same numbers.
-- The rests, the noted pairs and `TALKS_MOST` hold.
+- The rests and the noted pairs hold; never more talks than `street_talks` (plus the modifiers, held to the cap); 0 starts none; the setting reads, writes and holds to 0..4.
 - The street: a pair is found only within `TALK_MEET` and near the camera, never with a rider or a held, hostile or fleeing person. Started, both have yaws a half turn apart, `moving` set, `hold` set, frame `TALK_FRAME`. Ended, both walk again. A scare ends a talk.
 - The records: read once, none read during a talk (the file-read counter the performance tests already keep).
 
@@ -242,12 +249,12 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 
 - Two people talking, seen from the side: `->  <-`. From behind one: the other's face.
 - The line readable at 640 × 480 and 512 × 384, centred on the speaker, fading as you walk away, gone behind a corner.
-- The FPS in a busy street with two talks against the same street with the switch off.
+- **How many talks the machine carries.** In a busy street by day, with `talk most 0`, 1, 2, 3 and 4, each with every talk's text on screen (stand among them), and `prof log talks <n>` for each (`docs/profile.md`). The HUD stage's cost and the frames a second set `street_talks`' default: the most that keeps the street's frame rate where it is with 0, give or take what the user accepts.
 - Which walking frame reads as standing (`TALK_FRAME`), look by look.
 
 ### 13.3 The console
 
-`talk` starts a talk between the two walkers nearest the view at once. `talk off` and `talk on` switch the street's talk for the session. For tests, and for the VM's rows.
+`talk` starts a talk between the two walkers nearest the view at once. `talk most <n>` sets `street_talks` for the session (0 off, up to `TALKS_MOST_CAP`), and `talk most` alone says what it is. For tests, and for the VM's rows.
 
 ## 14. Left out
 
@@ -261,7 +268,7 @@ The text is the cost to measure. Glyphs are the HUD's quads, but 360 of them a f
 ## 15. Open questions for the user
 
 1. **How far**: answered, up to 16 m, fading from 10 m (the user, 2026-11-30).
-2. **How many**: two talks at once in a town (4.1)?
+2. **How many**: answered, a setting, `street_talks`, 0 to 4, 2 by default until the VM's measure sets it (the user, 2026-11-30; section 11).
 3. **The watch**: answered, guards talk, and so do the adventurers (the user, 2026-11-30).
 4. **The logbook**: should an overheard rumour be copied to the logbook's notes, as the talk window can copy a comment (TEXT 7210)?
 5. **A parting**: they part with no line (4.3). Or should A's reaction close the talk with one of 7220's blunter variants?
