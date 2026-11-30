@@ -9,6 +9,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include "engine/sound/ambience.h"
+#include "game/dagger/play/character/death.h"
 #include "engine/core/prof.h"
 #include "engine/core/df.h"
 #include "engine/core/log.h"
@@ -173,7 +175,7 @@ static void crosshair(void)
 {
     int side;
 
-    if ((game_config()->flags & CONFIG_FLAG_NO_CROSSHAIR) || !hud_weapon_ready() || !weapon_hold_to_draw() || maps_up() || seam_screen_covers()) { return; }
+    if ((game_config()->flags & CONFIG_FLAG_NO_CROSSHAIR) || !hud_weapon_ready() || !weapon_hold_to_draw() || maps_up() || seam_screen_covers() || death_dying()) { return; }
     if (!g_crosshair_pic) {
         static df_u8 pixels[CROSSHAIR_SIDE*CROSSHAIR_SIDE], palette[PALETTE_BYTES];
 
@@ -371,10 +373,18 @@ static int gfall_main(void *instance)
         } else if (have && !console_open()) {
             seam_idle_load(&cam);
         }
+        /* A death's song in place of every other (death.h): set after the world's step, whose building and palace set theirs; let go once the death is over. */
+        {
+            static int death_music;
+            const char *song = death_song(music_kind() == MUSIC_FM);
+
+            if (song) { ambience_set_song(song); death_music = 1; }
+            else if (death_music) { ambience_set_song(0); death_music = 0; }
+        }
         gfx_set_pause(play_paused());
         gfall_mount_sound(have && !play_paused() && !console_open());
         /* No world behind a map, or behind a page that covers the whole screen (seam_screen_covers). */
-        /* The view's sway in water (move_roll): the engine turns the 3D passes by it, never the HUD. */
+        /* The view's roll (move_roll: the water's sway, a death's reel and fall): the engine turns the 3D passes by it, never the HUD. */
         gfx_set_roll(have ? move_roll() : 0.0f);
         gfx_frame(&cam,have && !maps_up() && !seam_screen_covers() ? seam_level() : 0);
     }

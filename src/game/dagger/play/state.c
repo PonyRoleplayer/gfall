@@ -1,6 +1,7 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/market.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/play/character/death.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
@@ -215,6 +216,7 @@ static void session_fresh(void)
     weapon_reset();
     combat_reset();
     noises_reset();
+    death_reset();
 }
 
 void state_clear(void)

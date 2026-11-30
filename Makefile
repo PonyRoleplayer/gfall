@@ -289,6 +289,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/travel/actions.c \
 	src/game/dagger/play/character/progress.c \
 	src/game/dagger/play/character/survival.c \
+	src/game/dagger/play/character/death.c \
 	src/game/dagger/play/combat/encounter.c \
 	src/game/dagger/play/magic/magic.c \
 	src/game/dagger/play/magic/casting.c \

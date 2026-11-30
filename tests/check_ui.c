@@ -1,3 +1,6 @@
+#include "../apps/gfall/sound.h"
+#include "game/dagger/play/character/death.h"
+#include "game/dagger/play/input/move.h"
 #include "check_state.h"
 #include "check_ui.h"
 #include "check_util.h"
@@ -1311,6 +1314,13 @@ static void check_spatial_sound(void)
     sound_set_volume(volume); sound_set_on(on);
 }
 
+/* The death test's frames, the most key presses that skip the funeral, and the sounds the death plays. */
+#define DEATH_TEST_STEP 0.05f
+#define DEATH_TEST_SKIPS 8
+#define DEATH_TEST_SOUNDS 16
+static int g_death_sound[DEATH_TEST_SOUNDS], g_death_sounds;
+static void death_sound(int id) { if (g_death_sounds < DEATH_TEST_SOUNDS) { g_death_sound[g_death_sounds++] = id; } }
+
 static void check_death(void)
 {
     PlayIn input;
@@ -1319,7 +1329,39 @@ static void check_death(void)
     options_close(); possessions_reset();
     health = character_state()->health;
     character_state()->health = 0;
-    mem_zero(&input,sizeof(input)); frame(&input);
+    /*
+     * The death as it plays (death.h): the stagger and the fall are forced, the world shown and running, no pointer; down, the view lies a quarter turn over with the eye near
+     * the floor, and the body's fall was heard; a key held back by the grace does nothing, one after it fades to black; the funeral, skipped; then the choice.
+     */
+    {
+        float eye = move_body()->eye_now, t;
+        int heard = 0, skips;
+
+        g_death_sounds = 0;
+        set_sound(death_sound);
+        mem_zero(&input,sizeof(input)); input.dt = DEATH_TEST_STEP;
+        /* (The pointer follows the player's mouse setting here, as anywhere in the world: no check of it.) */
+        check_expect(frame(&input) == FRAME_WORLD && death_phase() == DEATH_STAGGER && !play_dead() && !play_paused(), "death: the stagger does not begin in the running world");
+        for (t = 0.0f; death_phase() == DEATH_STAGGER && t < DEATH_STAGGER_SECONDS * 2.0f; t += DEATH_TEST_STEP) { frame(&input); }
+        check_expect(death_phase() == DEATH_FALL && !g_death_sounds, "death: the stagger does not give way to the fall, or the body fell too soon");
+        for (t = 0.0f; death_phase() == DEATH_FALL && t < DEATH_FALL_SECONDS * 2.0f; t += DEATH_TEST_STEP) { frame(&input); }
+        for (heard = 0; heard < g_death_sounds; heard++) { if (g_death_sound[heard] == DEATH_BODY_FALL) { break; } }
+        check_expect(death_phase() == DEATH_DOWN && heard < g_death_sounds, "death: the fall does not end down with the body's fall heard");
+        check_expect(check_near(move_roll() > 0.0f ? move_roll() : -move_roll(), DEATH_ROLL_DOWN, 0.01f) && check_near(death_eye_drop(eye), eye - DEATH_EYE_FLOOR, 0.5f),
+                     "death: down, the view is not a quarter turn over with the eye near the floor");
+        input.ch = ' ';
+        frame(&input);
+        check_expect(death_phase() == DEATH_DOWN, "death: a key within the grace went on");
+        input.ch = 0;
+        for (t = 0.0f; t < DEATH_DOWN_GRACE; t += DEATH_TEST_STEP) { frame(&input); }
+        check_expect(death_phase() == DEATH_DOWN && death_fade() == 0.0f, "death: lying there went on by itself");
+        input.ch = ' '; frame(&input); input.ch = 0;
+        check_expect(death_phase() == DEATH_FADE, "death: a key once down does not fade to black");
+        for (t = 0.0f; death_phase() == DEATH_FADE && t < DEATH_FADE_SECONDS * 2.0f; t += DEATH_TEST_STEP) { frame(&input); }
+        /* The funeral movie: skipped as a player would. */
+        for (skips = 0; !play_dead() && skips < DEATH_TEST_SKIPS; skips++) { key(27,27); }
+        set_sound(gfall_play_sound);
+    }
     check_expect(play_dead() && !options_up() && wants_pointer(),
                  "death offers recovery choices without forcing a load");
     check_expect(!save_write(6) && strstr(save_error(),"dead"),"the save API refuses a dead character");

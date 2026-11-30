@@ -41,7 +41,7 @@ static int pick_target(const Scene *scene, const Camera *cam, FoeState *foe)
     float from[3], to[3], dx, dy, dz, distance;
     int target, best, best_score, score;
 
-    if (!dg_allies && foe->team == TEAM_HOSTILE) { return TARGET_PLAYER; }
+    if (!dg_allies && foe->team == TEAM_HOSTILE) { return target_opposes(foe,TARGET_PLAYER) ? TARGET_PLAYER : TARGET_NONE; }
     from[0] = foe->entity->x; from[1] = foe->entity->y+FOE_CHEST_HEIGHT; from[2] = foe->entity->z;
     best = TARGET_NONE; best_score = -1;
     /* The original considers the creatures in list order, then the player. */
@@ -365,10 +365,11 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
 void dungeon_step(const Scene *scene, const Camera *cam, float dt)
 {
     int i;
-    if (!scene || !cam || dt <= 0 || character_state()->health <= 0) { return; }
+    /* The creatures go on round a dead player too (death.h): none takes the dead for a target (target_opposes), none strikes them. */
+    if (!scene || !cam || dt <= 0) { return; }
     if (dt > 0.1f) { dt = 0.1f; }
     combat_step(dt);
-    for (i = 0; i < dg_count && character_state()->health > 0; i++) { foe_step(scene,cam,i,dt); }
+    for (i = 0; i < dg_count; i++) { foe_step(scene,cam,i,dt); }
     /* A summoned creature left alone is gone (ai_update_creatures: one creature, flag 2). */
     {
         int alive = 0, only = -1;

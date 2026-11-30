@@ -29,6 +29,8 @@
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/input/steps.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/play/character/death.h"
+#include "engine/core/mem.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/config.h"
@@ -70,7 +72,8 @@ void sound_at(int id, float x, float y, float z)
     if (g_sound_at) { g_sound_at(id,x,y,z); }
     else { play_sound(id); }
 }
-int play_dead(void) { return g_world && character_state()->health <= 0; }
+/* The choice screen after a death (death.h: DEATH_CHOICE); while the death plays the world is shown and runs. */
+int play_dead(void) { return g_world && character_state()->health <= 0 && death_phase() == DEATH_CHOICE; }
 
 void play_sound(int id)
 {
@@ -232,7 +235,7 @@ void compass_set(int frame, int pic, int w, int h)
 int play_paused(void)
 {
     return movie_active() || !g_world || maps_up() || options_up() || possessions_state()->page || rest_state()->open ||
-        (g_world && character_state()->health <= 0) || chargen_mode() != UI_WORLD;
+        play_dead() || chargen_mode() != UI_WORLD;
 }
 
 int cursor_free(void) { return g_cursor_active; }
@@ -432,7 +435,35 @@ static int modal_frame(const PlayIn *input)
 }
 
 /* The funeral movie of this death has been started. */
-static int g_death_shown;
+/*
+ * A frame of the death as it plays (death.h): the player reels and falls without control, then lies there able only to look about, while the world runs on: the body under
+ * gravity, the clock, the creatures (who have no target in the dead), the street. Any key or button counts once the player is down.
+ */
+static int dying_frame(const PlayIn *in, Camera *cam, const Scene *scene)
+{
+    static const unsigned char none[ACTS];
+    MoveIn mv;
+    int pressed = in->ch != 0 || (in->mouse_pressed & 3) != 0, k;
+
+    for (k = 0; k < ACTS && !pressed; k++) { pressed = in->pressed[k] != 0; }
+    weapon_cancel();
+    death_step(in->dt, pressed);
+    mem_zero(&mv, sizeof(mv));
+    mv.held = none; mv.pressed = none; mv.region = -1; mv.dt = in->dt;
+    mv.view_mode = 1;
+    if (death_may_look()) { mv.mouse_dx = in->mouse_dx; mv.mouse_dy = in->mouse_dy; }
+    move_frame(scene, &mv);
+    state_frame(in->dt);
+    noises_frame(in->dt);
+    if (cam) {
+        move_camera(cam);
+        encounter_update(scene, cam);
+        dungeon_step(scene, cam, in->dt);
+        guards_tick(in->dt);
+    }
+    g_mouse_prev = in->mouse_held;
+    return FRAME_WORLD;
+}
 
 int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
 {
@@ -486,9 +517,12 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         if (!movie_active()) { g_wait_buttons = (in->mouse_held & 3) != 0; }
         return FRAME_MENU;
     }
-    /* Death (damage.c play_death_video): the funeral movie once, then the choice screen. */
-    if (play_dead() && !g_death_shown) { g_death_shown = 1; movie_play(MOVIE_DEATH); return FRAME_MENU; }
-    if (!play_dead()) { g_death_shown = 0; }
+    /* A death (death.h): it begins the first frame the player's health is 0 and ends when they live again (a load, a new game). After the fade, the funeral movie once
+     * (damage.c play_death_video), then the choice screen. */
+    if (g_world && character_state()->health <= 0) {
+        if (death_phase() == DEATH_NONE) { death_begin(); }
+    } else if (death_phase() != DEATH_NONE) { death_reset(); }
+    if (death_phase() == DEATH_FUNERAL) { death_step(0.0f, 0); movie_play(MOVIE_DEATH); g_wait_buttons = 1; return FRAME_MENU; }
     if (maps_up()) {
         maps_frame(in); g_mouse_prev = in->mouse_held;
         if (!maps_up()) { g_wait_buttons = (in->mouse_held & 3) != 0; }
@@ -556,6 +590,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         move_camera(cam);
     }
     actions_step(in->dt);
+    if (death_dying() && !possessions_state()->page) { return dying_frame(in, cam, scene); }
     if (possessions_state()->page || play_dead()) { weapon_cancel(); return FRAME_MENU; }
     if (progress_state()->active && !dungeon_nearby(cam,ENEMIES_NEAR)) {
         weapon_cancel();
@@ -844,7 +879,8 @@ void play_draw(void)
     }
     who = character_state();
     bar = (options_flags() & 1) == 0;
-    if (!magic_visible()) { weapon_draw(); }
+    /* The weapon's hand is gone from the first frame of a death (death.h). */
+    if (!magic_visible() && !death_dying()) { weapon_draw(); }
     magic_draw();
     if (bar) {
         hud_blit(g_pic[PIC_BAR], 0, 154, 320, 46);

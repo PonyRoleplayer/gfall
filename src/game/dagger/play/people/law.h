@@ -222,6 +222,8 @@ void guards_reset(void);
 /* court_remove_creatures: after a court the watch about is gone. */
 void guards_dismiss(void);
 
+/* The guard's soft "Halt" (DAGGER.SND id 46, Daggerfall Unity's HaltWeak), played once as the offer to surrender opens: GFALL's own, on the user's word (2026-11-30); FALL.EXE asks TEXT.RSC 15 there in silence and never plays this clip. */
+#define SOUND_HALT_WEAK 46
 /* The watch has been called by a crime: the first blow at the player is the offer to surrender (record 15). */
 enum { BLOW_FREE, BLOW_ASK };
 /* damage_apply: a blow at the player while guards are present, before it is dealt. BLOW_ASK says the question is to be put and the blow held back; the penalty for the crime is taken once. */

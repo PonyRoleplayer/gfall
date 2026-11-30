@@ -19,6 +19,7 @@
 #include "engine/scene/stream.h"
 #include "game/dagger/places/wild.h"
 #include "game/dagger/places/terrain.h"
+#include "game/dagger/play/character/death.h"
 #include "engine/gfx/camera.h"
 #include "engine/scene/interact.h"
 #include "game/dagger/play/ui/msg.h"
@@ -318,7 +319,8 @@ static float sway_at(const signed char *table)
 
 float move_roll(void)
 {
-    return g_sway ? sway_at(g_sway_roll) * (DF_TAU / (float)ANGLE_FULL) : 0.0f;
+    /* The water's sway, and a death's reel and fall (death.h). */
+    return (g_sway ? sway_at(g_sway_roll) * (DF_TAU / (float)ANGLE_FULL) : 0.0f) + death_roll();
 }
 
 /* 1 when the body stands on the land's own water tile (move.h). The tile under the feet is looked up when they come onto another tile, and every frame only while it is water. */
@@ -993,6 +995,8 @@ void move_camera(Camera *cam)
     pitch = (float)g_pitch * (DF_TAU / (float)ANGLE_FULL);
     /* Sway across the view (its right is (cos yaw, -sin yaw)), the bob and a stair's step up and down, a nod in pitch. */
     /* Wading sinks the view, not the body; a swimmer's eye bobs with the sway (move.h: the table's entry doubled, less SWAY_BOB_DOWN, is classic's way down). */
+    /* A death sinks the eye toward the floor (death.h). */
+    y -= death_eye_drop(g_body.eye_now);
     camera_set(cam, x + df_cos(yaw) * g_bob_side, y + g_bob_offset + g_step_offset - g_wade_drop - (g_sway && g_swims ? sway_at(g_sway_bob) * 2.0f - SWAY_BOB_DOWN : 0.0f),
                z - df_sin(yaw) * g_bob_side, yaw, pitch + g_bob_nod);
 }

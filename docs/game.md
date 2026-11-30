@@ -1083,6 +1083,16 @@ corpses. Player damage updates live health bars and a red hit flash. Death stops
 play and offers Load, return to title, or Quit. Cancelling Load returns to those
 choices; an empty save directory cannot strand the player.
 
+**A death as it plays (2026-11-30, ours, the user's design; `play/character/death.h`).** FALL.EXE gives a dead player a second in which the view
+sinks to the floor while the world runs, then fades to black, plays the funeral and returns to the title. Ours: the player reels (forced, the view
+rolling left and right, growing, 0.6 s), then falls (the eye drops to 20 units over the feet as a body falls and the view rolls a quarter turn onto
+its side, 0.8 s; the body's fall, DAGGER.SND 17, as it lands), then lies there: free to look about with the mouse, nothing else, while the world
+goes on (the creatures, which take no dead player for a target, the street, the clock). After a short grace a key or a button fades the frame to
+black (1 s), the funeral plays (ANIM0012), and the choice screen follows. The weapon's hand and the crosshair go from the first frame. The music
+is cut and the death song plays from the first frame through the choice (`D8.HMI`, FM `D8FM.HMI`: the eighth special dungeon song, which
+FALL.EXE never reaches; ours, as FALL.EXE has none). `play_dead()` is the choice screen only; `death_dying()` the sequence before it. The roll
+goes to the engine through `move_roll` and `gfx_set_roll`; the fade waits for the engine's call (`docs/gaps-to-fix.md`).
+
 Schema **4** remains sufficient. Entity `Keep.game` bytes carry a combat marker,
 alert flag and current/max health. Engine keep fields carry position and corpse
 pose; corpse containers and enemy gear are ordinary owned objects. The player

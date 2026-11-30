@@ -1,3 +1,5 @@
+#include "../apps/gfall/sound.h"
+#include "game/dagger/play/play.h"
 #include "check_law.h"
 #include "check_util.h"
 #include "game/dagger/play/people/law.h"
@@ -240,6 +242,10 @@ static int court_button_y(void)
     return box_button_y(lines) + possessions_ask_offset(lines);
 }
 
+/* The sounds a blow plays: how many times the guard's soft halt was heard. */
+static int g_halt_heard;
+static void halt_heard(int id) { if (id == SOUND_HALT_WEAK) { g_halt_heard++; } }
+
 static void check_court_buttons(int first_frame)
 {
     const df_u8 *pixels = seam_screen(0);
@@ -422,8 +428,12 @@ void check_law_guards(void)
     g_present = 1;
     law_grace_end();
     view = possessions_state();
+    g_halt_heard = 0; set_sound(halt_heard);
     damage_player(5, -1);
+    set_sound(gfall_play_sound);
     check_expect(view->page == VIEW_COURT && view->prompt == PROMPT_ASK && character_state()->health == 30 && view->offer[0], "court: the first blow did not ask to surrender, holding the blow back");
+    /* The guard's soft "Halt" as the offer opens, once (ours, SOUND_HALT_WEAK). */
+    check_expect(g_halt_heard == 1, "court: the guard's soft halt was not heard once as the offer opened");
     shot("court-surrender");
     {
         const df_u8 *pixels = seam_screen(0);
