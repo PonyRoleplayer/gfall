@@ -114,12 +114,14 @@ The talk window fills these records' macros from the player and the person. A st
 
 | Macro | In | Means in a street talk |
 |---|---|---|
-| `%n` | 7215, 7216, 7217 | The listener's first name when they know each other; else an address word, 7221 (formal), 7222 (plain), 7223 (blunt), as FALL.EXE says for a person it does not know (`parse.c:1052..1061`) |
-| `%pcf` | 7208 | The listener's first name (the talk window's "the player's first name", here the other talker's) |
-| `%1com` | 7231, 7232, 7233 | FALL.EXE's meaning after a first exchange: the acknowledgement, 7218 / 7219 / 7220 by the asker's manner (`talk_macro_1com`, `talk.c:1109..1121`) |
-| `%oth` | some variants of 7206, 7209 | Not used: those records are not in a talk. If a later list adds one, `%oth` is the speaker's race's oath (TEXT 201 + race), which GFALL's talk path does not fill yet (sent to GAME, 2026-11-30) |
+| `%n` | 7215, 7216, 7217 | The listener's first name when they know each other; else an address word, 7221 (formal), 7222 (plain), 7223 (blunt), as FALL.EXE says for a person it does not know (`parse.c:1052..1061`). GFALL's words do this since `b2cd41f`: the talk's `Words.npc_name` set to the listener's first name for friends; for strangers no name and `Words.reaction` at or under 0, which gives the address word |
+| `%pcf` | 7208 | The listener's first name (the talk window's "the player's first name", here the other talker's): the talk's own `Words` carry it in the player's name field, never the game's `Words` |
+| `%1com` | 7231, 7232, 7233 | FALL.EXE's meaning after a first exchange: the acknowledgement, 7218 / 7219 / 7220 by the asker's manner (`talk_macro_1com`, `talk.c:1109..1121`). GFALL's words since `b2cd41f`: `Words.first_question` cleared (the greeting is past), `Words.tone` the manner |
+| `%oth` | some variants of 7206, 7209 | Not used: those records are not in a talk. If a later list adds one, GFALL fills `%oth` from the region's race since `b2cd41f` (Breton 204, Redguard 203, words.c's oath table): GFALL's people carry no race of their own |
 
 Names come from `npc_name` with each talker's number, as the talk window names them, so B is "Anna" in the talk and when the player then speaks to her.
+
+The chatter fills a `Words` of its own for each line, as the talk window fills one for the player's talk (`play/ui/words.c`: `npc_name`, `reaction`, `first_question`, `tone`), and expands the line with it. It never touches the talk window's, so a street talk and the player's talk can run at once.
 
 ### 5.3 Variants a talk cannot fill
 
