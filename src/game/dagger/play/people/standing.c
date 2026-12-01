@@ -17,6 +17,12 @@ static short g_enemy0[FACTIONS_MAX][FACTION_LINKS];
 #define g_enemy (standing_state()->enemy)
 static int g_count;
 static int (*g_membership)(int bits);
+/*
+ * A faction's index by its id, -1 for none, made with the table: faction_index is asked from the talk, the quests, the politics and the street, and walked all 366 factions each time.
+ * FACTION.TXT's ids run 1..977; an id past FACTION_ID_SPAN (a mod's) is walked for as before. The first faction of an id wins, as the walk found it.
+ */
+#define FACTION_ID_SPAN 1024
+static short g_by_id[FACTION_ID_SPAN];
 
 int faction_total(void)
 {
@@ -32,6 +38,8 @@ int faction_index(int id)
 {
     int i;
 
+    /* No table defined yet: none (the lookup is zeros until factions_define). */
+    if (id >= 0 && id < FACTION_ID_SPAN) { return g_count ? g_by_id[id] : -1; }
     for (i = 0; i < g_count; i++) {
         if (g_def[i].id == id) {
             return i;
@@ -48,9 +56,11 @@ int factions_define(const FactionDef *defs, int count)
         return 0;
     }
     g_count = count;
+    for (i = 0; i < FACTION_ID_SPAN; i++) { g_by_id[i] = -1; }
     for (i = 0; i < count; i++) {
         g_def[i] = defs[i];
         g_parent[i] = g_child[i] = g_next[i] = -1;
+        if (g_def[i].id >= 0 && g_def[i].id < FACTION_ID_SPAN && g_by_id[g_def[i].id] < 0) { g_by_id[g_def[i].id] = (short)i; }
     }
     /* The tree as the original links it: a faction's children in file order, siblings by `next`. */
     for (i = 0; i < count; i++) {

@@ -93,6 +93,12 @@ typedef struct Placer {
     df_u32 draw;
     int used[PROPS_USED_MOST];
     int nused;
+    /* The walkable cells summed from the block's north-west corner (sum[r][c]: rows 0..r-1, columns 0..c-1), made when the square is looked for: any window's count in four reads. */
+    int summed;
+    int sum[CELLS + 1][CELLS + 1];
+    /* The middles of the block's tiles beyond the walls, in cells, made when a gate is looked at: its heads stand nearest them. */
+    int outside_known, outside_n;
+    signed char outside_cell_rc[TILES * TILES][2];
 } Placer;
 
 static void block_place(const Chunk *c, BlockPlace *at)
@@ -296,6 +302,52 @@ static int arch_under(const Instance *in, float x, float z, float *y)
     return found;
 }
 
+/* The walkable cells within rows r0..r1 and columns c0..c1 (held to the block), from the summed table. */
+static int walkable_in(Placer *p, int r0, int c0, int r1, int c1)
+{
+    int r, c;
+
+    if (!p->summed) {
+        for (r = 0; r <= CELLS; r++) { p->sum[r][0] = 0; }
+        for (c = 0; c <= CELLS; c++) { p->sum[0][c] = 0; }
+        for (r = 0; r < CELLS; r++) {
+            for (c = 0; c < CELLS; c++) { p->sum[r + 1][c + 1] = walkable(p->c, r, c) + p->sum[r][c + 1] + p->sum[r + 1][c] - p->sum[r][c]; }
+        }
+        p->summed = 1;
+    }
+    if (r0 < 0) { r0 = 0; }
+    if (c0 < 0) { c0 = 0; }
+    if (r1 > CELLS - 1) { r1 = CELLS - 1; }
+    if (c1 > CELLS - 1) { c1 = CELLS - 1; }
+    if (r0 > r1 || c0 > c1) { return 0; }
+    return p->sum[r1 + 1][c1 + 1] - p->sum[r0][c1 + 1] - p->sum[r1 + 1][c0] + p->sum[r0][c0];
+}
+
+/* The square of 2 * clear + 1 cells about (row, col) all walkable, from the summed table (open_cell's test, a window past the block's edge never open). */
+static int open_in(Placer *p, int row, int col, int clear)
+{
+    int side = 2 * clear + 1;
+
+    return row - clear >= 0 && col - clear >= 0 && row + clear < CELLS && col + clear < CELLS && walkable_in(p, row - clear, col - clear, row + clear, col + clear) == side * side;
+}
+
+/* The block's tiles beyond the walls, their middles in cells, listed once. */
+static void outside_list(Placer *p)
+{
+    int tr, tc;
+
+    if (p->outside_known) { return; }
+    for (tr = 0; tr < TILES; tr++) {
+        for (tc = 0; tc < TILES; tc++) {
+            if (!p->c->outside[tr * TILES + tc]) { continue; }
+            p->outside_cell_rc[p->outside_n][0] = (signed char)(tr * CELLS_PER_TILE + CELLS_PER_TILE / 2);
+            p->outside_cell_rc[p->outside_n][1] = (signed char)(tc * CELLS_PER_TILE + CELLS_PER_TILE / 2);
+            p->outside_n++;
+        }
+    }
+    p->outside_known = 1;
+}
+
 /* The heads at each gate of the block, on the walkable cells nearest the outside, and a cage under its arch. */
 static void gate_set(Placer *p)
 {
@@ -317,20 +369,17 @@ static void gate_set(Placer *p)
             best = -1;
             for (r = grow - PROPS_GATE_REACH; r <= grow + PROPS_GATE_REACH; r++) {
                 for (k = gcol - PROPS_GATE_REACH; k <= gcol + PROPS_GATE_REACH; k++) {
-                    int tr, tc, apart, score = -1;
+                    int o, apart, score = -1;
 
                     if (!walkable(p->c, r, k) || taken(p, r, k)) { continue; }
                     if (head && (r - first_row) * (r - first_row) + (k - first_col) * (k - first_col) < PROPS_GATE_APART * PROPS_GATE_APART) { continue; }
-                    /* Nearest an outside tile: the smallest square distance to one, in cells. */
-                    for (tr = 0; tr < TILES; tr++) {
-                        for (tc = 0; tc < TILES; tc++) {
-                            int dr, dc;
+                    /* Nearest an outside tile: the smallest square distance to one's middle, in cells. */
+                    outside_list(p);
+                    for (o = 0; o < p->outside_n; o++) {
+                        int dr = p->outside_cell_rc[o][0] - r, dc = p->outside_cell_rc[o][1] - k;
 
-                            if (!p->c->outside[tr * TILES + tc]) { continue; }
-                            dr = tr * CELLS_PER_TILE + CELLS_PER_TILE / 2 - r; dc = tc * CELLS_PER_TILE + CELLS_PER_TILE / 2 - k;
-                            apart = dr * dr + dc * dc;
-                            if (score < 0 || apart < score) { score = apart; }
-                        }
+                        apart = dr * dr + dc * dc;
+                        if (score < 0 || apart < score) { score = apart; }
                     }
                     if (score < 0) { score = (r - grow) * (r - grow) + (k - gcol) * (k - gcol); }
                     if (best < 0 || score < best) { best = score; best_row = r; best_col = k; }
@@ -354,13 +403,11 @@ static int square_cell(Placer *p, int avoid_row, int avoid_col, int *row, int *c
 
     for (r = 0; r < CELLS; r++) {
         for (k = 0; k < CELLS; k++) {
-            int dr, dk, n = 0;
+            int n;
 
-            if (!open_cell(p->c, r, k, 1) || taken(p, r, k)) { continue; }
+            if (!open_in(p, r, k, 1) || taken(p, r, k)) { continue; }
             if (avoid_row >= 0 && (r - avoid_row) * (r - avoid_row) + (k - avoid_col) * (k - avoid_col) < PROPS_SQUARE_APART * PROPS_SQUARE_APART) { continue; }
-            for (dr = -PROPS_SQUARE_SPAN; dr <= PROPS_SQUARE_SPAN; dr++) {
-                for (dk = -PROPS_SQUARE_SPAN; dk <= PROPS_SQUARE_SPAN; dk++) { n += walkable(p->c, r + dr, k + dk); }
-            }
+            n = walkable_in(p, r - PROPS_SQUARE_SPAN, k - PROPS_SQUARE_SPAN, r + PROPS_SQUARE_SPAN, k + PROPS_SQUARE_SPAN);
             if (n > best) { best = n; *row = r; *col = k; }
         }
     }
@@ -443,24 +490,28 @@ void wl_props_hold(Chunk *c)
     }
 }
 
+/* The placer of the block being placed: held here, not on the stack (its summed table is 17 KB, past what a frame may take without a stack probe); one block is placed at a time. */
+static Placer g_placer;
+
 void wl_props_place(Chunk *c, StreamOut *out)
 {
-    Placer p;
+    Placer *p = &g_placer;
     int set, any = 0;
 
     for (set = 0; set < PROPS_SETS; set++) { any |= c->mood.props[set]; }
     if (!any || !c->nav || !c->blk || !c->dun) { return; }
-    mem_zero(&p, sizeof(p));
-    p.c = c; p.out = out;
-    block_place(c, &p.at);
-    p.draw = c->mood.seed + (df_u32)c->block * DF_HASH_MIX;
+    /* Its counters cleared; the tables are made again when first asked (summed, outside_known). */
+    p->c = c; p->out = out;
+    p->nused = 0; p->summed = 0; p->outside_known = 0; p->outside_n = 0;
+    block_place(c, &p->at);
+    p->draw = c->mood.seed + (df_u32)c->block * DF_HASH_MIX;
     /* The square's, the gate's and the temple's first: they want the best cells. */
-    if (p.at.middle) { square_sets(&p); }
-    if (p.at.gate && c->mood.props[PROPS_GATE_HEADS]) { gate_set(&p); }
-    if (p.at.temple && c->mood.props[PROPS_TEMPLE_CROSSES]) { temple_set(&p); }
+    if (p->at.middle) { square_sets(p); }
+    if (p->at.gate && c->mood.props[PROPS_GATE_HEADS]) { gate_set(p); }
+    if (p->at.temple && c->mood.props[PROPS_TEMPLE_CROSSES]) { temple_set(p); }
     for (set = 0; set < PROPS_SETS; set++) {
-        if (!c->mood.props[set] || !placeable(&p.at, set)) { continue; }
-        if (g_prop[set].where == WHERE_STREET) { street_set(&p, set); }
-        if (g_prop[set].where == WHERE_OUTSIDE) { outside_set(&p, set); }
+        if (!c->mood.props[set] || !placeable(&p->at, set)) { continue; }
+        if (g_prop[set].where == WHERE_STREET) { street_set(p, set); }
+        if (g_prop[set].where == WHERE_OUTSIDE) { outside_set(p, set); }
     }
 }

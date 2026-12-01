@@ -47,10 +47,27 @@ static int g_have_camera;
 static int g_mods_region = -2, g_mods_index = -2, g_mods_town = -1, g_mods_on = -1;
 static df_u32 g_mods_day;
 static unsigned g_mods_serial, g_mods_mood;
-/* The watch's hunt (6.3): on last frame; its sight checks of the talkers, TALK_SIGHT_HZ a second a talk; one pair a tick checked for sight. */
+/* The watch's hunt (6.3): on last frame; its sight checks of the talkers, TALK_SIGHT_HZ a second a talk. */
 static int g_hunting;
 static float g_hunt_left[CHATTER_TALKS];
-static int g_hunt_rays;
+/*
+ * The sight rays a frame may cast, every talk's together: a ray is a wall cast through the street's models, some 2 to 4 ms on the 233 (0.04 on the host), so the checks due in one frame
+ * do not all land in it. A check that finds no ray left waits for the next frame. A hunt's check of a talk is two (its talkers), a reading check one.
+ */
+#define OVERHEARD_CASTS_MOST 2
+#define HUNT_CASTS 2
+static int g_casts;
+/*
+ * A page's rows as wrapped for the screen, kept while the page shows: wrapping measures each row a character at a time (ui_string_width), work for when the page changes, not for every
+ * frame. Worked out again for another page or another width of the view. A page is TALK_PAGE_LINES rows (pages_of), one more held for a ragged break.
+ */
+#define PAGE_ROWS_MOST (TALK_PAGE_LINES + 1)
+static struct {
+    char text[CHATTER_LINE];
+    int view_w, rows;
+    char row[PAGE_ROWS_MOST][ROW_CHARS];
+    int width[PAGE_ROWS_MOST];
+} g_page[CHATTER_TALKS];
 static float g_sight_left[CHATTER_TALKS];
 static int g_sight[CHATTER_TALKS];
 static int g_sight_pool[CHATTER_TALKS];
@@ -121,6 +138,7 @@ void gfall_overheard_open(void)
     region_words(game_state()->region);
     mem_zero(g_sight, sizeof(g_sight));
     mem_zero(g_sight_left, sizeof(g_sight_left));
+    mem_zero(g_page, sizeof(g_page));
     mem_zero(g_hunt_left, sizeof(g_hunt_left));
     g_mods_region = g_mods_index = -2; g_mods_town = -1;
     g_hunting = 0;
@@ -155,13 +173,25 @@ static void mods_follow(void)
     chatter_set_mods(&mods);
 }
 
-/* A talker sees the player (the hunt's rule, 6.3). */
+/* A talker sees the player (the hunt's rule, 6.3): one of the frame's rays. */
 static int sees_player(int pool)
 {
     float eye[3];
 
+    g_casts--;
     eye[0] = g_camera.x; eye[1] = g_camera.y; eye[2] = g_camera.z;
     return gfall_street_sees(people_at(pool), eye);
+}
+
+/* A speaker's line could be drawn at all: within READ_FAR of the camera and in front of it. Only then is its sight worth a ray. */
+static int readable(int pool)
+{
+    float at[3], dx, dz, d2;
+
+    if (!people_talk_point(pool, at)) { return 0; }
+    dx = at[0] - g_camera.x; dz = at[2] - g_camera.z;
+    d2 = dx * dx + dz * dz;
+    return d2 < READ_FAR * READ_FAR && dx * df_sin(g_camera.yaw) + dz * df_cos(g_camera.yaw) > 0.0f;
 }
 
 /* A talk ended from outside: no closing line; both walk on. */
@@ -179,10 +209,9 @@ static int pair_ok(int a, int b, void *user)
     int fa, fb;
 
     (void)user;
-    /* While the watch hunts, no talk starts between two when either sees the player: the pair is not noted, and only one pair a tick is looked at (6.3). */
+    /* While the watch hunts, no talk starts between two when either sees the player: the pair is not noted, and only a pair the frame's rays can look at is (6.3). */
     if (g_hunting) {
-        if (!g_hunt_rays) { return 0; }
-        g_hunt_rays = 0;
+        if (g_casts < HUNT_CASTS) { return 0; }
         if (sees_player(a) || sees_player(b)) { return 0; }
     }
     return people_who(a, &wa, &fa) && people_who(b, &wb, &fb) && chatter_pair_ok(wa, wb);
@@ -195,6 +224,7 @@ void gfall_overheard_step(const Camera *camera, float seconds)
 
     if (!camera || world_where()->where.kind != WHERE_WORLD) { g_have_camera = 0; return; }
     g_camera = *camera; g_have_camera = 1;
+    g_casts = OVERHEARD_CASTS_MOST;
     mods_follow();
     {
         int hunt = guards_present() && law_wanted();
@@ -213,21 +243,20 @@ void gfall_overheard_step(const Camera *camera, float seconds)
         if (step == TALK_STEP_DONE) { people_talk_end(a.pool); chatter_finish(slot); continue; }
         /* Broken off by the street (4.4): no closing line. */
         if (people_talking(a.pool) != b.pool) { chatter_end(slot); continue; }
-        /* While the watch hunts, a talker who comes to see the player stops talking (6.3), looked at TALK_SIGHT_HZ times a second. */
+        /* While the watch hunts, a talker who comes to see the player stops talking (6.3), looked at TALK_SIGHT_HZ times a second, when the frame has the rays. */
         if (g_hunting) {
             g_hunt_left[slot] -= seconds;
-            if (g_hunt_left[slot] <= 0.0f) {
+            if (g_hunt_left[slot] <= 0.0f && g_casts >= HUNT_CASTS) {
                 g_hunt_left[slot] = 1.0f / TALK_SIGHT_HZ;
                 if (sees_player(a.pool) || sees_player(b.pool)) { break_talk(slot, a.pool); continue; }
             }
         }
     }
-    g_hunt_rays = 1;
     if (chatter_tick(seconds) && people_pair(camera, pair_ok, 0, &pa, &pb)) {
         a.pool = pa; b.pool = pb;
         if (people_who(pa, &a.who, &a.female) && people_who(pb, &b.who, &b.female) && people_talk_start(pa, pb) && chatter_begin(&a, &b) < 0) { people_talk_end(pa); }
     }
-    /* The speakers seen: a ray each, TALK_SIGHT_HZ times a second a talk. */
+    /* The speakers seen: a ray each, TALK_SIGHT_HZ times a second a talk, only for a line that could be drawn (near and in front), when the frame has a ray left. */
     for (slot = 0; slot < CHATTER_TALKS; slot++) {
         char line[CHATTER_LINE];
         int speaker;
@@ -236,10 +265,33 @@ void gfall_overheard_step(const Camera *camera, float seconds)
         if (!chatter_line(slot, &speaker, line, (int)sizeof(line))) { continue; }
         g_sight_left[slot] -= seconds;
         if (g_sight_left[slot] > 0.0f && g_sight_pool[slot] == speaker) { continue; }
+        if (!readable(speaker)) { g_sight[slot] = 0; g_sight_pool[slot] = speaker; g_sight_left[slot] = 1.0f / TALK_SIGHT_HZ; continue; }
+        if (g_casts < 1) { continue; }
+        g_casts--;
         g_sight_left[slot] = 1.0f / TALK_SIGHT_HZ;
         g_sight_pool[slot] = speaker;
         eye[0] = camera->x; eye[1] = camera->y; eye[2] = camera->z;
         g_sight[slot] = gfall_street_sees(people_at(speaker), eye);
+    }
+}
+
+static void page_rows(int slot, const char *line)
+{
+    const char *s;
+    int n, k, wrap = df_view_w() / TALK_WRAP_DIV;
+
+    if (g_page[slot].view_w == df_view_w() && df_eq(g_page[slot].text, line)) { return; }
+    df_copy(g_page[slot].text, line, CHATTER_LINE);
+    g_page[slot].view_w = df_view_w();
+    g_page[slot].rows = 0;
+    for (s = line; *s && g_page[slot].rows < PAGE_ROWS_MOST; s += n) {
+        char *row = g_page[slot].row[g_page[slot].rows];
+
+        n = row_of(s, wrap);
+        for (k = 0; k < n && k < ROW_CHARS - 1; k++) { row[k] = s[k]; }
+        while (k > 0 && row[k - 1] == ' ') { k--; }
+        row[k] = 0;
+        g_page[slot].width[g_page[slot].rows++] = ui_string_width(row);
     }
 }
 
@@ -253,10 +305,9 @@ void gfall_overheard_draw(void)
     if (!g_have_camera || !hud_shown() || world_where()->where.kind != WHERE_WORLD) { return; }
     camera_basis(camera, &basis);
     for (slot = 0; slot < CHATTER_TALKS; slot++) {
-        char line[CHATTER_LINE], row[ROW_CHARS];
+        char line[CHATTER_LINE];
         float at[3], vx, vy, vz, sx, sy, oow, ooz, dx, dy, dz, d;
-        int speaker, rows, n, k, alpha, top, width = df_view_w() / TALK_WRAP_DIV, lh = ui_line_height();
-        const char *s;
+        int speaker, r, alpha, top, lh = ui_line_height();
 
         if (!chatter_line(slot, &speaker, line, (int)sizeof(line)) || !g_sight[slot] || g_sight_pool[slot] != speaker || !people_talk_point(speaker, at)) { continue; }
         dx = at[0] - camera->x; dy = at[1] - camera->y; dz = at[2] - camera->z;
@@ -266,15 +317,10 @@ void gfall_overheard_draw(void)
         camera_view(camera, &basis, at[0], at[1], at[2], &vx, &vy, &vz);
         if (!camera_project(vx, vy, vz, &sx, &sy, &oow, &ooz) || sx < 0.0f || sy < 0.0f || sx >= (float)df_view_w() || sy >= (float)df_view_h()) { continue; }
         /* The rows of the page, centred on the point: ui_string's top counts up from the bottom of the view. */
-        for (rows = 0, s = line; *s; rows++) { s += row_of(s, width); }
-        top = df_iround(sy) + rows * lh / 2;
-        for (s = line; *s; top -= lh) {
-            n = row_of(s, width);
-            for (k = 0; k < n && k < ROW_CHARS - 1; k++) { row[k] = s[k]; }
-            while (k > 0 && row[k - 1] == ' ') { k--; }
-            row[k] = 0;
-            ui_string_shadow(df_iround(sx) - ui_string_width(row) / 2, top, row, alpha, FEED_INK, FEED_SHADOW);
-            s += n;
+        page_rows(slot, line);
+        top = df_iround(sy) + g_page[slot].rows * lh / 2;
+        for (r = 0; r < g_page[slot].rows; r++, top -= lh) {
+            ui_string_shadow(df_iround(sx) - g_page[slot].width[r] / 2, top, g_page[slot].row[r], alpha, FEED_INK, FEED_SHADOW);
         }
     }
 }

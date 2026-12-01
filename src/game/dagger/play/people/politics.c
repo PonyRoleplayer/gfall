@@ -234,8 +234,7 @@ static void rumour_add(int f1, int f2, int kind, int region, int text)
     w.faction1 = name_of(f1); w.faction2 = name_of(f2);
     province = faction_province_of(region);
     w.region = province ? province->name : "";
-    noble = f1 >= 0 && is_noble(f1) ? f1 : -1;
-    if (noble < 0) { for (i = 0; i < total(); i++) { if (is_noble(i) && region_of(i) == region) { noble = i; break; } } }
+    noble = f1 >= 0 && is_noble(f1) ? f1 : politics_ruler(region);
     ruler_name(noble, 0, ruler, sizeof(ruler)); w.ruler = ruler;
     {
         static const char *const fates[RULER_FATES] = { "died of heart failure", "struck his head", "died of the plague", "stepped down", "was overthrown", "was murdered in his bed" };
@@ -602,11 +601,10 @@ void politics_round(df_u32 now, int write)
 
 void politics_prices(void)
 {
-    int r, f, i, chance, price;
+    int r, f, chance, price;
 
     for (r = 0; r < REGIONS; r++) {
-        f = -1;
-        for (i = 0; i < total(); i++) { const FactionDef *d = def(i); if (d->type == TYPE_NOBLE && d->region == r) { f = i; break; } }
+        f = politics_ruler(r);
         if (f < 0) { continue; }
         price = ST->price[r];
         chance = (power(faction_index(FACTION_MERCHANTS)) - power(f)) / PRICE_CHANCE_DIV;
@@ -669,13 +667,44 @@ void politics_start(df_u32 now)
 
 /* ---- For the region events (see politics.h) ---- */
 
+/*
+ * Each region's ruler, coven and temple by faction index, and the underworld's two guilds, worked out once from the faction table instead of a walk of its 366 factions at every ask: the
+ * month's roll asks thousands of times (some 20 ms on the 233 when it walked). The table does not change after the boot; a table of another size is worked out again.
+ */
+static short g_ruler_of[REGIONS], g_coven_of[REGIONS], g_temple_of[REGIONS];
+static int g_thieves_at, g_brotherhood_at;
+static int g_regions_known = -1;
+
+static void regions_know(void)
+{
+    int r, i, temple;
+
+    if (g_regions_known == total()) { return; }
+    for (r = 0; r < REGIONS; r++) { g_ruler_of[r] = g_coven_of[r] = g_temple_of[r] = -1; }
+    /* The first in the table's order, as the walks found them. */
+    for (i = 0; i < total(); i++) {
+        const FactionDef *d = def(i);
+
+        if (!d || d->region < 0 || d->region >= REGIONS) { continue; }
+        if (d->type == TYPE_NOBLE && g_ruler_of[d->region] < 0) { g_ruler_of[d->region] = (short)i; }
+        if (d->type == TYPE_COVEN && g_coven_of[d->region] < 0) { g_coven_of[d->region] = (short)i; }
+    }
+    /* Part D's temple: the region's god's order, when it is a temple (region 17's is a Daedra prince, no temple). */
+    for (r = 0; r < REGIONS; r++) {
+        if (!g_temple_by_region[r]) { continue; }
+        temple = faction_index(g_temple_by_region[r]);
+        if (def(temple) && def(temple)->type == TYPE_TEMPLE) { g_temple_of[r] = (short)temple; }
+    }
+    g_thieves_at = faction_index(FACTION_THIEVES_GUILD);
+    g_brotherhood_at = faction_index(FACTION_DARK_BROTHERHOOD);
+    g_regions_known = total();
+}
+
 int politics_ruler(int region)
 {
-    int i;
-
     if (region < 0 || region >= REGIONS) { return -1; }
-    for (i = 0; i < total(); i++) { if (is_noble(i) && region_of(i) == region) { return i; } }
-    return -1;
+    regions_know();
+    return g_ruler_of[region];
 }
 
 int politics_power(int faction) { return faction >= 0 && faction < total() ? power(faction) : 0; }
@@ -685,25 +714,23 @@ int politics_allies_tenth(int faction) { return faction >= 0 && faction < total(
 
 int politics_coven(int region)
 {
-    int k;
-
-    for (k = 0; k < total(); k++) { const FactionDef *d = def(k); if (d && d->type == TYPE_COVEN && d->region == region) { return k; } }
-    return -1;
+    if (region < 0 || region >= REGIONS) { return -1; }
+    regions_know();
+    return g_coven_of[region];
 }
 
-/* Part D's temple: the region's god's order, when it is a temple (region 17's is a Daedra prince, no temple). */
 int politics_temple(int region)
 {
-    int temple;
-    const FactionDef *d;
-
-    if (region < 0 || region >= REGIONS || !g_temple_by_region[region]) { return -1; }
-    temple = faction_index(g_temple_by_region[region]);
-    d = def(temple);
-    return d && d->type == TYPE_TEMPLE ? temple : -1;
+    if (region < 0 || region >= REGIONS) { return -1; }
+    regions_know();
+    return g_temple_of[region];
 }
 
-int politics_underworld(void) { return (power(faction_index(FACTION_THIEVES_GUILD)) + power(faction_index(FACTION_DARK_BROTHERHOOD))) / 2; }
+int politics_underworld(void)
+{
+    regions_know();
+    return (power(g_thieves_at) + power(g_brotherhood_at)) / 2;
+}
 
 void politics_persecute(int region)
 {
