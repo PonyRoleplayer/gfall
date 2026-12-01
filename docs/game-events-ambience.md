@@ -102,7 +102,8 @@ Each tint has a full colour. A stage gives a strength *s* from 0 to 1, and the m
 
 - **The night colour** is stronger, for the sky and the fog only, so the cast still reads in the dark: plague (0.70, 1.00, 0.60), war (1.00, 0.66, 0.58), `TINT_PLAGUE_NIGHT` and `TINT_WAR_NIGHT`. The sheet's night column shows why: with the land's tint alone a plague night is all but unchanged; with the night colour on the sky and the fog, it is a sickly green-black, a war's a smoky maroon.
 - **Dusk and dawn** blend the day's and the night's colours by the daylight's own lamps factor (`Daylight.lamps`, 0 by day, 1 at night), so nothing switches at an hour.
-- **Whether the sky can take a tint at all** is ENGINE's question (already open in `docs/game-additions.md`, entries 32 and 54). The sky is a painted picture under its own palette (`sky.c`). If it cannot be tinted cheaply, the land and the fog carry the cast; the fog's colour alone puts it on the horizon.
+- **The sky takes the tint** (ENGINE's answer, `643bc6c`): `glide_sky` puts it in the card's constant colour, the same texture-times-constant combine the walls use, so the card does no more work; white is the plain path. It answers `docs/game-additions.md`'s question of entries 32 and 54.
+- **The fog on a clear day** (as built, ENGINE's no-seam rule): as much as the sky shows over the weather's fog, the fog takes the sky's tint, not its own, so the sky's foot and a fogged house meet with no seam at the horizon. As the weather's fog closes in, the fog's own tint, or its own colour, takes over in full: under the witches' forced fog the pyre smoke is outright.
 
 ### 5.4 What is never tinted
 
@@ -136,6 +137,8 @@ void daylight_set_tint(const DaylightTint *tint);   /* 0: none, eased away */
 ```
 
 It touches `daylight_table` and `daylight_sprite` (the land), `glide.c`'s clear colour (the fog), and `sky.c` or `glide_sky` (the sky, if it can). Every glowing path of 5.4 already bypasses the daylight, and stays so.
+
+**As built** (`643bc6c`, the user's word to ENGINE): the engine takes only final multipliers, a day and a night value for each of three layers (land, sky, fog) and a fog colour of its own; the strength, the sky's share and the night colours are the game's arithmetic (A4). The engine blends day to night by `Daylight.lamps`, eases, and keeps the horizon seamless (5.3). Lightning's lift comes after the tint, so a flash stays white.
 
 ### 5.8 The preview
 

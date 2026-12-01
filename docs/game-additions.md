@@ -160,7 +160,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 - **What you see.** A few days a year, at noon, the light fails: for twenty game minutes the day falls to dusk's colours and comes back. The street's people run for shelter. A vampire walks unburnt until it passes.
 - **How.** The decomp's `docs/moons.md` (section 3) cites the lore's solar eclipses, "several times a year"; FALL.EXE has none. The dates are a small table of our own (proposal: four). The light is moonlight's engine hook, scaling the day's rows this time. The people's run is `people_scare` over the whole street. The vampire's sun damage is gated where it is dealt.
 - **Cost.** None.
-- **Watch for.** The day sky is a painted picture. Unless it darkens with the light, the eclipse reads as a passing cloud and is not worth building: ask ENGINE first whether the sky can take a tint.
+- **Watch for.** The day sky is a painted picture. Unless it darkens with the light, the eclipse reads as a passing cloud and is not worth building. **Answered (2026-11-30, ENGINE `643bc6c`)**: the sky takes a tint through the card's constant colour at no cost (`daylight_set_tint`, `docs/daylight.md`, A game's tint), so a darkened noon is within reach.
 
 ## Dungeons
 
@@ -573,7 +573,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 - **The lore.** The Alik'r Desert is a region of the game, and the book The Alik'r calls it "the tractless, formless, changeless and changeable land". That its fog is sand is ours.
 - **How.** A kind of weather's look is data (`WeatherLook`, `engine/scene/weather.h`; the odds by climate in `tables/forecast.c`): cloud, fog distance, rain, snow, storm, sky. It has no colour, because the fog takes the sky's horizon colour so that a far house meets the sky (`docs/weather.md`). A tint by climate needs a colour in the look and the sky's bottom rows to follow it. ENGINE's.
 - **Cost.** None in a frame.
-- **Watch for.** Tint the fog and the sky's foot together or a seam shows along the horizon.
+- **Watch for.** Tint the fog and the sky's foot together or a seam shows along the horizon. **Answered (2026-11-30, ENGINE `643bc6c`)**: `daylight_set_tint` tints the land, the sky and the fog together and keeps the horizon seamless; a tint by climate could use it.
 
 ### 55. A dungeon's own light
 
@@ -648,4 +648,4 @@ These are not additions. They are candidates for `docs/game-roadmap.md`.
 - **What FALL.EXE left unsaid.** Voices in a fight, the bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, and the nearest of its kind.
 - **With ENGINE.** The light hook for moonlight and eclipses, blob shadows, the torch and with it the lantern's oil and a dungeon's own light, water that moves, rain on the roof, sand in the Alik'r, the ray for the wild harvest.
 - **For the shelf.** The timedemo first, since everything after it can then be measured; attract mode on its camera; bones.
-- **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42). ENGINE: whether the sky can take a tint (32, 54), whether a placed model can (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55).
+- **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42). ENGINE: whether the sky can take a tint (32, 54; answered yes, `643bc6c`), whether a placed model can (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55).
