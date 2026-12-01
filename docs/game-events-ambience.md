@@ -7,7 +7,7 @@ It joins three things that are built: the region events (`docs/game-events.md`),
 ## 1. In short
 
 - **A happy song never plays in a town in trouble.** On a fair day (sunny or cloudy), the event's song replaces the weather's: dark for a plague, tense for a famine or a war, eerie for witches. Rain, snow, overcast and night keep their own songs: they already fit.
-- **A mild tint**: green in a plague, red in a war. ENGINE's part.
+- **A mild tint**: a sickly green in a plague, a smoky red in a war, coming on with the event's stage. Stronger on the sky and fog at night, so it still reads in the dark. Never on fire, lamps, lit windows or the text. ENGINE's part (section 5).
 - **Fog** while witches burn.
 - **Distant sounds** from DAGGER.SND, nearly all never played by FALL.EXE: plague bells, creepy birds, low spooky tones, war drums, a dimmed fanfare after a war is won, and the crows' laugh, very low, at a witch burning.
 - **Regular** for a war won (but its fanfare), a war lost, a persecuted temple, a holiday and a crime wave.
@@ -57,13 +57,74 @@ The clips are in the decomp's `docs/ambient-clips/`, with a README of each and w
 
 ## 5. The tint (ENGINE)
 
-A light the game can set to multiply the outdoor light.
+A colour the game sets that multiplies the town's outdoor light. Refined on the user's word ("Refine a bit more the tints and nuances", 2026-11-30) with a preview rendered from ARENA2's own pictures: the decomp's `docs/event-tints-sheet.png`.
 
-- **What it needs**: `daylight_set_tint(r, g, b)` (0..1 each, 1, 1, 1 none), applied where the day's key and ambient become the face table (`daylight_table`, `daylight_sprite`) and to the fog's colour (`glide.c`'s clear colour). It costs nothing a face: the faces take one colour through the constant colour register already (`daylight.h`), and the table is built once a change.
-- **The sky** is a painted picture under its own palette (`sky.c`). Whether it can take the tint cheaply on the Voodoo 1 is ENGINE's question, already open in `docs/game-additions.md` (entries 32 and 54). If it cannot, the land, the people and the fog are tinted and the sky is not: still a green cast in a plague town, less so on the horizon.
-- **The numbers** (proposals, to see on the VM): plague `TINT_PLAGUE` (0.90, 1.00, 0.86), a pale sickly green; war `TINT_WAR` (1.00, 0.88, 0.86), a faint red. Mild, as the user said: a cast, not a filter.
-- **Eased in and out** over `TINT_EASE_SECONDS` (proposal 3 s) as the player crosses the town's edge, not snapped.
-- **When**: outdoors in the town, by day and by night, in every weather (the user's choice). At night the moon's light is already dim, and the tint only shades it.
+### 5.1 What a tint can be on this card
+
+The Voodoo 1 has no colour per vertex. Every face takes one colour, the day's key and ambient, through Glide's constant colour register (`daylight.h`), and the sprites take one each (`daylight_sprite`). A tint is a **multiplier per channel** on those, so:
+
+- **It costs nothing per face**: the face table (`daylight_table`) is built again when the tint changes, as it is when the hour changes.
+- **It can only multiply.** It cannot desaturate or brighten, so the scene never gets brighter than FALL.EXE's light, only shifted and a little darker. At full strength the plague's green takes about a tenth off the scene's brightness. That is part of the mood, not a fault.
+
+### 5.2 The colours, and how strong by stage
+
+Each tint has a full colour. A stage gives a strength *s* from 0 to 1, and the multiplier is `1 − s × (1 − colour)` per channel.
+
+| Tint | Full colour (r, g, b) | Its name | Strength by stage |
+|---|---|---|---|
+| **Plague** | 0.86, 1.00, 0.80 | miasma: a pale, sickly green | beginning 0.5, at its worst 1.0, ending 0.5 |
+| **War** | 1.00, 0.84, 0.80 | ember: a warm, smoky red | declared 0.5, ongoing 1.0; won and lost 0 |
+
+`TINT_PLAGUE`, `TINT_WAR`, `TINT_STAGE_HALF` (0.5), all proposals until the VM has seen them. So a plague comes on mild, deepens at its worst and fades as it ends, and a war's cast grows from its declaration to its battles.
+
+### 5.3 Three layers: the land, the sky, the fog
+
+| Layer | By day | At night |
+|---|---|---|
+| **The land and the people** (faces and sprites) | the tint at its strength | the same tint: under the moon's dim light it only shades |
+| **The sky** | half the strength (`TINT_SKY_SHARE`, 0.5): the painted sky is large and bright, and a full tint there reads as a filter | the **night colour** at the stage's strength |
+| **The fog's colour** (the engine's clear colour) | the tint at its strength | the **night colour** at the stage's strength |
+
+- **The night colour** is stronger, for the sky and the fog only, so the cast still reads in the dark: plague (0.70, 1.00, 0.60), war (1.00, 0.66, 0.58), `TINT_PLAGUE_NIGHT` and `TINT_WAR_NIGHT`. The sheet's night column shows why: with the land's tint alone a plague night is all but unchanged; with the night colour on the sky and the fog, it is a sickly green-black, a war's a smoky maroon.
+- **Dusk and dawn** blend the day's and the night's colours by the daylight's own lamps factor (`Daylight.lamps`, 0 by day, 1 at night), so nothing switches at an hour.
+- **Whether the sky can take a tint at all** is ENGINE's question (already open in `docs/game-additions.md`, entries 32 and 54). The sky is a painted picture under its own palette (`sky.c`). If it cannot be tinted cheaply, the land and the fog carry the cast; the fog's colour alone puts it on the horizon.
+
+### 5.4 What is never tinted
+
+Anything drawn full bright keeps its own colour:
+- the flames (TEXTURE.210, the plague's pyres and the witch's stake among them);
+- the street lamps' light and the lit windows (`glow`, `MIP_GLASS`);
+- the moons;
+- a spell's light;
+- a lightning flash;
+- the HUD, the notices and the street talk's lines.
+
+So a plague's fires burn warm orange against the green, which the sheet shows to be the strongest thing in the scene. That is right for a street where the dead are burned.
+
+### 5.5 With the weather
+
+The tint applies under every weather: the weather's own greying (`WeatherLook.cloud`) and the tint are both multipliers, so their order does not matter. An overcast plague is grey-green and a rainy war a dull red-grey, as the sheet's overcast column shows. Only the witches' fog has a colour of its own (section 6).
+
+### 5.6 Several events, and easing
+
+- **One tint at a time**: the plague's, else the war's. The witches' fog keeps its own colour for the fog, and the land keeps the plague's or the war's tint under it.
+- **Eased, never snapped**: over `TINT_EASE_SECONDS` (proposal 3 s) as the player crosses the town's edge or goes in and out of doors, and over `TINT_STAGE_MINUTES` (proposal 60 game minutes) when a stage changes the strength. The game gives the target; the engine eases toward it, rebuilding the face table a few times a second while it eases (a table of a few dozen entries).
+
+### 5.7 What ENGINE is asked for
+
+One call, its shape ENGINE's to choose. For example:
+
+```c
+/* engine/scene/daylight.h: a game's tint on the outdoor light; land and night are multipliers, 1, 1, 1 none. fog, when not 0, replaces the fog's colour (the witches' smoke). */
+typedef struct DaylightTint { float land[3]; float night[3]; float strength; float sky_share; const df_u8 *fog_day, *fog_night; float ease_seconds; } DaylightTint;
+void daylight_set_tint(const DaylightTint *tint);   /* 0: none, eased away */
+```
+
+It touches `daylight_table` and `daylight_sprite` (the land), `glide.c`'s clear colour (the fog), and `sky.c` or `glide_sky` (the sky, if it can). Every glowing path of 5.4 already bypasses the daylight, and stays so.
+
+### 5.8 The preview
+
+The decomp's `docs/event-tints-sheet.png` renders a town street from ARENA2's pictures under each tint, by day, overcast and night: the stone wall (TEXTURE.151), the street (302), two townspeople (385, 453), a body (400/0), a cart (205/27), the fire (210/1). The sky is a gradient standing in for the painted one, and the light and fog numbers are close to the engine's, not its own, so it shows the tints' balance, not the game's exact frame. The VM is the judge, and the numbers above are named constants to tune there.
 
 ## 6. The fog (witch burnings)
 
@@ -71,7 +132,8 @@ The engine already holds a weather when asked: `weather_force(WEATHER_FOG)` blen
 
 - **While the player is outdoors in a town of a region where witches burn**, the game forces fog. Leaving the town, going indoors, or the event's end gives the weather back.
 - **It is the event's fog**, which the song rule knows (section 4).
-- **Nothing else changes**: fog already dims the light and closes the view (`docs/weather.md`), and the stake's fire glows through it.
+- **Its colour is pyre smoke**, a warm ash grey, not the weather's blue-grey: day (122, 116, 110), overcast (112, 108, 104), night (34, 32, 32), `FOG_PYRE_DAY` and its siblings, given through the tint's fog colour (5.7). The sheet's last row shows it.
+- **Nothing else changes**: fog already dims the light and closes the view (`docs/weather.md`), and the stake's fire glows through it, untinted (5.4).
 
 ## 7. The sounds
 
@@ -107,14 +169,14 @@ New kinds for `play/noises.c`, beside the graveyard's and the bookseller's, on t
 | `play/noises.c`, `noises.h` | The six kinds of section 7, `NoisePlace` gaining the town's events, a volume per kind |
 | `play/play.c` | `sound_at` with a volume |
 | `apps/gfall/world/` | Following the player's town and mood (as `overheard.c`'s `mods_follow` does): on a change, the event song set, the tint set or eased away, the fog forced or given back |
-| ENGINE: `scene/daylight.c`, `gfx/glide.c`, perhaps `gfx/sky.c` | `daylight_set_tint`, the fog's colour tinted, the sky if it can be |
+| ENGINE: `scene/daylight.c`, `gfx/glide.c`, perhaps `gfx/sky.c` | `daylight_set_tint` (5.7): the land's multiplier, the night colour on the sky and the fog, the dusk blend by `lamps`, the easing, the fog's colour replaced for the witches' smoke, the sky if it can be; the glowing paths untouched |
 
 ## 10. On the 233
 
 | What | When | Cost |
 |---|---|---|
 | The song | crossing into or out of a town in trouble | a song's start, as a change of weather's |
-| The tint | a change | the face table built again; one Glide call for the fog's colour |
+| The tint | a change, and while it eases (3 s, or a stage's hour) | the face table built again a few times a second; one Glide call for the fog's colour |
 | The fog | a change | the weather's blend, as any weather |
 | The sounds | now and then | one short clip a kind, no loop |
 
@@ -136,5 +198,5 @@ Every question is answered.
 
 ## 13. Sources
 
-- The decomp's `docs/sound-and-music.md` (the song tables 2.1, the temple's three songs 2.4, the noises 6), its `docs/ambient-clips/` (the clips heard and chosen).
+- The decomp's `docs/sound-and-music.md` (the song tables 2.1, the temple's three songs 2.4, the noises 6), its `docs/ambient-clips/` (the clips heard and chosen), its `docs/event-tints-sheet.png` (the tints rendered from ARENA2's pictures).
 - GFALL (main `3a8434a`): `tables/sounds.c` (`pick_song`, the playlists), `play/noises.h` (the clocks, `NOISE_NEAR`, `NOISE_FAR`), `engine/sound/sound.h` (`sound_play_at`'s volume), `engine/scene/weather.h` (`weather_force`, `WEATHER_BLEND`), `engine/scene/daylight.h`, `play/character/death.h` (`GCURSE`), `docs/game-events.md`.
