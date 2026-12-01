@@ -9,6 +9,7 @@
 #include "game/dagger/play/config.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/tables/sounds.h"
+#include "game/dagger/play/combat/combat.h"
 #include "engine/scene/weather.h"
 #include "engine/core/mem.h"
 
@@ -22,6 +23,8 @@
 #define EVENTS_TEST_SHARE_LEAST 70
 #define EVENTS_TEST_SHARE_MOST 135
 #define EVENTS_TEST_PERMILLE 1000
+/* How close a tint's multiplier must be to its arithmetic (floats). */
+#define TINT_TEST_CLOSE 0.001f
 /* A day far into a game, the tests' start (any day past the rests works). */
 #define EVENTS_TEST_DAY 1000u
 /* The plague's lengths whose quarters 6.1 states: 5 days are 1, 3 and 1; 30 are 7, 15 and 8. */
@@ -360,7 +363,12 @@ static void check_songs(int a, int b)
     sounds_set_event_song(EVENT_SONG_TENSE);
     check_expect(song_in_sneak(town.song(&town, WEATHER_SUNNY, 0)), "songs: a tense town's fair day is not a sneaking song");
     sounds_set_event_song(EVENT_SONG_WITCHES);
+    sounds_set_event_fog(1);
     check_expect(song_is(town.song(&town, WEATHER_FOG, 0), "GEERIE.HMI") && song_is(town.song(&town, WEATHER_SUNNY, 0), "GEERIE.HMI"), "songs: a witch burning's fog or fair day is not the eerie song");
+    /* The witches' fog over a plague is the event's too: the plague's song, the first by the order. */
+    sounds_set_event_song(EVENT_SONG_PLAGUE);
+    check_expect(song_is(town.song(&town, WEATHER_FOG, 0), "GBAD.HMI"), "songs: the witches' fog over a plague did not give the plague's song");
+    sounds_set_event_fog(0);
     sounds_set_event_song(EVENT_SONG_NONE);
     /* The town's song by the order plague, famine, war, witches; a war won or lost and the others regular. */
     fresh(day);
@@ -387,6 +395,63 @@ static void check_songs(int a, int b)
     events_begin(a, EVENT_CRIME, -1, EVENTS_DAYS_MOST);
     events_begin(a, EVENT_TEMPLE, -1, EVENTS_DAYS_MOST);
     check_expect(!events_town_ambience(a, &am), "songs: a crime wave or a persecution changed the song");
+}
+
+/* The tint and the fog (docs/game-events-ambience.md 5.2, 5.3, 6): each stage's strength, one tint at a time, the layers' arithmetic, the pyre smoke. */
+static int tint_near(float a, float b) { float d = a - b; return d < TINT_TEST_CLOSE && d > -TINT_TEST_CLOSE; }
+static void check_tints(int a, int b)
+{
+    static const float plague[3] = TINT_PLAGUE, plague_night[3] = TINT_PLAGUE_NIGHT;
+    static const df_u8 pyre_day[3] = FOG_PYRE_DAY;
+    StandingState *st = standing_state();
+    TownAmbience am;
+    DaylightTint t;
+    df_u32 day = EVENTS_TEST_DAY;
+    int c, ok, j;
+
+    fresh(day);
+    events_town_ambience(a, &am);
+    check_expect(am.tint == TOWN_TINT_NONE && !am.fog && !events_town_tint(&am, &t) && t.day[DAYLIGHT_LAND][0] == 1.0f && !t.fog_own, "tints: a town at peace is tinted");
+    /* The plague: half at its beginning, full at its worst; the land the colour itself at full, the day's sky half of it, the night's sky and fog the night colour. */
+    events_begin(a, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    check_expect(am.tint == TOWN_TINT_PLAGUE && am.tint_percent == TINT_STAGE_HALF, "tints: a plague's beginning is not half its tint");
+    while (events_days_left(a, EVENT_PLAGUE) && events_state()->ev[a][EVENT_PLAGUE].stage != EVENT_MIDDLE) { day_step(&day); }
+    events_town_ambience(a, &am);
+    check_expect(am.tint_percent == TINT_STAGE_FULL && events_town_tint(&am, &t), "tints: a plague at its worst is not its full tint");
+    for (c = 0, ok = 1; c < 3; c++) {
+        ok &= tint_near(t.day[DAYLIGHT_LAND][c], plague[c]) && tint_near(t.night[DAYLIGHT_LAND][c], plague[c]) && tint_near(t.day[DAYLIGHT_FOG][c], plague[c]);
+        ok &= tint_near(t.day[DAYLIGHT_SKY][c], 1.0f - (1.0f - plague[c]) * (float)TINT_SKY_SHARE / (float)PERCENT);
+        ok &= tint_near(t.night[DAYLIGHT_SKY][c], plague_night[c]) && tint_near(t.night[DAYLIGHT_FOG][c], plague_night[c]);
+    }
+    check_expect(ok && !t.fog_own, "tints: a plague's layers are not the colour, the sky's share and the night colour");
+    /* With a war too: the plague's tint, one at a time. With witches: the pyre smoke, the plague's tint kept on the land. */
+    events_begin(a, EVENT_WAR, b, EVENTS_DAYS_MOST);
+    events_begin(a, EVENT_WITCHES, -1, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    events_town_tint(&am, &t);
+    check_expect(am.tint == TOWN_TINT_PLAGUE && am.fog && t.fog_own && t.fog_day[0] == pyre_day[0] && t.fog_day[2] == pyre_day[2] && tint_near(t.day[DAYLIGHT_LAND][2], plague[2]),
+                 "tints: a plague, a war and witches are not the plague's tint under the pyre smoke");
+    /* The war alone: half declared, full ongoing, none won or lost. */
+    fresh(day);
+    for (j = 0; j < FACTION_LINKS; j++) { st->ally[politics_ruler(a)][j] = st->ally[politics_ruler(b)][j] = -1; }
+    st->power[politics_ruler(a)] = EVENTS_TEST_STRONG; st->power[politics_ruler(b)] = EVENTS_TEST_WEAK;
+    events_begin(a, EVENT_WAR, b, 1);
+    events_town_ambience(a, &am);
+    check_expect(am.tint == TOWN_TINT_WAR && am.tint_percent == TINT_STAGE_HALF, "tints: a war declared is not half its tint");
+    day_step(&day);
+    events_town_ambience(a, &am);
+    check_expect(am.tint == TOWN_TINT_WAR && am.tint_percent == TINT_STAGE_FULL, "tints: a war ongoing is not its full tint");
+    day_step(&day);
+    events_town_ambience(a, &am);
+    check_expect(am.tint == TOWN_TINT_NONE, "tints: a war won is tinted");
+    events_town_ambience(b, &am);
+    check_expect(am.tint == TOWN_TINT_NONE, "tints: a war lost is tinted");
+    /* Witches alone: the fog and its smoke, no tint on the land. */
+    fresh(day);
+    events_begin(a, EVENT_WITCHES, -1, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    check_expect(am.fog && am.tint == TOWN_TINT_NONE && events_town_tint(&am, &t) && t.fog_own && t.day[DAYLIGHT_LAND][1] == 1.0f, "tints: witches alone are not the smoke on an untinted land");
 }
 
 /* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
@@ -444,6 +509,7 @@ void check_events(void)
     check_shut(a);
     check_gossip();
     check_songs(a, b);
+    check_tints(a, b);
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());

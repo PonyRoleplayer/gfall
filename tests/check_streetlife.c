@@ -20,6 +20,9 @@
 #include "game/dagger/play/people/talkevents.h"
 #include "game/dagger/tables/sounds.h"
 #include "game/dagger/play/noises.h"
+#include "engine/scene/daylight.h"
+#include "engine/scene/weather.h"
+#include "engine/scene/clock.h"
 #include "game/dagger/formats/worldmap.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
@@ -355,6 +358,71 @@ static void street_arrival_check(void)
     seed_stream_end();
 }
 
+/* Every tint's ease finished: a seconds ease past its length; a minutes ease started at the clock, then a day on (the engine counts from its first step). */
+static void tint_settle(void)
+{
+    daylight_tint_step(TINT_EASE_SECONDS + 1.0f, clock_day(), clock_minute());
+    daylight_tint_step(0.0f, clock_day() + 1, clock_minute());
+}
+/* The tint and the witches' fog (docs/game-events-ambience.md 5, 6): given in the town's streets, eased away in the wilds; the fog forced and the weather held before given back. */
+static void street_tint_check(void)
+{
+    /* What the check moves, put back as it found it: the weather the suites hold (an earlier check's), the regions' events, the politics their beginnings and ends touch (the
+     * rumours, the rests) and the factions' power a beginning costs (plague_cost). The quest sweep after it draws by them. */
+    static EventsState events_was;
+    static PoliticsState politics_was;
+    static StandingState standing_was;
+    Config c = *game_config(), was = *game_config();
+    Weather weather_was;
+    int region, held = weather_forced();
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); check_world_change();
+    events_was = *events_state(); politics_was = *politics_state(); standing_was = *standing_state(); weather_state(&weather_was);
+    region = world_where()->where.region;
+    c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    events_clear(region);
+    seam_world_step(&g_camera, 0.0f); tint_settle();
+    check_expect(!daylight_tinted() && weather_forced() == held, "tint: a town at peace is tinted or fogged");
+    /* The console's weather held before the witches: the fog over it, and it back after. */
+    weather_force(WEATHER_RAIN);
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    events_begin(region, EVENT_WITCHES, -1, EVENTS_DAYS_MOST);
+    seam_world_step(&g_camera, 0.0f); tint_settle();
+    check_expect(daylight_tinted(), "tint: a plague town's streets are not tinted");
+    check_expect(weather_forced() == WEATHER_FOG, "tint: witches burning did not bring the fog");
+    {
+        /* Out into the wilds (the arrival check's walk): none, and the weather held before. */
+        double wx, wz;
+        float x, z, y = g_camera.y;
+
+        stream_world(move_body()->feet[0], move_body()->feet[2], &wx, &wz);
+        stream_local(wx + (double)(ARRIVAL_TEST_PIXELS * WORLDMAP_BLOCKS * STREAM_CHUNK), wz, &x, &z);
+        move_place(x, y, z, 0); move_camera(&g_camera);
+        seam_world_step(&g_camera, 0.0f); tint_settle();
+        check_expect(!daylight_tinted() && weather_forced() == WEATHER_RAIN, "tint: the wilds kept the tint or the fog, or lost the weather held before");
+        stream_local(wx, wz, &x, &z);
+        move_place(x, y, z, 0); move_camera(&g_camera);
+        seam_world_step(&g_camera, 0.0f); tint_settle();
+        check_expect(daylight_tinted() && weather_forced() == WEATHER_FOG, "tint: walking back in did not tint and fog the town again");
+        possessions_close();
+    }
+    /* The burning over: the fog given back, the plague's tint kept. */
+    events_clear(region);
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    seam_world_step(&g_camera, 0.0f); tint_settle();
+    check_expect(daylight_tinted() && weather_forced() == WEATHER_RAIN, "tint: the burning's end did not give the weather back, or took the plague's tint");
+    /* The switch off: the plague shows nothing. */
+    config_set(&was);
+    seam_world_step(&g_camera, 0.0f); tint_settle();
+    check_expect(!daylight_tinted(), "tint: a plague town was tinted with region events off");
+    /* The weather arrived at its kind again, no blend (the street's count follows it), and held as it was. */
+    *events_state() = events_was; *politics_state() = politics_was; *standing_state() = standing_was;
+    weather_set(weather_was.kind); weather_force(held);
+    seam_world_step(&g_camera, 0.0f); tint_settle();
+    seed_stream_end();
+}
+
 /* A struck guard's assault does not lower a charge the watch already pursues (docs/game-events.md 8.4). */
 static void street_charge_check(void)
 {
@@ -537,6 +605,7 @@ void check_street_life(void)
     street_props_check();
     street_plague_check();
     street_arrival_check();
+    street_tint_check();
     street_charge_check();
     street_talk_check();
 }

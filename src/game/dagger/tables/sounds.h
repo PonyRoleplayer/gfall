@@ -60,5 +60,7 @@ const char *sounds_sneak(unsigned pick);
 enum { EVENT_SONG_NONE, EVENT_SONG_PLAGUE, EVENT_SONG_TENSE, EVENT_SONG_WITCHES };
 void sounds_set_event_song(int song);
 int sounds_event_song(void);
+/* The town's fog is the event's own (witches burning, forced): it gives the event's song as a fair day does, whichever event's song that is. A natural fog keeps the overcast list. */
+void sounds_set_event_fog(int own);
 
 #endif

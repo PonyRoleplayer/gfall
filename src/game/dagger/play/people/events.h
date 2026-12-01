@@ -19,6 +19,7 @@
  * game's stream (a flag's countdown, a battle, a rumour's words), the stream is lent a seed of the events' and given back.
  */
 #include "engine/core/df.h"
+#include "engine/scene/daylight.h"
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/places/wild.h"
 
@@ -140,15 +141,39 @@ int events_crime_wave(int region);
 int events_town_underfoot(int *region, int *index);
 /*
  * What a town's events do to its outdoors (docs/game-events-ambience.md 3): the song a fair day gives way to (EVENT_SONG_*, tables/sounds.h), the first running event's that has one in the
- * order plague, famine, war (declared or ongoing; won and lost are regular), witches; and which events its distant noises are of (play/noises.c, 7). 0, EVENT_SONG_NONE and none for a
- * town at peace or the switch off.
+ * order plague, famine, war (declared or ongoing; won and lost are regular), witches; which events its distant noises are of (play/noises.c, 7); the tint, the plague's else the war's, at
+ * its stage's strength (5.2, 5.6); and the witches' fog (6). 0, EVENT_SONG_NONE and none for a town at peace or the switch off.
  */
+enum { TOWN_TINT_NONE, TOWN_TINT_PLAGUE, TOWN_TINT_WAR };
 typedef struct TownAmbience {
     int song;
     /* Running: a plague, a famine, a war declared or ongoing, a war won (its end, the region the winner), witches burning. */
     int plague, famine, war, war_won, witches;
+    /* TOWN_TINT_*, its strength in hundredths (TINT_STAGE_*), and the fog forced while witches burn. */
+    int tint, tint_percent, fog;
 } TownAmbience;
 int events_town_ambience(int region, TownAmbience *out);
+/*
+ * The tints (5.2, 5.3; proposals to tune on the VM). Each is a full colour, r, g, b multipliers: by day on the land and the day's sky and fog, with a stronger night colour on the sky
+ * and the fog at night so the cast still reads in the dark. A stage gives a strength s in hundredths; a layer's multiplier is 1 - s (1 - colour). The land takes s day and night, the
+ * painted sky by day TINT_SKY_SHARE hundredths of it (large and bright, a full tint there reads as a filter).
+ */
+#define TINT_PLAGUE { 0.86f, 1.00f, 0.80f }
+#define TINT_PLAGUE_NIGHT { 0.70f, 1.00f, 0.60f }
+#define TINT_WAR { 1.00f, 0.84f, 0.80f }
+#define TINT_WAR_NIGHT { 1.00f, 0.66f, 0.58f }
+/* A stage's strength: half at a plague's beginning and ending and a war declared, full at a plague's worst and a war ongoing; a war won or lost none. */
+#define TINT_STAGE_HALF 50
+#define TINT_STAGE_FULL 100
+#define TINT_SKY_SHARE 50
+/* The witches' pyre smoke, the fog's own colour (6), 0..255: by day, by night. The design's overcast shade is left out: the forced fog has a day and a night only. */
+#define FOG_PYRE_DAY { 122, 116, 110 }
+#define FOG_PYRE_NIGHT { 34, 32, 32 }
+/* Eased in and out (5.6): over real seconds as the player crosses the town's edge or a door, over game minutes when a stage changes the strength in the same town. */
+#define TINT_EASE_SECONDS 3.0f
+#define TINT_STAGE_MINUTES 60.0f
+/* The engine's tint for a town's ambience (engine/scene/daylight.h): 0 and none when it has no tint and no fog. */
+int events_town_tint(const TownAmbience *am, DaylightTint *out);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */
 void events_set_changed(void (*changed)(int region));
 /*

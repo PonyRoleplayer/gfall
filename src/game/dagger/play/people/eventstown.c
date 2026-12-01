@@ -1,4 +1,5 @@
 #include "game/dagger/play/people/events_internal.h"
+#include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/places/people.h"
@@ -141,20 +142,50 @@ int events_town_underfoot(int *region, int *index)
 
 int events_town_ambience(int region, TownAmbience *out)
 {
-    int stage;
+    int plague_stage, war_stage;
 
     mem_zero(out, sizeof(*out));
     out->song = EVENT_SONG_NONE;
-    out->plague = events_running(region, EVENT_PLAGUE, 0);
+    out->plague = events_running(region, EVENT_PLAGUE, &plague_stage);
     out->famine = events_running(region, EVENT_FAMINE, 0);
-    if (events_running(region, EVENT_WAR, &stage)) {
-        out->war = stage != EVENT_END;
-        out->war_won = stage == EVENT_END && region_flag(region, REGION_WAR_WON);
+    if (events_running(region, EVENT_WAR, &war_stage)) {
+        out->war = war_stage != EVENT_END;
+        out->war_won = war_stage == EVENT_END && region_flag(region, REGION_WAR_WON);
     }
-    out->witches = events_running(region, EVENT_WITCHES, 0);
+    out->witches = out->fog = events_running(region, EVENT_WITCHES, 0);
     /* The song by the order plague, famine, war, witches (3). */
     if (out->plague) { out->song = EVENT_SONG_PLAGUE; }
     else if (out->famine || out->war) { out->song = EVENT_SONG_TENSE; }
     else if (out->witches) { out->song = EVENT_SONG_WITCHES; }
+    /* One tint, the plague's else the war's, full at its worst or its battles (5.2, 5.6). */
+    if (out->plague) { out->tint = TOWN_TINT_PLAGUE; out->tint_percent = plague_stage == EVENT_MIDDLE ? TINT_STAGE_FULL : TINT_STAGE_HALF; }
+    else if (out->war) { out->tint = TOWN_TINT_WAR; out->tint_percent = war_stage == EVENT_MIDDLE ? TINT_STAGE_FULL : TINT_STAGE_HALF; }
     return out->song != EVENT_SONG_NONE || out->war_won;
+}
+
+/* A colour's multiplier at a strength in hundredths: 1 - s (1 - colour). */
+static float tint_at(float colour, int percent) { return 1.0f - (float)percent * (1.0f - colour) / (float)TINT_STAGE_FULL; }
+
+int events_town_tint(const TownAmbience *am, DaylightTint *out)
+{
+    static const float plague[3] = TINT_PLAGUE, plague_night[3] = TINT_PLAGUE_NIGHT, war[3] = TINT_WAR, war_night[3] = TINT_WAR_NIGHT;
+    static const df_u8 pyre_day[3] = FOG_PYRE_DAY, pyre_night[3] = FOG_PYRE_NIGHT;
+    const float *day = 0, *night = 0;
+    int c, s = am->tint_percent;
+
+    daylight_tint_none(out);
+    if (am->tint == TOWN_TINT_PLAGUE) { day = plague; night = plague_night; }
+    else if (am->tint == TOWN_TINT_WAR) { day = war; night = war_night; }
+    for (c = 0; day && c < 3; c++) {
+        out->day[DAYLIGHT_LAND][c] = out->night[DAYLIGHT_LAND][c] = tint_at(day[c], s);
+        out->day[DAYLIGHT_SKY][c] = tint_at(day[c], s * TINT_SKY_SHARE / PERCENT);
+        out->day[DAYLIGHT_FOG][c] = tint_at(day[c], s);
+        out->night[DAYLIGHT_SKY][c] = out->night[DAYLIGHT_FOG][c] = tint_at(night[c], s);
+    }
+    /* The pyre smoke is the fog's own colour; the land keeps the plague's or the war's tint under it (5.6). */
+    if (am->fog) {
+        out->fog_own = 1;
+        for (c = 0; c < 3; c++) { out->fog_day[c] = pyre_day[c]; out->fog_night[c] = pyre_night[c]; }
+    }
+    return day || am->fog;
 }

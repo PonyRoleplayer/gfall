@@ -36,7 +36,7 @@ The fields are `view` and `haze`, not `far` and `near`: `windows.h` defines both
 
 Every 4 to 10 game hours, at random, the odds are rolled. A new kind never cuts in: every value blends from where it is to the new kind's over 30 game minutes, eased in and out. The fog blends as visibility (one over the distance), so it clears gradually rather than all at the end. The sky picture changes at half way. A change that begins during another starts from the values of that moment, so nothing jumps.
 
-`weather_force` holds a kind, blending to it, until `weather_force(-1)` gives the weather back to the odds. `weather_set` arrives at once, for a new place or a test. The rolls come from a fixed sequence (`weather_seed`).
+`weather_force` holds a kind, blending to it, until `weather_force(-1)` gives the weather back to the odds. GFALL forces fog while the player stands outdoors in a town where witches burn (`docs/game-events-ambience.md` 6, `apps/gfall/world/eventmood.c`) and gives back what was forced before (`weather_forced`, the console's kind or -1), not the odds, when the player leaves the town, goes in or the burning ends. `weather_set` arrives at once, for a new place or a test. The rolls come from a fixed sequence (`weather_seed`).
 
 When the game sets new odds and the current kind has no chance under them, a roll lands at once: arriving in a desert does not bring the woodlands' snow along.
 
