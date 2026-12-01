@@ -39,6 +39,15 @@ static int g_part;
 static int g_tile_at;
 static df_u8 g_rgb_next[768];
 static df_u8 g_tile_new[SKY_TILES];
+/*
+ * A sky the game changed to (sky_change) while a picture was coming in:
+ * taken once that picture is whole (finish_change). Swapped in at once,
+ * the pieces still to read came from the new sky's file and the ones
+ * already read from the old one's: a sky of two climates' halves, which
+ * stayed until the hour changed, since its key was then the new sky's own.
+ */
+static Sky g_sky_wait;
+static int g_sky_waits;
 
 /* The rows the fog colour is the mean of: the last few above the horizon. */
 #define HORIZON_ROWS 6
@@ -86,6 +95,7 @@ void sky_reset(void)
     g_sky = 0;
     g_key = -1;
     g_next = -1;
+    g_sky_waits = 0;
     for (i = 0; i < SKY_TILES; i++) {
         g_tile_new[i] = 0;
     }
@@ -425,6 +435,12 @@ void sky_change(const Sky *sky)
     if (!g_ready || !sky || !sky->pick || !sky->read) {
         return;
     }
+    /* A picture is coming in: it ends under the sky it began with, then this one is read (g_sky_wait). */
+    if (g_next >= 0) {
+        g_sky_wait = *sky;
+        g_sky_waits = 1;
+        return;
+    }
     g_sky_copy = *sky;
     g_sky = &g_sky_copy;
     /* No key is -1: the next update reads the new sky's picture whatever its key. */
@@ -449,6 +465,13 @@ static void finish_change(void)
     glide_replace(g_cap, (const df_u8 *)g_cap_px);
     g_key = g_next;
     g_next = -1;
+    /* The sky the game changed to meanwhile: read from the next update on, whatever its key. */
+    if (g_sky_waits) {
+        g_sky_waits = 0;
+        g_sky_copy = g_sky_wait;
+        g_sky = &g_sky_copy;
+        g_key = -1;
+    }
 }
 
 void sky_update(float minute, int weather)
@@ -481,6 +504,13 @@ void sky_update(float minute, int weather)
             log_print(LOG_WARN, "sky: picture %d could not be read", g_next);
             g_key = g_next;
             g_next = -1;
+            /* A failed read ends the change too: the sky waiting behind it is taken. */
+            if (g_sky_waits) {
+                g_sky_waits = 0;
+                g_sky_copy = g_sky_wait;
+                g_sky = &g_sky_copy;
+                g_key = -1;
+            }
             return;
         }
         if (r == 0) {

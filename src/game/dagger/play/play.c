@@ -249,6 +249,12 @@ void compass_set(int frame, int pic, int w, int h)
     }
 }
 
+/* 1 while a screen that takes the frame is up: the map, the options, a page or the rest. */
+static int modal_up(void)
+{
+    return maps_up() || options_up() || possessions_state()->page || rest_state()->open;
+}
+
 int play_paused(void)
 {
     return movie_active() || !g_world || maps_up() || options_up() || possessions_state()->page || rest_state()->open ||
@@ -664,22 +670,28 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         else if (which == HUD_STATUS) { magic_status(); }
         blocks = hud_blocks_mouse(in->cy, 1, key_region(in->held));
     }
-    if (in->ch == 27) {
+    /*
+     * One screen a frame (modal_up): a slow frame can carry a HUD click and a key, or two keys, and each screen pushes its own mode. A page opened under the options, the rest or
+     * the map came back once when it was closed (its close takes the mode above it for its own), and two screens lay one over the other.
+     */
+    if (in->ch == 27 && !modal_up()) {
         options_open();
     }
-    if (in->pressed[REST]) { rest_open(scene,cam); }
-    if (in->pressed[AUTOMAP]) { maps_open(0); }
-    if (in->pressed[TRAVEL]) { maps_open(1); }
+    if (in->pressed[REST] && !modal_up()) { rest_open(scene,cam); }
+    if (in->pressed[AUTOMAP] && !modal_up()) { maps_open(0); }
+    if (in->pressed[TRAVEL] && !modal_up()) { maps_open(1); }
     if (in->pressed[TRANSPORT] || in->pressed[MAGIC_ITEM]) {
         play_sound(SND_CLICK);
     }
-    if (in->pressed[TRANSPORT] && g_transport) { g_transport(); }
-    if (in->pressed[MAGIC_ITEM]) { possessions_magic_items(); }
-    if (in->pressed[LOG]) { possessions_logbook_open(0); }
-    else if (in->pressed[NOTE]) { possessions_logbook_open(1); }
-    else if (in->pressed[SHEET]) { possessions_open(VIEW_SHEET,0); }
-    else if (in->pressed[INVENTORY]) { possessions_open(VIEW_INVENTORY,0); }
-    else if (in->pressed[CAST]) { possessions_cast(); }
+    if (in->pressed[TRANSPORT] && g_transport && !modal_up()) { g_transport(); }
+    if (in->pressed[MAGIC_ITEM] && !modal_up()) { possessions_magic_items(); }
+    if (!modal_up()) {
+        if (in->pressed[LOG]) { possessions_logbook_open(0); }
+        else if (in->pressed[NOTE]) { possessions_logbook_open(1); }
+        else if (in->pressed[SHEET]) { possessions_open(VIEW_SHEET,0); }
+        else if (in->pressed[INVENTORY]) { possessions_open(VIEW_INVENTORY,0); }
+        else if (in->pressed[CAST]) { possessions_cast(); }
+    }
     if (in->pressed[RECAST]) { magic_recast(); }
     if (in->pressed[ABORT]) { magic_abort(); }
     if (in->pressed[STATUS_KEY]) { magic_status(); }
@@ -687,7 +699,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
                                bar, options_mouse(), g_cursor_active,
                                in->on_picture && !blocks ? in->mouse_held : 0, in->held);
     /* A newly opened modal consumes this frame too. */
-    if (maps_up() || options_up() || possessions_state()->page || rest_state()->open) {
+    if (modal_up()) {
         weapon_cancel();
         g_mouse_prev = in->mouse_held;
         return FRAME_MENU;

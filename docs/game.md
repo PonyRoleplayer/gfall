@@ -561,7 +561,10 @@ Weather decisions and time-driven gameplay maintenance are not implemented by
 this foundation; those systems must consume session time when introduced.
 
 The bounded modal stack uses the original game mode values. Options owns one
-push/pop even if asked to open twice. Notifications use original quest event
+push/pop even if asked to open twice. A world frame opens one screen at most
+(`modal_up` in `play.c`): a slow frame can carry a HUD click and a key, or two
+keys, and a second screen opened over the first pushed its own mode, so a page
+under the options, the rest or the map came back once when it was closed. Notifications use original quest event
 numbers where defined; elapsed-minute (256) and place-change (257) are GFALL
 notifications. One synchronous observer lives outside saved state; the last
 event and serial live inside it. Minute notifications are chronological and

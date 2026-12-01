@@ -1195,6 +1195,25 @@ static void check_drawn_weapon_pickup(void)
     possessions_close(); weapon_cancel();
 }
 
+/*
+ * One screen a frame (play.c, modal_up): Escape and the inventory's key in one slow frame open the options alone, and closing them leaves the world's mode with nothing under it. Both
+ * used to open, each with its own mode pushed.
+ */
+static void check_one_screen_a_frame(void)
+{
+    PlayIn input;
+
+    options_close(); possessions_reset(); weapon_cancel();
+    state_mode_settle();
+    mem_zero(&input, sizeof(input));
+    input.ch = 27; input.pressed[INVENTORY] = 1; input.pressed[SHEET] = 1;
+    frame(&input);
+    check_expect(options_up() && !possessions_state()->page && game_state()->depth == 1, "Escape and a page's key in one frame opened two screens");
+    options_close();
+    check_expect(!options_up() && game_state()->mode == GAME_WORLD && !game_state()->depth, "the options closed and a mode was left on");
+    possessions_reset();
+}
+
 static void check_dungeon_teleport(void)
 {
     Scene scene;
@@ -1430,6 +1449,103 @@ static void check_feed(void)
     possessions_set_measure(0);
 }
 
+/*
+ * The soak (GFALL_MONKEY=frames in the environment; not part of a plain run): random keys, clicks and screens opened for that many frames in the Hold, and after each one the
+ * rule the frame relies on: with no screen up the mode is the world's with nothing under it, and a page that is up has a mode pushed for it. A screen left with a mode and no page
+ * stops the game's clock (state_mode_settle). The options and the maps are closed as soon as they open (their Load and travel hand the frame to the app), and the dead are raised.
+ */
+#include "game/dagger/play/people/law.h"
+#include "game/dagger/play/travel/maps.h"
+/* The soak's own stream (a linear congruential one, Numerical Recipes' constants), so it draws nothing from the game's. */
+#define MONKEY_SEED 0x2545f491u
+#define MONKEY_MUL 1664525u
+#define MONKEY_ADD 1013904223u
+/* A frame of the soak, in seconds; how often it tries to leave whatever is up, and in how many frames it must; the faults it stops at. */
+#define MONKEY_DT 0.05f
+#define MONKEY_LEAVE_EVERY 400
+#define MONKEY_LEAVE_FRAMES 60
+#define MONKEY_FAULTS_MOST 5
+/* The classic screen the pointer is drawn on, and the kinds of the service panel. */
+#define MONKEY_SCREEN_W 320
+#define MONKEY_SCREEN_H 200
+#define MONKEY_SERVICES (SERVICE_COVEN - SERVICE_REPAIR + 1)
+static df_u32 g_monkey = MONKEY_SEED;
+static int monkey_draw(int n) { g_monkey = g_monkey * MONKEY_MUL + MONKEY_ADD; return (int)((g_monkey >> 8) % (df_u32)n); }
+static void monkey_answer(int yes) { (void)yes; }
+static void monkey_number(int amount) { (void)amount; }
+static void monkey_pick(int row) { (void)row; }
+static void monkey_choose(int option) { (void)option; }
+
+static void monkey(int frames)
+{
+    static const int chars[] = { 27, 27, 13, ' ', 'y', 'n', '1', '5', 'a', 8 };
+    static const int keys[] = { KEY_UP, KEY_DOWN, KEY_PRIOR, KEY_NEXT, KEY_LEFT, KEY_RIGHT };
+    static const char names[3][LIST_NAME] = { "One", "Two", "Three" };
+    PlayIn in;
+    int f, bad = 0, seen_world = 0, seen_page = 0, seen_rest = 0;
+
+    options_close(); possessions_reset(); weapon_cancel(); state_mode_settle();
+    for (f = 0; f < frames && bad < MONKEY_FAULTS_MOST; f++) {
+        const Possessions *view = possessions_state();
+        int modal;
+
+        mem_zero(&in, sizeof(in));
+        in.dt = MONKEY_DT;
+        in.cx = monkey_draw(MONKEY_SCREEN_W); in.cy = monkey_draw(MONKEY_SCREEN_H); in.on_picture = 1;
+        if (monkey_draw(3) == 0) { in.mouse_held = in.mouse_pressed = 1 + monkey_draw(2); }
+        if (monkey_draw(3) == 0) { in.ch = chars[monkey_draw((int)(sizeof(chars) / sizeof(chars[0])))]; }
+        if (monkey_draw(6) == 0) { in.key = keys[monkey_draw((int)(sizeof(keys) / sizeof(keys[0])))]; }
+        if (monkey_draw(3) == 0) { in.pressed[monkey_draw(ACTS)] = 1; }
+        if (monkey_draw(8) == 0) { in.pressed[monkey_draw(ACTS)] = 1; }
+        if (monkey_draw(4) == 0) { in.held[monkey_draw(ACTS)] = 1; }
+        /* The screens the Hold has no door to, opened as their callers open them. */
+        if (!view->page && monkey_draw(12) == 0) {
+            switch (monkey_draw(10)) {
+            case 0: law_note(CRIME_ATTEMPTED_BREAKING + monkey_draw(CRIME_VAGRANCY)); possessions_surrender(); break;
+            case 1: law_note(CRIME_ATTEMPTED_BREAKING + monkey_draw(CRIME_VAGRANCY)); possessions_arrested(); break;
+            case 2: possessions_bank(game_state()->region); break;
+            case 3: possessions_potion(); break;
+            case 4: possessions_message("A message of the soak.", 0); break;
+            case 5: possessions_ask("A question of the soak?", monkey_answer); break;
+            case 6: possessions_number("How many?", monkey_number); break;
+            case 7: possessions_list(names, 3, monkey_pick); break;
+            case 8: possessions_service(SERVICE_REPAIR + monkey_draw(MONKEY_SERVICES)); break;
+            default: possessions_transport((1u << TRANSPORT_ON_FOOT) | (1u << TRANSPORT_RIDE_HORSE) | (1u << TRANSPORT_RIDE_CART), monkey_choose); break;
+            }
+        }
+        frame(&in);
+        if (options_up()) { options_close(); }
+        if (maps_up()) { maps_close(); }
+        if (character_state()->health <= 0) { character_state()->health = character_state()->max_health; death_reset(); }
+        view = possessions_state();
+        modal = options_up() || maps_up() || view->page || rest_state()->open;
+        seen_world += chargen_mode() == UI_WORLD && !modal; seen_page += view->page != 0; seen_rest += rest_state()->open != 0;
+        if ((!modal && (game_state()->mode != GAME_WORLD || game_state()->depth)) || (view->page && !game_state()->depth)) {
+            printf("soak: frame %d, page %d prompt %d rest %d: mode %d with %d under it\n", f, view->page, view->prompt, rest_state()->open, game_state()->mode, game_state()->depth);
+            bad++;
+            state_mode_settle();
+        }
+        /* Every so often: Escape and Enter get out of whatever is up, the sheet's unspent points aside. */
+        if (f % MONKEY_LEAVE_EVERY == MONKEY_LEAVE_EVERY - 1) {
+            int k;
+
+            for (k = 0; k < MONKEY_LEAVE_FRAMES && (possessions_state()->page || rest_state()->open); k++) {
+                mem_zero(&in, sizeof(in)); in.dt = MONKEY_DT; in.ch = (k & 1) ? 13 : 27;
+                frame(&in);
+                if (options_up()) { options_close(); }
+            }
+            if (possessions_state()->page || rest_state()->open) {
+                printf("soak: frame %d, Escape and Enter do not leave page %d (prompt %d, court stage %d, notice %d, rest %d)\n", f, possessions_state()->page,
+                       possessions_state()->prompt, possessions_state()->court_stage, possessions_state()->notice[0] != 0, rest_state()->open);
+                bad++;
+                possessions_reset(); state_mode_settle();
+            }
+        }
+    }
+    printf("soak: %d frames, %d faults; in the world %d, a page up %d, resting %d\n", f, bad, seen_world, seen_page, seen_rest);
+    check_expect(!bad, "the soak left a screen's mode on, or a page that cannot be left");
+}
+
 void check_ui(const char *root)
 {
     Config preferences;
@@ -1457,6 +1573,7 @@ void check_ui(const char *root)
     check_possessions(test_root);
     check_inventory_completion(test_root);
     check_drawn_weapon_pickup();
+    check_one_screen_a_frame();
     check_dungeon_teleport();
     check_spatial_sound();
     check_rest();
@@ -1478,5 +1595,12 @@ void check_ui(const char *root)
     {
         float x, y, z;
         check_expect(seam_open_hold(&x,&y,&z),"restore the Hold after testing the complete death/title flow");
+    }
+    /* The soak, in the Hold restored, and nothing after it: it leaves the game wherever its keys took it. */
+    if (getenv("GFALL_MONKEY")) {
+        move_camera(&g_camera);
+        monkey(atoi(getenv("GFALL_MONKEY")));
+        fflush(0);
+        _exit(check_failed() ? 1 : 0);
     }
 }

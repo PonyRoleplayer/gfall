@@ -153,7 +153,7 @@ static void action_sheet_make(Image **images, int slot, int on_card)
     g_action_file[slot] = 0; g_action_pending--;
     image = texture_load(file,record);
     if (!image) { return; }
-    if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
+    if (!texture_sheet(image,file,record)) { texture_pad(image); }
     /* Its square is what the card takes: the raw pixels go back to the heap (texture.h). */
     texture_drop_raw(image);
     images[slot] = image;
@@ -305,7 +305,7 @@ static int prepare_encounter_art(int kind, int archive, Image **images, df_u8 *c
             if (p == ENTITY_IDLE && archive == 483 && view == 1) { record = 11; }
             image = texture_load(file,record);
             if (!image) { continue; }
-            if (image->frames <= 1 || !texture_sheet(image,file,record)) { texture_pad(image); }
+            if (!texture_sheet(image,file,record)) { texture_pad(image); }
             texture_drop_raw(image);
             slot = (*slots)++; images[slot] = image; cutout[slot] = 1;
             pose->slot[view] = (df_u16)slot;
@@ -421,14 +421,14 @@ int hold_magic_art(Image **images, df_u8 *cutout, int *slots)
     for (element = 0; element < 5; element++) {
         for (pose = 0; pose < 2; pose++) {
             image = texture_load(375+element,pose); if (!image) { return 0; }
-            if (image->frames <= 1 || !texture_sheet(image,375+element,pose)) { texture_pad(image); }
+            if (!texture_sheet(image,375+element,pose)) { texture_pad(image); }
             slot = (*slots)++; images[slot] = image; cutout[slot] = 1; ids[element][pose] = slot;
             reference->pose[pose].slot[element] = (df_u16)slot;
             reference->pose[pose].w[element] = reference->pose[pose].h[element] = 64;
         }
     }
     image = texture_load(210,3); if (!image) { return 0; }
-    if (image->frames <= 1 || !texture_sheet(image,210,3)) { texture_pad(image); }
+    if (!texture_sheet(image,210,3)) { texture_pad(image); }
     slot = (*slots)++; images[slot] = image; cutout[slot] = 1;
     reference->pose[2].slot[0] = (df_u16)slot; reference->pose[2].w[0] = reference->pose[2].h[0] = 64;
     magic_light_sprite(slot,texture_extent(image->width,image->xscale),texture_extent(image->height,image->yscale));

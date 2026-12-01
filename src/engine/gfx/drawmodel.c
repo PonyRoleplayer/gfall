@@ -757,6 +757,7 @@ void draw_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int 
 {
     DrawVert q[4];
     float was_cx, was_cy, was_clip_x, was_clip_y, was_limit, was_focal;
+    ViewClip was_view_clip;
     float c, s, ex, ey, ez;
     int fog;
     int bound;
@@ -803,6 +804,18 @@ void draw_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int 
     dr_clip_x = (float)w * 0.5f / dr_focal;
     dr_clip_y = (float)h * 0.5f / dr_focal;
     dr_limit = MODEL_VIEW_DEPTH;
+    /*
+     * The corner test's copy too (corners_out reads dr_view_clip, not the
+     * four above). Left at the world's, a ship past the room's far clip had
+     * every corner "beyond the far plane" and was not drawn at all (the
+     * bank's ships stand at 1500 and 2300, a room's fog is solid at 1170),
+     * and what was drawn was cut to the whole screen, not the rectangle.
+     */
+    was_view_clip = dr_view_clip;
+    dr_view_clip.limit = dr_limit;
+    dr_view_clip.slope_x = dr_clip_x;
+    dr_view_clip.slope_y = dr_clip_y;
+    dr_view_clip.focal = dr_focal;
     /*
      * The model turns by yaw (x' = c x + s z, z' = c z - s x) and the eye
      * stands at (0, height, -distance). In the model's own frame the eye
@@ -874,6 +887,7 @@ void draw_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int 
     dr_clip_y = was_clip_y;
     dr_limit = was_limit;
     dr_focal = was_focal;
+    dr_view_clip = was_view_clip;
     glide_fog(fog);
 }
 

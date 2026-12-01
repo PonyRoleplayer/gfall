@@ -964,8 +964,8 @@ static void creature_poses(const Level *level)
     const Entity *e;
     const Image *actual;
     Image *expected;
-    int i, p, archive, slot, checked;
-    checked = 0;
+    int i, p, archive, slot, checked, animated;
+    checked = animated = 0;
     for (i = 0; i < level->scene.nentities; i++) {
         archive = seam_creature_archive(i);
         if (archive < 475 || archive > 491) { continue; }
@@ -991,17 +991,24 @@ static void creature_poses(const Level *level)
             if (slot == 0xffff) { continue; }
             /* The picture as the game makes it: a sheet of its frames or a padded square. The place's copy has given its raw pixels back (texture_drop_raw), so the squares are compared. */
             expected = texture_load(archive,records[p]);
-            if (expected && (expected->frames <= 1 || !texture_sheet(expected,archive,records[p]))) { texture_pad(expected); }
+            /* texture_sheet answers 0 for a record of one frame; Image.frames is set by it alone, so asking the picture first (as the game did until 2026-12-01) padded every one. */
+            if (expected && !texture_sheet(expected,archive,records[p])) { texture_pad(expected); }
             actual = slot < level->nimages ? level->images[slot] : 0;
             check_expect(expected && actual && expected->width == actual->width && expected->height == actual->height &&
                          expected->pot_w == actual->pot_w && expected->pot_h == actual->pot_h && actual->pot &&
                          !memcmp(expected->pot,actual->pot,actual->pot_w*actual->pot_h),
                          "every human hurt, attack and ranged pose uses its walking archive and sex");
             check_expect(e->pose[acts[p]].h[0] > 0,"a human combat pose has drawable dimensions");
+            /* A swing and a blow taken are animations: the record's frames, all in the sheet. */
+            if (actual && (acts[p] == ENTITY_ATTACK || acts[p] == ENTITY_HURT) && texture_frame_count(archive,records[p]) > 1) {
+                check_expect(actual->frames == texture_frame_count(archive,records[p]) && actual->frame_cols > 0,"a human's attack or hurt pose is one still frame, not its record's animation");
+                animated++;
+            }
             checked++;
         }
     }
     check_expect(checked > 0,"actual Hold humanoids exercise the combat archive checks");
+    check_expect(animated > 0,"no human combat pose of the Hold has several frames to check");
 }
 
 void check_combat_loaded(void)
