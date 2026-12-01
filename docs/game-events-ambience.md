@@ -1,8 +1,19 @@
-# Region events in the sky and the music: a design (2026-11-30, not built)
+# Region events in the sky and the music: a design (2026-11-30, being built)
 
 A town in trouble should sound and look like it. Today a plague town full of bodies plays the sunny day's song, because the outdoor song follows only the weather. This design lets a town's events choose the song on a fair day, tint the light, bring fog, and add a few of FALL.EXE's own distant sounds. It is outdoors only: shops and houses stay as they are.
 
 It joins three things that are built: the region events (`docs/game-events.md`), the outdoor music (`tables/sounds.c`, `docs/sound.md`) and the game's noises (`play/noises.c`). One part needs ENGINE: a tint the game can set (section 5). None of it is FALL.EXE's. Every song and clip is FALL.EXE's own: no new music or sound. It is the user's design of 2026-11-30, written by DOCUMENTER for GAME and ENGINE to build. Every number marked "proposal" is a starting value to tune: built, each is a named constant with its reason.
+
+## Build status
+
+The user's word (2026-11-30): "Send to build". GAME builds the songs, the sounds, the fog and the tint's wiring; ENGINE builds the tint itself. DOCUMENTER reviews each slice on main and keeps this table true.
+
+| Slice | Who | What | Status |
+|---|---|---|---|
+| A1 | GAME | The song: `sounds_set_event_song`, `pick_song`'s rule (4), the mood's song, the app following the town | not started |
+| A2 | GAME | The sounds: the six kinds of section 7, `sound_at` with a volume | not started |
+| A3 | ENGINE | The tint: `daylight_set_tint` (5.7): the land, the night colour on the sky and the fog, the dusk blend, the easing, the fog's colour replaced, the sky if it can be; never the glowing paths | not started |
+| A4 | GAME | The tint and the fog wired: the mood's tint and strength by stage (5.2), the witches' fog forced and its pyre-smoke colour (6), eased in and out at the town's edge and doors; after A3 | waits for A3 |
 
 ## 1. In short
 
