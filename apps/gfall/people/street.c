@@ -333,8 +333,8 @@ static int street_assault(int index)
     } else {
         foe = street_turn(index);
     }
-    /* A guard struck, or any blow at war, is noted: the watch is in the fight. */
-    if (foe >= 0 && (people_is_guard(e) || street_at_war())) { law_note(CRIME_ASSAULT); }
+    /* A guard struck, or any blow at war, is noted: the watch is in the fight. Not over a crime the watch already pursues: a murder's charge is not lowered to an assault. */
+    if (foe >= 0 && (people_is_guard(e) || street_at_war()) && !law_wanted()) { law_note(CRIME_ASSAULT); }
     if (foe >= 0 && street_at_war()) {
         street_rally(1);
         guards_summon(1);

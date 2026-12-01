@@ -393,6 +393,8 @@ void chatter_set_mods(const ChatterMods *mods)
     if (g_mods.extra_topics > CHATTER_EXTRA_TOPICS) { g_mods.extra_topics = CHATTER_EXTRA_TOPICS; }
 }
 
+const ChatterMods *chatter_mods(void) { return &g_mods; }
+
 void chatter_set_most(int most) { g_most = most < 0 ? 0 : most > TALKS_MOST_CAP ? TALKS_MOST_CAP : most; }
 int chatter_most(void) { return g_most; }
 

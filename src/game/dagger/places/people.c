@@ -77,6 +77,8 @@ static int pick(int n)
     return k < 0 ? 0 : (k >= n ? n - 1 : k);
 }
 
+static void town_forget(void);
+
 void people_begin(struct Scene *scene)
 {
     int i;
@@ -90,6 +92,8 @@ void people_begin(struct Scene *scene)
     g_pictures = 0;
     g_tick = 0.0f;
     g_have_last = 0;
+    /* The town's draw and mood are read again: a load or another game may stand in the same town under other events. */
+    town_forget();
     g_scene = scene;
     scene->entities = pp_ent;
     scene->nentities = PEOPLE_MAX;
@@ -225,10 +229,11 @@ static const int g_rider_archive[FOLK_RIDERS_ALL] = { 491, 492, 493, 494, 495 };
 /* The draw of the town the camera is near, for the people made on its streets: the looks' and the riders' places in the tables above. */
 static int g_town_look[FOLK_LOOKS] = { 0, 1, 2 };
 static int g_town_rider[FOLK_RIDERS] = { 0, 1 };
-/* The corner of the town that draw is of (pp_town_near asks the map only when it changes, or when the game's day changed the towns' mood: wild_mood_serial). No load resets it and none needs
- * to: the draw is a function of the town and its mood alone, so the town a loaded game stands in gives the same draw whether it is asked again or not. */
+/* The corner of the town that draw is of (pp_town_near asks the map only when it changes, when the towns' mood moved: wild_mood_serial, or when a place opens: people_begin, since a load
+ * or another game may stand in the same town under other events). */
 static double g_town_corner_x, g_town_corner_z;
 static int g_town_corner_known;
+static void town_forget(void) { g_town_corner_known = 0; }
 static unsigned g_town_mood_serial;
 /* The mood of that town (docs/game-events.md 7.1): zero on an ordinary day. */
 static TownMood g_mood;

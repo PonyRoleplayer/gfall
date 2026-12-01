@@ -126,7 +126,7 @@ int events_town_mood(int region, int index, TownMood *out);
 #define EVENTS_SHUT_ONE_IN 3
 int events_building_shut(int region, df_u32 key, int type);
 /* The Plague (8.2): each game hour outdoors in a town of a region whose plague is ongoing, EVENTS_PLAGUE_CATCH in 100 (the user's 2) for the disease, resisted as any (disease_infect;
- * never at level 1); not while the player has it. politics_minute calls it at each hour's minute. 1 when caught. */
+ * never at level 1); not while the player has it, and only while the world runs (not the hours of a journey or a rest). politics_minute calls it at each hour's minute. 1 when caught. */
 #define EVENTS_PLAGUE_CATCH 2
 int events_hour(void);
 /* "Any news" says the general gossip 1 time in this many when it has faction news to tell (9, proposal). */

@@ -99,6 +99,8 @@ void chatter_set_news(ChatterSay factions, ChatterSay quests);
 /* A line cut into pages for the screen (7.1): how many, and each one's characters into chars (at most most); with none, one page. */
 void chatter_set_pages(int (*pages)(const char *text, int *chars, int most));
 void chatter_set_mods(const ChatterMods *mods);
+/* The modifiers in force (the tests). */
+const ChatterMods *chatter_mods(void);
 /* The street_talks setting (11), held to 0..TALKS_MOST_CAP; and the talks allowed now, the modifiers added and held. */
 void chatter_set_most(int most);
 int chatter_most(void);

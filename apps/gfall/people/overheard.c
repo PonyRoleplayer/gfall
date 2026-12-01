@@ -10,6 +10,7 @@
 #include "game/dagger/tables/names.h"
 #include "engine/ui/hud.h"
 #include "game/dagger/places/people.h"
+#include "game/dagger/places/wild.h"
 #include "../seam.h"
 #include "../screen/screen.h"
 
@@ -45,7 +46,7 @@ static int g_have_camera;
 /* What the modifiers were last worked out for (docs/game-street-talk-events.md 4): the town, the day, the killings remembered, the switch; worked out again when any moves, never otherwise. */
 static int g_mods_region = -2, g_mods_index = -2, g_mods_town = -1, g_mods_on = -1;
 static df_u32 g_mods_day;
-static unsigned g_mods_serial;
+static unsigned g_mods_serial, g_mods_mood;
 /* The watch's hunt (6.3): on last frame; its sight checks of the talkers, TALK_SIGHT_HZ a second a talk; one pair a tick checked for sight. */
 static int g_hunting;
 static float g_hunt_left[CHATTER_TALKS];
@@ -144,9 +145,12 @@ static void mods_follow(void)
     df_u32 day = game_state()->minutes / MINUTES_PER_DAY;
     ChatterMods mods;
 
-    if (w->region == g_mods_region && w->index == g_mods_index && w->located == g_mods_town && day == g_mods_day && talkevents_serial() == g_mods_serial && events_on() == g_mods_on) { return; }
+    /* The towns' mood serial moves when an event begins, moves on or ends in the player's region (the console's too) and when the switch is set. */
+    if (w->region == g_mods_region && w->index == g_mods_index && w->located == g_mods_town && day == g_mods_day && talkevents_serial() == g_mods_serial && events_on() == g_mods_on &&
+        wild_mood_serial() == g_mods_mood) { return; }
     if (w->region != g_mods_region) { region_words(w->region); }
     g_mods_region = w->region; g_mods_index = w->index; g_mods_town = w->located; g_mods_day = day; g_mods_serial = talkevents_serial(); g_mods_on = events_on();
+    g_mods_mood = wild_mood_serial();
     talkevents_mods(w->region, w->index, w->located, &mods);
     chatter_set_mods(&mods);
 }

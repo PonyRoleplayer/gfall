@@ -1,5 +1,6 @@
 #include "game/dagger/play/config.h"
 #include "game/dagger/play/people/chatter.h"
+#include "game/dagger/places/wild.h"
 #include "game/dagger/play/state.h"
 #include "engine/core/mem.h"
 #include "engine/core/log.h"
@@ -166,6 +167,8 @@ void config_apply(void)
     music_set_volume(g_config.music_volume);
     camera_set_fov((float)g_config.fov);
     chatter_set_most(g_config.street_talks);
+    /* The region events may have been switched: the street reads its town's mood again (docs/game-events.md 4). */
+    wild_mood_changed();
 }
 
 int config_set(const Config *config)

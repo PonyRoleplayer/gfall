@@ -17,6 +17,8 @@
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wres.h"
 #include "game/dagger/play/people/chatter.h"
+#include "game/dagger/play/people/talkevents.h"
+#include "game/dagger/formats/worldmap.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
 #include "engine/scene/stream.h"
@@ -254,6 +256,12 @@ static void street_plague_check(void)
     events_clear(region);
     events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
     while (events_days_left(region, EVENT_PLAGUE) && events_state()->ev[region][EVENT_PLAGUE].stage != EVENT_MIDDLE) { events_day(game_state()->minutes / MINUTES_PER_DAY + 1u); }
+    /* Resting (and a journey's map) is no hour in the streets: the world does not run. */
+    if (state_mode_push(GAME_REST)) {
+        for (hour = 0; hour < PLAGUE_TEST_HOURS && !caught; hour++) { caught = events_hour(); }
+        state_mode_pop();
+        check_expect(!caught && !ailments_has(-1, DISEASE_PLAGUE), "street plague: the Plague was caught while resting");
+    }
     for (hour = 0; hour < PLAGUE_TEST_HOURS && !caught; hour++) { caught = events_hour(); }
     check_expect(caught && ailments_has(-1, DISEASE_PLAGUE), "street plague: hours in a plague town's streets never gave the Plague");
     check_expect(!events_hour(), "street plague: the Plague was caught twice");
@@ -268,6 +276,8 @@ static void street_plague_check(void)
 #define ARRIVAL_TEST_ELSEWHERE "goto Wayrest"
 /* The notice and the board's line agree in their first letters (the notice is the line, perhaps cut to the parchment). */
 #define ARRIVAL_TEST_PREFIX 16
+/* Map pixels the player walks away to be out of the town. */
+#define ARRIVAL_TEST_PIXELS 2
 static void street_arrival_check(void)
 {
     Config c = *game_config(), was = *game_config();
@@ -289,8 +299,59 @@ static void street_arrival_check(void)
                  "arrival: coming into a plague town did not say the board's line");
     check_expect(gfall_thieves_held() > 0, "arrival: a crime wave's thieves were not held on arrival");
     possessions_close();
+    /* The talk follows an event begun in the region (the console's): the street's step works the modifiers out again. */
+    gfall_overheard_open();
+    gfall_overheard_step(&g_camera, 0.0f);
+    check_expect(chatter_mods()->chance_percent == TALK_FACTOR_QUIET, "arrival: the talk did not follow the plague's beginning");
+    events_clear(region);
+    gfall_overheard_step(&g_camera, 0.0f);
+    check_expect(chatter_mods()->chance_percent == MODS_CHANCE_NEUTRAL, "arrival: the talk did not follow the events' end");
+    /* On foot: out of the town's pixel and back into it, an arrival again with its line. */
+    events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    politics_events_board(region, board, (int)sizeof(board));
+    {
+        /* The town's point kept in the world's frame: walking off moves the stream's origin under the body. */
+        double wx, wz;
+        float x, z, y = g_camera.y;
+
+        stream_world(move_body()->feet[0], move_body()->feet[2], &wx, &wz);
+        stream_local(wx + (double)(ARRIVAL_TEST_PIXELS * WORLDMAP_BLOCKS * STREAM_CHUNK), wz, &x, &z);
+        move_place(x, y, z, 0); move_camera(&g_camera);
+        seam_world_step(&g_camera, 0.0f);
+        stream_local(wx, wz, &x, &z);
+        move_place(x, y, z, 0); move_camera(&g_camera);
+        seam_world_step(&g_camera, 0.0f);
+        check_expect(possessions_state()->page == VIEW_MESSAGE && !strncmp(possessions_state()->notice, board, ARRIVAL_TEST_PREFIX),
+                     "arrival: walking back into a plague town did not say the board's line");
+        possessions_close();
+    }
     events_clear(region);
     config_set(&was);
+    seed_stream_end();
+}
+
+/* A struck guard's assault does not lower a charge the watch already pursues (docs/game-events.md 8.4). */
+static void street_charge_check(void)
+{
+    Camera swing;
+    StrikeInfo strike;
+    Entity *guard;
+    int slot;
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); check_world_change();
+    law_note(CRIME_MURDER);
+    guards_summon(1);
+    check_expect(law_wanted(), "charge: the watch summoned for a murder did not want the player");
+    slot = people_spawn_guard(&g_camera);
+    if (slot >= 0) {
+        guard = people_at(slot);
+        camera_set(&swing, guard->x, guard->y + entity_height(guard) * 0.5f, guard->z - 40, 0, 0);
+        strike.item = 0; strike.hand = 0; strike.bow = 0; strike.hit = 1; strike.damage = 5;
+        dungeon_strike(&seam_level()->scene, &swing, &strike);
+        check_expect(law_state()->crime == CRIME_MURDER, "charge: striking a guard during a murder's chase lowered the charge to an assault");
+    }
+    guards_dismiss(); guards_reset(); law_state()->crime = 0;
     seed_stream_end();
 }
 
@@ -451,5 +512,6 @@ void check_street_life(void)
     street_props_check();
     street_plague_check();
     street_arrival_check();
+    street_charge_check();
     street_talk_check();
 }

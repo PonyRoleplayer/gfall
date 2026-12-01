@@ -112,6 +112,9 @@ int events_hour(void)
     int stage, caught;
     df_u32 keep;
 
+    /* Only while the world runs (GAME_WORLD): a journey passes its hours with the player still in the town left behind, and the rest screen passes them in blocks (the quest courier's
+     * rule, docs/game-events.md 8.2). */
+    if (game_state()->mode != GAME_WORLD) { return 0; }
     if (w->where.kind != WHERE_WORLD || !w->where.located || !events_running(w->where.region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
     if (!people_settle(worldmap_location_type(w->px, w->py)) || ailments_has(-1, DISEASE_PLAGUE)) { return 0; }
     if (events_draw(1, EVENTS_ROLL_TOP) > EVENTS_PLAGUE_CATCH) { return 0; }
