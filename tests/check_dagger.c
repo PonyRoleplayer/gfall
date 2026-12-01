@@ -1876,6 +1876,96 @@ static int ground_under(const Scene *sc, float x, float z)
 }
 
 /*
+ * The engine's two ray tests after their quick rejects (a segment's box against a span's and a model's before the slabs, a triangle's corners against the
+ * segment's box before the exact test; docs/culling.md, Rays): the answers must be what they were. The line test against a gather and a ray through what was
+ * gathered, as the creatures' sight was asked before it took the line test; the wall cast, which asks only the spans its ray enters, against every model
+ * asked in turn. From the hold's start to every model within reach, and round the start in a ring at three pitches.
+ */
+#define RAY_CHECK_REACH 2500.0f
+#define RAY_CHECK_STRETCH 384.0f
+#define RAY_CHECK_SHORT 1.0f
+#define RAY_CHECK_RING 48
+#define RAY_CHECK_CAST 1500.0f
+/* The rays start this far over the start's floor, about a creature's chest, and the ring is cast level and this much of a unit up and down. */
+#define RAY_CHECK_EYE 40.0f
+#define RAY_CHECK_TILT 0.5f
+
+/* 1 when a gathered triangle lies on the line before it is RAY_CHECK_SHORT from its end: a gather every RAY_CHECK_STRETCH, since one box the line's length overflows the set. */
+static int gathered_blocked(const Scene *scene, const float *from, const float *to)
+{
+    float dir[3], a[3], b[3], length, start, stretch, at;
+    int k;
+
+    length = 0.0f;
+    for (k = 0; k < 3; k++) { dir[k] = to[k] - from[k]; length += dir[k] * dir[k]; }
+    length = df_sqrt(length);
+    if (length <= RAY_CHECK_SHORT || !collide_use(scene)) { return 0; }
+    for (k = 0; k < 3; k++) { dir[k] /= length; }
+    collide_quiet(1);
+    for (start = 0.0f; start < length; start += RAY_CHECK_STRETCH) {
+        stretch = length - start < RAY_CHECK_STRETCH ? length - start : RAY_CHECK_STRETCH;
+        for (k = 0; k < 3; k++) { a[k] = from[k] + dir[k] * start; b[k] = a[k] + dir[k] * stretch; }
+        collide_gather((a[0] < b[0] ? a[0] : b[0]) - 1.0f, (a[1] < b[1] ? a[1] : b[1]) - 1.0f, (a[2] < b[2] ? a[2] : b[2]) - 1.0f,
+                       (a[0] > b[0] ? a[0] : b[0]) + 1.0f, (a[1] > b[1] ? a[1] : b[1]) + 1.0f, (a[2] > b[2] ? a[2] : b[2]) + 1.0f);
+        if (collide_ray(a, dir, stretch, &at)) { collide_quiet(0); return start + at < length - RAY_CHECK_SHORT; }
+    }
+    collide_quiet(0);
+    return 0;
+}
+
+static void check_hold_rays(const Scene *scene, float sx, float sy, float sz)
+{
+    float from[3];
+    int lines, same, seen, casts, cast_same, cast_hits;
+    int i, ring, tilt;
+
+    from[0] = sx; from[1] = sy + RAY_CHECK_EYE; from[2] = sz;
+    lines = same = seen = 0;
+    for (i = 0; i < scene->nmodels && scene->bounds; i++) {
+        float to[3], dx, dz;
+        int blocked;
+
+        if (!scene->models[i].mesh) { continue; }
+        dx = scene->bounds[i].cx - from[0]; dz = scene->bounds[i].cz - from[2];
+        if (dx * dx + dz * dz > RAY_CHECK_REACH * RAY_CHECK_REACH) { continue; }
+        /* A little off the box's middle, by the model's number, so the lines are not all aimed at a wall's own plane. */
+        to[0] = scene->bounds[i].cx + (float)(i % 7) * 9.0f - 27.0f;
+        to[1] = scene->bounds[i].cy + (float)(i % 5) * 6.0f;
+        to[2] = scene->bounds[i].cz + (float)(i % 11) * 5.0f - 25.0f;
+        blocked = scene_line_blocked(scene, from, to, RAY_CHECK_SHORT);
+        lines++;
+        same += blocked == gathered_blocked(scene, from, to);
+        seen += !blocked;
+    }
+    casts = cast_same = cast_hits = 0;
+    for (tilt = -1; tilt <= 1; tilt++) {
+        for (ring = 0; ring < RAY_CHECK_RING; ring++) {
+            UseHit hit;
+            float d[3], yaw, len, at;
+            int best;
+
+            yaw = (float)ring * (DF_TAU / (float)RAY_CHECK_RING);
+            d[1] = (float)tilt * RAY_CHECK_TILT;
+            d[0] = df_sin(yaw) * df_sqrt(1.0f - d[1] * d[1]);
+            d[2] = df_cos(yaw) * df_sqrt(1.0f - d[1] * d[1]);
+            /* Every model in turn, the nearest hit kept: what the cast did before it asked the spans first. */
+            best = -1; len = RAY_CHECK_CAST;
+            for (i = 0; i < scene_solid_models(scene); i++) {
+                if (scene->models[i].mesh && instance_ray(&scene->models[i], from, d, len, &at)) { len = at; best = i; }
+            }
+            interact_cast(scene, from[0], from[1], from[2], d[0], d[1], d[2], RAY_CHECK_CAST, &hit);
+            casts++;
+            cast_hits += best >= 0;
+            cast_same += (hit.model >= 0) == (best >= 0) && (best < 0 || check_near(hit.wall, len, 0.01f));
+        }
+    }
+    printf("hold rays: %d lines, %d as a gather answers (%d clear); %d wall casts, %d as every model asked in turn (%d hit)\n",
+           lines, same, seen, casts, cast_same, cast_hits);
+    check_expect(lines > 100 && same == lines && seen > 0 && seen < lines, "the line test does not answer as a gather and a ray do");
+    check_expect(cast_hits > casts / 2 && cast_same == casts, "the wall cast through the spans is not the nearest wall of every model");
+}
+
+/*
  * The area of every decal the built lights carry, in world units squared:
  * what the card fills, blended, when all of it is on the glass. A lamp's
  * core (Decal.variant from LIGHT_VARIANTS up) apart, in *core.
@@ -4566,6 +4656,12 @@ int check_dagger(const char *root_in)
         check_doors_hold(world);
         world_start(world, &sx, &sy, &sz, &syaw, &spitch);
         printf("start %.2f %.2f %.2f yaw %.3f pitch %.3f\n", sx, sy, sz, syaw, spitch);
+        {
+            Level rays;
+
+            world_as_level(world, &rays);
+            check_hold_rays(&rays.scene, sx, sy, sz);
+        }
         /* The enter marker, the cave by the campfire at the bottom of the hold; not marker 10, beside the way out. */
         check_expect(check_near(sx, 510.0f, 0.1f) && check_near(sy, 25.0f, 0.1f) &&
                check_near(sz, 1672.0f, 0.1f),

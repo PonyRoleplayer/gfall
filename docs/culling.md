@@ -234,6 +234,16 @@ A game can draw a few models of its own that it places itself every frame, an ar
 
 Tested in `check_extras` (`check_engine.c`): in view, behind the camera, past the fog, behind a facade's cells, no mesh, the boxes beside the indices, the cap, a scene with no models, the cull off.
 
+## Rays
+
+Three calls put a line through the place's models: `scene_line_blocked` (is anything on the segment: a creature's sight, a sound's wall, the street's talk), `instance_ray` and `instance_ray_any` (one model: the wall cast, a light's shadow rays), and `interact.c`'s `first_wall` behind `interact_cast` (the nearest wall: the use key, a climber's wall each frame, a missile's flight, a blow). They share three quick rejects, each a handful of compares put before arithmetic that divides:
+
+- **Spans first.** `first_wall` asks each span's box (a place's blocks, a stream's chunks) and only the models of the spans the ray enters, as `scene_line_blocked` already did. It walked every model slot: 23,000 in a streamed town, each a box test, for a climber every frame (40 µs a frame on the host while climbing in Daggerfall, 2 to 4 ms of the 233; a couple of µs now). A model in no span is one the stream is not showing (a chunk's far ground while its near ground is up) and was never meant to be solid.
+- **The segment's own box.** A span's or a model's box wholly past one side of the box round the segment is out in six compares (`box_off_segment`, `off_ray`), before the slab test, which is six divides, 39 cycles each on the Pentium. A line through a dungeon block passes the boxes of a few of its seventy models.
+- **A triangle's corners.** In the model's frame the segment has a box too (`ray_box`, `RAY_BOX_SLACK` wider for rounding); a triangle with all three corners past one side of it is not on the segment (`tri_off_box`), six compares where the exact test (`ray_tri`) is a dozen multiplies. This is the reject `collide`'s gather makes for its triangles.
+
+None changes an answer: `check_hold_rays` holds the line test to a gather and a ray through what was gathered (312 of 312 lines from the hold's start), and the wall cast to every model asked in turn (144 casts). On the host a sight line costs 0.45 µs in the hold and 0.12 µs in Daggerfall's streets; the gather the creatures used before was 0.47 and 0.63.
+
 ## The clipper
 
 The clipper in `drawmodel.c` cuts a polygon that crosses the near plane, the far clip, or the picture: a whole ARCH3D face, a sprite quad, or a lone triangle (see `docs/glide.md`). The picture margin is 16 pixels, scaled by `camera_focal()`, and it is computed once per frame. A polygon already inside those six planes is projected directly. A close wall used to be clipped only to a 1600-pixel guard, so a corner was submitted at screen x = -3242. The SST-1 walker then started thousands of pixels off the glass. Distance is the far clip and the fog, not a second test in software.

@@ -95,6 +95,8 @@
 #include "game/dagger/play/character/chargen.h"
 #include "engine/gfx/texcache.h"
 
+/* More frames than any kind's pictures take to read a part a frame (some 35 pictures, two parts each, and their files' pieces). */
+#define ENCOUNTER_COMING_FRAMES_MOST 400
 static TestSnapshot g_before;
 static MotionState g_motion;
 static Camera g_camera;
@@ -3330,8 +3332,24 @@ void check_world(const char *root)
 
         saved_random = game_state()->random;
         random_seed(0);
-        check_expect(encounter_minute(&seam_level()->scene,&g_camera,0,ENCOUNTER_WALK),
-                     "a nighttime encounter can spawn in a real Daggerfall street");
+        /*
+         * A walking encounter comes a moment after its roll (encounter_coming): its pictures are read a part a frame, never the kind's
+         * thirty in the frame of the roll, and it is let in when they are all in memory.
+         */
+        {
+            int frames, held_before, held_during, slots, in_ram, meshes;
+            df_u32 ram, mesh_ram;
+
+            wres_stats(&slots,&in_ram,&ram,&held_before,&meshes,&mesh_ram);
+            check_expect(!encounter_minute(&seam_level()->scene,&g_camera,0,ENCOUNTER_WALK) && encounter_coming() && !dungeon_count(),
+                         "a walking encounter in a real Daggerfall street is not made in the frame of its roll");
+            encounter_update(&seam_level()->scene,&g_camera);
+            wres_stats(&slots,&in_ram,&ram,&held_during,&meshes,&mesh_ram);
+            for (frames = 1; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(&seam_level()->scene,&g_camera); }
+            printf("encounter: a walking encounter's pictures took %d frames to read, %d held while they were\n", frames, held_during - held_before);
+            check_expect(!encounter_coming() && frames > 1 && held_during > held_before && dungeon_count() == 1,
+                         "a nighttime encounter can spawn in a real Daggerfall street, its pictures read over frames");
+        }
         actor = dungeon_entity(0);
         check_expect(actor && actor->pose[ENTITY_WALK].w[0] && encounter_outdoor_actor(actor),
                      "the encounter has real streamed creature art and a combat actor");

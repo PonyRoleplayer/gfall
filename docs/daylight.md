@@ -114,6 +114,8 @@ A game can put up to four pictures on the dome, `SKY_BODIES`: the moons Masser a
 
 ## The moons
 
+The two CFA pictures are read when a place with a sky is entered, under its loading screen (`moonsky_place`, from `seam_prime`), not in the frame night falls: that frame read two files and decoded them, 0.18 ms on the host, 10 to 20 ms of the 233 and the disk's wait. A place with no sky (a dungeon, a house) reads none and places no moon. Where each moon stands is worked out once a game minute and kept between; only the fade follows the frame.
+
 Masser and Secunda are drawn in an outdoor place's night sky. FALL.EXE works out their phases and positions (`sky.c`: `sky_update_moons`, `sky_orbit_direction`) and never draws them; the numbers below are its own, the drawing is ours (the engine's side is Bodies on the sky). `tables/moons.c` holds the rules as pure functions and `play/moonsky.c` feeds the engine once a frame.
 
 - **Pictures.** `MOON00I0.CFA` is Secunda (36 × 28, 32 frames, grey-white) and `MOON01I0.CFA` Masser (58 × 46, 32 frames, blue-white, cracked): Masser is the larger by the lore. Every frame is the whole disc, its unlit part opaque dark grey (it hides the stars) and colour 0 around it clear. Frame 8 is the full disc, 24 the new moon, 0 and 16 the half moons.

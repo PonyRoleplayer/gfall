@@ -321,8 +321,50 @@ static void ray_into_model(const Instance *in, const float *o, const float *d, f
     ld[2] = in->m[2] * d[0] + in->m[5] * d[1] + in->m[8] * d[2];
 }
 
+/*
+ * The box round a segment in a model's frame, RAY_BOX_SLACK wider on
+ * every side: a triangle with all three corners past one side of it
+ * cannot be on the segment, and saying so is six compares where the
+ * exact test (ray_tri) is a dozen multiplies. Most of a model's
+ * triangles end there, as collide's gather drops them, before any
+ * arithmetic. The slack is rounding's: a hit lies on the triangle and
+ * on the segment, so inside the segment's own box to a rounding.
+ */
+#define RAY_BOX_SLACK 0.5f
+
+typedef struct RayBox {
+    float lo[3];
+    float hi[3];
+} RayBox;
+
+/* The box of the segment from lo along ld for len, both in the model's frame. */
+static void ray_box(RayBox *b, const float *lo, const float *ld, float len)
+{
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        float end;
+
+        end = lo[k] + ld[k] * len;
+        b->lo[k] = (lo[k] < end ? lo[k] : end) - RAY_BOX_SLACK;
+        b->hi[k] = (lo[k] > end ? lo[k] : end) + RAY_BOX_SLACK;
+    }
+}
+
+/* 1 when every corner of the triangle is past one side of the box: it is not on the segment. */
+static __inline__ int tri_off_box(const RayBox *b, const Tri *tri)
+{
+    return (tri->x[0] < b->lo[0] && tri->x[1] < b->lo[0] && tri->x[2] < b->lo[0])
+        || (tri->x[0] > b->hi[0] && tri->x[1] > b->hi[0] && tri->x[2] > b->hi[0])
+        || (tri->y[0] < b->lo[1] && tri->y[1] < b->lo[1] && tri->y[2] < b->lo[1])
+        || (tri->y[0] > b->hi[1] && tri->y[1] > b->hi[1] && tri->y[2] > b->hi[1])
+        || (tri->z[0] < b->lo[2] && tri->z[1] < b->lo[2] && tri->z[2] < b->lo[2])
+        || (tri->z[0] > b->hi[2] && tri->z[1] > b->hi[2] && tri->z[2] > b->hi[2]);
+}
+
 int instance_ray(const Instance *in, const float *o, const float *d, float len, float *t)
 {
+    RayBox box;
     float lo[3];
     float ld[3];
     float at;
@@ -333,11 +375,17 @@ int instance_ray(const Instance *in, const float *o, const float *d, float len, 
         return 0;
     }
     ray_into_model(in, o, d, lo, ld);
+    ray_box(&box, lo, ld, len);
     hit = 0;
     for (k = 0; k < in->mesh->ntris; k++) {
+        if (tri_off_box(&box, &in->mesh->tris[k])) {
+            continue;
+        }
         if (ray_tri(lo, ld, &in->mesh->tris[k], len, &at)) {
+            /* Only a nearer one can win from here: the box closes in with the segment. */
             len = at;
             hit = 1;
+            ray_box(&box, lo, ld, len);
         }
     }
     if (hit) {
@@ -348,6 +396,7 @@ int instance_ray(const Instance *in, const float *o, const float *d, float len, 
 
 int instance_ray_any(const Instance *in, const float *o, const float *d, float len)
 {
+    RayBox box;
     float lo[3];
     float ld[3];
     float at;
@@ -357,8 +406,9 @@ int instance_ray_any(const Instance *in, const float *o, const float *d, float l
         return 0;
     }
     ray_into_model(in, o, d, lo, ld);
+    ray_box(&box, lo, ld, len);
     for (k = 0; k < in->mesh->ntris; k++) {
-        if (ray_tri(lo, ld, &in->mesh->tris[k], len, &at)) {
+        if (!tri_off_box(&box, &in->mesh->tris[k]) && ray_tri(lo, ld, &in->mesh->tris[k], len, &at)) {
             return 1;
         }
     }
@@ -500,10 +550,43 @@ static int segment_meets_box(const float *o, const float *d, float len,
     return 1;
 }
 
-/* 1 when model i has a drawn triangle on the segment. The first one found answers: which is nearest does not matter. */
-static int model_on_segment(const Scene *scene, int i, const float *o, const float *d, float len)
+/*
+ * A segment's own box, its lowest and highest corner, and whether a box
+ * (centre and half sizes) lies wholly past one side of it. Six compares:
+ * asked of a span or a model before segment_meets_box, whose slabs are
+ * six divides, 39 cycles each on the Pentium. A line through a dungeon
+ * block passes the boxes of a few of its seventy models; the rest end here.
+ */
+typedef struct SegBox {
+    float lo[3];
+    float hi[3];
+} SegBox;
+
+static void segment_box(SegBox *b, const float *o, const float *d, float len)
+{
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        float end;
+
+        end = o[k] + d[k] * len;
+        b->lo[k] = o[k] < end ? o[k] : end;
+        b->hi[k] = o[k] > end ? o[k] : end;
+    }
+}
+
+static __inline__ int box_off_segment(const SegBox *b, float cx, float cy, float cz, float ex, float ey, float ez)
+{
+    return cx - ex > b->hi[0] || cx + ex < b->lo[0]
+        || cy - ey > b->hi[1] || cy + ey < b->lo[1]
+        || cz - ez > b->hi[2] || cz + ez < b->lo[2];
+}
+
+/* 1 when model i has a drawn triangle on the segment (seg is its box). The first one found answers: which is nearest does not matter. */
+static int model_on_segment(const Scene *scene, int i, const float *o, const float *d, float len, const SegBox *seg)
 {
     const Instance *in;
+    RayBox box;
     float cx, cy, cz, ex, ey, ez;
     float lo[3];
     float ld[3];
@@ -512,12 +595,17 @@ static int model_on_segment(const Scene *scene, int i, const float *o, const flo
 
     in = &scene->models[i];
     if (!in->mesh || !in->mesh->tris || !model_box(scene, i, &cx, &cy, &cz, &ex, &ey, &ez)
+        || box_off_segment(seg, cx, cy, cz, ex, ey, ez)
         || !segment_meets_box(o, d, len, cx, cy, cz, ex, ey, ez)) {
         return 0;
     }
     ray_into_model(in, o, d, lo, ld);
+    ray_box(&box, lo, ld, len);
     for (k = 0; k < in->mesh->ntris; k++) {
-        if (in->mesh->tris[k].slot != SLOT_NONE && ray_tri(lo, ld, &in->mesh->tris[k], len, &at)) {
+        const Tri *tri;
+
+        tri = &in->mesh->tris[k];
+        if (tri->slot != SLOT_NONE && !tri_off_box(&box, tri) && ray_tri(lo, ld, tri, len, &at)) {
             return 1;
         }
     }
@@ -526,8 +614,10 @@ static int model_on_segment(const Scene *scene, int i, const float *o, const flo
 
 int scene_line_blocked(const Scene *scene, const float *from, const float *to, float stop_short)
 {
+    SegBox seg;
     float d[3];
     float len;
+    int solid;
     int i;
     int s;
 
@@ -542,9 +632,11 @@ int scene_line_blocked(const Scene *scene, const float *from, const float *to, f
     d[1] /= len;
     d[2] /= len;
     len -= stop_short;
+    segment_box(&seg, from, d, len);
+    solid = scene_solid_models(scene);
     if (scene->nspans < 1 || !scene->spans) {
-        for (i = 0; i < scene_solid_models(scene); i++) {
-            if (model_on_segment(scene, i, from, d, len)) {
+        for (i = 0; i < solid; i++) {
+            if (model_on_segment(scene, i, from, d, len, &seg)) {
                 return 1;
             }
         }
@@ -555,11 +647,12 @@ int scene_line_blocked(const Scene *scene, const float *from, const float *to, f
         const Span *sp;
 
         sp = &scene->spans[s];
-        if (sp->count < 1 || !segment_meets_box(from, d, len, sp->cx, sp->cy, sp->cz, sp->ex, sp->ey, sp->ez)) {
+        if (sp->count < 1 || box_off_segment(&seg, sp->cx, sp->cy, sp->cz, sp->ex, sp->ey, sp->ez)
+            || !segment_meets_box(from, d, len, sp->cx, sp->cy, sp->cz, sp->ex, sp->ey, sp->ez)) {
             continue;
         }
-        for (i = sp->first; i < sp->first + sp->count && i < scene_solid_models(scene); i++) {
-            if (model_on_segment(scene, i, from, d, len)) {
+        for (i = sp->first; i < sp->first + sp->count && i < solid; i++) {
+            if (model_on_segment(scene, i, from, d, len, &seg)) {
                 return 1;
             }
         }

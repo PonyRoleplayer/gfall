@@ -71,7 +71,8 @@ static void outdoor_release(const Entity *entity)
 
 static void check_outdoor_encounters(void)
 {
-    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release};
+    /* No art in parts: this place's walking encounters are made at once, as a rest's are. */
+    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release,0,0};
     Camera camera, far;
     Entity *actor;
     int i;

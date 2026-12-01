@@ -1,0 +1,55 @@
+#!/bin/sh
+# tools/gfall-bench/build: the game's frame benchmark and its one-frame
+# trace (tools/gfall-bench/bench.c says what they print). Not part of make.
+#
+#   sh tools/gfall-bench/build          writes build/gfall-bench and build/gfall-bench-trace
+#   ./build/gfall-bench                 the frame's stages, the hold and Daggerfall
+#   BENCH_TRACE="hold, standing:120" ./build/gfall-bench-trace | sh tools/gfall-bench/build names
+#
+# It compiles the game's host suite (make's own command for build/gfall-host)
+# with two files swapped for copies made here: tests/check_world.c with the
+# benchmark's calls at the two places the game stands in the world, and
+# play.c with a call that marks the game as in the world, which the tests'
+# way into the hold does not. If a line it looks for has changed, it says so.
+set -e
+cd "$(dirname "$0")/../.."
+
+if [ "$1" = "names" ]; then
+    # TRACE lines on stdin, addresses turned into names.
+    grep '^TRACE' | while read -r tag address rest; do
+        echo "$(addr2line -f -e build/gfall-bench-trace "$address" | head -1) $rest"
+    done | awk '{ printf "%-36s", $1; $1 = ""; print }'
+    exit 0
+fi
+
+mkdir -p build/bench
+python3 - <<'PY'
+import sys
+
+def put(source, after, text, out, mode):
+    s = open(source).read()
+    if s.count(after) != 1:
+        sys.exit("gfall-bench: %s no longer has the line:\n  %s" % (source, after))
+    open(out, mode).write(s.replace(after, after + text))
+
+decl = "{ extern void bench_frames(const char *, Camera *, int, int); extern void bench_rules(void);"
+put("tests/check_world.c",
+    'check_expect(seam_land(&g_camera,0,0), "world: land in the initial place");',
+    "\n    " + decl + ' bench_frames("hold, standing", &g_camera, 30000, 0); bench_frames("hold, walking", &g_camera, 30000, 1); }',
+    "build/bench/check_world.c", "w")
+put("build/bench/check_world.c",
+    'check_expect(world_where()->where.kind == WHERE_WORLD && game_state()->region == 17,"Daggerfall arrival updates the persistent region");',
+    "\n    " + decl + ' bench_frames("daggerfall, standing", &g_camera, 30000, 0); bench_frames("daggerfall, walking", &g_camera, 30000, 1); bench_rules(); fflush(stdout); exit(0); }',
+    "build/bench/check_world.c", "w")
+play = open("src/game/dagger/play/play.c").read()
+if "static int g_world;" not in play:
+    sys.exit("gfall-bench: play.c no longer has g_world")
+open("build/bench/play.c", "w").write(play + "\nvoid bench_world_on(void) { g_world = 1; }\n")
+PY
+
+command=$(make -n -B build/gfall-host 2>/dev/null | grep -- '-o build/gfall-host' | head -1)
+[ -n "$command" ] || { echo "gfall-bench: make has no command for build/gfall-host" >&2; exit 1; }
+swapped=$(echo "$command" | sed 's#tests/check_world.c#build/bench/check_world.c tools/gfall-bench/bench.c tools/gfall-bench/trace.c#; s#src/game/dagger/play/play.c#build/bench/play.c#; s#-Isrc#-Isrc -Itests -Isrc/game/dagger/play#')
+eval "$(echo "$swapped" | sed 's#-o build/gfall-host#-o build/gfall-bench#')"
+eval "$(echo "$swapped" | sed 's#-o build/gfall-host#-finstrument-functions -fno-inline -no-pie -g -o build/gfall-bench-trace#')"
+echo "built build/gfall-bench and build/gfall-bench-trace"

@@ -35,6 +35,11 @@ static df_u8 g_rgb[768];
 /* 0 not tried, 1 loaded, -1 the files did not read. The heap the pictures were read into, to know when it is gone. */
 static int g_state;
 static df_u32 g_epoch;
+/* Whether the place has a sky (moonsky_place): MOON_PLACE_UNKNOWN until a place says, and then the pictures are read when night first asks, as before. */
+enum { MOON_PLACE_UNKNOWN = -1, MOON_PLACE_NO_SKY, MOON_PLACE_SKY };
+static int g_place = MOON_PLACE_UNKNOWN;
+/* Where each moon stands, kept for the game minute it was worked out for: its direction moves once a minute, and a frame is a twentieth of a second. */
+static struct { unsigned long minute; int known; float yaw, pitch; } g_at[MOON_COUNT];
 
 static int moons_load(void)
 {
@@ -85,6 +90,13 @@ static float sky_visible(const Weather *w)
     return was+(now-was)*w->blend;
 }
 
+void moonsky_place(int sky)
+{
+    g_place = sky ? MOON_PLACE_SKY : MOON_PLACE_NO_SKY;
+    /* Under the loading screen: the two pictures read in the frame night fell were a hitch (two files, 0.18 ms on the host, 10 to 20 ms of the 233 and the disk). */
+    if (sky) { (void)moons_ready(); }
+}
+
 void moonsky_frame(unsigned long minutes)
 {
     Weather w;
@@ -94,8 +106,8 @@ void moonsky_frame(unsigned long minutes)
     int m, frame, hour;
 
     hour = (int)(minutes % MINUTES_PER_DAY);
-    if (hour >= DAWN_MINUTE && hour < DUSK_MINUTE) {
-        /* By day none shows (FALL.EXE draws the day sky and returns). */
+    if ((hour >= DAWN_MINUTE && hour < DUSK_MINUTE) || g_place == MOON_PLACE_NO_SKY) {
+        /* By day none shows (FALL.EXE draws the day sky and returns); nor in a place with no sky, where nothing is read for them. */
         for (m = 0; m < MOON_COUNT; m++) { sky_set_body(m,0); }
         return;
     }
@@ -112,10 +124,15 @@ void moonsky_frame(unsigned long minutes)
             sky_body_picture(m,art->pixels+frame*art->width*art->height,art->width,art->height,g_rgb);
             g_moon[m].frame = frame;
         }
-        moon_direction(m,minutes,dir);
-        flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
-        body.yaw = df_atan2(dir[0],dir[2]);
-        body.pitch = df_atan2(dir[1],flat);
+        if (!g_at[m].known || g_at[m].minute != minutes) {
+            moon_direction(m,minutes,dir);
+            flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
+            g_at[m].yaw = df_atan2(dir[0],dir[2]);
+            g_at[m].pitch = df_atan2(dir[1],flat);
+            g_at[m].minute = minutes; g_at[m].known = 1;
+        }
+        body.yaw = g_at[m].yaw;
+        body.pitch = g_at[m].pitch;
         /* A pixel's angle, times how many pixels the moon is drawn across: Masser's width is a ratio of Secunda's art, its height keeps its picture's shape. */
         scale = m == MOON_MASSER ? MASSER_SIZE_RATIO*(float)g_moon[MOON_SECUNDA].art.width/(float)art->width : 1.0f;
         body.width = (float)art->width*scale*MOON_ARC_PER_PIXEL;

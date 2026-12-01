@@ -35,6 +35,9 @@ typedef struct OutdoorActor {
 
 static const EncounterOutdoors *g_outdoors;
 static OutdoorActor g_outdoor_actor[ENCOUNTERS];
+/* The walking encounter waiting for its pictures (encounter_coming): its kind, the archive drawn for it at the roll, and whether a settlement was round the player then. */
+static struct { int waiting, kind, archive, settlement; } g_coming;
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement);
 
 static int archive_for(int kind)
 {
@@ -202,6 +205,16 @@ void encounter_update(const Scene *scene, const Camera *camera)
     int i;
 
     if (!g_outdoors || scene != g_scene || !camera) { return; }
+    /* The one that is coming: a little more of its pictures, and in when they are all there. */
+    if (g_coming.waiting) {
+        int state = g_outdoors->art_parts(g_coming.kind,g_coming.archive);
+
+        if (state != ENC_ART_LOADING) {
+            g_coming.waiting = 0;
+            if (state == ENC_ART_READY) { outdoor_spawn(camera,g_coming.kind,g_coming.archive,g_coming.settlement); }
+            g_outdoors->art_parts_end();
+        }
+    }
     for (i = 0; i < ENCOUNTERS; i++) {
         if (!g_outdoor_actor[i].id) { continue; }
         entity = spawn_get(g_outdoor_actor[i].id);
@@ -230,9 +243,12 @@ void encounter_close(void)
     int n, i;
 
     if (g_outdoors) {
+        /* One still waiting for its pictures does not come: what was read for it is let go while the place's pictures still stand. */
+        if (g_coming.waiting) { g_outdoors->art_parts_end(); }
         for (i = 0; i < ENCOUNTERS; i++) { if (g_outdoor_actor[i].id) { outdoor_retire(&g_outdoor_actor[i]); } }
         g_outdoors = 0;
     }
+    g_coming.waiting = 0;
     pool = g_scene && g_art ? ent_pool(g_scene,&n) : 0;
     for (i = 0; pool && i < n; i++) {
         if (pool[i].key.thing && (pool[i].flags & ENT_KEPT)) { ent_remove(ent_id(&pool[i])); }
@@ -355,18 +371,30 @@ static int outdoor_table(int climate, int settlement, int night)
     return table + (night ? ENC_TABLE_NIGHT : ENC_TABLE_DAY);
 }
 
-static int outdoor_spawn(const Camera *camera, int kind, int settlement)
+int encounter_coming(void) { return g_coming.waiting; }
+
+/* An encounter of a kind out of doors: made now, or, rolled while walking where the place reads pictures in parts, a moment later (encounter_coming). 1 when it was made. */
+static int outdoor_come(const Camera *camera, int kind, int settlement, int activity)
+{
+    int archive;
+
+    archive = archive_for(kind);
+    if (activity != ENCOUNTER_WALK || !g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive,settlement); }
+    if (!g_coming.waiting) { g_coming.waiting = 1; g_coming.kind = kind; g_coming.archive = archive; g_coming.settlement = settlement; }
+    return 0;
+}
+
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement)
 {
     OutdoorActor *actor;
     Entity entity, *live;
     SpawnSpot spot;
     Body *player;
-    int i, archive, foe, rate;
+    int i, foe, rate;
 
     for (i = 0; i < ENCOUNTERS && g_outdoor_actor[i].id; i++) { }
     if (i == ENCOUNTERS) { return 0; }
     actor = &g_outdoor_actor[i];
-    archive = archive_for(kind);
     if (!g_outdoors->art(kind,archive,&entity,&rate)) { return 0; }
 
     player = move_body(); mem_zero(&spot,sizeof(spot));
@@ -428,13 +456,13 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     /* A crime wave holds in the region: the night's settlement draws thieves, twice as often (docs/game-events.md 8.3). */
     if (settlement && night && events_crime_wave(game_state()->region)) {
         if (random_range(0,(ENC_CHANCE_NIGHT + 1) / ENC_CRIME_TIMES - 1) != 0) { return 0; }
-        return outdoor_spawn(camera,encounter_crime_kind(random_range(0,ENC_CRIME_KINDS - 1)),settlement);
+        return outdoor_come(camera,encounter_crime_kind(random_range(0,ENC_CRIME_KINDS - 1)),settlement,activity);
     }
     table = outdoor_table(climate,settlement,night);
     if (table < 0 || random_range(0,night ? ENC_CHANCE_NIGHT : ENC_CHANCE_DAY) != 0) { return 0; }
     for (tries = 0; tries < ENC_DAY_REROLLS; tries++) {
         kind = encounter_pick(table,character_state()->level);
-        if (night || (kind != ENEMY_GHOST && kind != ENEMY_WRAITH)) { return outdoor_spawn(camera,kind,settlement); }
+        if (night || (kind != ENEMY_GHOST && kind != ENEMY_WRAITH)) { return outdoor_come(camera,kind,settlement,activity); }
     }
     return 0;
 }

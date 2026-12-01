@@ -261,41 +261,121 @@ static int usable_enter(const Scene *scene, const Usable *u, const float *o, con
 }
 
 /* The nearest model triangle along the ray within len; -1 for none. */
+/*
+ * The ray's own box, its lowest and highest corner, and whether a box
+ * lies wholly past one side of it: six compares before box_enter's
+ * slabs, which divide. Most models of a span the ray enters end here.
+ */
+typedef struct RaySpan {
+    float lo[3];
+    float hi[3];
+} RaySpan;
+
+static void ray_span(RaySpan *r, const float *o, const float *d, float len)
+{
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        float end;
+
+        end = o[k] + d[k] * len;
+        r->lo[k] = o[k] < end ? o[k] : end;
+        r->hi[k] = o[k] > end ? o[k] : end;
+    }
+}
+
+static __inline__ int off_ray(const RaySpan *r, float cx, float cy, float cz, float ex, float ey, float ez)
+{
+    return cx - ex > r->hi[0] || cx + ex < r->lo[0]
+        || cy - ey > r->hi[1] || cy + ey < r->lo[1]
+        || cz - ez > r->hi[2] || cz + ez < r->lo[2];
+}
+
+/* Model i's wall on the ray within *len, if it has one: *len shortened to it, 1. span is the ray's box at its first length. */
+static int wall_of(const Scene *scene, int i, const float *o, const float *d, float *len, const RaySpan *span)
+{
+    const Instance *in;
+    Bound b;
+    float c[3];
+    float e[3];
+    float at;
+
+    in = &scene->models[i];
+    if (!in->mesh || in->mesh->ntris < 1) {
+        return 0;
+    }
+    if (scene->bounds) {
+        b = scene->bounds[i];
+    } else if (!instance_world_box(in, &b)) {
+        return 0;
+    }
+    if (off_ray(span, b.cx, b.cy, b.cz, b.ex, b.ey, b.ez)) {
+        return 0;
+    }
+    c[0] = b.cx;
+    c[1] = b.cy;
+    c[2] = b.cz;
+    e[0] = b.ex;
+    e[1] = b.ey;
+    e[2] = b.ez;
+    if (!box_enter(o, d, c, e, *len, &at) || !instance_ray(in, o, d, *len, &at)) {
+        return 0;
+    }
+    *len = at;
+    return 1;
+}
+
+/*
+ * The nearest solid model the ray meets within len: its index and the
+ * distance in *t, or -1 and len. Where the scene has spans (a place's
+ * blocks, a stream's chunks) the ray is put to each span's box first
+ * and only the models of the spans it enters are asked: a streamed town
+ * has 23,000 model slots, and a climber asks this every frame.
+ */
 static int first_wall(const Scene *scene, const float *o, const float *d, float len, float *t)
 {
+    RaySpan span;
+    int solid;
     int best;
     int i;
+    int s;
 
     best = -1;
-    for (i = 0; i < scene_solid_models(scene); i++) {
-        const Instance *in;
-        Bound b;
+    ray_span(&span, o, d, len);
+    solid = scene_solid_models(scene);
+    if (scene->nspans < 1 || !scene->spans) {
+        for (i = 0; i < solid; i++) {
+            /* Shorter from each hit on: only a nearer wall can win. */
+            if (wall_of(scene, i, o, d, &len, &span)) {
+                best = i;
+            }
+        }
+        *t = len;
+        return best;
+    }
+    for (s = 0; s < scene->nspans; s++) {
+        const Span *sp;
         float c[3];
         float e[3];
         float at;
 
-        in = &scene->models[i];
-        if (!in->mesh || in->mesh->ntris < 1) {
+        sp = &scene->spans[s];
+        if (sp->count < 1) {
             continue;
         }
-        if (scene->bounds) {
-            b = scene->bounds[i];
-        } else if (!instance_world_box(in, &b)) {
+        c[0] = sp->cx;
+        c[1] = sp->cy;
+        c[2] = sp->cz;
+        e[0] = sp->ex;
+        e[1] = sp->ey;
+        e[2] = sp->ez;
+        if (off_ray(&span, sp->cx, sp->cy, sp->cz, sp->ex, sp->ey, sp->ez) || !box_enter(o, d, c, e, len, &at)) {
             continue;
         }
-        c[0] = b.cx;
-        c[1] = b.cy;
-        c[2] = b.cz;
-        e[0] = b.ex;
-        e[1] = b.ey;
-        e[2] = b.ez;
-        if (!box_enter(o, d, c, e, len, &at)) {
-            continue;
-        }
-        if (instance_ray(in, o, d, len, &at)) {
-            /* Shorter from here on: only a nearer wall can win. */
-            len = at;
-            best = i;
+        for (i = sp->first; i < sp->first + sp->count && i < solid; i++) {
+            if (wall_of(scene, i, o, d, &len, &span)) {
+                best = i;
+            }
         }
     }
     *t = len;

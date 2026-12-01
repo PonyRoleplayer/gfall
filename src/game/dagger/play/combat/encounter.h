@@ -84,11 +84,20 @@ EncounterState *encounter_state(void);
 /* Per-place resource preparation, before the card sees the Level. */
 void encounter_prepare(df_u32 place, int dungeon_type);
 int encounter_open(const Scene *scene, int (*art)(int kind, int archive, Entity *out, int *rate), int rest_encounters);
+/* What EncounterOutdoors.art_parts answers: more of the kind's pictures to read, all of them in memory, or none to be had. */
+enum { ENC_ART_LOADING, ENC_ART_READY, ENC_ART_FAILED };
 typedef struct EncounterOutdoors {
     /* Climate at the camera, including ocean, and whether it is inside a settlement. */
     int (*site)(const Camera *camera, int *settlement);
     int (*art)(int kind, int archive, Entity *out, int *rate);
     void (*release_art)(const Entity *entity);
+    /*
+     * Optional, both or neither. A kind's pictures read a little a call, for an encounter that comes while the player walks (encounter_coming): called once a frame
+     * until it answers ENC_ART_READY (art will then find every picture in memory, and reads nothing) or ENC_ART_FAILED. art_parts_end lets go of what it read, once
+     * the creature is made or will not be. Without them a walking encounter is made at once, as a rest's always is.
+     */
+    int (*art_parts)(int kind, int archive);
+    void (*art_parts_end)(void);
 } EncounterOutdoors;
 void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world);
 void encounter_update(const Scene *scene, const Camera *camera);
@@ -114,8 +123,14 @@ int encounter_summon(const Camera *camera, int kind, int team);
 int encounter_release_soul(const Camera *camera, int kind);
 void encounter_capture(void);
 enum { ENCOUNTER_REST, ENCOUNTER_LOITER, ENCOUNTER_WALK };
-/* Returns true only when an actor was successfully placed. */
+/* Returns true only when an actor was successfully placed. A walking encounter out of doors may come a moment later instead (encounter_coming): 0 then. */
 int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, int activity);
+/*
+ * 1 while an encounter rolled as the player walked is waiting for its pictures (ours). Its kind's 30 pictures read in the frame of the roll were 0.9 ms on the host,
+ * 50 to 90 ms of the 233 with the disk's wait on top, in the street at night: they are read a part a frame (EncounterOutdoors.art_parts, from encounter_update) and
+ * the creature is let in when they are in memory, a second or two after its roll, where the player is by then. One at a time: a roll while one waits is lost.
+ */
+int encounter_coming(void);
 int encounter_pick(int dungeon_type, int level);
 
 #endif

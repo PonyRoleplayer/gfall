@@ -1,4 +1,5 @@
 #include "game/dagger/play/items/possessions.h"
+#include "game/dagger/play/moonsky.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/travel/actions.h"
 #include "game/dagger/play/magic/magic.h"
@@ -512,6 +513,8 @@ void seam_prime(const Camera *cam)
     int step;
 
     quest_run();
+    /* The moons' pictures, if this place has a sky, before night needs them in a frame of play. */
+    moonsky_place(hold_open && hold_level.sky != 0);
     if (!hold_world || hold_level.streamed) { return; }
     world_creatures_step(hold_world, cam, HOLD_ART_RADIUS, 0.0f);
     seam_creatures(cam);
@@ -547,7 +550,8 @@ static void magic_lighting(int enabled)
 
 static int seam_world_art(void)
 {
-    static const EncounterOutdoors outdoors = { hold_outdoor_site, hold_streamed_foe_art, hold_streamed_foe_release };
+    static const EncounterOutdoors outdoors = { hold_outdoor_site, hold_streamed_foe_art, hold_streamed_foe_release,
+                                                hold_streamed_foe_art_parts, hold_streamed_foe_art_parts_end };
     int element, frame, slots[5][2], slot;
     const Image *image;
     for (element = 0; element < 5; element++) {

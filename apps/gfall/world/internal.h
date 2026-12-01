@@ -44,6 +44,9 @@ int hold_spawn_art(int kind, int archive, Entity *out, int *rate);
 /* The streamed world's: a creature's pose slots held until it is retired; a soul's or a summon's kept for the place. */
 int hold_streamed_foe_art(int kind, int archive, Entity *entity, int *rate);
 void hold_streamed_foe_release(const Entity *entity);
+/* A walking encounter's pictures read a part a frame, and let go (art.c; encounter.h, encounter_coming). */
+int hold_streamed_foe_art_parts(int kind, int archive);
+void hold_streamed_foe_art_parts_end(void);
 int hold_streamed_soul_art(int kind, Entity *entity, int *rate);
 
 /* piles.c: treasures, corpses and dropped piles of a place loaded whole. */

@@ -110,12 +110,67 @@ static int tree_relation(int f, int o)
     return 0;
 }
 
+/*
+ * Everything under each faction, listed once from the table (ours, for speed: the tree is FACTION.TXT's and does not change). g_under[g_under_first[f] ..
+ * g_under_first[f + 1]) are the factions with f above them, every i but f itself that in_subtree(f, i) holds for. max_child_power asked in_subtree of every
+ * faction for every party of a round, a walk up the tree each: 55,000 walks a round, 0.46 ms on the host, some 25 to 45 ms of the 233 in one frame every
+ * POLITICS_PERIOD and twelve times over under a new game's loading screen. UNDER_MOST entries hold a tree UNDER_DEPTH deep on average; a table past that
+ * (none is) leaves the lists unmade and the walks as they were.
+ */
+#define UNDER_DEPTH 8
+#define UNDER_MOST (FACTIONS_MAX * UNDER_DEPTH)
+static short g_under[UNDER_MOST];
+static int g_under_first[FACTIONS_MAX + 1];
+/* The table's size the lists were made for (-1 not yet), as regions_know keys its own, and whether that table fitted them. */
+static int g_under_for = -1;
+static int g_under_made;
+
+/* f's place in the walk up from i, each faction once: a ring in the tree (FACTION.TXT has none) ends the walk where it closes, as in_subtree's guard does. */
+static void under_know(void)
+{
+    static short seen[FACTIONS_MAX];
+    int n, i, a, pass, at;
+
+    n = total();
+    if (g_under_for == n) { return; }
+    g_under_for = n; g_under_made = 0;
+    if (n > FACTIONS_MAX) { return; }
+    /* Counted, laid out, then filled: the same walk each pass. */
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 0) { for (a = 0; a <= n; a++) { g_under_first[a] = 0; } }
+        for (a = 0; a < n; a++) { seen[a] = -1; }
+        for (i = 0; i < n; i++) {
+            seen[i] = (short)i;
+            for (a = parent_of(i); a >= 0 && a < n && seen[a] != (short)i; a = parent_of(a)) {
+                seen[a] = (short)i;
+                if (pass == 0) { g_under_first[a + 1]++; }
+                else { g_under[g_under_first[a]++] = (short)i; }
+            }
+        }
+        if (pass == 0) {
+            for (at = 0, a = 0; a < n; a++) { int count = g_under_first[a + 1]; g_under_first[a + 1] = at; at += count; }
+            if (at > UNDER_MOST) { return; }
+            /* g_under_first[a + 1] is where a's list starts; the fill moves it to its end, which is a + 1's start. */
+            for (a = 0; a < n; a++) { g_under_first[a] = g_under_first[a + 1]; }
+        }
+    }
+    /* The fill left each start at its list's end: back by a place, the first at nothing. */
+    for (a = n; a > 0; a--) { g_under_first[a] = g_under_first[a - 1]; }
+    g_under_first[0] = 0;
+    g_under_made = 1;
+}
+
 /* faction_max_child_power: the highest power among everything under f. */
 static int max_child_power(int f)
 {
     int i, best = 0;
 
-    for (i = 0; i < total(); i++) { if (i != f && in_subtree(f, i) && power(i) > best) { best = power(i); } }
+    under_know();
+    if (!g_under_made || f < 0 || f >= g_under_for) {
+        for (i = 0; i < total(); i++) { if (i != f && in_subtree(f, i) && power(i) > best) { best = power(i); } }
+        return best;
+    }
+    for (i = g_under_first[f]; i < g_under_first[f + 1]; i++) { if (power(g_under[i]) > best) { best = power(g_under[i]); } }
     return best;
 }
 
@@ -467,7 +522,7 @@ static void war(int f, int e)
 /* One regional event of a noble's region: its famine and plague (flags 7..9 and 4..6), persecution, crime wave and witch burnings. */
 static void events(int f)
 {
-    int r = region_of(f), allies, other, temple, j, k;
+    int r = region_of(f), allies, other, temple, j;
     const FactionDef *d;
 
     allies = sum_allies(f) / 10;
@@ -499,8 +554,8 @@ static void events(int f)
     j = (power(faction_index(FACTION_THIEVES_GUILD)) + power(faction_index(FACTION_DARK_BROTHERHOOD))) / 2;
     if (rolled(0, ROLL_TOP) < (j - power(f) + 5) / 5) { rumour_add(-1, -1, NEWS_CRIME, r, TEXT_NEWS_CRIME); region_flag_set(r, REGION_CRIME_WAVE); lose_power(f, 1); }
     else { region_flag_clear(r, REGION_CRIME_WAVE); }
-    other = -1;
-    for (k = 0; k < total(); k++) { d = def(k); if (d && d->type == TYPE_COVEN && d->region == r) { other = k; break; } }
+    /* The region's coven, the first in the table's order: kept with the rulers (regions_know), not looked for through the 366 factions for each region of a round. */
+    other = politics_coven(r);
     if (PS->flags[r][REGION_WITCH_BURNINGS]) { add_power(other, -1); }
     if (other >= 0 && rolled(0, ROLL_TOP) < (power(other) - power(f) + 5) / 5) { rumour_add(f, -1, NEWS_WITCHES, r, TEXT_NEWS_WITCHES); region_flag_set(r, REGION_WITCH_BURNINGS); lose_power(other, 1); }
     else { region_flag_clear(r, REGION_WITCH_BURNINGS); }

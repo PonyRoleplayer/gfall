@@ -221,22 +221,73 @@ void hold_streamed_foe_release(const Entity *entity)
     }
 }
 
+/* How many views pose p of a streamed creature has: one for its corpse, five for the rest. */
+static int streamed_foe_views(int p) { return p == ENTITY_DEAD ? 1 : ENTITY_VIEWS; }
+
+/* The streamed world's slot for one view of one pose of a creature kind in an archive: registered if new, nothing read. -1 when the registry is full. */
+static int streamed_foe_slot(int kind, int archive, int p, int view)
+{
+    static const int first[ENTITY_POSES] = {0,15,5,10,20,25,0};
+    int file, record;
+
+    file = archive; record = first[p]+view;
+    if (p == ENTITY_DEAD) { foe_corpse(kind,&file,&record); }
+    if (p == ENTITY_IDLE && archive == 483 && view == 1) { record = 11; }
+    return wres_slot(file,record,WRES_SPRITE);
+}
+
+/*
+ * A walking encounter's pictures, a little a frame (EncounterOutdoors.art_parts; encounter.h, encounter_coming): every view of every pose of the kind is held
+ * (wres_hold) and read in wres_load's parts, FOE_ART_PARTS_A_FRAME a call. hold_streamed_foe_art, called when this answers ENC_ART_READY, then finds them all
+ * in memory; the encounter module lets these holds go (hold_streamed_foe_art_parts_end) once the creature holds its own.
+ */
+/* Parts read a frame: one, a picture's pixels (a sheet of its frames) or its chain and card copy. Up to some 30 us on the host, 1.5 to 3 ms of the 233; two a frame were twice that for half as long. */
+#define FOE_ART_PARTS_A_FRAME 1
+static struct { int kind, archive, n, at; int slot[ENTITY_POSES * ENTITY_VIEWS]; } g_foe_parts;
+
+void hold_streamed_foe_art_parts_end(void)
+{
+    int i;
+
+    for (i = 0; i < g_foe_parts.n; i++) { wres_release(g_foe_parts.slot[i]); }
+    g_foe_parts.n = 0;
+}
+
+int hold_streamed_foe_art_parts(int kind, int archive)
+{
+    int p, view, slot, budget;
+
+    /* Another kind than the one being read: that one is let go. */
+    if (g_foe_parts.n && (g_foe_parts.kind != kind || g_foe_parts.archive != archive)) { hold_streamed_foe_art_parts_end(); }
+    if (!g_foe_parts.n) {
+        g_foe_parts.kind = kind; g_foe_parts.archive = archive; g_foe_parts.at = 0;
+        for (p = 0; p < ENTITY_POSES; p++) {
+            for (view = 0; view < streamed_foe_views(p); view++) {
+                slot = streamed_foe_slot(kind,archive,p,view);
+                if (slot >= 0) { wres_hold(slot); g_foe_parts.slot[g_foe_parts.n++] = slot; }
+            }
+        }
+        if (!g_foe_parts.n) { return ENC_ART_FAILED; }
+    }
+    /* wres_load answers 0 for a picture with nothing left to read (read, or failed before): on to the next, which costs nothing. */
+    for (budget = FOE_ART_PARTS_A_FRAME; budget > 0 && g_foe_parts.at < g_foe_parts.n; ) {
+        if (wres_load(g_foe_parts.slot[g_foe_parts.at])) { budget--; } else { g_foe_parts.at++; }
+    }
+    return g_foe_parts.at < g_foe_parts.n ? ENC_ART_LOADING : ENC_ART_READY;
+}
+
 /* Each actor holds its pose slots until it is retired. */
 int hold_streamed_foe_art(int kind, int archive, Entity *entity, int *rate)
 {
-    static const int first[ENTITY_POSES] = {0,15,5,10,20,25,0};
-    int p, view, file, record, slot;
+    int p, view, slot;
     const Image *img;
     EntityPose *pose;
 
     entity_init(entity); *rate = gfall_creature_rate(archive);
     for (p = 0; p < ENTITY_POSES; p++) {
         pose = &entity->pose[p]; pose->rate = p == ENTITY_IDLE ? 5 : 10;
-        for (view = 0; view < (p == ENTITY_DEAD ? 1 : 5); view++) {
-            file = archive; record = first[p]+view;
-            if (p == ENTITY_DEAD) { foe_corpse(kind,&file,&record); }
-            if (p == ENTITY_IDLE && archive == 483 && view == 1) { record = 11; }
-            slot = wres_slot(file,record,WRES_SPRITE);
+        for (view = 0; view < streamed_foe_views(p); view++) {
+            slot = streamed_foe_slot(kind,archive,p,view);
             if (slot < 0 || !wres_acquire(slot)) {
                 wres_release(slot);
                 continue;

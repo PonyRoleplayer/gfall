@@ -15,5 +15,11 @@
 
 /* Call once a frame with the game's minute count (the one the clock counts). */
 void moonsky_frame(unsigned long minutes);
+/*
+ * A place has been entered, under its loading screen: sky is whether it has one. With a sky the two pictures are read now, so
+ * the frame night falls in reads nothing; with none (a dungeon, a house) they are not read at all and no moon is placed. Until a
+ * place says, the pictures are read the first night frame, as before.
+ */
+void moonsky_place(int sky);
 
 #endif
