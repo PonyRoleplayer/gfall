@@ -24,9 +24,9 @@ Built after or beside the region events, before the integration (the user's orde
 - **No new ruler**: 1406 is written with its own kind, `NEWS_RULER_GOSSIP` (101), the same flags and the same player-related gate, so "any news" is as FALL.EXE's; `politics_street_news` passes it over, and 1480, and the round's general gossip.
 - **The draws** are each talk's own (`draw_private`, a seed a talk). The news is picked by `politics_street_news(draw)` and `quest_news_drawn(draw)`, which uses up no rumour.
 - **Pages**: the chatter asks the app's `pages_of` (rows wrapped by words at `df_view_w() / 4`, 3 rows a page) and times each page as 7.3 says.
-- **Drawing**: in `main.c`'s overlay pass, before the notice feed, under no map, screen, console, pause or death, and only with the HUD on. The colour is the notice feed's ink and shadow (`FEED_INK`, `FEED_SHADOW`, now in `apps/gfall/screen/screen.h`): the one yellow the game's talk and notices use. Sight: `gfall_street_sees`, 4 a second a talk, kept per speaker.
+- **Drawing**: in `main.c`'s overlay pass, before the notice feed, under no map, screen, console, pause or death: every world frame the caller allows. **Not** on `hud_shown()`: that is the engine's own corners (the position and the frames a second), which GFALL turns off at startup (`hud_set(0)`); GFALL's bar is always up. Slice 3b first asked `hud_shown()`, so the lines were drawn on the host (whose stand-in said always) and never in the game; fixed in `2236f82`, found on the VM (`docs/fixed-bugs.md`, checklist row 169). The colour is the notice feed's ink and shadow (`FEED_INK`, `FEED_SHADOW`, now in `apps/gfall/screen/screen.h`): the one yellow the game's talk and notices use. Sight: `gfall_street_sees`, 4 a second a talk, kept per speaker.
 - **Using a talker** (4.4): `gfall_person_used` ends the talk (`gfall_overheard_used`) right after `people_in_view_at`, for a talk or a theft; the talk window opens as before and the other walks on.
-- **Host tests** reach `overheard.c` through `tests/host_card.c`'s stand-ins for the engine's text (`ui_line_height`, `ui_string_width`, `ui_string_shadow`, `hud_shown`).
+- **Host tests** reach `overheard.c` through `tests/host_card.c`'s stand-ins for the engine's text (`ui_line_height`, `ui_string_width`, `ui_string_shadow`, which counts its calls since `2236f82`, so the street's check proves a line was drawn).
 
 **As built, 3c** (GAME, `c9e08a0`): `Config.street_talks` in the settings table, 0..`TALKS_MOST_CAP`, default `TALKS_DEFAULT` (2); a file's number past the cap is held to it, not refused; `config_apply` hands it to `chatter_set_most`. `talk` (in `overheard.c`) stands the walker nearest the camera and the next nearest at once, through `people_talk_start` and `chatter_begin`, within `chatter_allowed()` ("no room" when the street is full) and counted toward `street_talks`; `talk most [n]` sets the session's number, not the saved one, or says it. The settings parser reads lines of at most 128 characters, so the file's comment for `street_talks` is short (`docs/game.md`). Checklist row 170 is the VM's measure.
 
@@ -225,7 +225,7 @@ All of these, or nothing is drawn (the talk goes on regardless):
 - the speaker's point is in front of the camera and its projection on the screen;
 - within `READ_FAR`;
 - the speaker is seen: a ray from the eye to the speaker's chest that no wall stops (`street_sees`'s cast), made `TALK_SIGHT_HZ` (proposal 4) times a second for each talk, its answer kept between;
-- the HUD is on, and no menu, map, talk window or console is up.
+- no menu, map, screen, talk window, console, pause or death is up. Not the engine's HUD corners (`hud_shown`), which GFALL keeps off: GFALL's own bar is always shown (as built, 3b).
 
 Only the line being said is shown; the listener shows nothing. When the speaker changes, the old line is gone.
 
