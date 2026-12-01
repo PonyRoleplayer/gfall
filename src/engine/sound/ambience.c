@@ -103,6 +103,12 @@ void ambience_set_song(const char *name)
     g_song_night = -2;
 }
 
+void ambience_song_again(void)
+{
+    g_song_kind = -2;
+    g_song_night = -2;
+}
+
 static void song(int kind, int night)
 {
     const char *name;

@@ -236,6 +236,29 @@ static Playlist playlist(int kind, int weather, int night, int fm)
     return p;
 }
 
+/* The witches' eerie piece (the night table's GEERIE, its FM twin FEERIE), the event song of a witch burning. */
+static const char *const g_eerie[] = { "GEERIE.HMI" };
+static const char *const g_eerie_fm[] = { "FEERIE.HMI" };
+static int g_event_song;
+
+void sounds_set_event_song(int song) { g_event_song = song; }
+int sounds_event_song(void) { return g_event_song; }
+
+/* The event's song replaces the town's on a fair day, or in the witches' own fog; its playlist, or none. */
+static int event_list(const Soundscape *sc, int weather, int night, Playlist *p)
+{
+    int fm = music_kind() == MUSIC_FM;
+
+    if (sc->kind != SCAPE_TOWN || night || g_event_song == EVENT_SONG_NONE) { return 0; }
+    if (!(weather == WEATHER_SUNNY || weather == WEATHER_CLOUDY || (weather == WEATHER_FOG && g_event_song == EVENT_SONG_WITCHES))) { return 0; }
+    switch (g_event_song) {
+    case EVENT_SONG_PLAGUE: p->n = COUNT(g_temple_bad); p->names = fm ? g_temple_bad_fm : g_temple_bad; return 1;
+    case EVENT_SONG_TENSE: p->n = COUNT(g_sneak); p->names = fm ? g_sneak_fm : g_sneak; return 1;
+    case EVENT_SONG_WITCHES: p->n = COUNT(g_eerie); p->names = fm ? g_eerie_fm : g_eerie; return 1;
+    default: return 0;
+    }
+}
+
 /*
  * One song of the playlist for the place and the weather. Daggerfall
  * seeds it with the day (a dungeon with its own record); there is no
@@ -253,7 +276,7 @@ static const char *pick_song(const Soundscape *sc, int weather, int night)
     }
     if (sc->kind == SCAPE_HOUSE) {
         p = house_list(sc->detail, music_kind() == MUSIC_FM);
-    } else {
+    } else if (!event_list(sc, weather, night, &p)) {
         p = playlist(sc->kind, weather, night, music_kind() == MUSIC_FM);
     }
     if (p.n <= 0) {

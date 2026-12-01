@@ -133,6 +133,14 @@ int events_hour(void);
 #define EVENTS_GOSSIP_ONE_IN 4
 /* A crime wave holds in the region (8.3: its night thieves, combat/encounter.c). */
 int events_crime_wave(int region);
+/*
+ * What a town's events do to its outdoors (docs/game-events-ambience.md 3): the song a fair day gives way to (EVENT_SONG_*, tables/sounds.h), the first running event's that has one in the
+ * order plague, famine, war (declared or ongoing; won and lost are regular), witches. 0 and EVENT_SONG_NONE for a town at peace or the switch off.
+ */
+typedef struct TownAmbience {
+    int song;
+} TownAmbience;
+int events_town_ambience(int region, TownAmbience *out);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */
 void events_set_changed(void (*changed)(int region));
 /*

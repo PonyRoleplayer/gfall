@@ -7,6 +7,7 @@
 #include "game/dagger/formats/worldmap.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/tables/diseases.h"
+#include "game/dagger/tables/sounds.h"
 #include "engine/core/mem.h"
 
 /*
@@ -126,3 +127,18 @@ int events_hour(void)
 }
 
 int events_crime_wave(int region) { return events_running(region, EVENT_CRIME, 0); }
+
+/* ---- The town's outdoors (docs/game-events-ambience.md) ---- */
+
+int events_town_ambience(int region, TownAmbience *out)
+{
+    int stage;
+
+    mem_zero(out, sizeof(*out));
+    out->song = EVENT_SONG_NONE;
+    if (events_running(region, EVENT_PLAGUE, 0)) { out->song = EVENT_SONG_PLAGUE; }
+    else if (events_running(region, EVENT_FAMINE, 0)) { out->song = EVENT_SONG_TENSE; }
+    else if (events_running(region, EVENT_WAR, &stage) && stage != EVENT_END) { out->song = EVENT_SONG_TENSE; }
+    else if (events_running(region, EVENT_WITCHES, 0)) { out->song = EVENT_SONG_WITCHES; }
+    return out->song != EVENT_SONG_NONE;
+}

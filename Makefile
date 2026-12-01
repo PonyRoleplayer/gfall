@@ -353,6 +353,7 @@ GFALL_APP_SRC := \
 	apps/gfall/screen/hudmarks.c \
 	apps/gfall/screen/hooks.c \
 	apps/gfall/world/world.c \
+	apps/gfall/world/eventmood.c \
 	apps/gfall/world/art.c \
 	apps/gfall/world/piles.c \
 	apps/gfall/world/arrows.c \

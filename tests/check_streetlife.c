@@ -18,6 +18,7 @@
 #include "game/dagger/places/wres.h"
 #include "game/dagger/play/people/chatter.h"
 #include "game/dagger/play/people/talkevents.h"
+#include "game/dagger/tables/sounds.h"
 #include "game/dagger/formats/worldmap.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
@@ -303,9 +304,14 @@ static void street_arrival_check(void)
     gfall_overheard_open();
     gfall_overheard_step(&g_camera, 0.0f);
     check_expect(chatter_mods()->chance_percent == TALK_FACTOR_QUIET, "arrival: the talk did not follow the plague's beginning");
+    /* The song follows too (docs/game-events-ambience.md 4): the world's step sets the plague's, and clears it when the plague ends. */
+    seam_world_step(&g_camera, 0.0f);
+    check_expect(sounds_event_song() == EVENT_SONG_PLAGUE, "arrival: a plague town's song was not the plague's");
     events_clear(region);
     gfall_overheard_step(&g_camera, 0.0f);
     check_expect(chatter_mods()->chance_percent == MODS_CHANCE_NEUTRAL, "arrival: the talk did not follow the events' end");
+    seam_world_step(&g_camera, 0.0f);
+    check_expect(sounds_event_song() == EVENT_SONG_NONE, "arrival: the plague's song outlived the plague");
     /* On foot: out of the town's pixel and back into it, an arrival again with its line. */
     events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
     politics_events_board(region, board, (int)sizeof(board));
@@ -318,15 +324,20 @@ static void street_arrival_check(void)
         stream_local(wx + (double)(ARRIVAL_TEST_PIXELS * WORLDMAP_BLOCKS * STREAM_CHUNK), wz, &x, &z);
         move_place(x, y, z, 0); move_camera(&g_camera);
         seam_world_step(&g_camera, 0.0f);
+        check_expect(sounds_event_song() == EVENT_SONG_NONE, "arrival: the plague's song played out in the wilds");
         stream_local(wx, wz, &x, &z);
         move_place(x, y, z, 0); move_camera(&g_camera);
         seam_world_step(&g_camera, 0.0f);
         check_expect(possessions_state()->page == VIEW_MESSAGE && !strncmp(possessions_state()->notice, board, ARRIVAL_TEST_PREFIX),
                      "arrival: walking back into a plague town did not say the board's line");
+        check_expect(sounds_event_song() == EVENT_SONG_PLAGUE, "arrival: walking back into a plague town did not give its song");
         possessions_close();
     }
-    events_clear(region);
+    /* With the switch off the town is a regular town again, the event still running. */
     config_set(&was);
+    seam_world_step(&g_camera, 0.0f);
+    check_expect(sounds_event_song() == EVENT_SONG_NONE, "arrival: the plague's song played with region events off");
+    events_clear(region);
     seed_stream_end();
 }
 

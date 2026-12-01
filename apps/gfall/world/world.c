@@ -609,13 +609,15 @@ void seam_world_step(Camera *camera, float seconds)
     gfall_overheard_step(camera, seconds);
     gfall_building_frame();
     hold_palace();
-    if (!hold_open || !hold_level.streamed) { return; }
+    /* The town's song follows the map pixel, which travel_capture moves: after it outdoors, at once indoors. */
+    if (!hold_open || !hold_level.streamed) { gfall_event_mood_step(); return; }
     travel_update(camera,1,2,seconds,&dx,&dz);
     if (dx || dz) {
         move_shift(dx,dz); dungeon_shift(dx,dz);
         magic_shift(dx,dz);
     }
     travel_capture();
+    gfall_event_mood_step();
     /* Into a town on foot is an arrival too; out of one ends the visit. */
     announce_events(world_where(), 0);
 }

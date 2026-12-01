@@ -8,6 +8,8 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/config.h"
 #include "game/dagger/tables/buildingtypes.h"
+#include "game/dagger/tables/sounds.h"
+#include "engine/scene/weather.h"
 #include "engine/core/mem.h"
 
 /*
@@ -320,6 +322,57 @@ static void check_gossip(void)
     check_expect(gossip > 0 && news > gossip, "events: with faction news, any news did not say mostly the news and now and then the gossip");
 }
 
+/* The songs (docs/game-events-ambience.md 3, 4): the event's song on a fair day and in the witches' fog, the weather's otherwise; the town's song by the events' order. */
+static int song_is(const char *name, const char *want) { return name && df_eq(name, want); }
+static int song_in_sneak(const char *name)
+{
+    unsigned k;
+
+    /* Every pick until the list comes round to its first again. */
+    for (k = 0; k == 0 || sounds_sneak(k) != sounds_sneak(0); k++) { if (song_is(name, sounds_sneak(k))) { return 1; } }
+    return 0;
+}
+static void check_songs(int a, int b)
+{
+    Soundscape town, dungeon;
+    TownAmbience am;
+    const char *regular_rain, *regular_night, *regular_overcast;
+    df_u32 day = EVENTS_TEST_DAY;
+
+    sounds_scape(&town, SCAPE_TOWN, 0);
+    sounds_scape(&dungeon, SCAPE_DUNGEON, 0);
+    sounds_set_event_song(EVENT_SONG_NONE);
+    regular_rain = town.song(&town, WEATHER_RAIN, 0);
+    regular_night = town.song(&town, WEATHER_SUNNY, 1);
+    regular_overcast = town.song(&town, WEATHER_FOG, 0);
+    sounds_set_event_song(EVENT_SONG_PLAGUE);
+    check_expect(song_is(town.song(&town, WEATHER_SUNNY, 0), "GBAD.HMI") && song_is(town.song(&town, WEATHER_CLOUDY, 0), "GBAD.HMI"), "songs: a plague town's fair day is not the dark song");
+    check_expect(town.song(&town, WEATHER_RAIN, 0) == regular_rain && town.song(&town, WEATHER_SUNNY, 1) == regular_night && town.song(&town, WEATHER_FOG, 0) == regular_overcast,
+                 "songs: a plague took the rain's, the night's or a natural fog's song");
+    check_expect(!song_is(dungeon.song(&dungeon, WEATHER_SUNNY, 0), "GBAD.HMI"), "songs: an event's song played in a dungeon");
+    sounds_set_event_song(EVENT_SONG_TENSE);
+    check_expect(song_in_sneak(town.song(&town, WEATHER_SUNNY, 0)), "songs: a tense town's fair day is not a sneaking song");
+    sounds_set_event_song(EVENT_SONG_WITCHES);
+    check_expect(song_is(town.song(&town, WEATHER_FOG, 0), "GEERIE.HMI") && song_is(town.song(&town, WEATHER_SUNNY, 0), "GEERIE.HMI"), "songs: a witch burning's fog or fair day is not the eerie song");
+    sounds_set_event_song(EVENT_SONG_NONE);
+    /* The town's song by the order plague, famine, war, witches; a war won or lost and the others regular. */
+    fresh(day);
+    check_expect(!events_town_ambience(a, &am) && am.song == EVENT_SONG_NONE, "songs: a town at peace has an event song");
+    events_begin(a, EVENT_WITCHES, -1, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    check_expect(am.song == EVENT_SONG_WITCHES, "songs: witches burning do not give the eerie song");
+    events_begin(a, EVENT_WAR, b, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    check_expect(am.song == EVENT_SONG_TENSE, "songs: a war does not come before the witches");
+    events_begin(a, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
+    events_town_ambience(a, &am);
+    check_expect(am.song == EVENT_SONG_PLAGUE, "songs: a plague does not come first");
+    fresh(day);
+    events_begin(a, EVENT_CRIME, -1, EVENTS_DAYS_MOST);
+    events_begin(a, EVENT_TEMPLE, -1, EVENTS_DAYS_MOST);
+    check_expect(!events_town_ambience(a, &am), "songs: a crime wave or a persecution changed the song");
+}
+
 /* How often (6.2, 13.1): years of the clock over the regions with a ruler, the politics' rounds among them; the share of region-days with an event, printed, near 1 in 10. */
 static void check_share(void)
 {
@@ -374,6 +427,7 @@ void check_events(void)
     check_mood(a, b);
     check_shut(a);
     check_gossip();
+    check_songs(a, b);
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());

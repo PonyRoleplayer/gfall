@@ -51,5 +51,14 @@ int sounds_flat(int file, int image, float x, float y, float z, Emitter *out);
 const char *sounds_title(void);
 /* The song of a visit in which the player trespasses: one of seven, by the pick drawn when the building was entered. */
 const char *sounds_sneak(unsigned pick);
+/*
+ * A region event's song for a town (docs/game-events-ambience.md 3, 4; the user's design): the game sets it for the town round the player, the tables having no game to ask. It replaces
+ * only a fair day's song in the streamed town (SCAPE_TOWN by day, WEATHER_SUNNY or WEATHER_CLOUDY), and in a witch burning's own fog the eerie song; overcast, rain, snow and every night
+ * keep their songs. EVENT_SONG_NONE is the regular song. The plague's is the temple's dark song (GBAD, FBAD), a famine's and a war's the sneaking list (tense), the witches' the night
+ * table's eerie piece (GEERIE, FEERIE). Never GCURSE: it is the death song.
+ */
+enum { EVENT_SONG_NONE, EVENT_SONG_PLAGUE, EVENT_SONG_TENSE, EVENT_SONG_WITCHES };
+void sounds_set_event_song(int song);
+int sounds_event_song(void);
 
 #endif

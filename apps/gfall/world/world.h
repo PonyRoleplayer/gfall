@@ -10,5 +10,7 @@ void gfall_transport(void);
 void gfall_mount_sound(int active);
 /* How many archives of a crime wave's thieves are held now (docs/game-events.md 8.3; the tests). */
 int gfall_thieves_held(void);
+/* A region's events outdoors in the player's town, each world frame: the fair day's song given way (docs/game-events-ambience.md). */
+void gfall_event_mood_step(void);
 
 #endif
