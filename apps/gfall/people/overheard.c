@@ -8,7 +8,6 @@
 #include "game/dagger/play/quests/quest.h"
 #include "game/dagger/formats/factionfile.h"
 #include "game/dagger/tables/names.h"
-#include "engine/ui/hud.h"
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wild.h"
 #include "../seam.h"
@@ -301,8 +300,11 @@ void gfall_overheard_draw(void)
     Basis basis;
     int slot;
 
-    /* Only over the world with the HUD on (7.2); the caller keeps it from under a menu, the map, a talk window and the console. */
-    if (!g_have_camera || !hud_shown() || world_where()->where.kind != WHERE_WORLD) { return; }
+    /*
+     * Only over the world (7.2); the caller keeps it from under a menu, the map, a talk window, the console, the pause and a death. GFALL's bar is always up, so "with the HUD on" is
+     * every world frame: not the engine's hud_shown, the position and fps corners GFALL turns off at its start (main.c's hud_set(0)), which hid every line.
+     */
+    if (!g_have_camera || world_where()->where.kind != WHERE_WORLD) { return; }
     camera_basis(camera, &basis);
     for (slot = 0; slot < CHATTER_TALKS; slot++) {
         char line[CHATTER_LINE];

@@ -63,6 +63,6 @@ void sky_set_body(int slot, const SkyBody *b)
 #define HOST_GLYPH 8
 int ui_line_height(void) { return HOST_GLYPH; }
 int ui_string_width(const char *s) { int n = 0; while (s && s[n]) { n++; } return n * HOST_GLYPH; }
-void ui_string_shadow(int x, int top, const char *s, int alpha, df_u32 rgb, df_u32 shadow) { (void)x; (void)top; (void)s; (void)alpha; (void)rgb; (void)shadow; }
-/* The HUD is on. */
-int hud_shown(void) { return 1; }
+/* The shadowed strings drawn (the street's talk), counted for the tests. */
+int g_host_strings;
+void ui_string_shadow(int x, int top, const char *s, int alpha, df_u32 rgb, df_u32 shadow) { (void)x; (void)top; (void)s; (void)alpha; (void)rgb; (void)shadow; g_host_strings++; }

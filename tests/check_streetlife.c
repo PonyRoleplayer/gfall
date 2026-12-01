@@ -32,6 +32,8 @@
 
 /* check_world.c's camera and place change (check_world_camera, check_world_change). */
 #define g_camera (*check_world_camera())
+/* host_card.c's count of the shadowed strings drawn. */
+extern int g_host_strings;
 
 /* A war's street for every town (docs/game-events.md 7.2): the user's 80 armed in 100, half of them the watch, in plate. */
 static int war_mood(int region, int index, TownMood *out)
@@ -519,7 +521,7 @@ static void street_talk_check(void)
         ChatterMods mods;
         ChatterTalker ta, tb;
         char line[CHATTER_LINE];
-        int slot, speaker, said = 0, pairs = 0;
+        int slot, speaker, said = 0, pairs = 0, drawn;
 
         gfall_overheard_open();
         /* The first step works the town's modifiers out (talkevents); the raised chance after it stays while nothing changes. */
@@ -533,11 +535,15 @@ static void street_talk_check(void)
             e->z = view.z + TALK_MEET * df_cos(view.yaw);
             pairs++;
         }
-        for (frame = 0; frame < OVERHEARD_TEST_FRAMES && !said; frame++) {
+        /* Drawn each frame as GFALL draws it, the engine's HUD corners off (a VM report of 2026-11-30: two stood talking and no line showed). */
+        drawn = g_host_strings;
+        for (frame = 0; frame < OVERHEARD_TEST_FRAMES && (!said || g_host_strings == drawn); frame++) {
             gfall_overheard_step(&g_camera, TALK_TEST_STEP);
             for (slot = 0; slot < CHATTER_TALKS; slot++) { said |= chatter_line(slot, &speaker, line, (int)sizeof(line)); }
+            gfall_overheard_draw();
         }
         check_expect(said && chatter_running() > 0, "overheard: no talk started and said a line in a busy street");
+        check_expect(g_host_strings > drawn, "overheard: a talk's line before the camera was never drawn");
         for (slot = 0; slot < CHATTER_TALKS && !chatter_talk(slot, &ta, &tb, 0); slot++) { }
         if (slot < CHATTER_TALKS) {
             gfall_overheard_used(ta.who);
