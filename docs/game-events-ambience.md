@@ -22,6 +22,7 @@ It joins three things that are built: the region events (`docs/game-events.md`),
 | Where | "Just outdoor, inside of stores stay the same." |
 | Which songs give way | "I'd say only event, rain songs are pretty cool. Same with nights. I just don't want a happy sunny day song playing." |
 | The last songs | "persecuted temple gets regular music. lost war gets regular music, no fanfare tho. famine, something tense too" |
+| The tint at night | "Day and night" |
 | Sounds | "creepy_bird_laughs_id15.wav should play really low when there are witch hunts. creepy_bird_call_id16.wav should play in the distance too when there's famines/plagues." |
 | | "drums_id30.wav in the distance during war. spooky_mid_id4.wav and spooky_low_id5.wav could play in the distance during plague, famine and witch hunts. spooky_high2_id2.wav and spooky_high_id3.wav are too high, don't use them because the tone is not good. fanfare_solo_id345.wav in the distance, dimmed, when war was won. The others aren't that good." |
 
@@ -62,7 +63,7 @@ A light the game can set to multiply the outdoor light.
 - **The sky** is a painted picture under its own palette (`sky.c`). Whether it can take the tint cheaply on the Voodoo 1 is ENGINE's question, already open in `docs/game-additions.md` (entries 32 and 54). If it cannot, the land, the people and the fog are tinted and the sky is not: still a green cast in a plague town, less so on the horizon.
 - **The numbers** (proposals, to see on the VM): plague `TINT_PLAGUE` (0.90, 1.00, 0.86), a pale sickly green; war `TINT_WAR` (1.00, 0.88, 0.86), a faint red. Mild, as the user said: a cast, not a filter.
 - **Eased in and out** over `TINT_EASE_SECONDS` (proposal 3 s) as the player crosses the town's edge, not snapped.
-- **When**: outdoors in the town, by day and by night, in every weather. At night the moon's light is already dim, and the tint only shades it. Whether it should show at night is open (section 12).
+- **When**: outdoors in the town, by day and by night, in every weather (the user's choice). At night the moon's light is already dim, and the tint only shades it.
 
 ## 6. The fog (witch burnings)
 
@@ -129,7 +130,9 @@ Nothing a frame. The VM confirms the song's start at a town's edge does not stut
 1. **Famine's song**: answered, tense too: the sneaking list (the user, 2026-11-30).
 2. **A persecuted temple's song**: answered, regular (the user).
 3. **A war lost**: answered, regular music, no fanfare: no tint and no drums either, as the war is over (the user).
-4. **The tint at night**: as by day, or only by day?
+4. **The tint at night**: answered, by day and by night (the user, 2026-11-30).
+
+Every question is answered.
 
 ## 13. Sources
 
