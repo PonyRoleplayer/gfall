@@ -262,6 +262,13 @@ static void check_mood(int a, int b)
     events_begin(a, EVENT_WAR, b, 1);
     day_step(&day); day_step(&day);
     check_expect(events_town_mood(a, 0, &m) && m.festive && m.people_percent == MOOD_WAR_WON_PEOPLE && !m.armed_percent, "events: a war won is not a festive street");
+    {
+        /* Its outdoors (docs/game-events-ambience.md 3): the regular song and the fanfare; a war lost neither, no drums. */
+        TownAmbience am;
+
+        check_expect(events_town_ambience(a, &am) && am.war_won && !am.war && am.song == EVENT_SONG_NONE, "events: a war won is not its fanfare with the regular song");
+        check_expect(!events_town_ambience(b, &am) && !am.war_won && !am.war, "events: a war lost has a fanfare, drums or a song");
+    }
     check_expect(events_town_mood(b, 0, &m) && !m.festive && m.people_percent == MOOD_WAR_LOST_PEOPLE && m.armed_percent == MOOD_WAR_LOST_ARMED && m.armoured,
                  "events: a war lost is not a thin, armed street");
     fresh(day);
@@ -367,6 +374,15 @@ static void check_songs(int a, int b)
     events_begin(a, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST);
     events_town_ambience(a, &am);
     check_expect(am.song == EVENT_SONG_PLAGUE, "songs: a plague does not come first");
+    check_expect(am.plague && am.war && am.witches && !am.famine && !am.war_won, "songs: the town's events for its noises are not the plague, the war and the witches");
+    {
+        /* With the switch off a town in trouble is a regular town. */
+        Config c = *game_config();
+
+        c.flags |= CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+        check_expect(!events_town_ambience(a, &am) && !am.plague && am.song == EVENT_SONG_NONE, "songs: a town's events showed outdoors with the switch off");
+        c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    }
     fresh(day);
     events_begin(a, EVENT_CRIME, -1, EVENTS_DAYS_MOST);
     events_begin(a, EVENT_TEMPLE, -1, EVENTS_DAYS_MOST);

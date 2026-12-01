@@ -65,11 +65,11 @@ void gfall_play_sound(int id)
     }
 }
 
-static void play_sound_at(int id, float x, float y, float z)
+static void play_sound_at(int id, float x, float y, float z, float volume)
 {
     const SoundClip *clip;
     clip = clip_of(id);
-    if (clip) { sound_play_at(clip,x,y,z,128,1024,1,0); }
+    if (clip) { sound_play_at(clip,x,y,z,128,1024,volume,0); }
 }
 
 #ifndef DF_HOST

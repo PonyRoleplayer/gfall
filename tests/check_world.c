@@ -62,6 +62,8 @@
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/play/play.h"
+#include "game/dagger/formats/sndfile.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/places/terrain.h"
 #include "game/dagger/play/input/steer.h"
@@ -3244,6 +3246,32 @@ static void check_noise_rules(void)
     check_expect(noise_allowed(NOISE_WHINNY, &place), "noises: a horse does not whinny out of doors");
     place.mount = MOUNT_FOOT; place.beast = 1;
     check_expect(noise_allowed(NOISE_BEAST, &place) && !noise_allowed(NOISE_WHINNY, &place), "noises: a beast's form has no sound of its own");
+    /* A town in trouble's (docs/game-events-ambience.md 7): each kind by its events, none at peace; their clips in DAGGER.SND; quieter than the rest, the crows the quietest. */
+    mem_zero(&place, sizeof(place));
+    place.outdoors = 1;
+    check_expect(!noise_allowed(NOISE_EVENT_BELLS, &place) && !noise_allowed(NOISE_EVENT_CREEPY_CALL, &place) && !noise_allowed(NOISE_EVENT_SPOOKY, &place) &&
+                 !noise_allowed(NOISE_EVENT_DRUMS, &place) && !noise_allowed(NOISE_EVENT_FANFARE, &place) && !noise_allowed(NOISE_EVENT_CROWS, &place), "noises: a town at peace has an event's noise");
+    place.town.plague = 1;
+    check_expect(noise_allowed(NOISE_EVENT_BELLS, &place) && noise_allowed(NOISE_EVENT_CREEPY_CALL, &place) && noise_allowed(NOISE_EVENT_SPOOKY, &place) &&
+                 !noise_allowed(NOISE_EVENT_DRUMS, &place) && !noise_allowed(NOISE_EVENT_FANFARE, &place) && !noise_allowed(NOISE_EVENT_CROWS, &place), "noises: a plague is not bells, the bird's call and the tones");
+    place.town.plague = 0; place.town.famine = 1;
+    check_expect(!noise_allowed(NOISE_EVENT_BELLS, &place) && noise_allowed(NOISE_EVENT_CREEPY_CALL, &place) && noise_allowed(NOISE_EVENT_SPOOKY, &place) && !noise_allowed(NOISE_EVENT_CROWS, &place),
+                 "noises: a famine is not the bird's call and the tones");
+    place.town.famine = 0; place.town.war = 1;
+    check_expect(noise_allowed(NOISE_EVENT_DRUMS, &place) && !noise_allowed(NOISE_EVENT_FANFARE, &place) && !noise_allowed(NOISE_EVENT_SPOOKY, &place), "noises: a war is not its drums alone");
+    place.town.war = 0; place.town.war_won = 1;
+    check_expect(noise_allowed(NOISE_EVENT_FANFARE, &place) && !noise_allowed(NOISE_EVENT_DRUMS, &place), "noises: a war won is not its fanfare alone");
+    place.town.war_won = 0; place.town.witches = 1;
+    check_expect(noise_allowed(NOISE_EVENT_CROWS, &place) && noise_allowed(NOISE_EVENT_SPOOKY, &place) && !noise_allowed(NOISE_EVENT_CREEPY_CALL, &place) && !noise_allowed(NOISE_EVENT_BELLS, &place),
+                 "noises: a witch burning is not the crows and the tones");
+    {
+        int kind, clips = sndfile_by_id(NOISE_ID_SPOOKY_LOW) >= 0;
+
+        for (kind = NOISE_EVENT_BELLS; kind <= NOISE_EVENT_CROWS; kind++) { clips &= sndfile_by_id((df_u32)noise_sound(kind)) >= 0 && noise_volume(kind) < SOUND_VOLUME_FULL; }
+        check_expect(clips, "noises: an event's clip is not in DAGGER.SND, or it plays full");
+        check_expect(noise_volume(NOISE_EVENT_CROWS) < noise_volume(NOISE_EVENT_FANFARE) && noise_volume(NOISE_EVENT_FANFARE) < noise_volume(NOISE_EVENT_DRUMS) &&
+                     noise_volume(NOISE_BIRD) == SOUND_VOLUME_FULL, "noises: the crows are not the quietest, the fanfare dimmed, the others full");
+    }
     /* The clop: none on foot or standing; the walk, the faster gait past three quarters of the mount's speed; the cart's own at any speed. */
     check_expect(noise_clop(MOUNT_FOOT, 100.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 0.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 300.0f, 400.0f) == NOISE_ID_HORSE_CLOP &&
                  noise_clop(MOUNT_HORSE, 301.0f, 400.0f) == NOISE_ID_HORSE_CLOP_FAST && noise_clop(MOUNT_CART, 10.0f, 400.0f) == NOISE_ID_HORSE_AND_CART &&

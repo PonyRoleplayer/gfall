@@ -109,15 +109,13 @@ int events_building_shut(int region, df_u32 key, int type)
 
 int events_hour(void)
 {
-    const WorldState *w = world_where();
-    int stage, caught;
+    int region, stage, caught;
     df_u32 keep;
 
     /* Only while the world runs (GAME_WORLD): a journey passes its hours with the player still in the town left behind, and the rest screen passes them in blocks (the quest courier's
      * rule, docs/game-events.md 8.2). */
     if (game_state()->mode != GAME_WORLD) { return 0; }
-    if (w->where.kind != WHERE_WORLD || !w->where.located || !events_running(w->where.region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE) { return 0; }
-    if (!people_settle(worldmap_location_type(w->px, w->py)) || ailments_has(-1, DISEASE_PLAGUE)) { return 0; }
+    if (!events_town_underfoot(&region, 0) || !events_running(region, EVENT_PLAGUE, &stage) || stage != EVENT_MIDDLE || ailments_has(-1, DISEASE_PLAGUE)) { return 0; }
     if (events_draw(1, EVENTS_ROLL_TOP) > EVENTS_PLAGUE_CATCH) { return 0; }
     /* The resistance and the disease's days draw from the game's stream: lent and given back. */
     keep = events_lend();
@@ -130,15 +128,33 @@ int events_crime_wave(int region) { return events_running(region, EVENT_CRIME, 0
 
 /* ---- The town's outdoors (docs/game-events-ambience.md) ---- */
 
+int events_town_underfoot(int *region, int *index)
+{
+    const WorldState *w = world_where();
+    int r, i;
+
+    if (w->where.kind != WHERE_WORLD || !worldmap_location(w->px, w->py, &r, &i) || !people_settle(worldmap_location_type(w->px, w->py))) { return 0; }
+    if (region) { *region = r; }
+    if (index) { *index = i; }
+    return 1;
+}
+
 int events_town_ambience(int region, TownAmbience *out)
 {
     int stage;
 
     mem_zero(out, sizeof(*out));
     out->song = EVENT_SONG_NONE;
-    if (events_running(region, EVENT_PLAGUE, 0)) { out->song = EVENT_SONG_PLAGUE; }
-    else if (events_running(region, EVENT_FAMINE, 0)) { out->song = EVENT_SONG_TENSE; }
-    else if (events_running(region, EVENT_WAR, &stage) && stage != EVENT_END) { out->song = EVENT_SONG_TENSE; }
-    else if (events_running(region, EVENT_WITCHES, 0)) { out->song = EVENT_SONG_WITCHES; }
-    return out->song != EVENT_SONG_NONE;
+    out->plague = events_running(region, EVENT_PLAGUE, 0);
+    out->famine = events_running(region, EVENT_FAMINE, 0);
+    if (events_running(region, EVENT_WAR, &stage)) {
+        out->war = stage != EVENT_END;
+        out->war_won = stage == EVENT_END && region_flag(region, REGION_WAR_WON);
+    }
+    out->witches = events_running(region, EVENT_WITCHES, 0);
+    /* The song by the order plague, famine, war, witches (3). */
+    if (out->plague) { out->song = EVENT_SONG_PLAGUE; }
+    else if (out->famine || out->war) { out->song = EVENT_SONG_TENSE; }
+    else if (out->witches) { out->song = EVENT_SONG_WITCHES; }
+    return out->song != EVENT_SONG_NONE || out->war_won;
 }

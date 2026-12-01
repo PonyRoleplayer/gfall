@@ -88,8 +88,12 @@ void play_set_identify(void (*open)(int chance));
 /* The transport key (transport_toggle_ship): the game boards the player's ship or brings them back. */
 void play_set_transport(void (*go)(void));
 void play_sound(int id);
-void set_sound_at(void (*fn)(int id, float x, float y, float z));
+/* A sound's volume at its source, 0..1: every sound the game plays is full but a few distant noises (play/noises.h, a town in trouble's). */
+#define SOUND_VOLUME_FULL 1.0f
+void set_sound_at(void (*fn)(int id, float x, float y, float z, float volume));
 void sound_at(int id, float x, float y, float z);
+/* From a point at a volume of its own, 0..1; the distance's fall-off is the program's on top. */
+void sound_at_volume(int id, float x, float y, float z, float volume);
 int play_dead(void);
 void set_save_capture(int (*fn)(void));
 /* -1 means the ordinary arrow; 0..8 select PNTER.CIF. */

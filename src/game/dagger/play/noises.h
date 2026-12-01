@@ -1,6 +1,8 @@
 #ifndef GFALL_NOISES_H
 #define GFALL_NOISES_H
 
+#include "game/dagger/play/people/events.h"
+
 /*
  * The game's own noises now and then, and the horse's clop: what FALL.EXE rolls every frame in ambient_outdoor_sounds (click.c 1509..1545), player_movement_update
  * (intrface.c 674..677) and player_horse_sounds (intrface.c 680). The decomp's docs/sound-and-music.md, sections 5 and 6, has each with its file line.
@@ -14,7 +16,10 @@
  *   - a dungeon whose block has water: gentle water, at the water's level under the player; and bubbles while the head is under it;
  *   - a bookseller's (building type 5): bells;
  *   - riding out of doors: the horse's whinny;
- *   - in a beast's form, anywhere: the werewolf's move.
+ *   - in a beast's form, anywhere: the werewolf's move;
+ *   - outdoors in a town of a region with an event (ours, docs/game-events-ambience.md 7, the user's choices), day and night, each somewhere about at a volume of its own: a plague's
+ *     bells, the creepy bird's call in a plague or a famine, the low spooky tones (one of two drawn each time) in a plague, a famine or a witch burning, drums in a war declared or ongoing,
+ *     a dimmed fanfare after a war won, the crows' laugh, really low, at a witch burning. Off with region_events (events_town_ambience gives none).
  *
  * The clop: while riding and moving, a loop at the listener: the horse's walk, its faster gait once the speed passes NOISE_CLOP_FAST hundredths of the mount's own, or the cart's
  * rattle; it stops when the mount stands (ours: under NOISE_CLOP_STILL units a second; FALL.EXE: at speed 0). noise_clop is the rule; the loop itself is the program's
@@ -32,6 +37,12 @@
 #define NOISE_ID_HORSE_CLOP 365
 #define NOISE_ID_HORSE_CLOP_FAST 366
 #define NOISE_ID_HORSE_AND_CART 372
+/* A town in trouble's (7): never played by FALL.EXE but the bird's call (16) and the bells (376) above. The high tones (2, 3) are left out, the user's word: "the tone is not good". */
+#define NOISE_ID_SPOOKY_MID 4
+#define NOISE_ID_SPOOKY_LOW 5
+#define NOISE_ID_CREEPY_LAUGHS 15
+#define NOISE_ID_DRUMS 30
+#define NOISE_ID_FANFARE 345
 
 /* Seconds between two of a noise, on average: 30, 50, 80 and 100 in 32768 a frame at 20 frames a second. */
 #define NOISE_GRAVEYARD_EVERY 55.0f
@@ -40,6 +51,19 @@
 #define NOISE_BELLS_EVERY 16.0f
 #define NOISE_WHINNY_EVERY 20.0f
 #define NOISE_BEAST_EVERY 33.0f
+/* A town in trouble's, seconds apart on average (7, proposals to tune on the VM). */
+#define NOISE_EVENT_BELLS_EVERY 45.0f
+#define NOISE_EVENT_CREEPY_CALL_EVERY 40.0f
+#define NOISE_EVENT_SPOOKY_EVERY 60.0f
+#define NOISE_EVENT_DRUMS_EVERY 30.0f
+#define NOISE_EVENT_FANFARE_EVERY 120.0f
+#define NOISE_EVENT_CROWS_EVERY 50.0f
+/* Their volumes at the source, 0..1 (7, proposals): "in the distance" 0.6 and 0.5, the fanfare "dimmed" 0.35, the crows "really low" 0.25; the distance's fall-off is on top. The
+ * other noises play full (SOUND_VOLUME_FULL, play.h). */
+#define NOISE_EVENT_BELLS_VOLUME 0.6f
+#define NOISE_EVENT_DISTANT_VOLUME 0.5f
+#define NOISE_EVENT_FANFARE_VOLUME 0.35f
+#define NOISE_EVENT_CROWS_VOLUME 0.25f
 #define NOISE_WAIT_LEAST 50
 #define NOISE_WAIT_MOST 150
 #define NOISE_NEAR 400
@@ -49,6 +73,7 @@
 
 enum {
     NOISE_BIRD, NOISE_HOWL, NOISE_WATER, NOISE_BUBBLES, NOISE_BELLS, NOISE_WHINNY, NOISE_BEAST,
+    NOISE_EVENT_BELLS, NOISE_EVENT_CREEPY_CALL, NOISE_EVENT_SPOOKY, NOISE_EVENT_DRUMS, NOISE_EVENT_FANFARE, NOISE_EVENT_CROWS,
     NOISE_KINDS
 };
 
@@ -59,12 +84,19 @@ typedef struct NoisePlace {
     float water_y;
     /* The head under water; riding (MOUNT_*), out of doors; in a beast's form. */
     int head_under, mount, outdoors, beast;
+    /* Outdoors in a town: its region's events (events_town_ambience); all clear elsewhere. */
+    TownAmbience town;
 } NoisePlace;
 
 /* 1 when a kind of noise may sound in a place. */
 int noise_allowed(int kind, const NoisePlace *place);
+/* A kind's sound number (a spooky tone's first of its two) and its volume at the source. */
+int noise_sound(int kind);
+float noise_volume(int kind);
 /* The clop's sound for a mount (MOUNT_*) moving at speed out of top, 0 for none (on foot, or standing). */
 int noise_clop(int mount, float speed, float top);
+/* Where the player is now, as the rules ask it. */
+void noises_place(NoisePlace *place);
 /* One frame of play, after the walk, dt seconds: the noises that are due. */
 void noises_frame(float dt);
 /* A session's start (state.c): the clocks start afresh. */

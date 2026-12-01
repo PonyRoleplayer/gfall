@@ -51,7 +51,7 @@ static int g_comp_h;
 static int g_comp_n;
 static int g_preview_pic[6];
 static void (*g_sound)(int id);
-static void (*g_sound_at)(int id, float x, float y, float z);
+static void (*g_sound_at)(int id, float x, float y, float z, float volume);
 static int (*g_words)(int id, char *dst, int cap);
 static int (*g_word_variants)(int id, int variant, char *dst, int cap);
 static int g_words_id;
@@ -67,10 +67,11 @@ static int g_py;
 static int g_pointer_x, g_pointer_y, g_on_picture;
 static int (*g_capture)(void);
 
-void set_sound_at(void (*fn)(int, float, float, float)) { g_sound_at = fn; }
-void sound_at(int id, float x, float y, float z)
+void set_sound_at(void (*fn)(int, float, float, float, float)) { g_sound_at = fn; }
+void sound_at(int id, float x, float y, float z) { sound_at_volume(id, x, y, z, SOUND_VOLUME_FULL); }
+void sound_at_volume(int id, float x, float y, float z, float volume)
 {
-    if (g_sound_at) { g_sound_at(id,x,y,z); }
+    if (g_sound_at) { g_sound_at(id,x,y,z,volume); }
     else { play_sound(id); }
 }
 /* The choice screen after a death (death.h: DEATH_CHOICE); while the death plays the world is shown and runs. */

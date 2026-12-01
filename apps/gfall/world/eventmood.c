@@ -1,8 +1,5 @@
-#include "game/dagger/play/state.h"
 #include "game/dagger/play/people/events.h"
 #include "game/dagger/tables/sounds.h"
-#include "game/dagger/formats/worldmap.h"
-#include "game/dagger/places/people.h"
 #include "engine/sound/ambience.h"
 
 #include "world.h"
@@ -17,14 +14,10 @@ static int g_song = -1;
 
 void gfall_event_mood_step(void)
 {
-    const WorldState *w = world_where();
     TownAmbience am;
-    int region, index, song = EVENT_SONG_NONE;
+    int region, song = EVENT_SONG_NONE;
 
-    if (w->where.kind == WHERE_WORLD && events_on() && worldmap_location(w->px, w->py, &region, &index) && people_settle(worldmap_location_type(w->px, w->py)) &&
-        events_town_ambience(region, &am)) {
-        song = am.song;
-    }
+    if (events_on() && events_town_underfoot(&region, 0) && events_town_ambience(region, &am)) { song = am.song; }
     if (song == g_song) { return; }
     g_song = song;
     sounds_set_event_song(song);

@@ -355,13 +355,13 @@ static void thieves_hold(void)
 int gfall_thieves_held(void) { return g_thief_held; }
 
 /* opened: the street has just opened (a passage, a journey, a building left), the thieves may be read. */
-static void announce_events(const WorldState *world, int opened)
+static void announce_events(int opened)
 {
     char text[RUMOUR_TEXT * 4];
     int visit, region, index;
 
-    /* In a town now: the town of the map pixel the player stands on (where.region and where.index keep the last location's, out in the wilds too). */
-    if (world->where.kind != WHERE_WORLD || !worldmap_location(world->px, world->py, &region, &index) || !people_settle(worldmap_location_type(world->px, world->py))) {
+    /* In a town now: the town of the map pixel the player stands on. */
+    if (!events_town_underfoot(&region, &index)) {
         g_events_region = g_events_index = -1;
         return;
     }
@@ -430,7 +430,7 @@ int seam_land(Camera *camera, int restoring, int changing)
     /* arrival_room_messages (support.c 1135..1160) also reminds the player about rented rooms. */
     if (changing && world_where()->where.kind == WHERE_WORLD && world_where()->where.located && !travel_entered_building()) {
         announce_holiday(world_where());
-        announce_events(world_where(), 1);
+        announce_events(1);
         gfall_building_room_lines(&world_where()->where);
     }
     return 1;
@@ -619,7 +619,7 @@ void seam_world_step(Camera *camera, float seconds)
     travel_capture();
     gfall_event_mood_step();
     /* Into a town on foot is an arrival too; out of one ends the visit. */
-    announce_events(world_where(), 0);
+    announce_events(0);
 }
 int seam_world_needs_reload(void) { return hold_open && travel_must_reload(); }
 void seam_world_reload(Camera *camera) { if (seam_world_needs_reload()) { travel_reload(camera); } }

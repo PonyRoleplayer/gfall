@@ -134,11 +134,19 @@ int events_hour(void);
 /* A crime wave holds in the region (8.3: its night thieves, combat/encounter.c). */
 int events_crime_wave(int region);
 /*
+ * The town the player stands in, outdoors: the town of the map pixel underfoot where people settle (where.region and where.index keep the last location's, out in the wilds too). 0 in the
+ * wilds, indoors and in a dungeon. The region events' outdoors (the arrival's words, the Plague caught, the song, the noises) all ask it.
+ */
+int events_town_underfoot(int *region, int *index);
+/*
  * What a town's events do to its outdoors (docs/game-events-ambience.md 3): the song a fair day gives way to (EVENT_SONG_*, tables/sounds.h), the first running event's that has one in the
- * order plague, famine, war (declared or ongoing; won and lost are regular), witches. 0 and EVENT_SONG_NONE for a town at peace or the switch off.
+ * order plague, famine, war (declared or ongoing; won and lost are regular), witches; and which events its distant noises are of (play/noises.c, 7). 0, EVENT_SONG_NONE and none for a
+ * town at peace or the switch off.
  */
 typedef struct TownAmbience {
     int song;
+    /* Running: a plague, a famine, a war declared or ongoing, a war won (its end, the region the winner), witches burning. */
+    int plague, famine, war, war_won, witches;
 } TownAmbience;
 int events_town_ambience(int region, TownAmbience *out);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */

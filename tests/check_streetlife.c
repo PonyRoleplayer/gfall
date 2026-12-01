@@ -19,6 +19,7 @@
 #include "game/dagger/play/people/chatter.h"
 #include "game/dagger/play/people/talkevents.h"
 #include "game/dagger/tables/sounds.h"
+#include "game/dagger/play/noises.h"
 #include "game/dagger/formats/worldmap.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
@@ -307,6 +308,13 @@ static void street_arrival_check(void)
     /* The song follows too (docs/game-events-ambience.md 4): the world's step sets the plague's, and clears it when the plague ends. */
     seam_world_step(&g_camera, 0.0f);
     check_expect(sounds_event_song() == EVENT_SONG_PLAGUE, "arrival: a plague town's song was not the plague's");
+    {
+        /* And its noises (7): the plague's in its streets. */
+        NoisePlace np;
+
+        noises_place(&np);
+        check_expect(np.town.plague && noise_allowed(NOISE_EVENT_BELLS, &np), "arrival: a plague town's streets have no bells");
+    }
     events_clear(region);
     gfall_overheard_step(&g_camera, 0.0f);
     check_expect(chatter_mods()->chance_percent == MODS_CHANCE_NEUTRAL, "arrival: the talk did not follow the events' end");
@@ -325,6 +333,12 @@ static void street_arrival_check(void)
         move_place(x, y, z, 0); move_camera(&g_camera);
         seam_world_step(&g_camera, 0.0f);
         check_expect(sounds_event_song() == EVENT_SONG_NONE, "arrival: the plague's song played out in the wilds");
+        {
+            NoisePlace np;
+
+            noises_place(&np);
+            check_expect(!np.town.plague && !noise_allowed(NOISE_EVENT_BELLS, &np), "arrival: the plague's bells rang out in the wilds");
+        }
         stream_local(wx, wz, &x, &z);
         move_place(x, y, z, 0); move_camera(&g_camera);
         seam_world_step(&g_camera, 0.0f);
