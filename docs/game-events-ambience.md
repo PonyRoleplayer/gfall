@@ -6,11 +6,11 @@ It joins three things that are built: the region events (`docs/game-events.md`),
 
 ## 1. In short
 
-- **A happy song never plays in a town in trouble.** On a fair day (sunny or cloudy), the event's song replaces the weather's. Rain, snow, overcast and night keep their own songs: they already fit.
+- **A happy song never plays in a town in trouble.** On a fair day (sunny or cloudy), the event's song replaces the weather's: dark for a plague, tense for a famine or a war, eerie for witches. Rain, snow, overcast and night keep their own songs: they already fit.
 - **A mild tint**: green in a plague, red in a war. ENGINE's part.
 - **Fog** while witches burn.
 - **Distant sounds** from DAGGER.SND, nearly all never played by FALL.EXE: plague bells, creepy birds, low spooky tones, war drums, a dimmed fanfare after a war is won, and the crows' laugh, very low, at a witch burning.
-- **Regular** for a war won (but its fanfare), a holiday and a crime wave.
+- **Regular** for a war won (but its fanfare), a war lost, a persecuted temple, a holiday and a crime wave.
 - **Outdoors, in the town**: walking out of the town's streets, or into a building, takes it all away.
 
 ## 2. The user's words (2026-11-30)
@@ -21,6 +21,7 @@ It joins three things that are built: the region events (`docs/game-events.md`),
 | The idea | "Inside the city, the weathers shift depending on what is happening. You have a plague? Then during sunny weather there's a mild green tint and unhappy song plays with bells and all. You have a war? A mild red tint appears and unhappy song plays. You have won a war? Regular music. You have a festivity? Regular music. You have crime wave? Regular music. You have witches? Unhappy music and fog I imagine? Since it's not going to be nice." |
 | Where | "Just outdoor, inside of stores stay the same." |
 | Which songs give way | "I'd say only event, rain songs are pretty cool. Same with nights. I just don't want a happy sunny day song playing." |
+| The last songs | "persecuted temple gets regular music. lost war gets regular music, no fanfare tho. famine, something tense too" |
 | Sounds | "creepy_bird_laughs_id15.wav should play really low when there are witch hunts. creepy_bird_call_id16.wav should play in the distance too when there's famines/plagues." |
 | | "drums_id30.wav in the distance during war. spooky_mid_id4.wav and spooky_low_id5.wav could play in the distance during plague, famine and witch hunts. spooky_high2_id2.wav and spooky_high_id3.wav are too high, don't use them because the tone is not good. fanfare_solo_id345.wav in the distance, dimmed, when war was won. The others aren't that good." |
 
@@ -31,16 +32,17 @@ The clips are in the decomp's `docs/ambient-clips/`, with a README of each and w
 | Event (`docs/game-events.md`) | The song on a fair day | Tint | Weather | Distant sounds |
 |---|---|---|---|---|
 | **Plague** | `GBAD` / `FBAD` (the temple's dark song: timpani and tubular bells) | mild green | | bells (376), the creepy bird's call (16), the low spooky tones (4, 5) |
-| **Famine** | the overcast list (DOCUMENTER's proposal; open) | none | | the creepy bird's call (16), the low spooky tones (4, 5) |
-| **War** (declared, ongoing; lost, open) | the sneaking list (tense; DOCUMENTER's proposal) | mild red | | drums (30) |
+| **Famine** | the sneaking list (tense, the user's) | none | | the creepy bird's call (16), the low spooky tones (4, 5) |
+| **War** (declared, ongoing) | the sneaking list (tense) | mild red | | drums (30) |
+| **War lost** | regular (the user's) | none | | none: no drums, no fanfare |
 | **War won** | regular | none | | the fanfare (345), dimmed |
 | **Witch burnings** | `GEERIE` / `FEERIE` (the night table's eerie piece) | none | fog | the crows' laugh (15), very low; the low spooky tones (4, 5) |
 | **Crime wave** | regular | none | | none |
-| **Persecuted temple** | `GBAD` / `FBAD` (DOCUMENTER's proposal; open) | none | | none |
+| **Persecuted temple** | regular (the user's) | none | | none |
 | A holiday | regular | none | | none |
 
 - **`GCURSE` is not used**: it is the death song now (`play/character/death.h`).
-- **Several events at once**: the song of the first running in the order of the table (plague, famine, war, witches, persecution); the tint of the first that has one (plague, then war); fog if witches burn; every event's sounds, each on its own clock.
+- **Several events at once**: the song of the first running that has one, in the order plague, famine, war, witches; the tint of the first that has one (plague, then war); fog if witches burn; every event's sounds, each on its own clock.
 
 ## 4. The song
 
@@ -79,7 +81,7 @@ New kinds for `play/noises.c`, beside the graveyard's and the bookseller's, on t
 | `NOISE_EVENT_BELLS` | 376, Bells (FALL.EXE's bookseller's) | plague | 45 | 0.6, "in the distance" |
 | `NOISE_EVENT_CREEPY_CALL` | 16, AmbientCreepyBirdCall (FALL.EXE's graveyard call) | plague, famine | 40 | 0.5, "in the distance" |
 | `NOISE_EVENT_SPOOKY` | 4, SpookyMid, or 5, SpookyLow, one drawn each time | plague, famine, witch burnings | 60 | 0.5, "in the distance" |
-| `NOISE_EVENT_DRUMS` | 30, AmbientDrums | war (declared, ongoing) | 30 | 0.5, "in the distance" |
+| `NOISE_EVENT_DRUMS` | 30, AmbientDrums | war (declared, ongoing; not lost) | 30 | 0.5, "in the distance" |
 | `NOISE_EVENT_FANFARE` | 345, FanfareSolo | war won | 120 | 0.35, "in the distance, dimmed" |
 | `NOISE_EVENT_CROWS` | 15, AmbientCreepyBirdLaughs | witch burnings | 50 | 0.25, "really low" |
 
@@ -124,9 +126,9 @@ Nothing a frame. The VM confirms the song's start at a town's edge does not stut
 
 ## 12. Open questions for the user
 
-1. **Famine's song**: the overcast list, as proposed, or regular?
-2. **A persecuted temple's song**: `GBAD`, as proposed, or regular?
-3. **A war lost**: as a war (tense song, red tint, drums), or quiet (regular song, no tint)?
+1. **Famine's song**: answered, tense too: the sneaking list (the user, 2026-11-30).
+2. **A persecuted temple's song**: answered, regular (the user).
+3. **A war lost**: answered, regular music, no fanfare: no tint and no drums either, as the war is over (the user).
 4. **The tint at night**: as by day, or only by day?
 
 ## 13. Sources
