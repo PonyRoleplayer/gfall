@@ -10,10 +10,12 @@ The user's word (2026-11-30): "Send to build". GAME builds the songs, the sounds
 
 | Slice | Who | What | Status |
 |---|---|---|---|
-| A1 | GAME | The song: `sounds_set_event_song`, `pick_song`'s rule (4), the mood's song, the app following the town | not started |
+| A1 | GAME | The song: `sounds_set_event_song`, `pick_song`'s rule (4), the mood's song, the app following the town | **built**, main `1175dff` (reviewed by DOCUMENTER) |
 | A2 | GAME | The sounds: the six kinds of section 7, `sound_at` with a volume | not started |
 | A3 | ENGINE | The tint: `daylight_set_tint` (5.7): the land, the night colour on the sky and the fog, the dusk blend, the easing, the fog's colour replaced, the sky if it can be; never the glowing paths | not started |
 | A4 | GAME | The tint and the fog wired: the mood's tint and strength by stage (5.2), the witches' fog forced and its pyre-smoke colour (6), eased in and out at the town's edge and doors; after A3 | waits for A3 |
+
+**As built, A1** (GAME, `1175dff`): `sounds_set_event_song(EVENT_SONG_NONE / PLAGUE / TENSE / WITCHES)` in `tables/sounds.c`; `pick_song` gives the event's playlist only for `SCAPE_TOWN`, by day, in sunny or cloudy weather, or in fog when the song is the witches'. The town's song comes from `events_town_ambience` (`play/people/eventstown.c`, a `TownAmbience` beside the street's `TownMood`, so the street's mood serial does not move on it; A4 adds the tint and the fog to it), in the order plague, famine, war (declared or ongoing), witches. `apps/gfall/world/eventmood.c` follows **the town of the map pixel underfoot**, as the arrival line does (not `town_near`), so the song and the notice agree at the edge: none in the wilds, indoors, or with the switch off. On a change it calls a new engine call, `ambience_song_again()`: the ambience asks the soundscape again the next frame (it otherwise asks only when the weather or the night changes), and the same song asked again does not restart. The FM twins are not tested on the host, which has no MIDI device.
 
 ## 1. In short
 
