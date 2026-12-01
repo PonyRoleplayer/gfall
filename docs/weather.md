@@ -1,6 +1,6 @@
 # Weather
 
-The engine has weather: a kind of weather at a time, rolled from odds every few game hours, blending into the next, and what it does to the light, the fog, the sky, and the air. The game sets the odds for its place and season; the engine does the rest. Read this before editing `src/engine/scene/weather.c`, the weather code in `draw.c` (`fog_apply`) and `drawsky.c` (`draw_precip`, `dr_flash_tick`, `dr_weather_light`), `scene_set_fog_far`, or `src/game/dagger/tables/forecast.c`. The hour's light and the sky are `docs/daylight.md`.
+The engine has weather: a kind of weather at a time, rolled from odds every few game hours, blending into the next, and what it does to the light, the fog, the sky, and the air. The game sets the odds for its place and season; the engine does the rest. Read this before editing `src/engine/scene/weather.c`, the weather code in `draw.c` (`fog_apply`) and `drawsky.c` (`draw_precip`, `dr_flash_tick`, `dr_weather_light`, `dr_flash_light`), `scene_set_fog_far`, or `src/game/dagger/tables/forecast.c`. The hour's light and the sky are `docs/daylight.md`.
 
 ## The kinds
 
@@ -56,7 +56,7 @@ Mountain woods (230) count as mountains, the rainforest (227) as jungle, subtrop
 
 ## What it does
 
-**The light.** Cloud dims the key light, the sun or the moon, by up to 60%, and pulls the ambient toward its own grey and 12% down (`dr_weather_light`). It is the same per-face colour table as the hour's light, so it costs nothing per face.
+**The light.** Cloud dims the key light, the sun or the moon, by up to 60%, and pulls the ambient toward its own grey and 12% down (`dr_weather_light`); a stroke of lightning then lifts the ambient (`dr_flash_light`), after a game's tint (`docs/daylight.md`, A game's tint), so the flash stays white. It is the same per-face colour table as the hour's light, so it costs nothing per face.
 
 **The fog.** The weather's fog distance, when it is nearer than the far clip's own (`df_fog_far`), is where the fog goes solid. `fog_apply` sends the card a new fog table, starting the fog at 280 units or a quarter of the distance, whichever is nearer, and tells the cull (`scene_set_fog_far`) and the clip. So a fog does not just hide the town: past 600 units nothing is culled in, transformed or drawn, and a rainy street is cheaper than a sunny one. The table moves only when the distance moves by more than 0.2%; during a change that is a 64-entry table a frame. Indoors, and with the weather off, the fog is the far clip's own, as before.
 

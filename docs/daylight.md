@@ -83,7 +83,7 @@ The sky is drawn first, after the clear (`draw_sky`): 32 flat panels round the c
 
 The pictures stop at 53 degrees; Daggerfall Unity never shows above them. The fan above is the dome, a 128 × 128 RGB 565 picture made from the sky each time it changes (`make_cap`). Its first row is the picture's top two rows, averaged 8 columns at a time. Each row up blurs that ring a texel wider on each side, and fades to the top rows' mean colour by row 48, which is the zenith. The first version stretched the top row up to the zenith; on the Voodoo that drew the top row's clouds as rays meeting overhead. They sit 16 units out, less with a short far clip, because depth is neither read nor written: the world draws over them. The panels go through the same clip as every polygon, so nothing reaches the card past the SST-1's ±2048.
 
-`glide_sky(1, palette)` downloads the sky's palette, turns off depth and fog, and clamps; `glide_sky(0, 0)` downloads the level's palette again (kept from `glide_palette`) and puts the state back. Two palette downloads a frame.
+`glide_sky(1, palette, tint)` downloads the sky's palette, turns off depth and fog, clamps, and draws the texture times `tint` (white: as painted; a game's tint, below); `glide_sky(0, 0, 0xffffff)` downloads the level's palette again (kept from `glide_palette`) and puts the state back. Two palette downloads a frame.
 
 The clear and the fog take the mean colour of the picture's bottom six rows (`glide_sky_color`), so a far house fades into the bottom of the sky, white at noon and black at night. The viewer's own background comes back for a place without a sky.
 
@@ -169,6 +169,22 @@ A lamp whose flat is a moving flame (a brazier, a fire) flickers; a lantern on i
 
 Sprites near a lamp take the sum of the lamps on them, times the passes, on top of their daylight colour (`light_sprite_over`). A flat that gives light is drawn white.
 
+## A game's tint
+
+A game can tint the outdoor light: a plague's sickly green, a war's smoky red (the game's own design, `docs/game-events-ambience.md` section 5). The game decides every number: whether there is a tint, its colours, how strong for each stage, a fog colour of its own, and how long a change takes. The engine applies them and eases from one to the next (`daylight_set_tint` in `daylight.h`, 2026-11-30).
+
+- **A multiplier per channel, 1, 1, 1 none, on three layers**, each with a day and a night value (`DaylightTint.day`, `.night`), blended by `Daylight.lamps`, so dusk and dawn move between them with the lamps and nothing switches at an hour:
+  - `DAYLIGHT_LAND`: the key and the ambient (`daylight_tint_light`), after the weather's clouds and before lightning's lift (`dr_flash_light`). A face is `ambient + key × f` per channel, so scaling the two scales every entry of the 33-colour table and the sprites' colour: still one constant colour, nothing per face.
+  - `DAYLIGHT_SKY`: the painted sky. The sky's tiles are drawn texture times the constant colour, the walls' own combine, so `glide_sky` takes the tint and the card pays nothing more; white keeps the plain texture path, exact. The moons after the dome keep their own colours.
+  - `DAYLIGHT_FOG`: the horizon's colour, which the clear and the fog take (`daylight_tint_fog`). Or a colour of its own (`fog_own`, `fog_day`, `fog_night`, 0..255), for a smoke that is not the sky's.
+- **The fog meets the sky with no seam.** As much as the sky shows over the fog (its opacity, which falls as the weather's fog closes in), the fog takes the sky's tint instead of its own; where the sky has faded out it takes its own tint or its own colour in full. So a clear day keeps the bottom of the sky and a fogged house the same colour, and a thick fog shows the fog's cast. With no sky (`sky off`, or not read yet) the clear stays the background, untinted.
+- **Eased, never snapped.** `daylight_set_tint(tint, ease, unit)` eases from the tint shown now, wherever an earlier ease had got to, over `ease` real seconds (`DAYLIGHT_EASE_SECONDS`: a town's edge, a door) or game minutes (`DAYLIGHT_EASE_MINUTES`: a stage; a rest passes it, and a clock set back ends it). 0 is at once; a null tint is none, eased away the same. `draw_frame` steps it once a frame (`daylight_tint_step`), indoors too, so a door's ease is done by the time the street is seen; the game's pause stops a seconds ease.
+- **Only lit outdoor frames take it.** `daylight off` and indoors draw as before. With no tint set or eased away (`daylight_tinted` 0), every call returns before touching the light: the frame is exactly as untinted.
+- **Never tinted**: the lamps' decals and the flames' sprites (their own light, `light_sprite_over`), the lit windows (`glide_glass`, `MIP_GLASS`), the moons, lightning's lift and the fog's whitening by a stroke, and everything after the 3D (the HUD, the game's pictures, text, the console).
+- **It can only multiply**: never brighter than the hour's light, only shifted and a little darker.
+
+The host tests (`check_daylight_tint` in `tests/check_engine.c`) check none as exactly none, the land by day and night on the key and ambient, the sky's constant colour, the fog under no sky and under the whole sky, a fog colour of its own by day and night, a seconds ease half way and done, a change half way, an ease away to none, a game-minutes ease across midnight that frame seconds do not move, and a clock set back.
+
 ## Switches
 
 | Console | Default | Effect |
@@ -189,6 +205,7 @@ Per frame, outdoors:
 
 - The sky: 64 polygons, most cut away by the clip, and its fill: about half the screen looking level, a little over 3 ms at the Voodoo's 45 Mpixels a second. Two palette downloads.
 - The light: a 33-entry table, three dot products a model, one dot product a face, a constant colour write when the colour changes.
+- A game's tint: six multiplies on the light, three for the sky's constant colour and a few for the fog's, once a frame; nothing per face, nothing more on the card (the sky's tint is the constant colour its combine already reads).
 - After dark, the visible window faces, added with two palette downloads; by day nothing (the glass is the palette's entry 255). At night the pass for lamp decals within 3072 units also runs.
 
 Measured on the Voodoo 1 and the 233 before the lamp changes, LEVELFALL at 640 × 480: the Daggerfall square at far 4096 ran 35 fps by day and 29 at night; a street at far 8192, 16 fps by day and 9 at night (16 with `lights off`). Sentinel at far 8192, 19 fps by day and 16 at night. After the merge, the fade and two passes, the same street at night runs 13 fps with the lamps and 14 without: the lamps went from about 50 ms to about 5.

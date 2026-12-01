@@ -224,24 +224,43 @@ void draw_precip(const Camera *cam, const Basis *basis, const Weather *w,
 }
 
 /*
- * Clouds dim the key light and flatten the ambient toward its own grey;
- * lightning lifts the ambient for a stroke. See docs/weather.md.
+ * Full cloud takes this share of the key light, pulls the ambient this
+ * share of the way to its own grey, and dims it by this share.
  */
-void dr_weather_light(Daylight *dl, const Weather *w, float flash)
+#define CLOUD_KEY_DIM 0.6f
+#define CLOUD_GREY 0.6f
+#define CLOUD_AMBIENT_DIM 0.12f
+/* A stroke at its brightest adds this much to the ambient, a little bluer. */
+#define FLASH_LIFT_RG 0.7f
+#define FLASH_LIFT_B 0.75f
+
+/* Clouds dim the key light and flatten the ambient toward its own grey. See docs/weather.md. */
+void dr_weather_light(Daylight *dl, const Weather *w)
 {
     float c;
     float l;
     float dim;
 
     c = w->cloud;
-    dl->kr *= 1.0f - 0.6f * c;
-    dl->kg *= 1.0f - 0.6f * c;
-    dl->kb *= 1.0f - 0.6f * c;
+    dl->kr *= 1.0f - CLOUD_KEY_DIM * c;
+    dl->kg *= 1.0f - CLOUD_KEY_DIM * c;
+    dl->kb *= 1.0f - CLOUD_KEY_DIM * c;
     l = (dl->ar + dl->ag + dl->ab) * (1.0f / 3.0f);
-    dim = 1.0f - 0.12f * c;
-    dl->ar = (dl->ar + (l - dl->ar) * 0.6f * c) * dim + 0.7f * flash;
-    dl->ag = (dl->ag + (l - dl->ag) * 0.6f * c) * dim + 0.7f * flash;
-    dl->ab = (dl->ab + (l - dl->ab) * 0.6f * c) * dim + 0.75f * flash;
+    dim = 1.0f - CLOUD_AMBIENT_DIM * c;
+    dl->ar = (dl->ar + (l - dl->ar) * CLOUD_GREY * c) * dim;
+    dl->ag = (dl->ag + (l - dl->ag) * CLOUD_GREY * c) * dim;
+    dl->ab = (dl->ab + (l - dl->ab) * CLOUD_GREY * c) * dim;
+}
+
+/*
+ * Lightning lifts the ambient for a stroke: after a game's tint
+ * (daylight_tint_light), so the flash is white whatever the cast.
+ */
+void dr_flash_light(Daylight *dl, float flash)
+{
+    dl->ar += FLASH_LIFT_RG * flash;
+    dl->ag += FLASH_LIFT_RG * flash;
+    dl->ab += FLASH_LIFT_B * flash;
 }
 
 /*
@@ -352,7 +371,7 @@ static void draw_sky_bodies(const Camera *cam, const Basis *basis, float r, int 
     }
 }
 
-void draw_sky(const Camera *cam, const Basis *basis, int alpha)
+void draw_sky(const Camera *cam, const Basis *basis, int alpha, df_u32 tint)
 {
     float r;
     int seg;
@@ -373,7 +392,7 @@ void draw_sky(const Camera *cam, const Basis *basis, int alpha)
     }
     per_tile = SKY_SEGS / SKY_TILES;
     pal = sky_tile_palette(0);
-    glide_sky(1, pal);
+    glide_sky(1, pal, tint);
     for (seg = 0; seg < SKY_SEGS; seg++) {
         Vtx v[4];
         float u0;
@@ -384,7 +403,7 @@ void draw_sky(const Camera *cam, const Basis *basis, int alpha)
         /* A tile of a picture coming in has its own palette (sky_update): sent only when it differs. */
         if (sky_tile_palette(seg / per_tile) != pal) {
             pal = sky_tile_palette(seg / per_tile);
-            glide_sky(1, pal);
+            glide_sky(1, pal, tint);
         }
         glide_bind(sky_tile(seg / per_tile));
         sky_corner(cam, basis, r, seg, SKY_TOP, u0, &v[0]);
@@ -411,6 +430,7 @@ void draw_sky(const Camera *cam, const Basis *basis, int alpha)
         v[2].v = (float)SKY_CAP - 0.5f;
         dr_emit_poly(v, 3, 1.0f / (float)SKY_CAP, 1.0f / (float)SKY_CAP, 255.0f, 255.0f, 255.0f);
     }
+    /* The bodies after the dome: each in its own colour, never the game's tint. */
     draw_sky_bodies(cam, basis, r, alpha);
-    glide_sky(0, 0);
+    glide_sky(0, 0, 0xffffffu);
 }

@@ -1,4 +1,5 @@
 #include "engine/scene/daylight.h"
+#include "engine/scene/clock.h"
 
 /*
  * See daylight.h and docs/daylight.md. Runs once a frame (a dozen
@@ -163,4 +164,267 @@ df_u32 daylight_sprite(const Daylight *dl, float fx, float fz)
     /* A high sun lights a standing flat less than a low one in front of it. */
     f *= 0.55f + 0.45f * clamp01(1.0f - dl->ky);
     return pack(dl->ar + dl->kr * f, dl->ag + dl->kg * f, dl->ab + dl->kb * f);
+}
+
+/*
+ * A game's tint (daylight.h, docs/daylight.md, A game's tint). The game
+ * sets a target; the tint shown eases from where it was toward it. Each
+ * is kept as floats: the three layers by day and at night, how much the
+ * fog takes a colour of its own (0..1, so it eases in and out), and that
+ * colour by day and at night, 0..255. Once a frame, never per face.
+ */
+typedef struct TintNow {
+    float day[DAYLIGHT_LAYERS][3];
+    float night[DAYLIGHT_LAYERS][3];
+    float own;
+    float fog_day[3];
+    float fog_night[3];
+} TintNow;
+
+/* A sky channel's top: the constant colour's 0..255. */
+#define TINT_SKY_FULL 255.0f
+
+static TintNow g_tint_from;
+static TintNow g_tint_to;
+static TintNow g_tint_now;
+/* How far from g_tint_from to g_tint_to, 0..1; 1 when nothing eases. */
+static float g_tint_t = 1.0f;
+/* The ease's length in its unit, and where it began: the seconds so far, or the clock's day and minute. */
+static float g_tint_len;
+static int g_tint_unit;
+static float g_tint_secs;
+static int g_tint_day;
+static float g_tint_minute;
+/* 1 while g_tint_now is not none or an ease runs: 0 keeps every frame exactly as untinted. */
+static int g_tint_on;
+
+static void tint_clear(TintNow *t)
+{
+    int l;
+    int c;
+
+    for (l = 0; l < DAYLIGHT_LAYERS; l++) {
+        for (c = 0; c < 3; c++) {
+            t->day[l][c] = 1.0f;
+            t->night[l][c] = 1.0f;
+        }
+    }
+    t->own = 0.0f;
+    for (c = 0; c < 3; c++) {
+        t->fog_day[c] = 0.0f;
+        t->fog_night[c] = 0.0f;
+    }
+}
+
+static int tint_is_none(const TintNow *t)
+{
+    int l;
+    int c;
+
+    if (t->own > 0.0f) {
+        return 0;
+    }
+    for (l = 0; l < DAYLIGHT_LAYERS; l++) {
+        for (c = 0; c < 3; c++) {
+            if (t->day[l][c] != 1.0f || t->night[l][c] != 1.0f) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static float mix(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
+
+/* g_tint_now at g_tint_t of the way. A fog colour only one end has is that end's while its share eases. */
+static void tint_blend(void)
+{
+    const TintNow *a;
+    const TintNow *b;
+    float t;
+    int l;
+    int c;
+
+    /* At the end exactly the target: a mix to 1 can stop a rounding short of it, and none must be none. */
+    if (g_tint_t >= 1.0f) {
+        g_tint_now = g_tint_to;
+        g_tint_on = !tint_is_none(&g_tint_now);
+        return;
+    }
+    a = &g_tint_from;
+    b = &g_tint_to;
+    t = g_tint_t;
+    for (l = 0; l < DAYLIGHT_LAYERS; l++) {
+        for (c = 0; c < 3; c++) {
+            g_tint_now.day[l][c] = mix(a->day[l][c], b->day[l][c], t);
+            g_tint_now.night[l][c] = mix(a->night[l][c], b->night[l][c], t);
+        }
+    }
+    g_tint_now.own = mix(a->own, b->own, t);
+    for (c = 0; c < 3; c++) {
+        if (a->own > 0.0f && b->own > 0.0f) {
+            g_tint_now.fog_day[c] = mix(a->fog_day[c], b->fog_day[c], t);
+            g_tint_now.fog_night[c] = mix(a->fog_night[c], b->fog_night[c], t);
+        } else if (b->own > 0.0f) {
+            g_tint_now.fog_day[c] = b->fog_day[c];
+            g_tint_now.fog_night[c] = b->fog_night[c];
+        } else {
+            g_tint_now.fog_day[c] = a->fog_day[c];
+            g_tint_now.fog_night[c] = a->fog_night[c];
+        }
+    }
+    g_tint_on = 1;
+}
+
+void daylight_tint_none(DaylightTint *out)
+{
+    int l;
+    int c;
+
+    for (l = 0; l < DAYLIGHT_LAYERS; l++) {
+        for (c = 0; c < 3; c++) {
+            out->day[l][c] = 1.0f;
+            out->night[l][c] = 1.0f;
+        }
+    }
+    out->fog_own = 0;
+    for (c = 0; c < 3; c++) {
+        out->fog_day[c] = 0;
+        out->fog_night[c] = 0;
+    }
+}
+
+void daylight_set_tint(const DaylightTint *tint, float ease, int unit)
+{
+    int l;
+    int c;
+
+    /* The first call: nothing was set, so the tint shown is none. */
+    if (!g_tint_on && g_tint_t >= 1.0f) {
+        tint_clear(&g_tint_now);
+    }
+    g_tint_from = g_tint_now;
+    tint_clear(&g_tint_to);
+    if (tint) {
+        for (l = 0; l < DAYLIGHT_LAYERS; l++) {
+            for (c = 0; c < 3; c++) {
+                g_tint_to.day[l][c] = clamp01(tint->day[l][c]);
+                g_tint_to.night[l][c] = clamp01(tint->night[l][c]);
+            }
+        }
+        g_tint_to.own = tint->fog_own ? 1.0f : 0.0f;
+        for (c = 0; c < 3; c++) {
+            g_tint_to.fog_day[c] = (float)tint->fog_day[c];
+            g_tint_to.fog_night[c] = (float)tint->fog_night[c];
+        }
+    }
+    g_tint_len = ease;
+    g_tint_unit = unit;
+    g_tint_secs = 0.0f;
+    g_tint_day = 0;
+    g_tint_minute = -1.0f;
+    g_tint_t = ease > 0.0f ? 0.0f : 1.0f;
+    tint_blend();
+}
+
+int daylight_tinted(void)
+{
+    return g_tint_on;
+}
+
+void daylight_tint_step(float secs, int day, float minute)
+{
+    float done;
+
+    if (g_tint_t >= 1.0f) {
+        return;
+    }
+    if (g_tint_unit == DAYLIGHT_EASE_MINUTES) {
+        /* The clock at the first step after the change is where it starts: the set may come before any frame. */
+        if (g_tint_minute < 0.0f) {
+            g_tint_day = day;
+            g_tint_minute = minute;
+        }
+        /* Days and minutes apart, so a late date keeps its minutes exact in a float. */
+        done = (float)(day - g_tint_day) * CLOCK_DAY + (minute - g_tint_minute);
+        /* The clock went back (a save loaded): the ease is over, not stuck. */
+        if (done < 0.0f) {
+            done = g_tint_len;
+        }
+    } else {
+        g_tint_secs += secs > 0.0f ? secs : 0.0f;
+        done = g_tint_secs;
+    }
+    g_tint_t = clamp01(done / g_tint_len);
+    tint_blend();
+}
+
+/* A layer's multiplier for channel c at lamps: day to night. */
+static float tint_at(int layer, int c, float lamps)
+{
+    return mix(g_tint_now.day[layer][c], g_tint_now.night[layer][c], clamp01(lamps));
+}
+
+void daylight_tint_light(Daylight *dl)
+{
+    float r;
+    float g;
+    float b;
+
+    if (!g_tint_on) {
+        return;
+    }
+    r = tint_at(DAYLIGHT_LAND, 0, dl->lamps);
+    g = tint_at(DAYLIGHT_LAND, 1, dl->lamps);
+    b = tint_at(DAYLIGHT_LAND, 2, dl->lamps);
+    /* A face is ambient + key * f per channel, so the two scaled scale every entry of the table. */
+    dl->ar *= r;
+    dl->ag *= g;
+    dl->ab *= b;
+    dl->kr *= r;
+    dl->kg *= g;
+    dl->kb *= b;
+}
+
+df_u32 daylight_tint_sky(float lamps)
+{
+    df_u32 rgb;
+    int c;
+
+    if (!g_tint_on) {
+        return 0xffffffu;
+    }
+    rgb = 0;
+    for (c = 0; c < 3; c++) {
+        rgb = (rgb << 8) | (df_u32)df_iround(tint_at(DAYLIGHT_SKY, c, lamps) * TINT_SKY_FULL);
+    }
+    return rgb;
+}
+
+void daylight_tint_fog(float lamps, float sky, int *r, int *g, int *b)
+{
+    int *out[3];
+    int c;
+
+    if (!g_tint_on) {
+        return;
+    }
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+    lamps = clamp01(lamps);
+    sky = clamp01(sky);
+    for (c = 0; c < 3; c++) {
+        float horizon;
+        float fog;
+
+        horizon = (float)*out[c];
+        fog = horizon * tint_at(DAYLIGHT_FOG, c, lamps);
+        fog = mix(fog, mix(g_tint_now.fog_day[c], g_tint_now.fog_night[c], lamps), g_tint_now.own);
+        fog = mix(fog, horizon * tint_at(DAYLIGHT_SKY, c, lamps), sky);
+        *out[c] = df_iround(fog);
+    }
 }

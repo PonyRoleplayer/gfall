@@ -236,9 +236,10 @@ int glide_upload_ai44(const df_u8 *ink, int side, df_u32 *handle);
 int glide_replace(df_u32 handle, const df_u8 *pixels);
 /*
  * The sky pass: rgb (768 bytes) on TMU0 as the palette, no depth test,
- * no fog, clamped. Off puts the level's palette and the state back.
+ * no fog, clamped, the texture times tint (0xffffff: as it is; a game's
+ * tint, docs/daylight.md). Off puts the level's palette and the state back.
  */
-void glide_sky(int on, const df_u8 *rgb);
+void glide_sky(int on, const df_u8 *rgb, df_u32 tint);
 /*
  * A streamed world's pictures (docs/streaming.md): the card's room past
  * everything uploaded so far, lo to hi; a chain already built (levels,

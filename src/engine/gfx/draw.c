@@ -372,6 +372,14 @@ static int use_edge(void)
     g_use_was = down;
     return edge;
 }
+
+/*
+ * The sky over the weather's fog: gone where the fog goes solid nearer than
+ * SKY_FOG_GONE, whole from SKY_FOG_GONE + SKY_FOG_SPAN out, between in a line.
+ */
+#define SKY_FOG_GONE 500.0f
+#define SKY_FOG_SPAN 2100.0f
+/* Under water: where the fog starts and where it is solid. */
 #define UNDER_NEAR 32.0f
 #define UNDER_FAR 640.0f
 
@@ -650,6 +658,7 @@ void draw_frame(const Camera *cam, const Level *level)
     int lit;
     int sky;
     int sky_alpha;
+    df_u32 sky_tint;
     Weather w;
     float secs;
     /* The frame's real seconds even while paused: the fade-in runs on them, not on world time. */
@@ -694,6 +703,8 @@ void draw_frame(const Camera *cam, const Level *level)
     }
     weather_advance(clock_advance(secs));
     weather_state(&w);
+    /* A game's tint eases on, indoors too, so a door's ease is over when the street is seen. */
+    daylight_tint_step(secs, clock_day(), clock_minute());
     dr_anim_time += secs;
     if (dr_anim_time > 3600.0f) {
         dr_anim_time -= 3600.0f;
@@ -743,7 +754,10 @@ void draw_frame(const Camera *cam, const Level *level)
     flash = outdoor ? dr_flash_tick(w.storm, secs) : 0.0f;
     if (lit) {
         daylight_at(clock_minute(), &dl);
-        dr_weather_light(&dl, &w, flash);
+        dr_weather_light(&dl, &w);
+        /* A game's tint on the land (docs/daylight.md, A game's tint), under lightning's white. */
+        daylight_tint_light(&dl);
+        dr_flash_light(&dl, flash);
         daylight_table(&dl, dr_shade);
         light_set_lamps(df_iround(dl.lamps * 255.0f));
     } else if (outdoor) {
@@ -811,8 +825,10 @@ void draw_frame(const Camera *cam, const Level *level)
     fog_apply(fog_near, fog_far);
     sky = outdoor && level->sky && sky_on() && sky_ready() && !under;
     sky_alpha = 255;
+    sky_tint = 0xffffffu;
     if (sky) {
         int hr, hg, hb;
+        float sky_show;
 
         /* The game changed the sky in place (another climate): the same tiles, another picture. */
         if (level->sky_serial != dr_sky_serial) {
@@ -822,22 +838,30 @@ void draw_frame(const Camera *cam, const Level *level)
         sky_update(clock_minute(), w.sky);
         sky_horizon(&hr, &hg, &hb);
         /*
-         * The fog is the horizon's colour exactly, so a fogged house meets
-         * the bottom of the sky with no seam; the weather's own sky is
-         * already grey. A stroke of lightning whitens it.
-         */
-        hr = df_iround((float)hr + 160.0f * flash);
-        hg = df_iround((float)hg + 160.0f * flash);
-        hb = df_iround((float)hb + 170.0f * flash);
-        glide_sky_color(1, hr, hg, hb);
-        /*
          * The sky fades into the fog as the fog closes in, and in a thick
          * fog is not drawn at all: half a screen of fill saved. A stroke
          * fades it into the whitened fog too, so the whole sky lights up
          * and a far roof is not a pale shape on a dark sky.
          */
-        sky_alpha = df_iround(255.0f * (w.fog - 500.0f) * (1.0f / 2100.0f) * (1.0f - flash));
+        sky_show = (w.fog - SKY_FOG_GONE) * (1.0f / SKY_FOG_SPAN);
+        sky_alpha = df_iround(255.0f * sky_show * (1.0f - flash));
         sky_alpha = sky_alpha < 0 ? 0 : (sky_alpha > 255 ? 255 : sky_alpha);
+        /*
+         * The fog is the horizon's colour exactly, so a fogged house meets
+         * the bottom of the sky with no seam; the weather's own sky is
+         * already grey. A game's tint takes the sky's tint where the sky
+         * shows and the fog's own as it fades (daylight_tint_fog). A
+         * stroke of lightning whitens it.
+         */
+        if (lit) {
+            /* The fog's share alone, not a stroke's: the flash whitens the fog below, the same for every tint. */
+            daylight_tint_fog(dl.lamps, sky_show, &hr, &hg, &hb);
+            sky_tint = daylight_tint_sky(dl.lamps);
+        }
+        hr = df_iround((float)hr + 160.0f * flash);
+        hg = df_iround((float)hg + 160.0f * flash);
+        hb = df_iround((float)hb + 170.0f * flash);
+        glide_sky_color(1, hr, hg, hb);
     } else if (under) {
         /* Under water: the clear and the fog are the water's colour. */
         glide_sky_color(1, (int)((under_rgb >> 16) & 255u), (int)((under_rgb >> 8) & 255u),
@@ -866,7 +890,7 @@ void draw_frame(const Camera *cam, const Level *level)
         if (sky_alpha < 255) {
             glide_opacity(sky_alpha, 0);
         }
-        draw_sky(cam, &basis, sky_alpha);
+        draw_sky(cam, &basis, sky_alpha, sky_tint);
         if (sky_alpha < 255) {
             glide_opacity(-1, 0);
         }

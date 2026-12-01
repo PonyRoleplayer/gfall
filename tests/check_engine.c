@@ -5251,6 +5251,167 @@ static void check_daylight(void)
     }
 }
 
+/*
+ * A game's tint (daylight_set_tint, docs/daylight.md, A game's tint). The
+ * colours are made up for the test: the game's own are its rules, not the
+ * engine's. None leaves the light exactly as it was.
+ */
+static const float g_tint_land_day[3] = { 0.5f, 1.0f, 0.25f };
+static const float g_tint_land_night[3] = { 0.25f, 0.5f, 1.0f };
+static const float g_tint_sky_day[3] = { 0.75f, 1.0f, 1.0f };
+static const float g_tint_sky_night[3] = { 0.5f, 0.5f, 0.75f };
+static const float g_tint_fog_day[3] = { 1.0f, 0.5f, 1.0f };
+static const df_u8 g_tint_own_day[3] = { 120, 110, 100 };
+static const df_u8 g_tint_own_night[3] = { 30, 20, 10 };
+/* A horizon colour to make the fog's from. */
+#define TINT_TEST_HR 200
+#define TINT_TEST_HG 100
+#define TINT_TEST_HB 50
+/* The ease's length in the tests, real seconds or game minutes, and a day and hour to start it at. */
+#define TINT_TEST_SECONDS 2.0f
+#define TINT_TEST_MINUTES 60.0f
+#define TINT_TEST_DAY 10
+#define TINT_TEST_MINUTE 600.0f
+
+static void tint_test_fill(DaylightTint *t)
+{
+    int c;
+
+    daylight_tint_none(t);
+    for (c = 0; c < 3; c++) {
+        t->day[DAYLIGHT_LAND][c] = g_tint_land_day[c];
+        t->night[DAYLIGHT_LAND][c] = g_tint_land_night[c];
+        t->day[DAYLIGHT_SKY][c] = g_tint_sky_day[c];
+        t->night[DAYLIGHT_SKY][c] = g_tint_sky_night[c];
+        t->day[DAYLIGHT_FOG][c] = g_tint_fog_day[c];
+        t->night[DAYLIGHT_FOG][c] = g_tint_sky_night[c];
+    }
+}
+
+/* The land's red multiplier at noon now: the tinted ambient over the plain one. */
+static float tint_test_red(void)
+{
+    Daylight plain;
+    Daylight dl;
+
+    daylight_at(720.0f, &plain);
+    dl = plain;
+    daylight_tint_light(&dl);
+    return dl.ar / plain.ar;
+}
+
+static void check_daylight_tint(void)
+{
+    DaylightTint t;
+    Daylight plain;
+    Daylight dl;
+    df_u32 before[DAYLIGHT_STEPS + 1];
+    df_u32 after[DAYLIGHT_STEPS + 1];
+    int r;
+    int g;
+    int b;
+    int i;
+    int same;
+
+    /* None: the light, the sky and the fog exactly as untinted. */
+    daylight_set_tint(0, 0.0f, DAYLIGHT_EASE_SECONDS);
+    check_expect(!daylight_tinted(), "no tint is shown as one");
+    daylight_at(720.0f, &plain);
+    daylight_table(&plain, before);
+    dl = plain;
+    daylight_tint_light(&dl);
+    daylight_table(&dl, after);
+    same = 1;
+    for (i = 0; i <= DAYLIGHT_STEPS; i++) {
+        same = same && before[i] == after[i];
+    }
+    r = TINT_TEST_HR;
+    g = TINT_TEST_HG;
+    b = TINT_TEST_HB;
+    daylight_tint_fog(0.0f, 0.0f, &r, &g, &b);
+    check_expect(same && daylight_tint_sky(0.0f) == 0xffffffu && r == TINT_TEST_HR && g == TINT_TEST_HG
+                     && b == TINT_TEST_HB,
+                 "no tint changes the light, the sky or the fog");
+
+    /* At once: the land by day at noon, by night at midnight, key and ambient alike. */
+    tint_test_fill(&t);
+    daylight_set_tint(&t, 0.0f, DAYLIGHT_EASE_SECONDS);
+    dl = plain;
+    daylight_tint_light(&dl);
+    check_expect(daylight_tinted() && check_near(dl.ar, plain.ar * g_tint_land_day[0], 0.0001f)
+                     && check_near(dl.ag, plain.ag * g_tint_land_day[1], 0.0001f)
+                     && check_near(dl.kb, plain.kb * g_tint_land_day[2], 0.0001f),
+                 "the land's tint by day is not on the key and the ambient");
+    daylight_at(0.0f, &plain);
+    dl = plain;
+    daylight_tint_light(&dl);
+    check_expect(check_near(dl.ar, plain.ar * g_tint_land_night[0], 0.0001f)
+                     && check_near(dl.kb, plain.kb * g_tint_land_night[2], 0.0001f),
+                 "the land's tint at night is not the night's");
+    check_expect(daylight_tint_sky(0.0f) == ((df_u32)df_iround(g_tint_sky_day[0] * 255.0f) << 16 | 0xffffu)
+                     && daylight_tint_sky(1.0f) != daylight_tint_sky(0.0f),
+                 "the sky's constant colour is not its tint, by day or night");
+    /* The fog: its own tint where the sky does not show, the sky's where it does. */
+    r = TINT_TEST_HR;
+    g = TINT_TEST_HG;
+    b = TINT_TEST_HB;
+    daylight_tint_fog(0.0f, 0.0f, &r, &g, &b);
+    check_expect(r == TINT_TEST_HR && g == df_iround(TINT_TEST_HG * g_tint_fog_day[1]) && b == TINT_TEST_HB,
+                 "the fog under no sky does not take the fog's tint");
+    r = TINT_TEST_HR;
+    g = TINT_TEST_HG;
+    b = TINT_TEST_HB;
+    daylight_tint_fog(0.0f, 1.0f, &r, &g, &b);
+    check_expect(r == df_iround(TINT_TEST_HR * g_tint_sky_day[0]) && g == TINT_TEST_HG && b == TINT_TEST_HB,
+                 "the fog under the whole sky does not meet the sky's tint");
+    /* A fog colour of its own, by day and at night, whatever the horizon. */
+    t.fog_own = 1;
+    for (i = 0; i < 3; i++) {
+        t.fog_day[i] = g_tint_own_day[i];
+        t.fog_night[i] = g_tint_own_night[i];
+    }
+    daylight_set_tint(&t, 0.0f, DAYLIGHT_EASE_SECONDS);
+    r = TINT_TEST_HR;
+    g = TINT_TEST_HG;
+    b = TINT_TEST_HB;
+    daylight_tint_fog(0.0f, 0.0f, &r, &g, &b);
+    check_expect(r == g_tint_own_day[0] && g == g_tint_own_day[1] && b == g_tint_own_day[2],
+                 "the fog's own colour by day does not replace the horizon's");
+    daylight_tint_fog(1.0f, 0.0f, &r, &g, &b);
+    check_expect(r == g_tint_own_night[0] && g == g_tint_own_night[1] && b == g_tint_own_night[2],
+                 "the fog's own colour at night is not the night's");
+
+    /* Eased in real seconds: half of it after half the time, all of it at the end; and away again to none. */
+    daylight_set_tint(0, 0.0f, DAYLIGHT_EASE_SECONDS);
+    tint_test_fill(&t);
+    daylight_set_tint(&t, TINT_TEST_SECONDS, DAYLIGHT_EASE_SECONDS);
+    check_expect(daylight_tinted() && check_near(tint_test_red(), 1.0f, 0.0001f), "a tint easing in jumped");
+    daylight_tint_step(TINT_TEST_SECONDS * 0.5f, 0, 0.0f);
+    check_expect(check_near(tint_test_red(), (1.0f + g_tint_land_day[0]) * 0.5f, 0.0001f),
+                 "a tint is not half in after half its ease");
+    /* A change half way starts from there. */
+    daylight_set_tint(0, TINT_TEST_SECONDS, DAYLIGHT_EASE_SECONDS);
+    check_expect(check_near(tint_test_red(), (1.0f + g_tint_land_day[0]) * 0.5f, 0.0001f),
+                 "a change while a tint eases jumped");
+    daylight_tint_step(TINT_TEST_SECONDS, 0, 0.0f);
+    check_expect(!daylight_tinted() && check_near(tint_test_red(), 1.0f, 0.0001f), "a tint eased away is still shown");
+
+    /* Eased in game minutes: the frame's seconds do not move it, the clock does, across midnight. */
+    daylight_set_tint(&t, TINT_TEST_MINUTES, DAYLIGHT_EASE_MINUTES);
+    daylight_tint_step(0.0f, TINT_TEST_DAY, TINT_TEST_MINUTE);
+    daylight_tint_step(TINT_TEST_SECONDS, TINT_TEST_DAY, TINT_TEST_MINUTE + TINT_TEST_MINUTES * 0.5f);
+    check_expect(check_near(tint_test_red(), (1.0f + g_tint_land_day[0]) * 0.5f, 0.0001f),
+                 "a tint eased in game minutes is not half in after half of them");
+    daylight_tint_step(0.0f, TINT_TEST_DAY + 1, 0.0f);
+    check_expect(check_near(tint_test_red(), g_tint_land_day[0], 0.0001f), "a rest does not finish a tint's ease");
+    /* The clock set back (a save loaded) ends the ease rather than holding it. */
+    daylight_set_tint(0, TINT_TEST_MINUTES, DAYLIGHT_EASE_MINUTES);
+    daylight_tint_step(0.0f, TINT_TEST_DAY, TINT_TEST_MINUTE);
+    daylight_tint_step(0.0f, TINT_TEST_DAY - 1, TINT_TEST_MINUTE);
+    check_expect(!daylight_tinted(), "a tint's ease held when the clock went back");
+    printf("daylight tint: land, sky and fog by day and night, eased in seconds and game minutes\n");
+}
+
 /* A course for the walker: corners of quads, two triangles each. */
 static Tri g_course[64];
 static int g_ncourse;
@@ -7890,6 +8051,7 @@ void check_engine(void)
     check_lights();
     check_light_shadow();
     check_daylight();
+    check_daylight_tint();
     check_weather();
     check_collision();
     check_interact();

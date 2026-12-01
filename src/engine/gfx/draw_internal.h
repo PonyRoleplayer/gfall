@@ -121,8 +121,9 @@ extern int dr_stroke;
 extern int dr_sky_serial;
 float dr_flash_tick(float storm, float secs);
 void draw_precip(const Camera *cam, const Basis *basis, const Weather *w, float light, float secs);
-void dr_weather_light(Daylight *dl, const Weather *w, float flash);
-void draw_sky(const Camera *cam, const Basis *basis, int alpha);
+void dr_weather_light(Daylight *dl, const Weather *w);
+void dr_flash_light(Daylight *dl, float flash);
+void draw_sky(const Camera *cam, const Basis *basis, int alpha, df_u32 tint);
 
 /* drawdiag.c */
 void draw_light_view(const Camera *cam, const Basis *basis);

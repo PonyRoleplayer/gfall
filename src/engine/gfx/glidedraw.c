@@ -343,11 +343,13 @@ void glide_decal(int on)
 
 /*
  * The sky pass, first in the frame: the sky's palette on TMU0, no depth
- * test or write, no fog, clamped addressing, the texture as it is. Off
- * puts back the level's palette and the scene's state. Two palette
- * downloads a frame, 256 entries each.
+ * test or write, no fog, clamped addressing, the texture times tint: the
+ * walls' own combine with the constant colour, so a tinted sky costs the
+ * card nothing more, and white is the texture as it is. Off puts back the
+ * level's palette and the scene's state. Two palette downloads a frame,
+ * 256 entries each.
  */
-void glide_sky(int on, const df_u8 *rgb)
+void glide_sky(int on, const df_u8 *rgb, df_u32 tint)
 {
     SETTLE;
     FxU32 pal[256];
@@ -366,7 +368,7 @@ void glide_sky(int on, const df_u8 *rgb)
         }
         gld_api.tex_table(GR_TMU0, GR_TEXTABLE_PALETTE, pal);
         gld_pal_on = PAL_OTHER;
-        glide_tint(0xffffffu);
+        glide_tint(tint);
         depth_over(1);
         gld_api.fog_mode(GR_FOG_DISABLE);
         gld_api.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_CLAMP, GR_TEXTURECLAMP_CLAMP);
