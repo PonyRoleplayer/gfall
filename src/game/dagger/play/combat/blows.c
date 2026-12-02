@@ -182,7 +182,7 @@ static void resolve_player(const Scene *scene, const Camera *cam, int target, co
     skill_use(skill); skill_use(SKILL_CRITICAL_STRIKE); if (backstab) { skill_use(SKILL_BACKSTABBING); }
     if (!god_mode() && index >= 0 && material < f->fighter.metal) {
         f->awake = 1; dg_store_health(f);
-        msg_set("Your weapon is ineffective against this creature.");
+        msg_set(TEXT_WEAPON_INEFFECTIVE);
         sound_at(miss_sound(index,f->kind),f->entity->x,f->entity->y+FOE_CHEST_HEIGHT,f->entity->z); return;
     }
     chance = attack_chance(&a,&f->fighter,chance,index,index >= 0 ? material_hit(material) : 0,

@@ -380,10 +380,21 @@ static int outdoor_place(const Camera *camera, int kind, df_u32 thing)
     return 1;
 }
 
+/* The rest's "a foe came" flag (encounter.h, encounter_rest_watch). */
+static int g_rest_watch, g_rest_came;
+
+void encounter_rest_watch(int on) { g_rest_watch = on != 0; g_rest_came = 0; }
+int encounter_rest_came(void) { return g_rest_watch && g_rest_came; }
+
 int encounter_place(const Camera *camera, int kind, df_u32 thing)
 {
-    if (g_outdoors) { return outdoor_place(camera, kind, thing); }
-    return place_actor(camera, kind, thing, 0, 0, 0, 0, TEAM_HOSTILE);
+    int placed;
+
+    /* The rest is over at its next step: none comes after the first while its hour runs out. */
+    if (g_rest_watch && g_rest_came) { return 0; }
+    placed = g_outdoors ? outdoor_place(camera, kind, thing) : place_actor(camera, kind, thing, 0, 0, 0, 0, TEAM_HOSTILE);
+    if (placed) { g_rest_came = 1; }
+    return placed;
 }
 
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb)

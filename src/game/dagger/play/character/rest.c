@@ -68,6 +68,7 @@ void rest_close(void)
         /* Skills are checked for a raise only after a night's sleep: waiting (loiter) does not raise them, nor does opening the screen and closing it at once. */
         if (g.elapsed > 0 && !g.loiter) { progress_rest(); }
     }
+    encounter_rest_watch(0);
     g.open = 0; g_scene = 0; g.revision++;
 }
 
@@ -85,6 +86,7 @@ int rest_open(const Scene *scene, const Camera *cam)
     if (!move_body()->grounded) { return 0; }
     if (!state_mode_push(GAME_REST)) { return 0; }
     rest_reset(); g.open = 1; g_scene = scene; g.revision++;
+    encounter_rest_watch(1);
     return 1;
 }
 
@@ -169,6 +171,8 @@ void rest_frame(const PlayIn *in, const Camera *cam)
             }
             if (!g.loiter) { rest_recover(); }
             if (interrupted) { msg_set("Your rest is interrupted by an enemy."); rest_close(); return; }
+            /* A quest placed a creature near the player in that hour (encounter_rest_watch): "There are enemies nearby." */
+            if (encounter_rest_came()) { msg_set(words_state(TEXT_REST_ENEMIES)); rest_close(); return; }
             g.revision++;
             if ((g.until_healed && healed()) || (!g.until_healed && g.elapsed >= g.hours)) {
                 msg_set(g.loiter ? "You finish loitering." : g.until_healed ? "You are healed." : "You wake up.");

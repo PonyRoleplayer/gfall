@@ -317,6 +317,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                     foe->next++;
                     foe->live++;
                 }
+                /* Ours: a wave is spent only when a creature was placed. FALL.EXE spends it when the chance passes, placed or not (func_000295BE.c), and a quest that counts kills
+                 * (the rats of a house) could then never be done; check_quest.c holds this. */
                 if (made && op->arg[QARG_SPAWN_COUNT].value > 0) { op->arg[QARG_SPAWN_COUNT].value--; }
             }
         }

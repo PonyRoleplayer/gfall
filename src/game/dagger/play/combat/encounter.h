@@ -122,6 +122,14 @@ int encounter_try(const Camera *camera);
 /* Under the open sky (the streamed world) it is no kept creature but an encounter of the street or the wilds with the quest's key (dungeon_quest), ENC_QUEST_INNER to
  * ENC_QUEST_OUTER from the player and unseen in a town, ahead of the player in the wilds; 1 there also when it is on its way, its pictures being read (encounter_coming). */
 int encounter_place(const Camera *camera, int kind, df_u32 thing);
+/*
+ * A quest's creature placed near the player ends a rest or a wait: qaction_place_foe with no place sets a flag (D_00196299, qinit.c 264) that the rest clears when it opens
+ * (guilds.c 549) and reads at each step, closing with TEXT.RSC 354 (func_0007193D.c 77). The rest turns the watch on when it opens and off when it closes; encounter_rest_came
+ * is 1 once encounter_place has placed one while it was on. Ours: the rest's hour passes whole before it is read, so no second one is placed in that hour. Without it a wait
+ * of three hours in Daggerfall's streets at night ended with every spectre of those hours standing round the player at once.
+ */
+void encounter_rest_watch(int on);
+int encounter_rest_came(void);
 /* The same on the floor near a point (a quest marker's), not unseen; 0 while the point has no floor loaded, to be tried again. */
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb);
 int encounter_summon(const Camera *camera, int kind, int team);

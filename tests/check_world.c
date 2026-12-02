@@ -1696,11 +1696,20 @@ static void check_haunting(int indoors)
             check_expect(dungeon_count() == before && q->foe[0].live + q->foe[1].live == 0,
                          "haunting: spectres left far behind stayed, or the quest still counts them");
         }
+        /* A wait in the street (the rest's watch): the first that comes ends it, and no other comes while its hour runs out, though both ops fall due in it. */
+        for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { q->qbn.op[i].last_minutes = 0; } }
+        encounter_rest_watch(1);
+        check_expect(!encounter_rest_came(), "haunting: a rest that has just begun says a foe came");
+        state_pass_minutes(MINUTES_PER_HOUR);
+        check_expect(encounter_rest_came(), "haunting: an hour's wait in the haunted street was not told a spectre came");
+        encounter_rest_watch(0);
+        for (frames = 0; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(scene, &g_camera); }
+        check_expect(dungeon_count() == before + 1, "haunting: more than one spectre came in the hour of a wait");
         /* The next that fall due come as the first did. */
         for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { q->qbn.op[i].last_minutes = 0; } }
         state_advance_ms(5000);
         for (frames = 0; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(scene, &g_camera); }
-        check_expect(dungeon_count() == before + 2, "haunting: no spectres came after the first were left behind");
+        check_expect(dungeon_count() == before + 3, "haunting: no spectres came after the first were left behind");
         /* The quest over, its spectres go with it and leave their room to the street. */
         quest_end(slot);
         encounter_update(scene, &g_camera);

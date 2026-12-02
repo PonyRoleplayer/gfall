@@ -61,6 +61,8 @@
 #define MELEE_ARC_SKIP 10
 #define BACKSTAB_ARC 640
 #define BACKSTAB_MULTIPLIER 3
+/* The HUD's line when the player's weapon is of a lesser material than the creature can be hurt by (FALL.EXE's string at 0x170968, said in qkey.c's blow; the blow then misses). */
+#define TEXT_WEAPON_INEFFECTIVE "The material of the weapon you are using is ineffective."
 #define BODY_PART_ROLLS 20
 #define HAND_DAMAGE_MIN_DIV 10
 #define HAND_DAMAGE_MAX_DIV 5
