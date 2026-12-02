@@ -462,7 +462,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 ### 45. Lantern, torch, candle and oil
 
 - **What you see.** Once the carried torch exists (entry 5), the light is a thing carried and spent. A torch burns down and is gone. A lantern burns oil, a flask at a time. A candle is weak and lasts.
-- **The original.** Items 247 (torch), 248 (lantern), 252 (oil), 253 (candle) and 269 (holy candle): sold, and useless. Their condition numbers are FALL.EXE's (torch 50, lantern 100, oil 10, candle 4) and would serve as the fuel.
+- **The original.** Items 247 (torch), 248 (lantern), 252 (oil), 253 (candle) and 269 (holy candle) are in its tables, and useless. Oil and the holy candle are sold; a torch, a lantern and a candle are never made at all: `item_init_from_template` turns each into a bandage (and a holy dagger into a holy candle; func_0005DE74.c 46..49). Ours makes them, and keeps doing so on the user's word (2026-12-01, `docs/gaps-to-fix.md`), for this entry. Their condition numbers are FALL.EXE's (torch 50, lantern 100, oil 10, candle 4) and would serve as the fuel.
 - **How.** The torch's reach and brightness come from the item that is lit; its condition falls with the game's minutes, as a weapon's falls with blows.
 - **Cost.** The torch's.
 - **Watch for.** Nothing to build before entry 5. Off, the torch needs no item.
