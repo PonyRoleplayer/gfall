@@ -663,6 +663,34 @@ void dungeon_wake_sleepers(void) { dg_wake_sleepers(); }
 
 int dungeon_level(int index) { return index >= 0 && index < dg_count ? dg_foe[index].fighter.level : 0; }
 
+float dungeon_picture_half(const Entity *e, float x, float z)
+{
+    Flat flat;
+
+    return e && entity_flat(e, x, z, &flat) ? flat.w * 0.5f : 0.0f;
+}
+
+int dungeon_picture_ray(const Entity *e, const float *from, const float *dir, float *along)
+{
+    Flat flat;
+    float hx, hz, distance, toward, t, px, py, pz, across;
+
+    if (!e || !entity_flat(e, from[0], from[2], &flat)) { return 0; }
+    /* The picture stands across the line from the ray's start to the creature: the ray meets its plane where it has gone the creature's distance along that line. */
+    hx = e->x - from[0]; hz = e->z - from[2]; distance = df_sqrt(hx * hx + hz * hz);
+    if (distance <= 0.0f) { return 0; }
+    hx /= distance; hz /= distance;
+    toward = dir[0] * hx + dir[2] * hz;
+    if (toward <= 0.0f) { return 0; }
+    t = distance / toward;
+    px = from[0] + dir[0] * t - e->x; py = from[1] + dir[1] * t - e->y; pz = from[2] + dir[2] * t - e->z;
+    across = px * hz - pz * hx;
+    if (across < 0.0f) { across = -across; }
+    if (across > flat.w * 0.5f || py < 0.0f || py > flat.h) { return 0; }
+    *along = t;
+    return 1;
+}
+
 int dungeon_aim(float x, float y, float z, float dx, float dy, float dz, float reach)
 {
     int i, best = -1;
@@ -678,7 +706,14 @@ int dungeon_aim(float x, float y, float z, float dx, float dy, float dz, float r
         if (along < 0 || along > reach) { continue; }
         ex = px-dx*along; ey = py-dy*along; ez = pz-dz*along;
         radius = e->radius > AIM_RADIUS_MIN ? e->radius : AIM_RADIUS_MIN;
-        if (ex*ex+ey*ey+ez*ez > radius*radius) { continue; }
+        if (ex*ex+ey*ey+ez*ez > radius*radius) {
+            /* Not through the ball round its middle: through what its picture covers (dungeon.h, dungeon_picture_ray). */
+            float from[3], dir[3];
+
+            if (ex*ex+ey*ey+ez*ez > FOE_PICTURE_MOST*FOE_PICTURE_MOST) { continue; }
+            from[0] = x; from[1] = y; from[2] = z; dir[0] = dx; dir[1] = dy; dir[2] = dz;
+            if (!dungeon_picture_ray(e, from, dir, &along) || along > reach) { continue; }
+        }
         if (best < 0 || along < best_along) { best = i; best_along = along; }
     }
     return best;

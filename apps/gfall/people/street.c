@@ -421,9 +421,15 @@ static int street_ray(const float *from, const float *dir, float length, float r
         dx = e->x - from[0]; dy = e->y + 40.0f - from[1]; dz = e->z - from[2];
         a = dx * dir[0] + dy * dir[1] + dz * dir[2];
         closest = dx * dx + dy * dy + dz * dz - a * a;
-        if (a < 0.0f || a > best_along + radius || closest > radius * radius) { continue; }
-        a -= df_sqrt(radius * radius - closest);
-        if (a < 0.0f) { a = 0.0f; }
+        if (a < 0.0f) { continue; }
+        if (closest > radius * radius) {
+            /* Past the ball round their middle: through what their picture covers (dungeon.h, dungeon_picture_ray). */
+            if (closest > FOE_PICTURE_MOST * FOE_PICTURE_MOST || !dungeon_picture_ray(e, from, dir, &a)) { continue; }
+        } else {
+            if (a > best_along + radius) { continue; }
+            a -= df_sqrt(radius * radius - closest);
+            if (a < 0.0f) { a = 0.0f; }
+        }
         if (a <= best_along) { best_along = a; best = i; }
     }
     if (best >= 0) { *along = best_along; }
@@ -477,8 +483,13 @@ static int street_hit(const Camera *cam)
         if (!street_pedestrian(e)) { continue; }
         dx = e->x - cam->x; dz = e->z - cam->z; dy = move_body()->feet[1] - e->y;
         distance = df_sqrt(dx * dx + dz * dz + dy * dy);
-        if (distance > 90.0f) { continue; }
-        if (distance > 10.0f && df_cos(df_atan2(dx, dz) - cam->yaw) <= df_cos(200.0f * DF_TAU / 2048.0f)) { continue; }
+        /* The blow's reach and arc, as a creature's (combat.h); and, past either, what the person's picture covers (dungeon.h, dungeon_picture_half): a rider is far wider than a
+         * walker, and could only be struck in the middle. */
+        if (distance > MELEE_REACH || (distance > MELEE_ARC_SKIP && df_cos(df_atan2(dx, dz) - cam->yaw) <= df_cos(MELEE_ARC * DF_TAU / ANGLE_FULL))) {
+            float ahead = dx * df_sin(cam->yaw) + dz * df_cos(cam->yaw), aside = dx * df_cos(cam->yaw) - dz * df_sin(cam->yaw);
+
+            if (dy > MELEE_REACH || dy < -MELEE_REACH || ahead <= 0.0f || ahead > MELEE_REACH || aside > dungeon_picture_half(e, cam->x, cam->z) || -aside > dungeon_picture_half(e, cam->x, cam->z)) { continue; }
+        }
         /* A class folk or a guard turns on the player instead of dying, and takes the blow as a creature (dungeon_turned). */
         if (people_is_folk(e) || people_is_guard(e)) {
             int foe = street_assault(i);

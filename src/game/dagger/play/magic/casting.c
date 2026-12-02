@@ -336,8 +336,15 @@ static void step_missile(int index, const Camera *camera, float dt)
         else { if (e->dead || !e->live) { continue; } dx = e->x-m->x; dy = e->y+BODY_MIDDLE-m->y; dz = e->z-m->z; }
         along = dx*m->dx+dy*m->dy+dz*m->dz;
         squared = dx*dx+dy*dy+dz*dz-along*along;
-        if (squared > radius*radius || along < 0) { continue; }
-        along -= df_sqrt(radius*radius-squared); if (along < 0) { along = 0; }
+        if (along < 0) { continue; }
+        if (squared > radius*radius) {
+            /* Past the ball round its middle: through what a creature's picture covers (dungeon.h, dungeon_picture_ray). */
+            float from[3], dir[3];
+
+            if (i == -1 || squared > FOE_PICTURE_MOST*FOE_PICTURE_MOST) { continue; }
+            from[0] = m->x; from[1] = m->y; from[2] = m->z; dir[0] = m->dx; dir[1] = m->dy; dir[2] = m->dz;
+            if (!dungeon_picture_ray(e,from,dir,&along)) { continue; }
+        } else { along -= df_sqrt(radius*radius-squared); if (along < 0) { along = 0; } }
         if (along <= nearest && line_clear(m->x,m->y,m->z,m->x+dx,m->y+dy,m->z+dz)) { nearest = along; victim = i; }
     }
     /* The player's missile meets the street's people too (the same rule as an arrow). */

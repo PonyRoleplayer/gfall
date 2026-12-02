@@ -820,6 +820,58 @@ static void made_flags_kept(void)
     check_expect(dungeon_transformed(1) && !dungeon_summoned(1) && dungeon_team(1) == TEAM_HOSTILE,"flags: a creature the Wabbajack made did not come back from its row as made");
 }
 
+/*
+ * What a creature's picture covers can be struck (2026-12-02, the user's report: a rider's "hitbox is small and in the middle"). A rider seen side on is some 124 units across and
+ * 150 high (TEXTURE.491's record 2); a blow was judged by the angle to its middle and an arrow by a ball round it. A creature stands so that its middle is outside the blow's arc
+ * (WIDE_ASIDE to the side at WIDE_AHEAD ahead: 42 degrees off, the arc is 35): as wide as a walker it is not struck, as wide as a rider it is, the blow landing on the part of the
+ * picture in front of the player. A ray at the rider's head, past the ball round its middle, goes through the picture; one past its end or over its top does not.
+ */
+#define WIDE_RIDER_W 124
+#define WIDE_RIDER_H 150
+#define WIDE_WALKER_W 40
+#define WIDE_ASIDE 55.0f
+#define WIDE_AHEAD 60.0f
+/* Heights of the rays tried: through the rider's own middle, through its head, and over its top. */
+#define WIDE_RAY_HEAD 130.0f
+#define WIDE_RAY_OVER 170.0f
+#define WIDE_SWINGS 40
+static void wide_pictures(df_u32 sword)
+{
+    StrikeInfo s;
+    float from[3] = {0, 40, 0}, dir[3], along, length;
+    int before, i, pass;
+
+    mem_zero(&s,sizeof(s)); s.hand = 0; s.item = sword; s.damage = 4;
+    for (pass = 0; pass < 2; pass++) {
+        arena(0);
+        g_entity[0].x = WIDE_ASIDE; g_entity[0].z = WIDE_AHEAD;
+        g_entity[0].pose[ENTITY_WALK].w[0] = (df_u16)(pass ? WIDE_RIDER_W : WIDE_WALKER_W); g_entity[0].pose[ENTITY_WALK].h[0] = WIDE_RIDER_H;
+        before = dungeon_health(0);
+        for (i = 0; i < WIDE_SWINGS && dungeon_health(0) == before; i++) { dungeon_strike(&g_scene,&g_cam,&s); }
+        if (!pass) { check_expect(dungeon_health(0) == before,"wide: a creature as wide as a walker, its middle outside the blow's arc, was struck"); }
+        else { check_expect(dungeon_health(0) < before,"wide: a creature as wide as a rider, its middle outside the blow's arc, cannot be struck on the part of it in front of the player"); }
+    }
+    check_expect(dungeon_picture_half(&g_entity[0],0,0) == WIDE_RIDER_W/2,"wide: half a rider's picture is not half its width");
+    /* A rider straight ahead, whole (the blows above may have killed the other): a ray at its head, a ray past its end, a ray over its top, a ray away from it. */
+    arena(0);
+    g_entity[0].pose[ENTITY_WALK].w[0] = WIDE_RIDER_W; g_entity[0].pose[ENTITY_WALK].h[0] = WIDE_RIDER_H;
+    g_entity[0].x = 0; g_entity[0].z = 100;
+    dir[0] = WIDE_ASIDE; dir[1] = WIDE_RAY_HEAD-from[1]; dir[2] = 100; length = df_sqrt(dir[0]*dir[0]+dir[1]*dir[1]+dir[2]*dir[2]);
+    for (i = 0; i < 3; i++) { dir[i] /= length; }
+    check_expect(dungeon_picture_ray(&g_entity[0],from,dir,&along) && check_near(along,length,1.0f),"wide: a ray at a rider's head, to one side, does not go through its picture");
+    dir[0] = WIDE_RIDER_W; dir[1] = 0; dir[2] = 100; length = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
+    for (i = 0; i < 3; i++) { dir[i] /= length; }
+    check_expect(!dungeon_picture_ray(&g_entity[0],from,dir,&along),"wide: a ray past a rider's end goes through its picture");
+    dir[0] = 0; dir[1] = WIDE_RAY_OVER-from[1]; dir[2] = 100; length = df_sqrt(dir[1]*dir[1]+dir[2]*dir[2]);
+    for (i = 0; i < 3; i++) { dir[i] /= length; }
+    check_expect(!dungeon_picture_ray(&g_entity[0],from,dir,&along),"wide: a ray over a rider's top goes through its picture");
+    dir[0] = 0; dir[1] = 0; dir[2] = -1;
+    check_expect(!dungeon_picture_ray(&g_entity[0],from,dir,&along),"wide: a ray away from a rider goes through its picture");
+    /* The use ray (dungeon_aim) at the rider's head: past the ball round its middle, on its picture. */
+    dir[0] = WIDE_ASIDE; dir[1] = WIDE_RAY_HEAD-from[1]; dir[2] = 100; length = df_sqrt(dir[0]*dir[0]+dir[1]*dir[1]+dir[2]*dir[2]);
+    check_expect(dungeon_aim(from[0],from[1],from[2],dir[0]/length,dir[1]/length,dir[2]/length,length+1) == 0,"wide: the use ray at a rider's head does not find the rider");
+}
+
 /* Steps a hostile creature beside the player is given to strike in, for both of a rider's blows to be seen. */
 #define TWO_SWINGS_STEPS 3000
 /* Ours: a creature with two ways to strike (a street rider turned) shows one or the other at each blow, the second in the pose a caster casts with; one with a single way never shows it. */
@@ -1369,7 +1421,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

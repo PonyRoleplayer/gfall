@@ -142,6 +142,17 @@ int dungeon_max_health(int index);
 int dungeon_last_added(void);
 /* The nearest live creature the ray (from a point, along a unit direction) passes within AIM_RADIUS_MIN (or its own radius) of, within reach; -1 for none. A pickpocket's target (click_creature). */
 #define AIM_RADIUS_MIN 32.0f
+/*
+ * What a creature's picture covers (ours, 2026-12-02; the user's report from the VM: "the hitbox of mounted npcs. They're big, yet I have this feeling that the hitbox is small and
+ * in the middle"). A blow was judged by the angle to the creature's middle, an arrow, a spell and the use key by a ball round it, whatever its picture: a rider seen side on is some
+ * 124 units across and 150 high (TEXTURE.491's record 2), and only its middle could be struck. What the picture covers can be struck too: these only add to the old tests.
+ * dungeon_picture_half: half the width of the picture e shows to a viewer at x, z (0 with no picture). dungeon_picture_ray: whether a ray from from along the unit vector dir
+ * passes through that picture, standing upright across the line from the ray's start to e, between its feet and its top; how far along the ray in *along. A creature further from
+ * the ray than FOE_PICTURE_MOST is not asked (no picture of ARENA2's reaches so far from its creature's middle: the widest is 220 across, the tallest 232).
+ */
+#define FOE_PICTURE_MOST 256.0f
+float dungeon_picture_half(const Entity *e, float x, float z);
+int dungeon_picture_ray(const Entity *e, const float *from, const float *dir, float *along);
 int dungeon_aim(float x, float y, float z, float dx, float dy, float dz, float reach);
 /* A creature's level (a pickpocket weighs it against the player's). */
 int dungeon_level(int index);

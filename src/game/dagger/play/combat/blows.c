@@ -283,9 +283,15 @@ void dungeon_strike(const Scene *scene, const Camera *cam, const StrikeInfo *s)
         if (e->dead || !e->live || dungeon_team(i) == TEAM_PLAYER) { continue; }
         dx = e->x-cam->x; dz = e->z-cam->z;
         distance = df_sqrt(dx*dx+dz*dz);
-        if (distance > MELEE_REACH || df_absf(e->y-move_body()->feet[1]) > MELEE_REACH) { continue; }
+        if (df_absf(e->y-move_body()->feet[1]) > MELEE_REACH) { continue; }
         facing = df_cos(df_atan2(dx,dz)-cam->yaw);
-        if (distance > MELEE_ARC_SKIP && facing <= df_cos(MELEE_ARC*DF_TAU/ANGLE_FULL)) { continue; }
+        if (distance > MELEE_REACH || (distance > MELEE_ARC_SKIP && facing <= df_cos(MELEE_ARC*DF_TAU/ANGLE_FULL))) {
+            /* Its middle is out of the blow's reach or arc: the blow still lands on what its picture covers (dungeon.h, dungeon_picture_half), the picture standing across the
+             * player's view within the reach ahead. */
+            float ahead = dx*df_sin(cam->yaw)+dz*df_cos(cam->yaw), aside = dx*df_cos(cam->yaw)-dz*df_sin(cam->yaw);
+
+            if (ahead <= 0 || ahead > MELEE_REACH || df_absf(aside) > dungeon_picture_half(e,cam->x,cam->z)) { continue; }
+        }
         point[0] = e->x; point[1] = e->y+FOE_CHEST_HEIGHT; point[2] = e->z;
         if (!dg_visible(scene,from,point)) { continue; }
         dungeon_alert(i);
@@ -342,7 +348,7 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
         for (j = a->source >= 0 && !dg_allies ? dg_count : 0; j <= dg_count; j++) {
             if (j == dg_count) {
                 if (dungeon_team(a->source) == TEAM_PLAYER) { continue; }
-                dx = cam->x-a->at[0]; dy = dg_chest(cam)-a->at[1]; dz = cam->z-a->at[2]; r = 30;
+                dx = cam->x-a->at[0]; dy = dg_chest(cam)-a->at[1]; dz = cam->z-a->at[2]; r = 30; e = 0;
             } else {
                 e = dg_foe[j].entity; if (e->dead || !e->live || dungeon_team(j) == dungeon_team(a->source)) { continue; }
                 dx = e->x-a->at[0]; dy = e->y+BODY_MIDDLE-a->at[1]; dz = e->z-a->at[2];
@@ -350,11 +356,15 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
             }
             along = dx*a->direction[0]+dy*a->direction[1]+dz*a->direction[2];
             closest = dx*dx+dy*dy+dz*dz-along*along;
-            if (closest > r*r) { continue; }
-            half = df_sqrt(r*r-closest);
-            if (along+half < 0) { continue; }
-            along -= half;
-            if (along < 0) { along = 0; }
+            if (closest > r*r) {
+                /* Past the ball round its middle: through what a creature's picture covers (dungeon.h, dungeon_picture_ray). */
+                if (j == dg_count || closest > FOE_PICTURE_MOST*FOE_PICTURE_MOST || !dungeon_picture_ray(e,a->at,a->direction,&along)) { continue; }
+            } else {
+                half = df_sqrt(r*r-closest);
+                if (along+half < 0) { continue; }
+                along -= half;
+                if (along < 0) { along = 0; }
+            }
             if (along <= nearest) {
                 centre[0] = a->at[0]+dx; centre[1] = a->at[1]+dy; centre[2] = a->at[2]+dz;
                 if (dg_visible(scene,a->at,centre)) { nearest = along; target = j; }
