@@ -25,6 +25,32 @@ int shelf_stock(df_u32 container, int variant, int quality, int building_type, i
 /* A shop shelf uses the building's weapon stock odds for its ammunition. */
 int shelf_stock_shop(df_u32 container, int variant, int quality, int building_type, int model_index);
 
+/*
+ * What using a shelf does, by its building's type (shelf_open, click.c 358). FALL.EXE's switch:
+ *   - a library (10): the shelf's books are listed by title and the one chosen is opened to read, at no price (shelf_open_books, shelf_book_chosen: book_open);
+ *   - a guild hall (11) and a temple (14): the same list, for members only: of the Mages Guild (guild_find_membership_by_kind(1)) in a guild hall, whatever guild the
+ *     hall is, and of a temple (guild_find_membership_by_bits(128)) in a temple. Anyone else is told SHELF_TEXT_MEMBERS;
+ *   - a bookseller (5): the shelf's books are sold (shelf_open_books ends in the buy screen there);
+ *   - the alchemist, the armourer, the bank, type 4, the clothier, the gem store, the general store, the pawn shop and the weaponsmith (0, 2, 3, 4, 6, 8, 9, 12, 13):
+ *     the shelf's stock is sold (shelf_open_stock);
+ *   - any other building (a furniture store, a tavern, a palace, a house): nothing.
+ * Ours sold from every shelf until 2026-12-01: a library's books were for sale and could not be read there.
+ */
+enum { SHELF_USE_NONE, SHELF_USE_STOCK, SHELF_USE_BOOKS_SOLD, SHELF_USE_BOOKS_READ, SHELF_USE_MEMBERS };
+int shelf_use(int building_type);
+/* FALL.EXE's line for a shelf of a guild hall or a temple the player is no member of (the strings at 0x17622D and 0x176255, the same words). */
+#define SHELF_TEXT_MEMBERS "You need to be a member to access this."
+/* The building type FALL.EXE's shelf_open lists with the shops and nothing here names (the town's own, "Town" in the BLDG table). */
+#define SHELF_BUILDING_TOWN 4
+/*
+ * The books of a shelf, for the list or the sale (shelf_open_books): the items of the book group in its container, at most `most` ids into books. A shelf with none
+ * (a guild hall's that drew ingredients, a bookseller's that drew maps) is given some first: the quality halved (SHELF_BOOKS_SHIFT), at least one, each of rarity
+ * quality / SHELF_BOOK_RARITY_DIV (item_make(7, quality / 6)). model_index is the shelf's, kept on each book as the other stock's. Returns how many books.
+ */
+#define SHELF_BOOKS_SHIFT 1
+#define SHELF_BOOK_RARITY_DIV 6
+int shelf_books(df_u32 container, int quality, int model_index, df_u32 *books, int most);
+
 /* A shelf's container and every item still on it, gone: what a new visit does to the last one's stock. */
 void shelf_discard(df_u32 container);
 

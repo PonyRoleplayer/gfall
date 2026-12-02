@@ -40,7 +40,7 @@ and a short audit section in `game.md`.
    Everything later reads this. Guild rank from reputation waits for the guilds
    (it needs two extern tables), and building identity and `holiday_today` wait
    for trade, their first user.
-2. **Trade.** (Built 2026-11-10: prices, shelves, the shop session and the buying screen over a shelf; selling and repair wait for talk, and building names for their own step.) The price chain (`trade_region_price`, `trade_base_price`,
+2. **Trade.** (Built 2026-11-10: prices, shelves, the shop session and the buying screen over a shelf; since 2026-12-01 only the shops' shelves sell, and a library's, a guild hall's and a temple's are read from: `shelf_use`, `shelf.h`; selling and repair wait for talk, and building names for their own step.) The price chain (`trade_region_price`, `trade_base_price`,
    `trade_adjust_price`), shelves and stock, buying, selling, the offer and
    counter-offer dialogue, repair, identification, on GFALL's inventory screen.
 3. **Bank.** (Built 2026-11-10: accounts, letters, loans, sales and the screen; buying a house or a ship and the overdue effects wait for the wider world.) Regional accounts, deposits, withdrawals, loans, repayment and

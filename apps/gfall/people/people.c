@@ -877,16 +877,38 @@ void gfall_notice_used(void)
     possessions_message(page, 0);
 }
 
+/* The books of the shelf whose list is open (shelf_open_books: shelf_book_ids), row by row. */
+static df_u32 g_shelf_books[LIST_MOST];
+static int g_shelf_book_count;
+
+/* shelf_book_chosen: the book of the row is opened to read (book_open); Escape reads none. Nothing is taken from the shelf. */
+static void shelf_book_picked(int row)
+{
+    const ObjectInfo *book;
+
+    if (row < 0 || row >= g_shelf_book_count) { return; }
+    book = object_at(g_shelf_books[row]);
+    if (!book) { return; }
+    /* The list stood on the dialogs' own page, still open here: it is closed before the book's page opens, or its mode stayed on under the book and the game did not come back to the world. */
+    possessions_close();
+    possessions_read_open(book->message);
+}
+
 int gfall_shelf_used(int index, int variant)
 {
+    static char titles[LIST_MOST][LIST_NAME];
     ShopState shop;
-    int type, faction, quality, region, shut;
+    int type, faction, quality, region, shut, use;
     unsigned place;
 
     if (!travel_building(&type, &faction, &quality, &place)) {
         interact_say("There is nothing here you want.");
         return 1;
     }
+    /* shelf_open: what a shelf does is its building's (shelf.h). A library's is read from; a guild hall's and a temple's too, by members; only the shops' sell. */
+    use = shelf_use(type);
+    if (use == SHELF_USE_NONE) { return 1; }
+    if (use == SHELF_USE_MEMBERS) { possessions_message(SHELF_TEXT_MEMBERS, 0); return 1; }
     if (g_shelf_place != place) {
         forget_shelves();
         g_shelf_place = place;
@@ -929,6 +951,20 @@ int gfall_shelf_used(int index, int variant)
                 if (item->id && item->type == RECORD_ITEM && item->parent == g_shelf_box[index] && (item->group == ITEM_GROUP_MAGIC_ITEM || item->group == ITEM_GROUP_ARTIFACT)) { object_delete(item->id); }
             }
         }
+    }
+    if (use == SHELF_USE_BOOKS_READ || use == SHELF_USE_BOOKS_SOLD) {
+        /* shelf_open_books: the shelf's books, some made for a shelf that has none, from the shelf's own seed like the rest of its stock. */
+        seed_stream_begin(thing_seed(place, SHELF_SEED_BASE + (df_u32)index));
+        g_shelf_book_count = shelf_books(g_shelf_box[index], quality, index, g_shelf_books, LIST_MOST);
+        seed_stream_end();
+    }
+    if (use == SHELF_USE_BOOKS_READ) {
+        int k;
+
+        /* The titles in a list; the one chosen is read where it stands. No price, no pack, nothing taken. */
+        for (k = 0; k < g_shelf_book_count; k++) { df_copy(titles[k], object_at(g_shelf_books[k])->name, LIST_NAME); }
+        if (g_shelf_book_count) { possessions_list((const char (*)[LIST_NAME])titles, g_shelf_book_count, shelf_book_picked); }
+        return 1;
     }
     put_back_sold(place, g_shelf_box[index]);
     region = travel_region();

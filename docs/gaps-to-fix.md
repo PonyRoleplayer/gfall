@@ -47,6 +47,8 @@ From the performance pass of 2026-12-01 (`docs/game-performance-audit.md`, A sec
 
 177 see-through spectres (engine and game): a ghost and a wraith half see-through in their walk, attack and hurt, on Daggerfall's streets at night and in a dungeon; the corpse drawn whole; two overlapping; one in front of water; whether the look should read darker.
 
+178 a library's shelves: the list of titles, a book opened to read from it and closed, nothing sold; the Mages Guild's and a temple's shelves refused to a stranger and read by a member; a bookseller's still sells.
+
 Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 
 ## 4. Rules to ask DOCUMENTER or ENGINE

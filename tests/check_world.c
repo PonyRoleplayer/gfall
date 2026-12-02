@@ -1954,6 +1954,93 @@ static void check_daggerfall_shop(void)
     }
 }
 
+/*
+ * A library's shelves are read from, not bought from (shelf_open, click.c 358): the shelf lists its books by title, the one chosen opens to read, and nothing is sold or
+ * taken. Until 2026-12-01 every shelf opened the shop's buy screen, a library's too (the user's report). In Daggerfall's own library, at noon.
+ */
+static void check_daggerfall_library(void)
+{
+    GameState *state = (GameState *)game_state();
+    GuildsState guilds = *guilds_state();
+    const TownBuilding *rows, *nearest = 0;
+    const Scene *scene;
+    const Usable *door = 0;
+    df_u32 minutes = state->minutes, stream = state->random;
+    int region, index, block, record, i, count, shelf = -1, books, clicks;
+    float x, z, best = 0.0f;
+
+    /* The rule by building type, whoever the player is: the shops sell, a library is read, and a furniture store's, a tavern's and a house's shelves do nothing. */
+    guilds_clear();
+    check_expect(shelf_use(BUILDING_LIBRARY) == SHELF_USE_BOOKS_READ && shelf_use(BUILDING_BOOKSELLER) == SHELF_USE_BOOKS_SOLD &&
+                 shelf_use(BUILDING_WEAPONS) == SHELF_USE_STOCK && shelf_use(BUILDING_ALCHEMIST) == SHELF_USE_STOCK && shelf_use(BUILDING_PAWN) == SHELF_USE_STOCK &&
+                 shelf_use(BUILDING_FURNITURE) == SHELF_USE_NONE && shelf_use(BUILDING_TAVERN) == SHELF_USE_NONE && shelf_use(BUILDING_HOUSE1) == SHELF_USE_NONE,
+                 "library: a shelf's use by its building's type is not FALL.EXE's");
+    /* A guild hall's books are the Mages Guild's members', a temple's its members'; a stranger is refused. */
+    check_expect(shelf_use(BUILDING_GUILD_HALL) == SHELF_USE_MEMBERS && shelf_use(BUILDING_TEMPLE) == SHELF_USE_MEMBERS, "library: a stranger reads a guild hall's or a temple's books");
+    guilds_state()->m[0].used = 1; guilds_state()->m[0].kind = GUILD_MAGES;
+    check_expect(shelf_use(BUILDING_GUILD_HALL) == SHELF_USE_BOOKS_READ && shelf_use(BUILDING_TEMPLE) == SHELF_USE_MEMBERS, "library: a mage does not read the guild hall's books, or reads a temple's");
+    guilds_state()->m[0].kind = KIND_TEMPLE;
+    check_expect(shelf_use(BUILDING_GUILD_HALL) == SHELF_USE_MEMBERS && shelf_use(BUILDING_TEMPLE) == SHELF_USE_BOOKS_READ, "library: a temple's member does not read its books, or reads the guild hall's");
+    *guilds_state() = guilds;
+
+    if (world_where()->where.kind != WHERE_WORLD || !travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) {
+        check_expect(0, "library: not in Daggerfall's streets to look for its library");
+        return;
+    }
+    rows = town_buildings(region, index, &count);
+    for (i = 0; rows && i < count; i++) {
+        float dx = rows[i].x - x, dz = rows[i].z - z;
+
+        if (rows[i].type == BUILDING_LIBRARY && (!nearest || dx * dx + dz * dz < best)) { nearest = &rows[i]; best = dx * dx + dz * dz; }
+    }
+    check_expect(nearest != 0, "library: no library in Daggerfall's building list");
+    if (!nearest) { return; }
+    block = nearest->block; record = nearest->record;
+    move_place(g_camera.x + nearest->x - x, g_camera.y, g_camera.z + nearest->z - z, 0);
+    move_camera(&g_camera);
+    seam_world_step(&g_camera, 0.05f);
+    scene = &seam_level()->scene;
+    for (i = 0; i < scene->nusables; i++) {
+        const Usable *u = &scene->usables[i];
+
+        if (u->kind == USE_PASSAGE && u->what == 1 && u->reach > 0 && u->tag == ((block << 8) | record)) { door = u; break; }
+    }
+    check_expect(door != 0, "library: no door of Daggerfall's library in the loaded blocks");
+    if (!door) { return; }
+    state_pass_minutes((720u + 1440u - game_state()->minutes % 1440u) % 1440u);
+    check_expect(test_passage(door) && change() && world_where()->where.kind == WHERE_INSIDE, "library: Daggerfall's library did not open at noon");
+    if (world_where()->where.kind != WHERE_INSIDE) { state->minutes = minutes; random_seed(stream); return; }
+    scene = &seam_level()->scene;
+    for (i = 0; i < scene->nusables && shelf < 0; i++) {
+        if (scene->usables[i].kind == USE_OTHER && scene->usables[i].what == OTHER_SHELF) { shelf = i; }
+    }
+    check_expect(shelf >= 0, "library: Daggerfall's library has no shelf");
+    if (shelf >= 0) {
+        possessions_close();
+        gfall_shelf_used(shelf, scene->usables[shelf].tag);
+        books = possessions_state()->list_count;
+        check_expect(possessions_state()->prompt == PROMPT_LIST && books >= 1 && possessions_state()->list[0][0] && !possessions_state()->trade && possessions_state()->page != VIEW_INVENTORY,
+                     "library: a shelf did not list its books to read (it opened the shop's buy screen until 2026-12-01)");
+        printf("library: a shelf of Daggerfall's library lists %d book(s), the first \"%s\"\n", books, books ? possessions_state()->list[0] : "");
+        /* The first title chosen: the book opens to read. */
+        click_at(POPUP_X + POPUP_W / 2, POPUP_Y + POPUP_ROW / 2);
+        check_expect(possessions_state()->page == VIEW_BOOK && possessions_state()->prompt != PROMPT_LIST, "library: the book chosen from the shelf's list did not open to read");
+        for (clicks = 0; clicks < MESSAGE_PAGES_MOST && possessions_state()->page != VIEW_NONE; clicks++) { possessions_close(); }
+        check_expect(possessions_state()->page == VIEW_NONE && state->mode == GAME_WORLD, "library: the book closed, the game is not back in the world");
+        /* The same shelf again holds the same books: reading took none, and made no more. */
+        gfall_shelf_used(shelf, scene->usables[shelf].tag);
+        check_expect(possessions_state()->prompt == PROMPT_LIST && possessions_state()->list_count == books && !possessions_state()->trade,
+                     "library: the shelf does not list the same books the second time");
+        for (clicks = 0; clicks < MESSAGE_PAGES_MOST && possessions_state()->page != VIEW_NONE; clicks++) { possessions_close(); }
+    }
+    door = passage(2);
+    check_expect(door && test_passage(door) && change(), "library: could not leave Daggerfall's library");
+    for (clicks = 0; clicks < MESSAGE_PAGES_MOST && possessions_state()->page != VIEW_NONE; clicks++) { possessions_close(); }
+    msg_clear();
+    state->minutes = minutes;
+    random_seed(stream);
+}
+
 static void check_transport_key(void)
 {
     df_u32 horse = item_create(game_state()->inventory_id, ITEM_GROUP_TRANSPORT, 1, 0);
@@ -3869,6 +3956,7 @@ void check_world(const char *root)
         }
     }
     check_daggerfall_shop();
+    check_daggerfall_library();
     check_transport_key();
     /* The street and the watch first: what they leave behind must not stop the place being left and restored (a person of the street has no keep key). */
     street_checks();

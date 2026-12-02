@@ -5,6 +5,7 @@
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/tables/shopdefs.h"
 #include "game/dagger/play/combat/combat.h"
+#include "game/dagger/play/people/guild.h"
 
 /* See shelf.h. */
 
@@ -107,6 +108,54 @@ int shelf_stock_shop(df_u32 container, int variant, int quality, int building_ty
         }
     }
     return made;
+}
+
+int shelf_use(int building_type)
+{
+    switch (building_type) {
+    case BUILDING_GUILD_HALL: return guild_find_kind(GUILD_MAGES) ? SHELF_USE_BOOKS_READ : SHELF_USE_MEMBERS;
+    case BUILDING_TEMPLE: return guild_find_bits(KIND_TEMPLE) ? SHELF_USE_BOOKS_READ : SHELF_USE_MEMBERS;
+    case BUILDING_LIBRARY: return SHELF_USE_BOOKS_READ;
+    case BUILDING_BOOKSELLER: return SHELF_USE_BOOKS_SOLD;
+    case BUILDING_ALCHEMIST: case BUILDING_ARMORER: case BUILDING_BANK: case SHELF_BUILDING_TOWN: case BUILDING_CLOTHING:
+    case BUILDING_GEMS: case BUILDING_GENERAL: case BUILDING_PAWN: case BUILDING_WEAPONS:
+        return SHELF_USE_STOCK;
+    default: return SHELF_USE_NONE;
+    }
+}
+
+/* The book items in a container, counted, the first `most` ids into books. */
+static int books_on(df_u32 container, df_u32 *books, int most)
+{
+    int i, n;
+
+    for (i = 0, n = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+
+        if (!item->id || item->type != RECORD_ITEM || item->parent != container || item->group != ITEM_GROUP_BOOK) { continue; }
+        if (books && n < most) { books[n] = item->id; }
+        n++;
+    }
+    return n;
+}
+
+int shelf_books(df_u32 container, int quality, int model_index, df_u32 *books, int most)
+{
+    int n, count, i;
+
+    if (!object_at(container)) { return 0; }
+    n = books_on(container, books, most);
+    if (!n) {
+        count = quality >> SHELF_BOOKS_SHIFT;
+        if (count < 1) { count = 1; }
+        for (i = 0; i < count; i++) {
+            df_u32 id = item_create(container, ITEM_GROUP_BOOK, quality / SHELF_BOOK_RARITY_DIV, -1);
+
+            if (id) { object_edit(id)->thing_key = (df_u32)model_index + 1u; }
+        }
+        n = books_on(container, books, most);
+    }
+    return n < most ? n : most;
 }
 
 void shelf_discard(df_u32 container)

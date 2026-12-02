@@ -143,6 +143,8 @@ int possessions_ask(const char *words, void (*answer)(int yes));
 /* The same with a number already typed in (msgbox_prompt_number's default). */
 int possessions_number_from(const char *words, int initial, void (*answer)(int amount));
 int possessions_number(const char *words, void (*answer)(int amount));
+/* A book opened to read by its number (book_open: BOOKS\BOKnnnnn.TXT), as using one in the pack does: a library's shelf opens the book chosen from its list. 0 when it cannot be read. */
+int possessions_read_open(int record);
 /* A list popup over the world: the row clicked (0 on) is given to the callback, -1 for Escape. 0 when something else is open or there are no rows. */
 int possessions_list(const char names[][LIST_NAME], int count, void (*pick)(int row));
 void possessions_set_service(void (*act)(int what));
