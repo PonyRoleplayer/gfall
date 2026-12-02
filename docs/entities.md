@@ -85,6 +85,8 @@ Each block of a town is 64 × 64 walking cells of 64 units (its RMB's automap, 4
 
 ### Who comes and goes
 
+**The crowd's dice (2026-12-02).** `people.c` rolls on a generator of its own. It is seeded by the game (`people_seed`) after `people_begin` and before the first `people_fill`; GFALL gives its saved dice each time the streets open, so one save draws one street. Left alone (the viewers) it runs on from the program's start.
+
 DFU's population, ten times a second:
 
 - Only a settlement has them: a city, a hamlet or a village (its MAPTABLE type, `worldmap_location_type`). A farm, a temple, a tavern, a wealthy or poor home, a graveyard, a coven or a dungeon's entrance has none; Daggerfall Unity also walks people round its farms, wealthy homes, temples and taverns. That is the game's rule; the engine has its own say over it, the console's `population` switch (`entity_population`): off, none come, and those about go once out of sight.

@@ -20,6 +20,7 @@
 #include "../apps/gfall/people/callbacks.h"
 #include "../apps/gfall/people/interaction.h"
 #include "../apps/gfall/people/people.h"
+#include "../apps/gfall/world/world.h"
 #include "engine/scene/collide.h"
 #include "game/dagger/play/people/shelf.h"
 #include "game/dagger/play/people/market.h"
@@ -82,6 +83,7 @@
 #include "engine/scene/spawn.h"
 #include "engine/scene/stream.h"
 #include "engine/scene/walker.h"
+#include "engine/scene/weather.h"
 #include "engine/ui/cmd.h"
 #include "engine/core/mem.h"
 #include "engine/sound/ambience.h"
@@ -1717,6 +1719,109 @@ static int check_shop_music(void)
     return 1;
 }
 
+/*
+ * A soul let out of its gem and an ally an artifact summoned, on Daggerfall's streets, across a save and its load (2026-12-02). Both are creatures of the open sky and a save held
+ * neither: the soul hunting the player was gone at the load, and the ally with it. Each comes back where it stood: the soul hostile and wounded as it was, the ally the player's
+ * and summoned still (it goes when it is the last creature left). A second load, made at once after the first, before either is back, holds them still.
+ */
+#define OPEN_SKY_SAVE 7
+#define OPEN_SKY_WOUND 3
+static void check_open_sky_save(void)
+{
+    const Scene *scene = &seam_level()->scene;
+    int before = dungeon_count(), i, soul = -1, ally = -1, soul_health = 0, frames, round, found_soul, found_ally;
+    Weather was_weather;
+    float x, y, z;
+
+    weather_state(&was_weather);
+
+    gfall_release_soul(ENEMY_RAT);
+    check_expect(gfall_summon_ally(ENEMY_SKELETAL_WARRIOR), "open sky: an ally could not be summoned on Daggerfall's streets");
+    for (i = before; i < dungeon_count(); i++) {
+        if (dungeon_kind(i) == ENEMY_RAT) { soul = i; }
+        if (dungeon_kind(i) == ENEMY_SKELETAL_WARRIOR) { ally = i; }
+    }
+    check_expect(soul >= 0 && ally >= 0 && encounter_outdoor_actor(dungeon_entity(soul)) && encounter_outdoor_actor(dungeon_entity(ally)),
+                 "open sky: a soul let out and an ally summoned under the open sky are not among its creatures");
+    if (soul < 0 || ally < 0) { return; }
+    soul_health = dungeon_max_health(soul) > OPEN_SKY_WOUND ? dungeon_max_health(soul) - OPEN_SKY_WOUND : 1;
+    dungeon_put_back(soul, soul_health, dungeon_max_health(soul), 1);
+    /* The weather over them: a storm at the save. */
+    weather_set(WEATHER_THUNDER);
+    state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+    check_expect(seam_capture_world() && save_write(OPEN_SKY_SAVE), "open sky: the game did not save with a soul and an ally about");
+    for (round = 0; round < 2; round++) {
+        /* A clear sky by the time of the load, as in a program just started. */
+        weather_set(WEATHER_SUNNY);
+        check_expect(save_read(OPEN_SKY_SAVE) && seam_open_place(1, 0, &x, &y, &z) && seam_land(&g_camera, 1, 0), "open sky: the save with a soul and an ally about did not load");
+        scene = &seam_level()->scene;
+        {
+            Weather weather;
+
+            weather_state(&weather);
+            check_expect(weather.kind == WEATHER_THUNDER, "open sky: a save made in a storm was loaded under another sky");
+        }
+        check_expect(encounter_owed() == 2, "open sky: the load does not owe the street the soul and the ally");
+        if (!round) {
+            /* Saved again before either is back: the rows still owed are the save's. */
+            check_expect(seam_capture_world() && save_write(OPEN_SKY_SAVE), "open sky: the game did not save before the load's creatures were back");
+            continue;
+        }
+        for (frames = 0; encounter_owed() && frames < ENC_BACK_TRIES; frames++) { encounter_update(scene, &g_camera); }
+        found_soul = found_ally = 0;
+        for (i = 0; i < dungeon_count(); i++) {
+            const Entity *e = dungeon_entity(i);
+
+            if (!e->live || e->dead || !encounter_outdoor_actor(e)) { continue; }
+            if (dungeon_kind(i) == ENEMY_RAT && dungeon_team(i) == TEAM_HOSTILE && dungeon_health(i) == soul_health && dungeon_awake(i) && !dungeon_summoned(i)) { found_soul++; }
+            if (dungeon_kind(i) == ENEMY_SKELETAL_WARRIOR && dungeon_team(i) == TEAM_PLAYER && dungeon_summoned(i)) { found_ally++; }
+        }
+        check_expect(found_soul == 1 && found_ally == 1 && !encounter_owed(),
+                     "open sky: the wounded soul and the summoned ally are not both back on the street, as they were, after a save and a load");
+    }
+    /* The street and its sky are left as they were found. */
+    weather_set(was_weather.kind);
+    for (i = dungeon_count() - 1; i >= 0; i--) { if (encounter_outdoor_actor(dungeon_entity(i))) { dungeon_remove(i); } }
+    encounter_update(scene, &g_camera);
+}
+
+/*
+ * One save loaded twice gives one street (2026-12-02). The crowd's dice ran on from the program's start, so who walked where after a load depended on everything played before it:
+ * the save probe (GFALL_LOADS=same, by day in Daggerfall) had two loads of one save part when the use key met a passer-by in one and nobody in the other. The dice start from the
+ * game's own, which the save holds (people_seed). The street is loaded, its first people noted, the street lived in for a while, and the save loaded again.
+ */
+#define SAME_STREET_PEOPLE 24
+#define SAME_STREET_STEPS 200
+#define SAME_STREET_DT 0.05f
+/* How far apart, in units, the same person may be noted in the two loads (the same floats: none). */
+#define SAME_STREET_SLACK 1.0f
+static void check_same_street(void)
+{
+    float x, y, z, was_x[SAME_STREET_PEOPLE], was_z[SAME_STREET_PEOPLE];
+    int was_archive[SAME_STREET_PEOPLE], round, i, k, n = 0, m, same = 0;
+    EntId id;
+
+    state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+    check_expect(seam_capture_world() && save_write(OPEN_SKY_SAVE), "same street: the game did not save in Daggerfall's streets");
+    for (round = 0; round < 2; round++) {
+        check_expect(save_read(OPEN_SKY_SAVE) && seam_open_place(1, 0, &x, &y, &z) && seam_land(&g_camera, 1, 0), "same street: the save did not load");
+        seam_creatures(&g_camera); seam_prime(&g_camera);
+        for (i = 0, m = 0; (i = ent_next(i, &id)) != 0 && m < SAME_STREET_PEOPLE;) {
+            const Entity *e = ent_get(id);
+
+            if (!e || people_index(e) < 0) { continue; }
+            if (!round) { was_x[m] = e->x - g_camera.x; was_z[m] = e->z - g_camera.z; was_archive[m] = people_archive(e); n = m + 1; }
+            else if (m < n && people_archive(e) == was_archive[m] && e->x - g_camera.x - was_x[m] < SAME_STREET_SLACK && was_x[m] - (e->x - g_camera.x) < SAME_STREET_SLACK &&
+                     e->z - g_camera.z - was_z[m] < SAME_STREET_SLACK && was_z[m] - (e->z - g_camera.z) < SAME_STREET_SLACK) { same++; }
+            m++;
+        }
+        /* The street lived in: its people walk, come and go, and the crowd's dice with them. */
+        for (k = 0; !round && k < SAME_STREET_STEPS; k++) { seam_world_step(&g_camera, SAME_STREET_DT); }
+    }
+    printf("same street: %d of the first %d people stand where they stood, after the same save loaded twice\n", same, n);
+    check_expect(n > 0 && same == n, "same street: one save loaded twice drew two different crowds on Daggerfall's streets");
+}
+
 static int haunting_cries;
 static void count_haunting(int id) { if (id == 386) { haunting_cries++; } }
 
@@ -1814,8 +1919,53 @@ static void check_haunting(int indoors)
         state_advance_ms(5000);
         for (frames = 0; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(scene, &g_camera); }
         check_expect(dungeon_count() == before + 3, "haunting: no spectres came after the first were left behind");
+        {
+            /*
+             * A save made with the spectres on the street, and its load (2026-12-02). They are creatures of the open sky, with no keep row, and a save held none of them: the load
+             * left the street empty, and for good, since the quest had counted them made. Each has a row in the save now (encounter.h, EncounterRoll) and comes back where it stood,
+             * the quest's own still, with the health it had. The old street's close at the load is a session's end: it lets its own spectres go and tells the loaded quest nothing
+             * (it took one off the loaded quest's count for each).
+             */
+            float lx, ly, lz, was_x[ENCOUNTERS], was_z[ENCOUNTERS];
+            int was_kind[ENCOUNTERS], was_health[ENCOUNTERS], made, live, n = 0, back = 0, k, loaded;
+
+            for (i = before; i < dungeon_count() && n < ENCOUNTERS; i++) {
+                const Entity *e = dungeon_entity(i);
+
+                if (!QUEST_FOE_IS(dungeon_quest(i)) || !e->live || e->dead) { continue; }
+                /* The first is wounded, so a spectre made afresh would not pass for it. */
+                if (!n) { dungeon_put_back(i, dungeon_max_health(i) - 1, dungeon_max_health(i), 1); }
+                was_x[n] = e->x - g_camera.x; was_z[n] = e->z - g_camera.z; was_kind[n] = dungeon_kind(i); was_health[n] = dungeon_health(i); n++;
+            }
+            made = q->foe[0].made + q->foe[1].made; live = q->foe[0].live + q->foe[1].live;
+            /* The save is made where the player stands now. */
+            state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+            loaded = seam_capture_world() && save_write(OPEN_SKY_SAVE) && save_read(OPEN_SKY_SAVE) && seam_open_place(1, 0, &lx, &ly, &lz) && seam_land(&g_camera, 1, 0);
+            check_expect(loaded, "haunting: the save made among the spectres did not load");
+            scene = &seam_level()->scene;
+            for (slot = -1, k = 0; k < QUESTS; k++) { if (quest_at(k) && !strcmp(quest_at(k)->qbn.name, "S0000977")) { slot = k; } }
+            check_expect(slot >= 0, "haunting: the quest is not running after the load");
+            if (loaded && slot >= 0) {
+                q = &quest_runtime.slots[slot];
+                check_expect(n == 3 && encounter_owed() == n, "haunting: the load owes the street another number of spectres than the save was made among");
+                for (frames = 0; encounter_owed() && frames < ENC_BACK_TRIES; frames++) { encounter_update(scene, &g_camera); }
+                for (i = 0; i < dungeon_count(); i++) {
+                    const Entity *e = dungeon_entity(i);
+
+                    if (!QUEST_FOE_IS(dungeon_quest(i)) || !e->live || e->dead || !encounter_outdoor_actor(e)) { continue; }
+                    for (k = 0; k < n; k++) {
+                        float dx = e->x - g_camera.x - was_x[k], dz = e->z - g_camera.z - was_z[k];
+
+                        if (dungeon_kind(i) == was_kind[k] && dungeon_health(i) == was_health[k] && dx * dx + dz * dz < (float)ENC_AT_OUTER * ENC_AT_OUTER) { back++; was_kind[k] = -1; break; }
+                    }
+                }
+                check_expect(back == n && !encounter_owed(), "haunting: the spectres on the street at the save are not all back where they stood, as they were, after the load");
+                check_expect(q->foe[0].made + q->foe[1].made == made && q->foe[0].live + q->foe[1].live == live,
+                             "haunting: the load changed the quest's count of its spectres (the old street's close told the loaded quest they had left)");
+            }
+        }
         /* The quest over, its spectres go with it and leave their room to the street. */
-        quest_end(slot);
+        if (slot >= 0) { quest_end(slot); }
         encounter_update(scene, &g_camera);
         check_expect(dungeon_count() == before, "haunting: the quest's spectres outlived the quest");
     } else {
@@ -2054,6 +2204,8 @@ static void check_daggerfall_shop(void)
         check_expect(level->sound && !strcmp(music_name(), level->sound->song(level->sound, weather.kind, 0)),
                      "shop music: the first street frame kept the indoor override");
         check_haunting(0);
+        check_open_sky_save();
+        check_same_street();
     }
 }
 

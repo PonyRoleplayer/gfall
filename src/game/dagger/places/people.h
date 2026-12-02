@@ -52,6 +52,12 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
 
 /* The stream is open: its scene draws the people. */
 void people_begin(struct Scene *scene);
+/*
+ * The crowd's own dice (who comes, where, what they look like, which way they turn) start from seed; 0 leaves them as they are. They ran on from the program's start, so the crowd
+ * a load drew depended on everything played before it: one save loaded twice gave two streets. A game gives a seed of its own after people_begin and before the first people_fill,
+ * each time it opens the streets (GFALL: its saved dice, apps/gfall/world/world.c). The viewers never call it.
+ */
+void people_seed(df_u32 seed);
 void people_end(void);
 /* Once a frame, before it draws: who comes and goes, and everyone's step, secs since the last. */
 void people_update(const Camera *cam, float secs);

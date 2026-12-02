@@ -69,6 +69,11 @@ static float rnd(void)
     return (float)(g_seed >> 8) * (1.0f / 16777216.0f);
 }
 
+void people_seed(df_u32 seed)
+{
+    if (seed) { g_seed = seed; }
+}
+
 static int pick(int n)
 {
     int k;

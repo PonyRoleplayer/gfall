@@ -106,6 +106,11 @@ enum { TARGET_NONE = -2, TARGET_PLAYER = -1 };
 int dungeon_team(int index);
 void dungeon_set_team(int index, int team);
 int dungeon_target(int index);
+/* What a save keeps of a creature that has no keep row (encounter.c, the open sky's creatures): whether it is awake, whether an artifact summoned it (dungeon_next_summoned), and
+ * dungeon_put_back for one made again from its saved row: the health and the most it had, and awake as it was (knowing where the player is, FOE_GIVE_UP ticks before it gives up). */
+int dungeon_awake(int index);
+int dungeon_summoned(int index);
+void dungeon_put_back(int index, int health, int maximum, int awake);
 int dungeon_is_pacified(int index);
 void dungeon_set_pacified(int index, int passive);
 /* Same human variant as the walking art; no sprite pointers enter saves. */

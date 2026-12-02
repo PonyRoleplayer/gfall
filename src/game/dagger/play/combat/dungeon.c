@@ -17,8 +17,9 @@ static Entity g_unused_actor;
 ArrowInfo dg_arrow[ARROWS];
 int dg_count, dg_allies, dg_blood[2];
 
-/* Bits in the existing keep-row AI byte. Old rows default to team 1. */
-enum { FOE_AWAKE = 1, FOE_PASSIVE = 2, FOE_ALLIED = 4, FOE_MARKER_ROLLED = 8 };
+/* Bits in the keep row's AI byte. A row without FOE_ALLIED is team 1. FOE_SUMMONED and FOE_TRANSFORMED (2026-12-02) are the creature's own flags (FoeState.summoned, .transformed):
+ * without them a summoned ally put back by its row stayed for good when it was the last creature left, and a creature the Wabbajack made could be changed again. */
+enum { FOE_AWAKE = 1, FOE_PASSIVE = 2, FOE_ALLIED = 4, FOE_MARKER_ROLLED = 8, FOE_SUMMONED = 16, FOE_TRANSFORMED = 32 };
 const Scene *dg_scene;
 int (*dg_street_hit)(const Camera *cam);
 /* The creature a street person became at this swing (dungeon_turned), -1 for none. */
@@ -71,7 +72,7 @@ static void write32(df_u8 *p, df_u32 value)
  */
 static int foe_untouched(const FoeState *f)
 {
-    return f->fighter.health == f->fighter.maximum && !f->awake && (f->passive != 0) == f->born_passive && f->team == TEAM_HOSTILE && !f->marker_rolled &&
+    return f->fighter.health == f->fighter.maximum && !f->awake && (f->passive != 0) == f->born_passive && f->team == TEAM_HOSTILE && !f->marker_rolled && !f->summoned && !f->transformed &&
            !f->mind.blocked && !f->mind.direction && !f->mind.turns && !f->mind.give_up && !f->mind.stuck && !f->mind.detected && !f->mind.encountered;
 }
 
@@ -97,7 +98,8 @@ void dg_store_health(FoeState *f)
     f->kept = 1;
     row->game[0] = FOE_ROW_TAG;
     row->game[FOE_ROW_FLAGS] = (df_u8)((f->awake ? FOE_AWAKE : 0) | (f->passive ? FOE_PASSIVE : 0) |
-                          (f->team == TEAM_PLAYER ? FOE_ALLIED : 0) | (f->marker_rolled ? FOE_MARKER_ROLLED : 0));
+                          (f->team == TEAM_PLAYER ? FOE_ALLIED : 0) | (f->marker_rolled ? FOE_MARKER_ROLLED : 0) |
+                          (f->summoned ? FOE_SUMMONED : 0) | (f->transformed ? FOE_TRANSFORMED : 0));
     row->game[FOE_ROW_BLOCKED] = (df_u8)f->mind.blocked;
     row->game[FOE_ROW_NAV] = (df_u8)(f->mind.direction | (f->mind.turns << FOE_ROW_NAV_TURN_SHIFT));
     write32(row->game+FOE_ROW_HEALTH,(df_u32)f->fighter.health);
@@ -287,6 +289,8 @@ int dungeon_add(Entity *entity, int kind, int passive, int rate)
         f->passive = (row->game[FOE_ROW_FLAGS] & FOE_PASSIVE) != 0; f->sleeper = f->passive;
         f->marker_rolled = (row->game[FOE_ROW_FLAGS] & FOE_MARKER_ROLLED) != 0;
         if (row->game[FOE_ROW_FLAGS] & FOE_ALLIED) { f->team = TEAM_PLAYER; dg_allies++; }
+        if (row->game[FOE_ROW_FLAGS] & FOE_SUMMONED) { f->summoned = 1; }
+        if (row->game[FOE_ROW_FLAGS] & FOE_TRANSFORMED) { f->transformed = 1; }
         f->mind.blocked = row->game[FOE_ROW_BLOCKED]; f->mind.direction = row->game[FOE_ROW_NAV] & FOE_ROW_NAV_DIR_MASK;
         f->mind.turns = row->game[FOE_ROW_NAV] >> FOE_ROW_NAV_TURN_SHIFT;
         f->mind.give_up = (float)(row->game[FOE_ROW_GIVE_UP]*FOE_ROW_GIVE_UP_UNIT); f->mind.stuck = row->game[FOE_ROW_STUCK];
@@ -392,6 +396,22 @@ void dungeon_set_team(int index, int team)
     if (f->team == team) { return; }
     dg_allies += team == TEAM_PLAYER ? 1 : -1;
     f->team = team; f->target = TARGET_NONE; f->retarget = 0;
+    dg_store_health(f);
+}
+
+int dungeon_awake(int index) { return index >= 0 && index < dg_count && dg_foe[index].awake; }
+
+int dungeon_summoned(int index) { return index >= 0 && index < dg_count && dg_foe[index].summoned; }
+
+void dungeon_put_back(int index, int health, int maximum, int awake)
+{
+    FoeState *f;
+
+    if (index < 0 || index >= dg_count || health <= 0 || maximum <= 0) { return; }
+    f = &dg_foe[index];
+    f->fighter.maximum = maximum; f->fighter.health = health > maximum ? maximum : health;
+    /* It knew where the player was: it does again, with a creature's own count before it gives up. */
+    if (awake) { f->awake = 1; f->mind.detected = 1; f->mind.give_up = FOE_GIVE_UP; }
     dg_store_health(f);
 }
 

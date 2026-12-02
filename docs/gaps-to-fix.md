@@ -59,6 +59,7 @@ From the performance pass of 2026-12-01 (`docs/game-performance-audit.md`, A sec
 182 creatures' behaviour: an archer follows a target that went out of sight; two creatures fighting each other keep facing each other.
 
 183 the HUD's face: the overlay (red at low health) recolours the whole panel with no second set of bars; the face at its own size, not stretched.
+184 a save among creatures under the open sky (a night's encounter in a town or the wilds, a quest's spectre on Daggerfall's streets, a soul let out, an artifact's ally): after the load each stands where it stood, wounded as it was, and the ally is still the player's. 185 a save in rain, snow or a storm, the program quit and started, the save loaded: the same weather. 186 one save loaded twice in a town by day: the same people in the same places both times.
 
 Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 

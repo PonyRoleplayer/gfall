@@ -1661,7 +1661,7 @@ static int loads_compare(const LoadShot *a, const LoadShot *b)
         M(ticks), M(frame_fraction), M(settings_flags), M(mouse_mode), M(mode), M(depth), M(mode_stack), M(region), M(location), M(environment), M(x), M(eye_y), M(z), M(yaw), M(pitch),
         M(move_id), M(eye_id), M(entity_id), M(inventory_id), M(motion_valid), M(motion), M(world_count), M(hud_mode), M(weapon_ready), M(cursor_active), M(save_label), M(preview_valid),
         M(preview), M(event_serial), M(last_event), M(stealth_minute), M(progress), M(survival), M(encounters), M(magic), M(world_state), M(standing), M(bank), M(lodging), M(entry), M(law),
-        M(guilds), M(politics), M(events), M(curse), M(custom_spell), M(enchant), M(last_kill), M(quest_len)
+        M(guilds), M(politics), M(events), M(curse), M(custom_spell), M(enchant), M(last_kill), M(quest_len), M(weather)
 #undef M
     };
     const df_u8 *pa = (const df_u8 *)&a->state, *pb = (const df_u8 *)&b->state;
@@ -1746,6 +1746,10 @@ static int loads_probe(const char *which)
     if (getenv("GFALL_LOADS_TOWN")) {
         cmd_run("goto Daggerfall"); check_world_change();
         state_pass_minutes((df_u32)((atoi(getenv("GFALL_LOADS_TOWN")) * 60 + MINUTES_PER_DAY - (int)(game_state()->minutes % MINUTES_PER_DAY)) % MINUTES_PER_DAY));
+    } else {
+        /* The Hold restored is open but nobody stands in it yet: without this the script walked off into the void under the origin (found 2026-12-02; the probes had played there). */
+        if (!seam_land(&g_camera, 0, 0)) { printf("loads: the Hold could not be landed in\n"); return 0; }
+        seam_creatures(&g_camera); seam_prime(&g_camera);
     }
     if (!loads_save(LOADS_SLOT)) { return 0; }
     if (!strcmp(which, "fuzz")) { return loads_fuzz(getenv("GFALL_LOADS_ROUNDS") ? atoi(getenv("GFALL_LOADS_ROUNDS")) : LOADS_ROUNDS); }

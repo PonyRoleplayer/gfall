@@ -41,7 +41,8 @@
 #define MINUTES_PER_WEEK 10080u
 #define MONTHS 12
 
-#define STATE_VERSION 29
+/* The save's version: one is read, the build's own (save.c, SAVE_OTHER_VERSION). 30 (2026-12-02): the creatures under the open sky (encounter.h, EncounterRoll) and the weather. */
+#define STATE_VERSION 30
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
 #define THUMB_W 80
@@ -230,6 +231,9 @@ typedef struct GameState {
     df_u32 last_kill;
     /* The quests as quest.c packs them (schema 16): their length in a save; the bytes are staged (state_stage_quest), not held here. */
     int quest_len;
+    /* The weather's kind at the save (the engine's WEATHER_*; version 30): the weather is the engine's and rolls on its own, so a save held none of it and a game saved in a storm
+     * was loaded, in a program just started, under a clear sky. state_capture_world notes it at a save; the adapter arrives at it at a load (apps/gfall/world/world.c, seam_land). */
+    int weather;
 } GameState;
 
 CharacterState *character_state(void);

@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/encounter.h"
+#include "engine/scene/weather.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/market.h"
@@ -228,6 +229,8 @@ static void session_fresh(void)
      * refuse every encounter and quest creature after the first. */
     rest_reset();
     encounter_rest_watch(0);
+    /* The open sky's creatures of the game before are let go without a word to this game's quests, and none is owed (a load then owes its own: encounter_restored). */
+    encounter_fresh();
     /* The debt collectors' clock starts again, so a load draws for it the same whatever was played before. */
     bank_fresh();
 }
@@ -1038,24 +1041,21 @@ static int encounter_kind_valid(int kind)
 static int encounters_valid(const EncounterState *state)
 {
     const EncounterRoll *actor;
-    int i, j, archive;
-    df_u32 serial;
+    int i, archive;
 
     if (state->serial > 0xffffffu) { return 0; }
     for (i = 0; i < 6; i++) { if (!encounter_kind_valid(state->choices[i])) { return 0; } }
+    /* The open sky's creatures (encounter.h, EncounterRoll): a row in use names a kind of the tables with a picture archive of its own, stands somewhere, is alive (but one still
+     * waiting for its pictures, which has no health yet), and is a quest's or nobody's. */
     for (i = 0; i < ENCOUNTERS; i++) {
         actor = &state->actor[i];
-        if (!actor->key.thing) { continue; }
-        serial = actor->key.thing & 0xffffffu;
-        if (!state->place || !actor->key.place || !serial || serial > state->serial ||
-            !ENCOUNTER_THING_IS(actor->key.thing) || !encounter_kind_valid(actor->kind) ||
+        if (!(actor->flags & ENC_BACK_USED)) { continue; }
+        if ((actor->flags & ~ENC_BACK_FLAGS) || actor->key.place || (actor->key.thing && !QUEST_FOE_IS(actor->key.thing)) || !encounter_kind_valid(actor->kind) ||
             !position_valid(actor->x) || !position_valid(actor->y) || !position_valid(actor->z)) { return 0; }
+        if (!(actor->flags & ENC_BACK_COMING) && (actor->health <= 0 || actor->maximum < actor->health || actor->maximum > ENC_BACK_HEALTH_MOST)) { return 0; }
         archive = foe_archive(actor->kind);
         if (actor->archive != archive &&
             !(ENEMY_IS_CLASS_ONLY(actor->kind) && actor->archive == archive+1)) { return 0; }
-        for (j = 0; j < i; j++) {
-            if (state->actor[j].key.thing == actor->key.thing) { return 0; }
-        }
     }
     return 1;
 }
@@ -1161,6 +1161,7 @@ const char *state_invalid(const GameState *snapshot, const ObjectStore *objects)
     if (!politics_valid(&snapshot->politics)) { return "the politics"; }
     if (!events_valid(&snapshot->events)) { return "the events"; }
     if (!curse_valid(&snapshot->curse)) { return "the curse"; }
+    if (snapshot->weather < 0 || snapshot->weather >= WEATHER_KINDS) { return "the weather"; }
     return 0;
 }
 
@@ -1184,8 +1185,9 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
     mem_zero(objects, sizeof(*objects));
     g_state = *snapshot;
     session_fresh();
-    /* A chase the save was made in is owed its guards. */
+    /* A chase the save was made in is owed its guards, and the open sky the creatures that stood under it. */
     law_restored();
+    encounter_restored();
     place_seeds_install();
     /* The quests come back by reading their files again; bytes that cannot be read leave none running. */
     (void)quest_unpack(g_stage_quest, g_stage_quest ? g_state.quest_len : 0);
@@ -1203,7 +1205,11 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
 
 int state_capture_world(void)
 {
+    Weather weather;
+
     g_state.world_count = keep_count();
+    /* The weather is the engine's: its kind goes into the save, and a load arrives at it (GameState.weather). */
+    weather_state(&weather); g_state.weather = weather.kind;
     return 1;
 }
 

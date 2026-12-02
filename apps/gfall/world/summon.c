@@ -64,6 +64,8 @@ static int ench_spawn_at(int kind, int team, const float *at)
     dungeon_loaded(foe);
     dungeon_set_team(foe,team);
     dungeon_wake(foe);
+    /* Under the open sky it joins the encounters' own, so a save keeps it (encounter.h, EncounterRoll): its pictures stay the place's cache's. */
+    if (hold_level.streamed) { encounter_adopt(id,foe,kind,foe_archive(kind)); }
     return 1;
 }
 

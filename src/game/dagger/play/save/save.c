@@ -458,6 +458,8 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
         wire_u32(w,&actor->key.place); wire_u32(w,&actor->key.thing);
         wire_int(w,&actor->kind); wire_int(w,&actor->archive);
         wire_float(w,&actor->x); wire_float(w,&actor->y); wire_float(w,&actor->z);
+        /* The open sky's creatures (encounter.h, EncounterRoll; version 30). */
+        wire_int(w,&actor->health); wire_int(w,&actor->maximum); wire_int(w,&actor->flags);
     }
     wire_u32(w,&s->magic.ready); wire_u32(w,&s->magic.last); wire_int(w,&s->magic.paid);
     for (i = 0; i < EFFECTS; i++) {
@@ -708,6 +710,9 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
             }
         }
     }
+
+    /* The weather's kind (version 30). */
+    wire_int(w, &s->weather);
 
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
     {

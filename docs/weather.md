@@ -109,3 +109,7 @@ Per frame: a few floats blended; when the fog moves, a 64-entry table. Rain or s
 - The weather is one for the whole world, not one per climate group as in the original.
 - No snow on the ground or the roofs, no wet ground: the climate's `TEXTURE` files +1 (snow) and +2 (wet) are there, but swapping them means sending the place's pictures to the card again.
 - The sky changes picture in one step at half way; the rest blends.
+
+## A save (GFALL, 2026-12-02)
+
+The weather's state is this module's statics and no save's. GFALL notes the kind in its save (`GameState.weather`, `state_capture_world`) and calls `weather_set` with it when a load has landed (`apps/gfall/world/world.c`, `seam_land`): the kind arrives at once, a blend in progress lands whole, and the hold before the next roll is drawn again. A forced kind is not kept as forced: who forced it (the witches' fog, `apps/gfall/world/eventmood.c`) forces it again from the game's own state.

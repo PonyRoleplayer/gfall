@@ -293,8 +293,17 @@ static int quest_person_words(int slot, int i, int form, char *out, int cap)
          * person object's. */
         int file, image;
 
-        quest_person_flat(p->faction, p->female, p->homed ? p->home_region : travel_region(), &file, &image);
-        return faces_caption(file, image, out, cap);
+        int region = p->homed ? p->home_region : travel_region();
+
+        quest_person_flat(p->faction, p->female, region, &file, &image);
+        if (faces_caption(file, image, out, cap)) { return 1; }
+        /*
+         * A flat FLATS.CFG does not name (TEXTURE.346's record 19, the man of faction 409: Q0C20Y02's other, when the dice bind him): the word was blank in the sentence. They are
+         * said as one of the region's people is, and with no caption there either as QUEST_PERSON_FLAT's first. The original reads the caption of the person object's own flat.
+         */
+        quest_person_flat(0, p->female, region, &file, &image);
+        if (faces_caption(file, image, out, cap)) { return 1; }
+        return faces_caption(QUEST_PERSON_FLAT, 0, out, cap);
     }
     if (form >= QSYMBOL_FORM_REGION) { return p->homed ? quest_region_name(p->home_region, out, cap) : quest_region_name(travel_region(), out, cap); }
     if (form >= QSYMBOL_FORM_TOWN) {

@@ -388,6 +388,8 @@ int seam_land(Camera *camera, int restoring, int changing)
     if (restoring && world_where()->where.kind == WHERE_WORLD) {
         stream_origin(&ox,&oz);
         magic_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
+        /* The creatures the load owes the open sky stood in the save's frame too (encounter.h, EncounterRoll). */
+        encounter_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
     }
     if (!restoring && !changing && hold_world && world_where()->where.kind == WHERE_DUNGEON) { marker6(&at.x,&at.y,&at.z); }
     if (!(restoring && game_state()->motion_valid)) {
@@ -417,6 +419,8 @@ int seam_land(Camera *camera, int restoring, int changing)
         const char *said;
         said = travel_said(); if (said) { msg_set(said); }
     }
+    /* A load arrives at the weather its save was made in, at once (GameState.weather): a forced kind (the witches' fog) is the event mood's to force again. */
+    if (restoring) { weather_set(game_state()->weather); }
     /* Intentional departure from FALL.EXE: show the building's name on entry.
      * The original shows the name when the player inspects the building from outside. */
     if (world_where()->where.kind == WHERE_INSIDE) {
@@ -582,6 +586,8 @@ static int seam_world_art(void)
         ground_open(&hold_level.scene,piles,wide,high);
     }
     object_edit(WORLD_ROOT)->place_key = GROUND_KEY_BIT;
+    /* The crowd's dice start from the game's own, which a save holds: the street a load draws is the save's, whatever was played before (people.h, people_seed). */
+    people_seed(game_state()->random);
     gfall_street_open();
     gfall_overheard_open();
     dungeon_open_street(&hold_level.scene); dungeon_blood(-1,-1);
@@ -618,7 +624,7 @@ void seam_world_step(Camera *camera, float seconds)
     travel_update(camera,1,2,seconds,&dx,&dz);
     if (dx || dz) {
         move_shift(dx,dz); dungeon_shift(dx,dz);
-        magic_shift(dx,dz);
+        magic_shift(dx,dz); encounter_shift(dx,dz);
     }
     travel_capture();
     gfall_event_mood_step();

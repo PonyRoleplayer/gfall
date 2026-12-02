@@ -315,7 +315,8 @@ int hold_streamed_soul_art(int kind, Entity *entity, int *rate)
     EncounterArt *art;
     int archive;
 
-    archive = 255+kind;
+    /* The kind's own archive (foe_archive): 255 + kind was only right for the classic creatures, and a class enemy the Skull of Corruption copied under the open sky had no pictures. */
+    archive = foe_archive(kind);
     if (hold_spawn_art(kind,archive,entity,rate)) { return 1; }
     if (g_encounter_art_count >= ENCOUNTER_ART || !hold_streamed_foe_art(kind,archive,entity,rate)) { return 0; }
     art = &g_encounter_art[g_encounter_art_count++];

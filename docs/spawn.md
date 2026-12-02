@@ -37,7 +37,7 @@ Not read: `texcache.c`'s marking of a whole place's entity pictures, at its load
 
 ## Keep and saves
 
-The engine keeps nothing of a spawn: `keep.c` writes no row for one, and a save holds none. A game that wants one back (a quest's foes) tracks it itself and spawns it again.
+The engine keeps nothing of a spawn: `keep.c` writes no row for one, and a save holds none. A game that wants one back tracks it itself and spawns it again: GFALL writes a row of its own for each creature alive under the open sky and makes them again after a load (`docs/game.md`, What a load puts back).
 
 ## Where one may stand
 

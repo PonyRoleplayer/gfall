@@ -316,3 +316,15 @@ Treasure pictures (2026-11-28; DOCUMENTER, FALL.EXE objlib.c marker_make_loot_pi
 - The makers are judged by one thing made through their screens (2026-11-30): a potion from a recipe and its ingredients (Recipes, Mix), a spell of the first effect in the list (its numbers' panel shown a frame, named, Buy), a power on the weapon with the most room (picked from its tab, a power and its parameter, Enchant; a plain iron dagger holds 150 points and every power costs more). Not judged: an unknown brew, a spell of three effects, side effects and souls in the item maker.
 - A library (type 10), the palace and the houses are not visited; the horse and cart (bought off a general store's shelf) are not bought.
 - A summoning is judged by its answer (no prince today, or the price asked), not by paying it.
+
+## A load (2026-12-02, the sweep of what a save and a load lose)
+
+What a load puts back is `docs/game.md`, What a load puts back. Not kept, in the order they would matter:
+- **A class person turned on the player** (`people_hold_folk`): a street person made a fighter by the player's blow is of the street's crowd, which a load draws again. The fight is gone at the load; the crime noted is not. The same for anyone of the street the watch had taken in (`street_enlist`).
+- **The watch of a chase** comes back by count only (`LawState.pursuers`): fresh guards near the player, at full health, with a full count before they give up. Wounding the watch and loading heals it.
+- **A body in the street** (a guard's, a citizen's, a class person's): the picture is the crowd's and is gone; its things are a pile on the ground and stay.
+- **The crowd itself**: one save draws one street (`people_seed`), not the street it was saved in. FALL.EXE keeps a location's records, its pedestrians among them, in `SAVETREE.DAT`.
+- **A creature's hunt**: a creature under the open sky made again by a load starts its count before it gives up afresh (`FOE_GIVE_UP`), and one in a dungeon keeps its own. Its swing half made, its voice timer and the time to its next look are not kept anywhere.
+- **Arrows in flight** (the player's and a creature's: `dg_arrow`), blood, a spell's light. The player's spell missiles are kept.
+- **The weather's course**: its kind is kept; a change half blended lands whole, and the minutes to the next roll are drawn again.
+- **A soul let out or an ally summoned inside a building** (a place loaded whole that is no dungeon): made there by `apps/gfall/world/summon.c` as a plain pool entity, not one of the open sky's and not a kept one. Rare; a dungeon's and the open sky's are kept.

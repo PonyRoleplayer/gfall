@@ -801,6 +801,25 @@ static void give_up_kept(void)
     check_expect(dg_foe[1].mind.give_up == FOE_GIVE_UP_HURT,"give up: a hurt creature's count did not come back from its row");
 }
 
+/*
+ * What a creature is besides its health comes back from its row too (2026-12-02): one an artifact summoned is summoned still (it goes when it is the last creature left; put back
+ * without the flag it stayed for good), and one the Wabbajack made cannot be made over again. Neither flag was in the row. A creature made over that nothing else has touched has a
+ * row for the flag alone.
+ */
+static void made_flags_kept(void)
+{
+    arena(0);
+    dg_foe[1].summoned = 1; dungeon_set_team(1,TEAM_PLAYER);
+    check_expect(dungeon_summoned(1) && keep_find(g_entity[1].key) != 0,"flags: a summoned ally has no row");
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(dungeon_summoned(1) && dungeon_team(1) == TEAM_PLAYER && !dungeon_transformed(1),"flags: a summoned ally did not come back from its row summoned, the player's");
+    arena(0);
+    dg_foe[1].transformed = 1; dg_store_health(&dg_foe[1]);
+    check_expect(keep_find(g_entity[1].key) != 0,"flags: a creature the Wabbajack made, untouched since, has no row");
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(dungeon_transformed(1) && !dungeon_summoned(1) && dungeon_team(1) == TEAM_HOSTILE,"flags: a creature the Wabbajack made did not come back from its row as made");
+}
+
 /* Steps a hostile creature beside the player is given to strike in, for both of a rider's blows to be seen. */
 #define TWO_SWINGS_STEPS 3000
 /* Ours: a creature with two ways to strike (a street rider turned) shows one or the other at each blow, the second in the pose a caster casts with; one with a single way never shows it. */
@@ -1352,7 +1371,7 @@ void check_combat(const char *root)
     poisoned_weapons();
     rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     untouched_rows();
-    give_up_kept();
+    give_up_kept(); made_flags_kept();
     two_swings();
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
     dungeon_close(); weapon_cancel(); check_restore(&g_before); state_restore_world();

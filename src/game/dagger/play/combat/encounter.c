@@ -28,9 +28,11 @@ static const Scene *g_scene;
 static int (*g_art)(int, int, Entity *, int *);
 static int g_rest_encounters;
 
+/* A creature under the open sky: its entity of the pool and its mind, what it is (for its saved row), and whether its pictures are its maker's to let go (encounter_adopt). */
 typedef struct OutdoorActor {
     SpawnId id;
     int foe;
+    int kind, archive, borrowed;
 } OutdoorActor;
 
 static const EncounterOutdoors *g_outdoors;
@@ -43,7 +45,15 @@ static OutdoorActor g_outdoor_actor[ENCOUNTERS];
 typedef struct Coming { int kind, archive, settlement; df_u32 thing; } Coming;
 static Coming g_coming[ENCOUNTERS];
 static int g_coming_n;
-static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing);
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing, const EncounterRoll *back);
+static int outdoor_place(const Camera *camera, int kind, df_u32 thing);
+/*
+ * A load's creatures still to be made (encounter.h, EncounterRoll): the saved rows, taken from the state when the open sky opens after a load (g_back_owed, encounter_restored) and
+ * tried every ENC_BACK_EVERY frames, g_back_tries times in all. g_quiet: the place's next close is a session's end, of which the quests are told nothing (encounter_fresh).
+ */
+#define ENC_BACK_EVERY 8
+static EncounterRoll g_back[ENCOUNTERS];
+static int g_back_n, g_back_tries, g_back_wait, g_back_owed, g_quiet;
 
 static int archive_for(int kind)
 {
@@ -198,12 +208,60 @@ static void outdoor_retire(OutdoorActor *actor)
     entity = spawn_get(actor->id);
     if (entity) {
         /* A quest's creature let go alive (the leash, the place left) is the quest's to make again (quest_foe_left); one taken out by the quest itself is not live any more. */
-        if (entity->live && !entity->dead && dungeon_quest(actor->foe)) { quest_foe_left(dungeon_quest(actor->foe)); }
-        if (g_outdoors->release_art) { g_outdoors->release_art(entity); }
+        if (!g_quiet && entity->live && !entity->dead && dungeon_quest(actor->foe)) { quest_foe_left(dungeon_quest(actor->foe)); }
+        if (!actor->borrowed && g_outdoors->release_art) { g_outdoors->release_art(entity); }
         dungeon_release_actor(actor->foe);
         spawn_remove(actor->id);
     }
     actor->id = 0;
+}
+
+/* A load's rows, each made again where it stood once its floor is there (encounter.h, EncounterRoll); those that cannot be within the tries are the quest's to make again, or gone. */
+static void back_step(const Camera *camera)
+{
+    int i, n;
+
+    if (g_back_wait > 0) { g_back_wait--; return; }
+    g_back_wait = ENC_BACK_EVERY-1;
+    for (i = 0, n = 0; i < g_back_n; i++) {
+        /* One that had no place yet at the save takes its place in the line again. */
+        if (g_back[i].flags & ENC_BACK_COMING ? !outdoor_place(camera,g_back[i].kind,g_back[i].key.thing) :
+                                               !outdoor_spawn(camera,g_back[i].kind,g_back[i].archive,0,g_back[i].key.thing,&g_back[i])) { g_back[n++] = g_back[i]; }
+    }
+    g_back_n = n;
+    if (g_back_n && --g_back_tries <= 0) {
+        for (i = 0; i < g_back_n; i++) { quest_foe_left(g_back[i].key.thing); }
+        g_back_n = 0;
+    }
+}
+
+void encounter_fresh(void)
+{
+    g_quiet = 1; g_back_n = 0; g_back_owed = 0;
+}
+
+void encounter_restored(void) { g_back_owed = 1; }
+
+int encounter_owed(void) { return g_back_n; }
+
+void encounter_shift(float dx, float dz)
+{
+    int i;
+
+    for (i = 0; i < g_back_n; i++) { g_back[i].x -= dx; g_back[i].z -= dz; }
+}
+
+int encounter_adopt(SpawnId id, int foe, int kind, int archive)
+{
+    OutdoorActor *actor;
+    int i;
+
+    if (!g_outdoors || !id || foe < 0) { return 0; }
+    for (i = 0; i < ENCOUNTERS && g_outdoor_actor[i].id; i++) { }
+    if (i == ENCOUNTERS) { return 0; }
+    actor = &g_outdoor_actor[i];
+    actor->id = id; actor->foe = foe; actor->kind = kind; actor->archive = archive; actor->borrowed = 1;
+    return 1;
 }
 
 void encounter_update(const Scene *scene, const Camera *camera)
@@ -213,13 +271,14 @@ void encounter_update(const Scene *scene, const Camera *camera)
     int i;
 
     if (!g_outdoors || scene != g_scene || !camera) { return; }
+    if (g_back_n) { back_step(camera); }
     /* The one that is coming: a little more of its pictures, and in when they are all there. Then the next in the line. */
     if (g_coming_n) {
         int state = g_outdoors->art_parts(g_coming[0].kind,g_coming[0].archive);
 
         if (state != ENC_ART_LOADING) {
             /* One a quest asked for that cannot be made after all (no pictures, no spot out of sight) is the quest's to ask for again. */
-            if (state != ENC_ART_READY || !outdoor_spawn(camera,g_coming[0].kind,g_coming[0].archive,g_coming[0].settlement,g_coming[0].thing)) { quest_foe_left(g_coming[0].thing); }
+            if (state != ENC_ART_READY || !outdoor_spawn(camera,g_coming[0].kind,g_coming[0].archive,g_coming[0].settlement,g_coming[0].thing,0)) { quest_foe_left(g_coming[0].thing); }
             g_outdoors->art_parts_end();
             g_coming_n--;
             for (i = 0; i < g_coming_n; i++) { g_coming[i] = g_coming[i+1]; }
@@ -257,11 +316,13 @@ void encounter_close(void)
     if (g_outdoors) {
         /* One still waiting for its pictures does not come: what was read for it is let go while the place's pictures still stand. */
         if (g_coming_n) { g_outdoors->art_parts_end(); }
-        for (i = 0; i < g_coming_n; i++) { quest_foe_left(g_coming[i].thing); }
+        /* One a quest asked for that never came (its pictures still being read, or a load's row not made yet) is the quest's to ask for again; not at a session's end (g_quiet). */
+        for (i = 0; i < g_coming_n && !g_quiet; i++) { quest_foe_left(g_coming[i].thing); }
+        for (i = 0; i < g_back_n && !g_quiet; i++) { quest_foe_left(g_back[i].key.thing); }
         for (i = 0; i < ENCOUNTERS; i++) { if (g_outdoor_actor[i].id) { outdoor_retire(&g_outdoor_actor[i]); } }
         g_outdoors = 0;
     }
-    g_coming_n = 0;
+    g_coming_n = 0; g_back_n = 0; g_quiet = 0;
     pool = g_scene && g_art ? ent_pool(g_scene,&n) : 0;
     for (i = 0; pool && i < n; i++) {
         if (pool[i].key.thing && (pool[i].flags & ENT_KEPT)) { ent_remove(ent_id(&pool[i])); }
@@ -273,6 +334,8 @@ int encounter_open(const Scene *scene, int (*art)(int, int, Entity *, int *), in
 {
     encounter_close(); g_scene = scene; g_art = art;
     g_rest_encounters = rest_encounters;
+    /* A save made here has no creatures of the open sky. */
+    g_back_owed = 0;
     if (scene) {
         ent_set_revive_hook(revive);
         ent_place(scene);
@@ -284,8 +347,16 @@ int encounter_open(const Scene *scene, int (*art)(int, int, Entity *, int *), in
 
 void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world)
 {
+    int i;
+
     encounter_close();
     g_scene = scene; g_outdoors = world;
+    /* A load's creatures (encounter.h, EncounterRoll): owed once, to the open sky the load opens. */
+    if (g_back_owed) {
+        for (i = 0; i < ENCOUNTERS; i++) { if (encounter_state()->actor[i].flags & ENC_BACK_USED) { g_back[g_back_n++] = encounter_state()->actor[i]; } }
+        g_back_tries = ENC_BACK_TRIES/ENC_BACK_EVERY; g_back_wait = 0;
+    }
+    g_back_owed = 0;
 }
 
 /* A creature put in the dungeon by something other than a rest's table (a quest's foe) or by it: near the player and unseen, or (at != 0) on the floor near a point, where a quest's marker is. It is a kept
@@ -374,7 +445,7 @@ static int outdoor_place(const Camera *camera, int kind, df_u32 thing)
 
     if (!g_scene || !camera || !g_outdoors->site || !g_outdoors->art || g_coming_n >= outdoor_room()) { return 0; }
     g_outdoors->site(camera,&settlement);
-    if (!g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive_for(kind),settlement,thing); }
+    if (!g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive_for(kind),settlement,thing,0); }
     coming = &g_coming[g_coming_n++];
     coming->kind = kind; coming->archive = archive_for(kind); coming->settlement = settlement; coming->thing = thing;
     return 1;
@@ -437,22 +508,34 @@ static int outdoor_come(const Camera *camera, int kind, int settlement, int acti
     int archive;
 
     archive = archive_for(kind);
-    if (activity != ENCOUNTER_WALK || !g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive,settlement,0); }
+    if (activity != ENCOUNTER_WALK || !g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive,settlement,0,0); }
     if (!g_coming_n) { g_coming_n = 1; g_coming[0].kind = kind; g_coming[0].archive = archive; g_coming[0].settlement = settlement; g_coming[0].thing = 0; }
     return 0;
 }
 
-static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing)
+/* back: a load's row (encounter.h, EncounterRoll), the creature made again where it stood and as it was; 0 for one that comes new. */
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing, const EncounterRoll *back)
 {
     OutdoorActor *actor;
     Entity entity, *live;
     SpawnSpot spot;
     Body *player;
-    int i, foe, rate;
+    int i, foe, rate, found = 0;
+    float bx = 0, by = 0, bz = 0;
 
     for (i = 0; i < ENCOUNTERS && g_outdoor_actor[i].id; i++) { }
     if (i == ENCOUNTERS) { return 0; }
     actor = &g_outdoor_actor[i];
+    if (back) {
+        /* Its place is looked for before its pictures are read: a chunk still to come costs no file. One that needs no floor is put where it was; another on the floor it stood on. */
+        bx = back->x; by = back->y; bz = back->z;
+        if (!(foe_flags(kind) & FOE_FLAGS_NO_FLOOR)) {
+            mem_zero(&spot,sizeof(spot));
+            spot.x = back->x; spot.y = back->y; spot.z = back->z; spot.outer = ENC_AT_OUTER; spot.climb = ENC_SLOPE_CLIMB;
+            spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY;
+            if (!spawn_find(g_scene,camera,&spot,&bx,&by,&bz)) { return 0; }
+        }
+    }
     if (!g_outdoors->art(kind,archive,&entity,&rate)) { return 0; }
 
     player = move_body(); mem_zero(&spot,sizeof(spot));
@@ -461,7 +544,9 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
     if (spot.height < FOE_BODY_HEIGHT_MIN) { spot.height = FOE_BODY_HEIGHT_MIN; }
     if (spot.height > FOE_BODY_HEIGHT_MAX) { spot.height = FOE_BODY_HEIGHT_MAX; }
     spot.flags = (foe_flags(kind) & FOE_FLAGS_NO_FLOOR) ? 0 : SPAWN_DRY;
-    if (settlement) {
+    if (back) {
+        entity.x = bx; entity.y = by; entity.z = bz; found = 1;
+    } else if (settlement) {
         /* spawn_point_town: out of the player's sight, the street's own within 384..768 (mplace.c 423), a quest's within 512..1024 (qinit.c 299). */
         spot.inner = thing ? ENC_QUEST_INNER : ENC_HIDDEN_INNER; spot.outer = thing ? ENC_QUEST_OUTER : ENC_HIDDEN_OUTER; spot.climb = ENC_HIDDEN_CLIMB;
         spot.flags |= SPAWN_UNSEEN;
@@ -470,20 +555,25 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
         spot.outer = ENC_AHEAD_RING; spot.climb = ENC_AHEAD_CLIMB;
     }
     /* In a settlement a roof is overhead; in the wilds the land may rise as far as the full climb. */
-    if (find_near_player(camera,&spot,!settlement,&entity.x,&entity.y,&entity.z)) {
+    if (!back) { found = find_near_player(camera,&spot,!settlement,&entity.x,&entity.y,&entity.z); }
+    if (found) {
         entity.live = 1; entity.flags |= ENT_MOVES;
         actor->id = spawn_add(g_scene,&entity,0);
         live = spawn_get(actor->id);
         if (live) {
+            if (back) { dungeon_next_summoned(back->flags & ENC_BACK_SUMMONED); dungeon_next_transformed(back->flags & ENC_BACK_TRANSFORMED); }
             foe = dungeon_add(live,kind,0,rate);
+            if (back) { dungeon_next_summoned(0); dungeon_next_transformed(0); }
             if (foe >= 0) {
-                actor->foe = foe;
+                actor->foe = foe; actor->kind = kind; actor->archive = archive; actor->borrowed = 0;
                 if (ENEMY_IS_CLASS_ONLY(kind)) { dungeon_variant(foe,archive-ENEMY_ARCHIVE_CLASS); }
                 dungeon_loaded(foe);
-                if (thing) {
-                    /* The quest's own: its kills and blows are the quest's events, and a foe the quest made peaceful stays so. */
-                    dungeon_set_quest(foe,thing);
-                    if (quest_foe_pacified(QUEST_FOE_NUMBER(thing))) { dungeon_set_pacified(foe,1); }
+                /* The quest's own: its kills and blows are the quest's events, and a foe the quest made peaceful stays so. */
+                if (thing) { dungeon_set_quest(foe,thing); }
+                if (back ? (back->flags & ENC_BACK_PACIFIED) != 0 : thing && quest_foe_pacified(QUEST_FOE_NUMBER(thing))) { dungeon_set_pacified(foe,1); }
+                if (back) {
+                    if (back->flags & ENC_BACK_ALLY) { dungeon_set_team(foe,TEAM_PLAYER); }
+                    dungeon_put_back(foe,back->health,back->maximum,(back->flags & ENC_BACK_AWAKE) != 0);
                 }
                 return 1;
             }
@@ -534,5 +624,33 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
 /* Before the place is left or a save is written: every kept creature into the keep table (rows made 2, filed under the place), which a save holds. */
 void encounter_capture(void)
 {
+    EncounterRoll *row, *table = encounter_state()->actor;
+    const Entity *entity;
+    int i, n, foe;
+
     if (g_scene && g_art) { ent_keep_now((Scene *)g_scene,0,0,0,0); }
+    /* The open sky's creatures (encounter.h, EncounterRoll): a row for each one alive, then those a load still owes, then a quest's still waiting for its pictures. */
+    mem_zero(table,sizeof(encounter_state()->actor));
+    if (!g_outdoors) { return; }
+    for (i = 0, n = 0; i < ENCOUNTERS && n < ENCOUNTERS; i++) {
+        entity = g_outdoor_actor[i].id ? spawn_get(g_outdoor_actor[i].id) : 0;
+        foe = g_outdoor_actor[i].foe;
+        if (!entity || !entity->live || entity->dead || dungeon_health(foe) <= 0) { continue; }
+        row = &table[n++];
+        row->key.thing = dungeon_quest(foe); row->kind = g_outdoor_actor[i].kind; row->archive = g_outdoor_actor[i].archive;
+        row->x = entity->x; row->y = entity->y; row->z = entity->z;
+        row->health = dungeon_health(foe); row->maximum = dungeon_max_health(foe);
+        /* Within what a save's reader takes (state.c, encounters_valid): a row past it would have the whole save refused. */
+        if (row->health > ENC_BACK_HEALTH_MOST) { row->health = ENC_BACK_HEALTH_MOST; }
+        if (row->maximum < row->health) { row->maximum = row->health; }
+        if (row->maximum > ENC_BACK_HEALTH_MOST) { row->maximum = ENC_BACK_HEALTH_MOST; }
+        row->flags = ENC_BACK_USED | (dungeon_team(foe) == TEAM_PLAYER ? ENC_BACK_ALLY : 0) | (dungeon_summoned(foe) ? ENC_BACK_SUMMONED : 0) |
+                     (dungeon_transformed(foe) ? ENC_BACK_TRANSFORMED : 0) | (dungeon_is_pacified(foe) ? ENC_BACK_PACIFIED : 0) | (dungeon_awake(foe) ? ENC_BACK_AWAKE : 0);
+    }
+    for (i = 0; i < g_back_n && n < ENCOUNTERS; i++) { table[n++] = g_back[i]; }
+    for (i = 0; i < g_coming_n && n < ENCOUNTERS; i++) {
+        if (!g_coming[i].thing) { continue; }
+        row = &table[n++];
+        row->key.thing = g_coming[i].thing; row->kind = g_coming[i].kind; row->archive = g_coming[i].archive; row->flags = ENC_BACK_USED | ENC_BACK_COMING;
+    }
 }

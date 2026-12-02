@@ -3,6 +3,7 @@
 
 /* Original dungeon rest encounters. Live actors are kept entities of the engine's pool (docs/entities.md, Kept): the rolled six choices are saved here, the creatures themselves
  * (what they are, where they stand, health and AI) in their keyed Keep rows. See docs/game.md. */
+#include "engine/scene/spawn.h"
 #include "engine/scene/entity.h"
 #include "engine/gfx/camera.h"
 #define ENCOUNTERS 8
@@ -72,11 +73,36 @@ int encounter_crime_kind(int k);
 #define ENC_AHEAD 1024
 #define ENC_AHEAD_RING 128
 #define ENC_AHEAD_CLIMB 1536
-/* The saved actor table of earlier schemas: no longer filled (the keep rows say what each creature is), but kept in the layout so a save's bytes stay as they were. */
+/*
+ * The creatures under the open sky as a save keeps them (ours, 2026-12-02; FALL.EXE keeps a location's records in SAVETREE.DAT, its creatures among them). Such a creature is an
+ * entity of the pool with no key and no keep row, and a save held none: one of the wilds or of a town's night that hunted the player was gone at the load, an ally an artifact
+ * summoned and a soul let out of its gem too, and a quest's creature for good, since its quest had counted it made. encounter_capture writes a row for each one alive (a dungeon's
+ * creatures are keep rows: there the table is empty). A load owes the rows to the open sky (encounter_restored); encounter_update makes each again where it stood, as it was, once
+ * its floor is loaded, trying ENC_BACK_TRIES frames, after which a quest's creature is handed back to its quest (quest_foe_left) and another is let go. A corpse has no row: its
+ * things already lie in a pile, which the objects keep. Not kept: the street's own people, the watch among them (LawState.pursuers) and a class person turned on the player.
+ */
+/* EncounterRoll.flags: the row holds a creature; it fights for the player; an artifact summoned it; the Wabbajack made it; it is at peace with the player; it was awake; it was a
+ * quest's creature still waiting for its pictures (encounter_coming: no place and no health yet, it takes its place in the line again). */
+#define ENC_BACK_USED 1
+#define ENC_BACK_ALLY 2
+#define ENC_BACK_SUMMONED 4
+#define ENC_BACK_TRANSFORMED 8
+#define ENC_BACK_PACIFIED 16
+#define ENC_BACK_AWAKE 32
+#define ENC_BACK_COMING 64
+#define ENC_BACK_FLAGS 127
+/* Ours: the frames a load's creature is tried for (some 20 seconds at 30 frames a second; the chunks round the player are loaded in a few). */
+#define ENC_BACK_TRIES 600
+/* Ours: the most health a saved row may claim (a save's reader refuses more; the strongest creature of the tables has some hundreds). */
+#define ENC_BACK_HEALTH_MOST 100000
 typedef struct EncounterRoll {
+    /* key.thing: the quest's key of a quest's creature (QUEST_FOE_THING, dungeon_quest), 0 for any other. key.place: 0. */
     KeepKey key;
     int kind, archive;
+    /* Its feet in the scene's frame at the save; a streamed world's origin may be another at the load and move after it (encounter_shift). */
     float x, y, z;
+    int health, maximum;
+    int flags;
 } EncounterRoll;
 typedef struct EncounterState {
     df_u32 place, serial;
@@ -103,6 +129,20 @@ typedef struct EncounterOutdoors {
     void (*art_parts_end)(void);
 } EncounterOutdoors;
 void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world);
+/* A session's start (state.c, session_fresh): the open sky's creatures of the game played before are let go at the place's close without a word to the quests, which by then are the
+ * new game's (a quest's creature alive in the old street took one off the loaded quest's count of those made), and nothing is owed. */
+void encounter_fresh(void);
+/* A load (state.c, after session_fresh): the saved rows are owed to the open sky when it opens. */
+void encounter_restored(void);
+/* The streamed world's origin moved by dx, dz: the rows still owed move with it, as the pool's entities do. */
+void encounter_shift(float dx, float dz);
+/* How many saved rows are still to be made (a test's, and the console's). */
+int encounter_owed(void);
+/*
+ * A creature made under the open sky by something other than an encounter (apps/gfall/world/summon.c: a soul let out, an artifact's ally, the Wabbajack's) joins the open sky's own:
+ * saved with them, gone past ENC_OUTDOOR_RETIRE as they are. Its pictures stay its maker's (they are not released with it). 0 when there is no room: it stays as it was, not kept.
+ */
+int encounter_adopt(SpawnId id, int foe, int kind, int archive);
 void encounter_update(const Scene *scene, const Camera *camera);
 int encounter_outdoor_actor(const Entity *entity);
 void encounter_close(void);
