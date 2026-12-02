@@ -180,4 +180,44 @@ int talk_answer(TalkState *talk, const TalkAsk *ask, int *text);
  */
 int talk_hint(const TalkAsk *ask, int regional_known, int distance, int outdoors, int *noted);
 
+/*
+ * The regional search (talk_find_regional, the decomp's src/lifted/talk.c 1163; location_pick_random_with_service, src/lifted/maplogic_00087D71.c; location_has_service,
+ * src/hand/run_0008795D.c). The Regional list has TALK_REGIONAL_ROWS rows (tables/talkdata.h): a temple by its god, a knightly order, the two guilds, then eight kinds of shop. FALL.EXE
+ * keeps a service kind beside each row's id (g_regional_service, its D_00179CC8) and asks the region's map table which locations have that service: a bit of the row's services
+ * (MAP_SERVICE_*, formats/dungeon.h). One of them is drawn, each as likely as another, and the answer names it (TEXT.RSC 10, %fcn); with none the person has no idea (11).
+ *
+ * The service kinds are FALL.EXE's own numbers, the cases of location_has_service the table asks for. A temple's god is the row's id, a faction: the first TALK_REGIONAL_TEMPLES rows
+ * are the gods in the order of the map's temple bits. Every knightly order reads one bit (an order is listed only in its own region). FALL.EXE has no case for the armourer's kind, so
+ * nobody there ever knows of an armourer elsewhere; the map has the bit (MAP_SERVICE_ARMOUR) and ours reads it (docs/fixed-bugs.md).
+ */
+#define TALK_REGIONAL_ROWS 28
+#define TALK_REGIONAL_TEMPLES 8
+/* The rows from here on are shops, known by their building type; the ones before by the faction that keeps them (talk_draw_regional_list's two ways of asking town_has_building). */
+#define TALK_REGIONAL_SHOPS 20
+enum {
+    TALK_SERVICE_TAVERN = 0,
+    TALK_SERVICE_WEAPONS = 3,
+    TALK_SERVICE_ARMOUR = 4,
+    TALK_SERVICE_ALCHEMIST = 5,
+    TALK_SERVICE_BANK = 6,
+    TALK_SERVICE_BOOKS = 7,
+    TALK_SERVICE_CLOTHES = 8,
+    TALK_SERVICE_LIBRARY = 11,
+    TALK_SERVICE_TEMPLE = 13,
+    TALK_SERVICE_KNIGHTS_FIRST = 25,
+    TALK_SERVICE_KNIGHTS_LAST = 35,
+    TALK_SERVICE_MAGES = 36,
+    TALK_SERVICE_FIGHTERS = 39
+};
+/* A regional row's building, as a town is asked whether it has one (town_has_building): its building type for a shop (*by_type 1), else the faction that keeps it (0). */
+int talk_regional_key(int index, int *by_type);
+/* The map's service bits a regional row asks for (index is the row, 0..TALK_REGIONAL_ROWS-1); 0 for no row. */
+df_u32 talk_regional_services(int index);
+/*
+ * The location a regional question is answered with: services is the region's map table (exterior_table: a row a location), count its rows, here the index of the location the player
+ * is in (-1 for none), which is never the answer: the question is after a place elsewhere. One draw of the game's dice when some location has the service. The location's index; -1
+ * when the region has none.
+ */
+int talk_regional_pick(int index, const df_u32 *services, int count, int here);
+
 #endif

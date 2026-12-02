@@ -3,6 +3,7 @@
 #include "check_talkwin.h"
 #include "check_util.h"
 #include "game/dagger/play/people/talkwin.h"
+#include "game/dagger/formats/dungeon.h"
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/law.h"
@@ -36,11 +37,36 @@ static int has(int key, int by_type)
     return 0;
 }
 
+/*
+ * A region of three locations for the regional search: the town the player is in (location 0, the one temple of Akatosh, the first temple bit), a town with a temple of Arkay
+ * (the second) and a tavern, and a town with an armourer. No location has a bank.
+ */
+#define FAKE_REGION_LOCATIONS 3
 static int regional(int index, char *out, int cap)
 {
-    (void)index;
-    snprintf(out, (size_t)cap, "Elsewhere");
+    static const df_u32 services[FAKE_REGION_LOCATIONS] = { MAP_SERVICE_TEMPLE_FIRST, (MAP_SERVICE_TEMPLE_FIRST << 1) | MAP_SERVICE_TAVERN, MAP_SERVICE_ARMOUR };
+    int pick;
+
+    pick = talk_regional_pick(index, services, FAKE_REGION_LOCATIONS, 0);
+    if (pick < 0) { out[0] = 0; return 0; }
+    snprintf(out, (size_t)cap, "Town %d", pick);
     return 1;
+}
+
+/* A regional row asked: the row whose service bits are these is found in the list (scrolled into view), clicked and asked; what the person said, whole. */
+static const char *ask_regional(df_u32 bits)
+{
+    const TalkWin *w = talkwin_state();
+    TwItem item;
+    int r;
+
+    for (r = 1; talkwin_item(r, &item) && talk_regional_services(item.value) != bits; r++) { }
+    if (r >= w->count) { return ""; }
+    while (r < w->top) { talkwin_key(TW_KEY_UP); }
+    while (r - w->top >= TW_LIST_ROWS) { talkwin_key(TW_KEY_DOWN); }
+    talkwin_click(20, 71 + (r - w->top) * 7 + 2);
+    talkwin_key(TW_KEY_ENTER);
+    return w->last;
 }
 
 static int distance(unsigned id)
@@ -157,6 +183,33 @@ void check_talkwin(void)
     /* Back to the categories by the first row; Escape on them leaves. */
     row_click(0);
     check_expect(w->categories, "talkwin: Previous List did not go back");
+
+    /*
+     * Regional (talk_find_regional): the town has none of the 28 (the fake town_has), so the list is the way back, the 8 temples, the region's own order, the two guilds and the 8
+     * shops. The answer is record 28, which is only its hint: record 10 with the town found (%fcn; the fake say shows it as the place) when a location elsewhere in the region has the
+     * service, record 11 when none has. The town the player is in is never the answer, and the armourer's bit is read (FALL.EXE never reads it).
+     */
+    row_click(3);
+    click_in(TB_OKAY);
+    check_expect(!w->categories && w->category == TALK_REGIONAL && w->count == 1 + TALK_REGIONAL_TEMPLES + 1 + 2 + (TALK_REGIONAL_ROWS - TALK_REGIONAL_SHOPS),
+                 "talkwin: the regional list is not the temples, the region's order, the guilds and the shops");
+    {
+        const char *said;
+
+        said = ask_regional(MAP_SERVICE_TAVERN);
+        check_expect(!strncmp(said, "[28|", 4) && strstr(said, "|[10|") && strstr(said, "|Town 1|"), "talkwin: a regional tavern was not answered with the town that has one (record 10 in 28)");
+        said = ask_regional(MAP_SERVICE_TEMPLE_FIRST << 1);
+        check_expect(strstr(said, "|[10|") && strstr(said, "|Town 1|"), "talkwin: a regional temple was not found by its god's bit");
+        said = ask_regional(MAP_SERVICE_ARMOUR);
+        check_expect(strstr(said, "|[10|") && strstr(said, "|Town 2|"), "talkwin: a regional armourer was not found by the map's armourer bit");
+        said = ask_regional(MAP_SERVICE_BANK);
+        check_expect(!strncmp(said, "[28|", 4) && strstr(said, "|[11|") && !strstr(said, "Town"), "talkwin: a service no location of the region has was not answered with record 11");
+        said = ask_regional(MAP_SERVICE_TEMPLE_FIRST);
+        check_expect(strstr(said, "|[11|") && !strstr(said, "Town"), "talkwin: the town the player is in was named as the place elsewhere");
+    }
+    /* The rule's edges: no row, no bits; a table of nothing, no location. */
+    check_expect(talk_regional_services(-1) == 0 && talk_regional_services(TALK_REGIONAL_ROWS) == 0 && talk_regional_pick(0, 0, 0, -1) == -1, "talkwin: the regional search answered for no row or no map");
+    check_expect(talkwin_key(TW_KEY_ESC) && w->categories, "talkwin: Escape did not go back from the regional list to the categories");
     check_expect(!talkwin_key(TW_KEY_ESC) && !talkwin_state()->open, "talkwin: Escape on the categories did not leave");
 
     /* Tell me about: news row first, then the organisations; the news once, then 1457 (no roll). */

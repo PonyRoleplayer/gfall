@@ -313,6 +313,9 @@ talk.append(array('g_regional_id', unpack(symbols['talk_regional_ids'], '28h'), 
 talk.append('static const char *const g_regional_name[28] = { %s };\n' % ', '.join(
     json.dumps(read(p, 40).split(b'\0')[0].decode('cp437')) for p in unpack(symbols['talk_regional_names'], '28I')))
 talk.append(array('g_regional_region', unpack(0x179cfa + 8, '10b'), 'signed char'))
+# talk_find_regional's other column (D_00179CC8): the service kind location_has_service is asked for by each of the 28
+# rows (13 a temple, 25..35 a knightly order, 36 the Mages Guild, 39 the Fighters Guild, then a shop's kind).
+talk.append(array('g_regional_service', unpack(0x179cc8, '28h'), 'df_i16'))
 talk.append(array('g_organisation', unpack(symbols['talk_organisations'], '34h'), 'df_i16'))
 talk.append('static const char g_any_news[] = %s;\nstatic const char g_any_format[] = %s;\nstatic const char g_previous_list[] = %s;\n' % (
     json.dumps(cstring_text(0x170431)), json.dumps(cstring_text(0x17042a)), json.dumps(cstring_text(0x17041c))))

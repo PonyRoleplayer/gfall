@@ -293,6 +293,35 @@ static int talk_town_has(int key, int by_type)
     return 0;
 }
 
+/* The most locations of a region read for a regional question (the largest region's map table has 1833 rows). */
+#define TALK_REGION_LOCATIONS 4096
+
+/*
+ * talk_find_regional: a place elsewhere in the region with what a Regional row asks after. The region's map table is read once, when the question is asked (never a frame); the rule
+ * draws the location from its service bits (talk_regional_pick), as the quests draw a town for a building; the world map names it.
+ */
+static int talk_regional_found(int index, char *out, int cap)
+{
+    static df_u32 services[TALK_REGION_LOCATIONS];
+    int region, count, pick, k, px, py, at_region, at_index, type, known;
+
+    out[0] = 0;
+    region = travel_region();
+    count = exterior_table(region, 0, services, TALK_REGION_LOCATIONS);
+    if (count > TALK_REGION_LOCATIONS) { count = TALK_REGION_LOCATIONS; }
+    pick = talk_regional_pick(index, services, count, g_talk_in_town && g_talk_region == region ? g_talk_index : -1);
+    if (pick < 0) {
+        return 0;
+    }
+    for (k = 0; k < worldmap_locations(); k++) {
+        if (worldmap_location_info(k, &px, &py, &at_region, &at_index, &type, &known) && at_region == region && at_index == pick) {
+            df_copy(out, worldmap_location_name(k), cap);
+            return out[0] != 0;
+        }
+    }
+    return 0;
+}
+
 static int talk_distance(unsigned id)
 {
     const TownBuilding *t;
@@ -352,6 +381,8 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
     mem_zero(&g_talk_words, sizeof(g_talk_words));
     g_talk_words.key = ctx->key;
     g_talk_words.loc = ctx->loc ? ctx->loc : ctx->key;
+    /* %fcn, the town a regional answer names, is the place the window found for it (talk_regional_found). */
+    g_talk_words.far_town = ctx->loc;
     g_talk_words.hint = ctx->hint;
     g_talk_words.city = g_talk_in_town ? town_name() : "";
     g_talk_words.region = g_talk_region_name;
@@ -534,6 +565,7 @@ void gfall_start_talk(void)
     world.buildings = talk_buildings;
     world.building_name = talk_building_name;
     world.town_has = talk_town_has;
+    world.regional_found = talk_regional_found;
     world.distance = talk_distance;
     world.note_building = talk_note_building;
     world.say = talk_say;

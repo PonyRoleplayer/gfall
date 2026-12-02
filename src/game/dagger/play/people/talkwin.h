@@ -31,7 +31,7 @@
 #define TW_ANSWER_ROWS 18
 
 typedef struct TalkWinSay {
-    /* What is asked about (%key) and the place named (%loc), the tone, and the hint already said (%hnt). */
+    /* What is asked about (%key) and the place named (%loc; the town a regional answer names, %fcn), the tone, and the hint already said (%hnt). */
     const char *key, *loc, *hint;
     int tone;
     int faction;
@@ -48,7 +48,7 @@ typedef struct TalkWinWorld {
     void (*building_name)(unsigned id, char *out, int cap);
     /* town_has_building: a building of this faction (by_type 0) or type (1) stands in this town. */
     int (*town_has)(int key, int by_type);
-    /* talk_find_regional: a place elsewhere in the region with the service; its name in out. */
+    /* talk_find_regional: a place elsewhere in the region with the service a Regional row (index) asks after, drawn by talk_regional_pick; its name in out. 0 when the region has none. */
     int (*regional_found)(int index, char *out, int cap);
     /* How far the building is from the player now, in the game's units. */
     int (*distance)(unsigned building);

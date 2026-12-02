@@ -9,6 +9,7 @@
 #include "game/dagger/play/magic/enchant.h"
 #include "game/dagger/play/magic/magicitem.h"
 #include "engine/core/mem.h"
+#include "game/dagger/formats/dungeon.h"
 #include "game/dagger/tables/talkdata.h"
 
 /* See talk.h. */
@@ -332,4 +333,75 @@ int talk_hint(const TalkAsk *ask, int regional_known, int distance, int outdoors
         return TALK_TEXT_MARKED;
     }
     return TALK_TEXT_DIRECTIONS;
+}
+
+/* location_has_service, for the kinds the regional table asks for: the bit of the map's services that says a town has one. sub is the row's id, the god's faction for a temple. */
+static df_u32 service_bits(int kind, int sub)
+{
+    int i;
+
+    if (kind >= TALK_SERVICE_KNIGHTS_FIRST && kind <= TALK_SERVICE_KNIGHTS_LAST) {
+        return MAP_SERVICE_KNIGHTS;
+    }
+    switch (kind) {
+    case TALK_SERVICE_TEMPLE:
+        /* The god of the map's temple bit i is the regional list's row i. */
+        for (i = 0; i < TALK_REGIONAL_TEMPLES; i++) {
+            if (g_regional_id[i] == sub) {
+                return MAP_SERVICE_TEMPLE_FIRST << i;
+            }
+        }
+        return 0;
+    case TALK_SERVICE_TAVERN: return MAP_SERVICE_TAVERN;
+    case TALK_SERVICE_WEAPONS: return MAP_SERVICE_WEAPONS;
+    /* FALL.EXE has no such case and answers 0: its people never know of an armourer elsewhere. */
+    case TALK_SERVICE_ARMOUR: return MAP_SERVICE_ARMOUR;
+    case TALK_SERVICE_ALCHEMIST: return MAP_SERVICE_ALCHEMIST;
+    case TALK_SERVICE_BANK: return MAP_SERVICE_BANK;
+    case TALK_SERVICE_BOOKS: return MAP_SERVICE_BOOKS;
+    case TALK_SERVICE_CLOTHES: return MAP_SERVICE_CLOTHES;
+    case TALK_SERVICE_LIBRARY: return MAP_SERVICE_LIBRARY;
+    case TALK_SERVICE_MAGES: return MAP_SERVICE_MAGES;
+    case TALK_SERVICE_FIGHTERS: return MAP_SERVICE_FIGHTERS;
+    }
+    return 0;
+}
+
+int talk_regional_key(int index, int *by_type)
+{
+    *by_type = index >= TALK_REGIONAL_SHOPS;
+    return index >= 0 && index < TALK_REGIONAL_ROWS ? g_regional_id[index] : 0;
+}
+
+df_u32 talk_regional_services(int index)
+{
+    if (index < 0 || index >= TALK_REGIONAL_ROWS) {
+        return 0;
+    }
+    return service_bits(g_regional_service[index], g_regional_id[index]);
+}
+
+/* location_pick_random_with_service: the locations with the service are counted, one is drawn, and the walk is made again to it. */
+int talk_regional_pick(int index, const df_u32 *services, int count, int here)
+{
+    df_u32 bits;
+    int i, n, pick;
+
+    bits = talk_regional_services(index);
+    if (!bits) {
+        return -1;
+    }
+    for (n = 0, i = 0; i < count; i++) {
+        n += i != here && (services[i] & bits) != 0;
+    }
+    if (!n) {
+        return -1;
+    }
+    pick = rand_range(0, n - 1);
+    for (i = 0; i < count; i++) {
+        if (i != here && (services[i] & bits) != 0 && pick-- == 0) {
+            return i;
+        }
+    }
+    return -1;
 }

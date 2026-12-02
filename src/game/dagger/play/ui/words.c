@@ -209,6 +209,8 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         text = w->faction_ally_enemy;
     } else if (df_eq(macro, "fea")) {
         text = w->faction_enemy_ally;
+    } else if (df_eq(macro, "fcn")) {
+        text = w->far_town ? w->far_town : "";
     } else if (macro[0] == 'f') {
         /* %fnpc, and any other faction code: the faction this person answers for. */
         text = w->faction;

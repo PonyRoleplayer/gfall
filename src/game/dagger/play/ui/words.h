@@ -28,6 +28,8 @@ typedef struct Words {
     /* What is being asked about (%key), and the place named in a hint (%loc). */
     const char *key;
     const char *loc;
+    /* The town elsewhere in the region that has what was asked after (%fcn: FALL.EXE's text_macro_fcn, set by talk_find_regional; TEXT.RSC 10 is the one record that says it). */
+    const char *far_town;
     /* The way there, in a compass word (%di), and the hint made of it (%hnt). */
     const char *direction;
     const char *hint;

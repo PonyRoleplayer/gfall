@@ -337,6 +337,109 @@ static void check_named_directions(const Camera *cam)
     }
 }
 
+/* The most rows of a region's map table read here (the largest region has 1833), and how many draws are made for the armourer's bit. */
+#define REGION_ROWS_MOST 4096
+#define ARMOURER_DRAWS 8
+
+/*
+ * Whether a location of the region has a regional row's building: one of its type, or one kept by the row's faction (town_has_building, asked of another town). A temple row is
+ * only asked for a temple: the row's faction is the god, and a temple's building may carry its priesthood instead (Eastbridge's temple of Akatosh is the Akatosh Chantry's).
+ */
+static int location_has(int region, int index, int row)
+{
+    const TownBuilding *buildings;
+    int count, i, key, by_type;
+
+    key = talk_regional_key(row, &by_type);
+    if (row < TALK_REGIONAL_TEMPLES) { key = BUILDING_TEMPLE; by_type = 1; }
+    buildings = town_buildings(region, index, &count);
+    for (i = 0; buildings && i < count; i++) {
+        if (by_type ? buildings[i].type == key : buildings[i].faction == key) { return 1; }
+    }
+    return 0;
+}
+
+/* Whether what was said ends by naming the place: " <name>." are its last words (TEXT.RSC 10: "I think they have one in %fcn."). */
+static int ends_with_name(const char *said, const char *name)
+{
+    size_t ls = strlen(said), ln = strlen(name);
+
+    return ln > 0 && ls > ln + 2 && said[ls - 1] == '.' && said[ls - ln - 2] == ' ' && !strncmp(said + ls - ln - 1, name, ln);
+}
+
+/*
+ * The regional search in Daggerfall (talk_find_regional): every row of the Regional list is asked. When another location of the region has the row's service on the map, the person
+ * names a real location of the region that has the bit, and that location's own building list has the building (the map's bits and the towns agree); when none has, the answer names
+ * no place (TEXT.RSC 11). The armourer's bit, which FALL.EXE never reads, is checked by the rule's own draws: Daggerfall has armourers, so the list has no such row here.
+ */
+static void check_regional_search(const Camera *cam)
+{
+    static df_u32 services[REGION_ROWS_MOST];
+    const TalkWin *window;
+    df_u32 seed = game_state()->random;
+    TwItem item;
+    int region, index, block, record, rows, r, k, named, none, row;
+    float x, z;
+
+    if (!travel_town_here(cam, &region, &index, &x, &z, &block, &record)) {
+        check_expect(0, "regional: cannot find the town to ask from");
+        return;
+    }
+    rows = exterior_table(region, 0, services, REGION_ROWS_MOST);
+    check_expect(rows > 0 && rows <= REGION_ROWS_MOST, "regional: the region's map table did not read");
+    window = talkwin_state();
+    for (r = 0; talkwin_item(r, &item) && item.value != TALK_REGIONAL; r++) { }
+    if (!window->categories || r >= window->count) {
+        check_expect(0, "regional: Daggerfall's Where is has no Regional category");
+        return;
+    }
+    click_at(20, 73 + 7 * r);
+    click_talk(talkwin_button(TB_OKAY));
+    check_expect(!window->categories && window->category == TALK_REGIONAL && window->count > 1, "regional: the Regional list did not open with rows");
+    named = none = 0;
+    for (r = 1; talkwin_item(r, &item); r++) {
+        df_u32 bits = talk_regional_services(item.value);
+        int elsewhere, px, py, at_region, at_index, type, known, right;
+
+        elsewhere = 0;
+        for (k = 0; k < rows; k++) { elsewhere += k != index && (services[k] & bits) != 0; }
+        while (r - window->top >= TW_LIST_ROWS) { talkwin_key(TW_KEY_DOWN); }
+        click_at(20, 73 + 7 * (r - window->top));
+        click_talk(talkwin_button(TB_OKAY));
+        /* The location the answer names: one of the region, not this town, with the service's bit; its buildings are then read. */
+        right = 0;
+        for (k = 0; k < worldmap_locations() && !right; k++) {
+            const char *name = worldmap_location_name(k);
+
+            if (!worldmap_location_info(k, &px, &py, &at_region, &at_index, &type, &known) || at_region != region || at_index == index || at_index >= rows) { continue; }
+            if ((services[at_index] & bits) != 0 && ends_with_name(window->last, name)) { right = location_has(region, at_index, item.value) ? 2 : 1; }
+        }
+        if (elsewhere) {
+            if (named < 3) { printf("regional: %s: %s\n", item.text, window->last); }
+            check_expect(right != 0, "regional: a service another location of the region has was not answered with such a location's name");
+            check_expect(right != 1, "regional: the location named has the map's bit but no such building");
+            named++;
+        } else {
+            check_expect(!right && window->last[0] && !strstr(window->last, "they have one"), "regional: a service no other location has was answered with a place");
+            none++;
+        }
+    }
+    printf("regional: %d rows named a place of region %d, %d had none\n", named, region, none);
+    check_expect(named > 0, "regional: no row of Daggerfall's Regional list named a place");
+    /* The armourer's row, by the rule over the same table: each draw is a location with an armourer. */
+    for (row = 0; row < TALK_REGIONAL_ROWS && talk_regional_services(row) != MAP_SERVICE_ARMOUR; row++) { }
+    check_expect(row < TALK_REGIONAL_ROWS, "regional: no row asks for the armourer's bit");
+    for (k = 0; k < ARMOURER_DRAWS && row < TALK_REGIONAL_ROWS; k++) {
+        int pick = talk_regional_pick(row, services, rows, -1);
+
+        check_expect(pick >= 0 && location_has(region, pick, row), "regional: a location drawn by the armourer's bit has no armourer");
+    }
+    /* Back to the categories, the town's own buildings read again, and the shared street fixture's rolls left alone. */
+    talkwin_key(TW_KEY_ESC);
+    town_buildings(region, index, &k);
+    random_seed(seed);
+}
+
 static int route_climate(int x, int y) { return g_climate ? g_climate : (y >= x ? 223 : 228); }
 void check_journey(void)
 {
@@ -3649,6 +3752,7 @@ void check_world(const char *root)
             /* The window's own buttons: the categories of this town's buildings are listed, Escape leaves. */
             check_expect(talkwin_state()->categories && talkwin_state()->count > 0, "people: the window lists no places");
             check_named_directions(&look);
+            check_regional_search(&look);
             click_talk(talkwin_button(TB_TELL));
             talk_shot("talk1");
             click_talk(talkwin_button(TB_WHERE));

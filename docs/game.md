@@ -2169,9 +2169,17 @@ type's stock list (`shop_takes_group`, `tables/shopdefs.h` has the lists by type
 buys enchanted things only, of any group (`ShopState.fence`). Buying and repair are not cut by it.
 
 Not built: guild halls and temples (`guild_service_dispatch`),
-the tavern's panel (`tavern_open`), the quest people, `rumor_pick_news`, the regional search (`talk_find_regional`, so a regional question answers "no one"), the
+the tavern's panel (`tavern_open`), the quest people, `rumor_pick_news`, the
 copy to the logbook, and the list's horizontal scroll (kept in the state, not painted). Tests: `tests/check_talkwin.c` over a stand-in town, and
 `tests/check_world.c` in Daggerfall's streets (a person met, the window's buttons, the panels), writing `build/gfall-talk0..2.ppm` and `service0..1.ppm`.
+
+The regional search (2026-12-01; `talk_find_regional`, talk.c 1163, `location_pick_random_with_service`, `location_has_service`): the answer to a Regional row is record 28, which is only
+`%hnt`; the hint is record 10 ("I think they have one in %fcn.") when a location elsewhere in the region has the row's service, else record 11. Each of the 28 rows has a service kind of
+FALL.EXE's beside its id (`g_regional_service`, generated; `TALK_SERVICE_*`), which `talk_regional_services` turns into a bit of the region's map table (`MAP_SERVICE_*`,
+`formats/dungeon.h`: a temple by its god, one bit for every knightly order, the two guilds, the shops); `talk_regional_pick` counts the locations with the bit and draws one with the
+game's dice. The app (`talk_regional_found`) reads the map table once, when the question is asked, never a frame, and names the location from the world map; `%fcn` is `Words.far_town`.
+Ours: the town the player is in is never the answer, and the armourer's bit is read (FALL.EXE has no case for its kind 4). The quests draw a town for a building by the same bits
+(`QUEST_SERVICE_BITS`). Tests: `check_talkwin.c` (a region of three locations), `check_world.c` (every row of Daggerfall's Regional list).
 
 ### The shopkeeper's flag
 

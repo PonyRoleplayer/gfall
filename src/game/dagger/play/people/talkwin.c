@@ -196,18 +196,16 @@ static void add_item(const char *text, int value)
 static void regional_items(void)
 {
     char name[TW_ITEM_TEXT];
-    int i, has, key_type;
+    int i, has, key, key_type;
 
-    for (i = 0; i < 28; i++) {
+    for (i = 0; i < TALK_REGIONAL_ROWS; i++) {
         if (i >= 8 && i <= 17) {
             if (g_world.region != g_regional_region[i - 8]) {
                 continue;
             }
-            key_type = 0;
-        } else {
-            key_type = i >= 20;
         }
-        has = g_world.town_has ? g_world.town_has(g_regional_id[i], key_type) : 0;
+        key = talk_regional_key(i, &key_type);
+        has = g_world.town_has ? g_world.town_has(key, key_type) : 0;
         if (!has) {
             int n, k;
 
@@ -524,7 +522,8 @@ static void ask(void)
         return;
     }
     hint[0] = 0;
-    if (g.tab != 3 && id != 1457 && id != 28) {
+    /* The hint (%hnt): a where-is answer carries one, and the regional answer (record 28) is nothing else. None after the news was asked. */
+    if (g.tab != TALK_TAB_WORK && id != TALK_TEXT_NEWS_ASKED) {
         if (g.mode == 1) {
             unsigned building;
             char place[TW_ITEM_TEXT];

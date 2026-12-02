@@ -134,6 +134,28 @@ int dungeon_sites(int region, int index, DunSite *out, int cap);
  * each as many rows as fit; how many locations the region has, 0 when the table will not read.
  */
 int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap);
+/*
+ * A row's services, bit by bit, as FALL.EXE's location_has_service reads them (the decomp's run_0008795D.c; its notes in quests-math.md): a town has the bit set when it has a building
+ * of the kind. The first byte is the temples, a bit a god (MAP_SERVICE_TEMPLE_FIRST the lowest: Akatosh, Arkay, Dibella, Julianos, Kynareth, Mara, Stendarr, Zen). The armourer's bit is
+ * set in 766 towns and FALL.EXE never reads it (its service kind 4 has no case). Bits 19 and 20 are read for two kinds no table of ours asks for and are not named.
+ */
+#define MAP_SERVICE_TEMPLE_FIRST 0x1u
+#define MAP_SERVICE_TEMPLES 0xffu
+#define MAP_SERVICE_TAVERN 0x100u
+#define MAP_SERVICE_WEAPONS 0x200u
+#define MAP_SERVICE_ARMOUR 0x400u
+#define MAP_SERVICE_ALCHEMIST 0x800u
+#define MAP_SERVICE_BANK 0x1000u
+#define MAP_SERVICE_BOOKS 0x2000u
+#define MAP_SERVICE_CLOTHES 0x4000u
+#define MAP_SERVICE_GEMS 0x8000u
+#define MAP_SERVICE_LIBRARY 0x10000u
+#define MAP_SERVICE_KNIGHTS 0x20000u
+#define MAP_SERVICE_MAGES 0x40000u
+#define MAP_SERVICE_FIGHTERS 0x200000u
+#define MAP_SERVICE_PAWN 0x400000u
+#define MAP_SERVICE_PALACE 0x800000u
+#define MAP_SERVICE_GENERAL 0x1000000u
 /* Whether an exterior (by its index in the region) is a port, where a ship can be bought. */
 int exterior_is_port(int region, int index);
 int exterior_sites(int region, int index, DunSite *out, int cap);

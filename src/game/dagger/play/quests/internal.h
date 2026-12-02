@@ -271,10 +271,11 @@ int quest_location_is_dungeon(int type);
 /*
  * A town's services, as the map's table has them (QuestWorld.region_table) and FALL.EXE's quest_pick_location reads them for a building place (quests-math.md: D_00187EE4 and
  * location_has_service): the bit a town has set when it has a building of the type, by building type 0..16; 0 for a type with no bit (an armourer's is never read, a house for sale is
- * redrawn), where any town is a candidate. A temple is any bit of the first byte, the temples by god. The four bytes are read lowest first.
+ * redrawn), where any town is a candidate. A temple is any bit of the first byte, the temples by god. The bits are the map's (MAP_SERVICE_*, formats/dungeon.h).
  */
 #define QUEST_SERVICE_TYPES 17
-#define QUEST_SERVICE_BITS { 0x800u, 0, 0, 0x1000u, 0x1000u, 0x2000u, 0x4000u, 0x4000u, 0x8000u, 0x1000000u, 0x10000u, 0x40000u, 0x400000u, 0x200u, 0xffu, 0x100u, 0x800000u }
+#define QUEST_SERVICE_BITS { MAP_SERVICE_ALCHEMIST, 0, 0, MAP_SERVICE_BANK, MAP_SERVICE_BANK, MAP_SERVICE_BOOKS, MAP_SERVICE_CLOTHES, MAP_SERVICE_CLOTHES, MAP_SERVICE_GEMS, \
+    MAP_SERVICE_GENERAL, MAP_SERVICE_LIBRARY, MAP_SERVICE_MAGES, MAP_SERVICE_PAWN, MAP_SERVICE_WEAPONS, MAP_SERVICE_TEMPLES, MAP_SERVICE_TAVERN, MAP_SERVICE_PALACE }
 int quest_bind_resources(int slot);
 void quest_repair_places(QuestState *q);
 int quest_repeat_place(const QuestState *q, const QbnOp *repeat);
