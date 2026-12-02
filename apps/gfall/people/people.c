@@ -1000,6 +1000,8 @@ int gfall_shelf_used(int index, int variant)
     }
     put_back_sold(place, g_shelf_box[index]);
     region = travel_region();
+    /* Every field, the ones a shelf's sale does not set too (fence, rank): the market keeps a copy of the whole. */
+    mem_zero(&shop, sizeof(shop));
     shop.region_adjust = region_price(region);
     shop.quality = quality;
     shop.type = type;
