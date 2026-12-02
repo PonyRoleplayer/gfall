@@ -44,6 +44,11 @@ const EntityPose *entity_pose(const Entity *e)
     return &e->pose[ENTITY_IDLE];
 }
 
+int entity_translucent(const Entity *e)
+{
+    return (e->flags & ENT_TRANSLUCENT) && entity_pose(e) != &e->pose[ENTITY_DEAD];
+}
+
 int entity_view(const Entity *e, float cx, float cz, int *flip)
 {
     const EntityPose *pose;

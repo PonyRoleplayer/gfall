@@ -301,6 +301,21 @@ int draw_sprite_point(void)
 /* Farther than any entity's picture reaches from where it stands: the early reject's margin. */
 #define ENTITY_REACH 1024.0f
 
+/*
+ * The see-through entities in view this frame (entity_translucent), held
+ * from the entity pass and drawn after the water (draw_entities_blended),
+ * far to near: each blends over everything behind it, the water's surface
+ * and the others too. Past BLEND_MAX in one frame the rest are drawn whole.
+ */
+#define BLEND_MAX 16
+typedef struct BlendEnt {
+    Flat fl;
+    float d2;
+    df_u32 tint;
+} BlendEnt;
+static BlendEnt g_blend[BLEND_MAX];
+static int g_nblend;
+
 /* The live entities of list[0..n-1] the view sees, drawn. */
 static void draw_entity_list(const Camera *cam, const Basis *basis, const Level *level, int noted,
                              const Entity *list, int n, df_u32 tint)
@@ -346,9 +361,16 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
             note_entity(e, (int)fl.slot, df_sqrt(d2));
         }
         wanted = e->glow ? 0xffffffu : tint;
+        g_vis_entities++;
+        if (entity_translucent(e) && g_nblend < BLEND_MAX) {
+            g_blend[g_nblend].fl = fl;
+            g_blend[g_nblend].d2 = d2;
+            g_blend[g_nblend].tint = wanted;
+            g_nblend++;
+            continue;
+        }
         if (wanted != current) { glide_tint(wanted); current = wanted; }
         draw_flat(cam, basis, level, &fl);
-        g_vis_entities++;
     }
     if (current != tint) { glide_tint(tint); }
 }
@@ -369,8 +391,53 @@ void draw_entities(const Camera *cam, const Basis *basis, const Level *level, in
     int i;
 
     g_vis_entities = 0;
+    g_nblend = 0;
     n = ent_lists(&level->scene, lists, ENT_LISTS);
     for (i = 0; i < n; i++) {
         draw_entity_list(cam, basis, level, noted, lists[i].first, lists[i].n, tint);
     }
+}
+
+/*
+ * The see-through entities held by draw_entities, far to near: sprites'
+ * cutout state, the constant's alpha times the texel's (glide_opacity),
+ * blended over the frame. The depth test and write are the sprites' own,
+ * so the order is what makes two that overlap both show. One state change
+ * for the run; a translucent sprite costs the card the fill of an opaque
+ * one, its blend reading the frame as it writes.
+ */
+void draw_entities_blended(const Camera *cam, const Basis *basis, const Level *level)
+{
+    int i;
+    int j;
+
+    if (g_nblend == 0) {
+        return;
+    }
+    /* At most BLEND_MAX: an insertion sort, farthest first. */
+    for (i = 1; i < g_nblend; i++) {
+        BlendEnt b;
+
+        b = g_blend[i];
+        for (j = i; j > 0 && g_blend[j - 1].d2 < b.d2; j--) {
+            g_blend[j] = g_blend[j - 1];
+        }
+        g_blend[j] = b;
+    }
+    glide_sprite_alpha(1);
+    if (dr_sprite_point) {
+        glide_point_sample(1);
+    }
+    glide_opacity(ENTITY_TRANSLUCENT_ALPHA, 1);
+    for (i = 0; i < g_nblend; i++) {
+        glide_tint(g_blend[i].tint);
+        draw_flat(cam, basis, level, &g_blend[i].fl);
+    }
+    glide_opacity(-1, 0);
+    glide_sprite_alpha(0);
+    if (dr_sprite_point) {
+        glide_point_sample(0);
+    }
+    glide_tint(0xffffffu);
+    g_nblend = 0;
 }

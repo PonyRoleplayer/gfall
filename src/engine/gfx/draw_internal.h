@@ -108,6 +108,8 @@ void dr_flats_face(const Camera *cam, const Basis *basis);
 void draw_flat(const Camera *cam, const Basis *basis, const Level *level, const Flat *flat);
 int dr_any_entities(const Scene *sc);
 void draw_entities(const Camera *cam, const Basis *basis, const Level *level, int noted, df_u32 tint);
+/* The see-through entities draw_entities held back, after the water (ENT_TRANSLUCENT, docs/entities.md). */
+void draw_entities_blended(const Camera *cam, const Basis *basis, const Level *level);
 
 /* drawlight.c */
 extern int dr_lights_drawn;

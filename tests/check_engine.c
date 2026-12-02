@@ -7224,6 +7224,22 @@ static void check_entities(void)
         check_expect(entity_flat(&f, 100.0f, 0.0f, &fl) && fl.slot == 900 && !fl.flip && fl.h == 30.0f
                      && fl.held && fl.frame == 3,
                      "a body does not face the viewer, or its held frame does not reach the sprite");
+        /* See-through (ENT_TRANSLUCENT): in its walk, a swing and a hurt pose not filled in; never as a body, nor unmarked. */
+        check_expect(!entity_translucent(&f), "a body is drawn see-through");
+        f.flags |= ENT_TRANSLUCENT;
+        check_expect(!entity_translucent(&f), "a see-through creature's body is drawn see-through");
+        f.act = ENTITY_ATTACK;
+        check_expect(entity_translucent(&f), "a see-through creature's swing is drawn whole");
+        f.act = ENTITY_HURT;
+        check_expect(entity_translucent(&f), "a see-through creature's walk, for a hurt pose not filled in, is drawn whole");
+        /* A dead pose not filled in shows the walk, so it stays see-through. */
+        f.act = ENTITY_DEAD;
+        f.pose[ENTITY_DEAD].w[0] = 0;
+        f.pose[ENTITY_DEAD].h[0] = 0;
+        check_expect(entity_translucent(&f), "a see-through creature with no body picture went whole in its walk");
+        f.flags &= ~(df_u32)ENT_TRANSLUCENT;
+        f.act = 0;
+        check_expect(!entity_translucent(&f), "an unmarked creature is drawn see-through");
     }
 }
 

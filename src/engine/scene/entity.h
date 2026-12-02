@@ -85,8 +85,19 @@ enum {
     /* Keyed and kept even though the game made it, not the file (keep.h): revived by its key when its chunk fills. */
     ENT_KEPT = 0x10,
     /* Not drawn, not solid, not usable: a quest's hidden person. */
-    ENT_HIDDEN = 0x20
+    ENT_HIDDEN = 0x20,
+    /*
+     * Drawn see-through over what is behind it, ENTITY_TRANSLUCENT_ALPHA
+     * of it, its clear texels still clear: a ghost, a wraith. In every pose
+     * but the dead one: a body is what is left, drawn whole. Only the look
+     * changes: it is solid, used and struck as before (entity_translucent,
+     * docs/entities.md, See-through).
+     */
+    ENT_TRANSLUCENT = 0x40
 };
+
+/* How much of a see-through entity covers what is behind it, 0..255: half. */
+#define ENTITY_TRANSLUCENT_ALPHA 128
 
 /* Where an entity belongs (Entity.residence): what takes it away. */
 enum {
@@ -181,6 +192,8 @@ typedef struct Entity {
 void entity_init(Entity *e);
 /* The pose e shows now: its act, else walking, standing, or walking for one with no idle pose. */
 const EntityPose *entity_pose(const Entity *e);
+/* 1 when e is drawn see-through now: ENT_TRANSLUCENT, and the pose it shows is not its body (ENTITY_DEAD). */
+int entity_translucent(const Entity *e);
 
 /*
  * Which view of e shows from a camera at (cx, cz): its record 0..4, and

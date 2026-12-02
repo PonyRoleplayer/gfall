@@ -992,6 +992,8 @@ void draw_frame(const Camera *cam, const Level *level)
     glide_tint(0xffffffu);
     /* The water's surface, over everything under it (docs/water.md). */
     draw_water_pass(cam, &basis, &level->scene);
+    /* See-through entities, a ghost, over everything behind them, the water too (docs/entities.md, See-through). */
+    draw_entities_blended(cam, &basis, level);
     prof_end(PROF_SPRITES);
     prof_begin(PROF_PRECIP);
     if (outdoor) {
