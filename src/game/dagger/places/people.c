@@ -915,9 +915,13 @@ void people_update(const Camera *cam, float secs)
         }
         /*
          * Taken away far off, at dusk, out of the town, or stuck; never in sight.
-         * A guard the watch holds is not stuck: the street motor is not seeking.
+         * One the game holds (a guard of the watch in pursuit, a folk turned
+         * fighter) is not the street's to send home: only far off. At night
+         * the watch used to vanish the moment the player's back was turned,
+         * a guard made behind the player at once, so no crime after dusk was
+         * ever answered.
          */
-        if ((d2 > PEOPLE_RECYCLE * PEOPLE_RECYCLE || !day || !in_town || (!p->held && p->seeks > STUCK))
+        if ((d2 > PEOPLE_RECYCLE * PEOPLE_RECYCLE || (!p->held && (!day || !in_town || p->seeks > STUCK)))
             && out_of_sight(cam, e->x, e->z)) {
             /* Recycled: its talk ends, the other walks on (4.4). */
             pp_talk_end(i);

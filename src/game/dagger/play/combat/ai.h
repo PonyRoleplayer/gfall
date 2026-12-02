@@ -31,8 +31,8 @@
 #define PACIFY_ROLL 200
 /* ai_move_toward_target (monster.c): a creature that has seen the player turns in place while more than NAV_TURN_FIRST_ARC off, keeps a detour for NAV_TURNS ticks, is stuck after
  * NAV_STUCK_STEPS failed steps, and tries the directions NAV_DIR_AHEAD, NAV_DIR_BACK (turned NAV_BACK_OFFSET) and NAV_DIR_SIDE (NAV_SIDE_OFFSET) in turn, wrapping at NAV_DIR_WRAP. Within
- * NAV_CENTRE_ARC of its target it centres on the NAV_GRID-unit corridor: under NAV_SNAP it snaps back, under NAV_GRID_HALF it steps back NAV_SNAP, over NAV_SNAP_FAR it snaps forward. A step
- * moved more than STEP_MOVED_MIN a tick. WALK_STOP_SHORT is ours: a creature stops that short of its target. */
+ * NAV_CENTRE_ARC of its target it centres on the NAV_GRID-unit corridor: under NAV_SNAP it snaps back, under NAV_GRID_HALF it steps back NAV_SNAP, over NAV_SNAP_FAR it snaps forward; either snap unblocks it, and the way ahead is tried again. A step
+ * moved more than STEP_MOVED_MIN a tick. WALK_STOP_SHORT is ours: a creature stops that short of its target, and a step asked no longer than a moved one is arrival, never a wall. */
 #define NAV_TURN_FIRST_ARC 32
 #define NAV_TURNS 12
 #define NAV_STUCK_STEPS 6

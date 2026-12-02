@@ -3196,18 +3196,20 @@ static void svc_hall(const char *where, int hall, int person, int service, int m
     case SVC_POTIONS: case SVC_MAGIC_ITEMS: case SVC_SOULGEMS:
         {
             df_u32 ids[LIST_MOST];
-            int n, i;
+            int n, i, dear = 0;
 
             n = possessions_state()->trade == MARKET_BUY ? inventory_list(possessions_state()->remote, -1, ids, LIST_MOST) : 0;
             /* The first thing the purse can pay for (a filled soul gem costs half a million). */
             for (i = 0; i < n; i++) {
                 if (!market_take(ids[i])) { continue; }
                 if (market_quote().price > 0 && market_quote().price <= gold_total()) { break; }
+                if (market_quote().price > gold_total()) { dear++; }
                 market_return(ids[i]);
             }
             if (i < n) { svc_pay(); }
             svc_state(&b, hall);
-            ok = n > 0 && b.gold < a.gold && b.pack > a.pack; why = n ? "nothing could be bought" : "the hall had nothing for sale";
+            /* A hall whose every thing is priced past the purse works: a small hall's one soul gem is filled one time in four, by the stock's roll. */
+            ok = n > 0 && ((b.gold < a.gold && b.pack > a.pack) || dear == n); why = n ? "nothing could be bought" : "the hall had nothing for sale";
         }
         break;
     case SVC_POTION_MAKER:

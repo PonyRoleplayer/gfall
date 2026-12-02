@@ -330,8 +330,10 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
             magic_creature_at(index,f->target,cam)) {
             anim_start(&f->anim,f->script,ANIM_ACTION_CAST); f->attack_wait = FOE_CAST_PAUSE;
             e->act = ENTITY_CAST; e->hold = 1; e->frame = 0;
+        /* The far band is a shooter's only with the target in sight (ai_creature_think: flag 128, the line of sight): without it the creature walks after its target as any other
+         * does. It used to stand where it lost sight of the player, bow ready, until it forgot them. */
         } else if (f->attack_wait <= 0 && (distance <= reach ||
-            ((foe_type_flags(f->type) & FOE_TYPE_SHOOTS) && distance > FOE_RANGED_REACH_MUL*reach))) {
+            ((foe_type_flags(f->type) & FOE_TYPE_SHOOTS) && sight && distance > FOE_RANGED_REACH_MUL*reach))) {
             if (sight && ai_angle(facing,angle) < FOE_ATTACK_ARC && distance <= FOE_RANGED_REACH_MUL*reach && !swing_roll(f,dt)) {
                 /* The roll failed: it stands this step (monster_set_action 48). */
             } else if (sight && ai_angle(facing,angle) < FOE_ATTACK_ARC) {

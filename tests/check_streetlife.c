@@ -450,6 +450,36 @@ static void street_charge_check(void)
     seed_stream_end();
 }
 
+/*
+ * The watch after dark (people.c's recycle rule against law.c's summons): at NIGHT_WATCH_HOUR a murder brings a guard, and the guard is still there NIGHT_WATCH_STEPS steps after the
+ * player has turned their back on it. The street sends its people home at dusk, whoever is out of sight first, and it used to send the pursuing watch with them.
+ */
+#define NIGHT_WATCH_HOUR 23
+#define NIGHT_WATCH_STEPS 40
+#define NIGHT_WATCH_DT 0.05f
+static void street_night_watch_check(void)
+{
+    int i, f, turned = 0;
+
+    seed_stream_begin(game_state()->random);
+    cmd_run("goto Daggerfall"); check_world_change();
+    state_pass_minutes((df_u32)((NIGHT_WATCH_HOUR*60 + 1440 - (int)(game_state()->minutes % 1440u)) % 1440));
+    for (f = 0; f < NIGHT_WATCH_STEPS; f++) { seam_world_step(&g_camera, NIGHT_WATCH_DT); }
+    law_note(CRIME_MURDER);
+    guards_summon(1);
+    check_expect(dungeon_guards() > 0, "night watch: a murder after dark brought no guard");
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+
+        /* The player turns their back on the first guard in pursuit. */
+        if (e && dungeon_index(e) >= 0 && !turned) { g_camera.yaw = df_atan2(g_camera.x - e->x, g_camera.z - e->z); turned = 1; }
+    }
+    for (f = 0; f < NIGHT_WATCH_STEPS; f++) { seam_world_step(&g_camera, NIGHT_WATCH_DT); gfall_street_tick(NIGHT_WATCH_DT); }
+    check_expect(turned && dungeon_guards() > 0, "night watch: the guard in pursuit was gone once the player's back was turned");
+    guards_dismiss(); guards_reset(); law_state()->crime = 0;
+    seed_stream_end();
+}
+
 /* Talk in the street (docs/game-street-talk.md 4.1, 4.2, 4.4): every pair the street offers is two walkers on foot within TALK_MEET, near the camera, none a rider, held, hostile or
  * running; started, the two stand turned to each other, the walk frame held; they stay put; a scare ends it; ended, both walk. */
 #define TALK_TEST_FRAMES 10
@@ -613,5 +643,6 @@ void check_street_life(void)
     street_arrival_check();
     street_tint_check();
     street_charge_check();
+    street_night_watch_check();
     street_talk_check();
 }

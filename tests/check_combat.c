@@ -165,6 +165,8 @@ static void rules(void)
     check_expect(strikes == 2,"werewolf ASCR retains both attack events");
 }
 
+/* A creature this far off its 64-unit corridor line (under NAV_SNAP) is snapped onto it. */
+#define CENTRE_OFF 3.0f
 static void ai_rules(void)
 {
     static TestSnapshot before;
@@ -212,6 +214,14 @@ static void ai_rules(void)
     check_expect(blocked,"wall-following never moves a creature through the blocking wall");
     check_expect(mind.direction == 2 || mind.direction == 4 || mind.direction == 8,
                  "a blocked creature retains a valid original navigation direction");
+    /* Snapped onto its corridor line, a blocked creature tries the way ahead again (ai_center_in_corridor clears the blocked bit on a snap): it went on side-stepping instead. */
+    arena(0); g_scene.nentities = 0; g_scene.version = ++g_arena_version;
+    mem_zero(&mind,sizeof(mind)); entity_init(&entity);
+    mind.detected = 1; mind.blocked = 1; mind.direction = NAV_DIR_AHEAD; mind.turns = NAV_TURNS;
+    body_init(&body,12,60,12,40); body_place(&body,CENTRE_OFF,0,60);
+    target[0] = CENTRE_OFF; target[1] = 30; target[2] = 600;
+    ai_walk(&mind,&body,&entity,&g_scene,target,0,0,200,1.0f/60);
+    check_expect(!(mind.blocked & 1) && df_absf(body.feet[0]) < 0.5f,"a blocked creature snapped onto its corridor line did not try the way ahead again");
     check_restore(&before); state_restore_world(); move_restore(&before_motion);
 }
 
@@ -313,6 +323,35 @@ static void shot_ends(void)
             for (t = 0; t < 600 && !a.ended; t++) { anim_tick(&a); }
             check_expect(a.ended,"a shooting creature's swing or shot never ends");
         }
+    }
+}
+
+/*
+ * A creature that shoots and cannot see its target goes after it, as one that only strikes does (ai_creature_think: the far band needs the line of sight, and without it a creature that
+ * has met the player walks). The arena's wall stands between the two: in HUNT_FRAMES frames each has come HUNT_CAME nearer.
+ */
+#define HUNT_FRAMES 120
+#define HUNT_DT (1.0f/60.0f)
+#define HUNT_CAME 100.0f
+#define HUNT_FROM 600.0f
+static void archer_out_of_sight(void)
+{
+    int kinds[2], kind, archer = -1, pass, f;
+
+    for (kind = ENEMY_FIRST_CLASS; kind < ENEMY_CITY_WATCH && archer < 0; kind++) {
+        if (foe_type_flags(foe_texture_kind(kind)) & FOE_TYPE_SHOOTS) { archer = kind; }
+    }
+    check_expect(archer >= 0,"no class enemy shoots");
+    if (archer < 0) { return; }
+    for (pass = 0; pass < 2; pass++) {
+        kinds[0] = pass ? archer : ENEMY_RAT; kinds[1] = ENEMY_RAT;
+        arena(1); keep_clear();
+        g_entity[0].x = 0; g_entity[0].z = HUNT_FROM; g_entity[0].yaw = DF_TAU/2;
+        g_entity[1].live = 0;
+        dungeon_open(&g_scene,kinds,g_passive,g_rate);
+        dungeon_loaded(0); dungeon_set_pacified(0,0); dungeon_wake(0);
+        for (f = 0; f < HUNT_FRAMES; f++) { dungeon_step(&g_scene,&g_cam,HUNT_DT); }
+        check_expect(dungeon_entity(0)->z < HUNT_FROM-HUNT_CAME,pass ? "a creature that shoots stood still when its target was out of sight" : "a creature did not walk toward a target behind a wall");
     }
 }
 
@@ -545,6 +584,9 @@ static void marker_pacification(void)
     character_state()->skill[12] = impish;
 }
 
+/* The fight creature_teams watches for a creature turning from its foe: its frames, at a sixtieth of a second each. */
+#define FIGHT_FRAMES 600
+#define FIGHT_DT (1.0f/60.0f)
 static void creature_teams(void)
 {
     int i, health, first, second;
@@ -579,6 +621,25 @@ static void creature_teams(void)
     check_expect((dungeon_health(0) < first || dungeon_health(1) < second) &&
                  character_state()->health == health && game_state()->last_kill == kill_minute,
                  "the attack animation deals damage to an opposing creature");
+    /* Two creatures at each other, ten seconds of it: neither turns its back on the other between blows. One stood at its stop, a creature's reach from the other, took itself for
+     * stuck against a wall and went round it (ai_walk): it faced away for a tenth of the fight. */
+    {
+        int f, k, away = 0;
+
+        for (f = 0; f < FIGHT_FRAMES; f++) {
+            dungeon_step(&g_scene,&g_cam,FIGHT_DT);
+            if (!dungeon_entity(0)->live || dungeon_entity(0)->dead || !dungeon_entity(1)->live || dungeon_entity(1)->dead) { break; }
+            for (k = 0; k < 2; k++) {
+                const Entity *me = dungeon_entity(k), *it = dungeon_entity(1-k);
+                float turned = me->yaw-df_atan2(it->x-me->x,it->z-me->z);
+
+                while (turned > DF_TAU/2) { turned -= DF_TAU; }
+                while (turned < -DF_TAU/2) { turned += DF_TAU; }
+                away += df_absf(turned) > DF_TAU/4;
+            }
+        }
+        check_expect(f > FIGHT_FRAMES/4 && !away,"a creature fighting another turned its back on it");
+    }
     dungeon_open(&g_scene,g_kind,g_passive,g_rate);
     check_expect(dungeon_team(1) == TEAM_PLAYER,"the keep row restores the ally's team");
 }
@@ -1270,7 +1331,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     untouched_rows();
     two_swings();
     small_creature_floor(); flying_creature_floor(); flight_stairwell();

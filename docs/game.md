@@ -1289,6 +1289,16 @@ Awake enemies turn gradually, pursue through collision bodies, try the original
 axis directions and corridor grid when blocked, and run the give-up check.
 Ranged enemies turn into their firing arc instead of stalling while misaligned.
 
+Three rules of it a later edit has to keep (2026-12-02, `docs/fixed-bugs.md`):
+a step no longer than what counts as having moved is "arrived", never "stuck"
+(a creature at its stop, `WALK_STOP_SHORT` from its target, must not start a
+detour); a creature snapped onto its 64-unit corridor line is unblocked and
+tries the way ahead again (`func_00063ED8`); and a shooter has its far band only
+with the target in sight, walking after it otherwise (`ai_creature_think`, flag
+128). In Privateer's Hold 78 of 80 chases from a place with a clear line reach
+the player; the two that do not are a creature penned behind a 33-unit rise, the
+original's limit.
+
 Creature health Keep rows marked `0xc1` now also hold blocked/direction/turn
 state, give-up, stuck, detected and previously encountered flags. Earlier health
 rows remain readable. Navigation still uses the engine's collision solver and

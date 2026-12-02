@@ -105,7 +105,7 @@ void ai_walk(Mind *mind, Body *body, Entity *entity, const Scene *scene,
                  const float *target, int visible, int flying, float speed, float dt)
 {
     float dx, dz, distance, amount, before, across, offset;
-    int yaw, angle, difference, nav, ticks, quadrant;
+    int yaw, angle, difference, nav, ticks, quadrant, arrived;
 
     dx = target[0]-body->feet[0]; dz = target[2]-body->feet[2];
     distance = df_sqrt(dx*dx+dz*dz);
@@ -115,15 +115,23 @@ void ai_walk(Mind *mind, Body *body, Entity *entity, const Scene *scene,
     difference = ai_angle(yaw,angle);
     amount = speed*dt;
     if (amount > distance-WALK_STOP_SHORT) { amount = distance > WALK_STOP_SHORT ? distance-WALK_STOP_SHORT : 0; }
+    /* There already: the step asked is no longer than what counts as having moved (move's own measure), so standing still says nothing of a wall. Without this a creature at its
+     * stop took itself for stuck after NAV_STUCK_STEPS ticks and went round the wall that was not there: one fighting another creature (whose reach is the stop's own distance)
+     * turned its back on it between blows. */
+    arrived = amount <= STEP_MOVED_MIN*dt*TICKS_PER_SECOND;
     if (!mind->direction) { mind->direction = NAV_DIR_AHEAD; }
     if ((visible || mind->detected) && !(mind->blocked & 1)) {
+        int stepped = 1;
+
         mind->turns = NAV_TURNS;
-        if (difference >= NAV_TURN_FIRST_ARC) { yaw = ai_turn(yaw,angle,FOE_TURN_PER_TICK*ticks); amount = 0; }
+        if (difference >= NAV_TURN_FIRST_ARC) { yaw = ai_turn(yaw,angle,FOE_TURN_PER_TICK*ticks); stepped = 0; }
+        else if (arrived) { move(body,scene,yaw,flying,target,amount,dt); mind->blocked = 0; mind->stuck = 0; }
         else if (!move(body,scene,yaw,flying,target,amount,dt)) {
             if (body->grounded && (mind->stuck += ticks) > NAV_STUCK_STEPS) { mind->blocked |= 1; mind->stuck = 0; }
         } else { mind->blocked = 0; mind->stuck = 0; }
         entity->yaw = yaw*(DF_TAU/ANGLE_FULL);
-        if (!amount) { move(body,scene,yaw,flying,target,0,dt); }
+        /* Turning in place: the body still falls and settles. */
+        if (!stepped) { move(body,scene,yaw,flying,target,0,dt); }
         return;
     }
     if (mind->detected && !mind->turns) { mind->blocked &= ~1; }
@@ -138,6 +146,8 @@ void ai_walk(Mind *mind, Body *body, Entity *entity, const Scene *scene,
         offset = across-df_ifloor(across/NAV_GRID)*NAV_GRID;
         if (offset != 0) {
             before = across;
+            /* On the line (a snap to it, back or forward) the way ahead is tried again (ai_center_in_corridor clears nav_blocked's bit 0 on both snaps). */
+            if (offset < NAV_SNAP || offset > NAV_SNAP_FAR) { mind->blocked &= ~1; }
             offset = offset < NAV_SNAP ? -offset : offset < NAV_GRID_HALF ? -NAV_SNAP : offset > NAV_SNAP_FAR ? NAV_GRID-offset : NAV_SNAP;
             body_step(body,scene,quadrant & 1 ? 0 : offset,quadrant & 1 ? offset : 0,dt);
             across = quadrant & 1 ? body->feet[2] : body->feet[0];
@@ -152,5 +162,5 @@ void ai_walk(Mind *mind, Body *body, Entity *entity, const Scene *scene,
         if (mind->direction & NAV_DIR_WRAP) { mind->direction = NAV_DIR_AHEAD; mind->blocked &= ~1; }
         if (visible) { mind->turns = 0; mind->blocked &= ~1; }
         move(body,scene,yaw,flying,target,0,dt);
-    } else if (!move(body,scene,yaw,flying,target,amount,dt)) { mind->blocked |= mind->direction; }
+    } else if (!move(body,scene,yaw,flying,target,amount,dt) && !arrived) { mind->blocked |= mind->direction; }
 }
