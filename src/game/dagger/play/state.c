@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/combat/dungeon.h"
 #include "engine/scene/weather.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/state.h"
@@ -1053,6 +1054,7 @@ static int encounters_valid(const EncounterState *state)
         if ((actor->flags & ~ENC_BACK_FLAGS) || actor->key.place || (actor->key.thing && !QUEST_FOE_IS(actor->key.thing)) || !encounter_kind_valid(actor->kind) ||
             !position_valid(actor->x) || !position_valid(actor->y) || !position_valid(actor->z)) { return 0; }
         if (!(actor->flags & ENC_BACK_COMING) && (actor->health <= 0 || actor->maximum < actor->health || actor->maximum > ENC_BACK_HEALTH_MOST)) { return 0; }
+        if (actor->give_up < 0 || actor->give_up > FOE_GIVE_UP_MOST) { return 0; }
         archive = foe_archive(actor->kind);
         if (actor->archive != archive &&
             !(ENEMY_IS_CLASS_ONLY(actor->kind) && actor->archive == archive+1)) { return 0; }

@@ -403,15 +403,33 @@ int dungeon_awake(int index) { return index >= 0 && index < dg_count && dg_foe[i
 
 int dungeon_summoned(int index) { return index >= 0 && index < dg_count && dg_foe[index].summoned; }
 
-void dungeon_put_back(int index, int health, int maximum, int awake)
+/* The ticks a creature has left before it gives up, whole and rounded up (a count still running is never 0), for a save's row. */
+int dungeon_give_up(int index)
+{
+    float ticks;
+    int whole;
+
+    if (index < 0 || index >= dg_count) { return 0; }
+    ticks = dg_foe[index].mind.give_up;
+    if (ticks <= 0) { return 0; }
+    whole = df_ifloor(ticks);
+    if ((float)whole < ticks) { whole++; }
+    return whole > FOE_GIVE_UP_MOST ? FOE_GIVE_UP_MOST : whole;
+}
+
+void dungeon_put_back(int index, int health, int maximum, int awake, int give_up)
 {
     FoeState *f;
 
     if (index < 0 || index >= dg_count || health <= 0 || maximum <= 0) { return; }
     f = &dg_foe[index];
     f->fighter.maximum = maximum; f->fighter.health = health > maximum ? maximum : health;
-    /* It knew where the player was: it does again, with a creature's own count before it gives up. */
-    if (awake) { f->awake = 1; f->mind.detected = 1; f->mind.give_up = FOE_GIVE_UP; }
+    if (give_up < 0) { give_up = 0; }
+    if (give_up > FOE_GIVE_UP_MOST) { give_up = FOE_GIVE_UP_MOST; }
+    /* It knew where the player was: it does again, with the count it had left (a load used to give it FOE_GIVE_UP afresh). One that had given up, or never woke, is asleep
+     * again, whatever its making woke it with (the street's fighters are woken as they are made). */
+    if (awake) { f->awake = 1; f->mind.detected = f->mind.encountered = 1; f->mind.give_up = (float)give_up; }
+    else { f->awake = 0; f->mind.detected = 0; f->mind.give_up = 0; }
     dg_store_health(f);
 }
 

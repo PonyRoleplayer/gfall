@@ -49,6 +49,8 @@
 #define FOE_SLEEP_LOOK_TIME 0.2f
 #define FOE_HURT_TIME 0.25f
 #define WATCH_GIVE_UP 600
+/* The longest count before giving up any creature is given (the watch's; a creature's own are FOE_GIVE_UP and FOE_GIVE_UP_HURT, ai.h): what a save's row may hold. */
+#define FOE_GIVE_UP_MOST WATCH_GIVE_UP
 #define FOE_ANIM_DEFAULT_MS 100
 /* The animation scripts' actions and the pictures they use (monster_set_action). */
 #define ANIM_ACTION_ATTACK 8
@@ -107,10 +109,12 @@ int dungeon_team(int index);
 void dungeon_set_team(int index, int team);
 int dungeon_target(int index);
 /* What a save keeps of a creature that has no keep row (encounter.c, the open sky's creatures): whether it is awake, whether an artifact summoned it (dungeon_next_summoned), and
- * dungeon_put_back for one made again from its saved row: the health and the most it had, and awake as it was (knowing where the player is, FOE_GIVE_UP ticks before it gives up). */
+ * dungeon_put_back for one made again from its saved row: the health and the most it had, and awake as it was (knowing where the player is, with the ticks it had left before it
+ * gives up: dungeon_give_up, whole ticks rounded up, at most FOE_GIVE_UP_MOST) or asleep as it was (one that had given up). */
 int dungeon_awake(int index);
 int dungeon_summoned(int index);
-void dungeon_put_back(int index, int health, int maximum, int awake);
+int dungeon_give_up(int index);
+void dungeon_put_back(int index, int health, int maximum, int awake, int give_up);
 int dungeon_is_pacified(int index);
 void dungeon_set_pacified(int index, int passive);
 /* Same human variant as the walking art; no sprite pointers enter saves. */

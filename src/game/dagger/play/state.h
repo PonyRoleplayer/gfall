@@ -41,8 +41,9 @@
 #define MINUTES_PER_WEEK 10080u
 #define MONTHS 12
 
-/* The save's version: one is read, the build's own (save.c, SAVE_OTHER_VERSION). 30 (2026-12-02): the creatures under the open sky (encounter.h, EncounterRoll) and the weather. */
-#define STATE_VERSION 30
+/* The save's version: one is read, the build's own (save.c, SAVE_OTHER_VERSION). 30 (2026-12-02): the creatures under the open sky (encounter.h, EncounterRoll) and the weather.
+ * 31 (2026-12-02): the street's fighters, a row each (law.h, StreetRoll, in place of the count of guards chasing), and the count before an open sky's creature gives up. */
+#define STATE_VERSION 31
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
 #define THUMB_W 80

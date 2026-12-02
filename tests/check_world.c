@@ -975,7 +975,12 @@ static void folk_checks(void)
     law_state()->crime = 0;
 }
 
-/* Frames the pursuit check gives the loaded street to take its guards (PURSUIT_RESUME_SECONDS at a twentieth a frame). */
+/* Frames the street save check gives the loaded street to take its fighters (STREET_RESUME_SECONDS at a twentieth a frame). */
+/* The street's fighters at a save: the health each has lost, the wounded guard's count before it gives up (between a creature's fresh FOE_GIVE_UP and the watch's whole
+ * WATCH_GIVE_UP, so neither passes for it), and how far from where it stood one may be put back (the search for floor's ring, and a step). */
+#define STREET_SAVE_WOUND 3
+#define STREET_SAVE_GIVE_UP 450
+#define STREET_SAVE_SLACK (ENC_AT_OUTER + 64.0f)
 #define PURSUIT_TEST_FRAMES 200
 static void street_checks(void)
 {
@@ -1139,25 +1144,73 @@ static void street_checks(void)
     guards_dismiss();
     check_expect(!dungeon_guards(), "street: the court did not send the watch away");
     {
-        /* A save made in a chase (VM, 2026-11-28: the guards were gone after a load, outdoors): the street makes them again once it has filled. */
-        float x, y, z;
-        int frame, chasing;
+        /*
+         * A save made in a fight on the street (VM, 2026-11-28: the guards were gone after a load, outdoors; then the user's order of 2026-12-02): every fighter of the street has
+         * a row in the save (law.h, StreetRoll) and is made again where it stood, as it was. A count of guards used to be kept and that many fresh ones made near the player, at
+         * full health with the watch's whole count: wounding the watch and loading healed it. A class person a blow had turned was not kept at all: the load's fresh crowd had
+         * no such person, and the fight was gone. Here a class person is turned and left asleep (as one that gave up), the watch is called and one guard wounded, with a count
+         * of its own; after the save and the load each is back.
+         */
+        float x, y, z, guard_x = 0.0f, guard_z = 0.0f, folk_x = 0.0f, folk_z = 0.0f, dx, dz;
+        int frame, chasing, i, pi, folk = -1, guard = -1, folk_kind = 0, folk_health = 0, guard_health = 0, guards_back = 0, guard_back = 0, folk_back = 0, owed;
 
+        for (pi = 0; pi < PEOPLE_MAX && folk < 0; pi++) {
+            Entity *cand = people_at(pi);
+
+            if (!people_is_folk(cand) || dungeon_index(cand) >= 0) { continue; }
+            folk_kind = ENEMY_FIRST_CLASS + people_folk_class(cand);
+            folk = dungeon_street_strike(pi);
+        }
+        check_expect(folk >= 0 && dungeon_kind(folk) == folk_kind, "street save: no class person of the street could be turned to test with");
         law_note(CRIME_ASSAULT);
         guards_summon(1);
         guards_tick(0.05f);
         chasing = dungeon_guards();
-        check_expect(chasing > 0 && law_state()->pursuers == chasing, "pursuit: the street's chase was not counted for the save");
-        move_camera(&g_camera);
-        state_pose(g_camera.x,g_camera.y,g_camera.z,move_yaw(),0); state_capture_motion();
-        check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1,0,&x,&y,&z) && seam_land(&g_camera,1,0),
-                     "pursuit: the save made in a chase did not load");
-        check_expect(!dungeon_guards() && law_wanted(), "pursuit: the loaded place did not start without its guards, wanted");
-        for (frame = 0; frame < PURSUIT_TEST_FRAMES && !dungeon_guards(); frame++) {
-            seam_world_step(&g_camera,0.05f); seam_creatures(&g_camera);
-            guards_tick(0.05f);
+        for (i = 0; i < dungeon_count() && guard < 0; i++) {
+            if (dungeon_kind(i) == ENEMY_CITY_WATCH && people_index(dungeon_entity(i)) >= 0 && dungeon_entity(i)->live && !dungeon_entity(i)->dead) { guard = i; }
         }
-        check_expect(dungeon_guards() > 0, "pursuit: the guards chasing at the save did not come back after the load");
+        check_expect(chasing > 0 && guard >= 0, "street save: the watch did not come to test with");
+        if (folk >= 0 && guard >= 0) {
+            guard_health = dungeon_max_health(guard) > STREET_SAVE_WOUND ? dungeon_max_health(guard) - STREET_SAVE_WOUND : 1;
+            dungeon_put_back(guard, guard_health, dungeon_max_health(guard), 1, STREET_SAVE_GIVE_UP);
+            folk_health = dungeon_max_health(folk) > STREET_SAVE_WOUND ? dungeon_max_health(folk) - STREET_SAVE_WOUND : 1;
+            dungeon_put_back(folk, folk_health, dungeon_max_health(folk), 0, 0);
+            move_camera(&g_camera);
+            guard_x = dungeon_entity(guard)->x - g_camera.x; guard_z = dungeon_entity(guard)->z - g_camera.z;
+            folk_x = dungeon_entity(folk)->x - g_camera.x; folk_z = dungeon_entity(folk)->z - g_camera.z;
+            state_pose(g_camera.x,g_camera.y,g_camera.z,move_yaw(),0); state_capture_motion();
+            check_expect(seam_capture_world() && save_write(7) && save_read(7) && seam_open_place(1,0,&x,&y,&z) && seam_land(&g_camera,1,0),
+                         "street save: the save made in a fight on the street did not load");
+            owed = law_owed();
+            check_expect(!dungeon_guards() && law_wanted() && owed == chasing + 1, "street save: the loaded street does not start empty of fighters, wanted, owed each of them");
+            for (frame = 0; frame < PURSUIT_TEST_FRAMES && law_owed(); frame++) {
+                seam_world_step(&g_camera,0.05f); seam_creatures(&g_camera);
+                guards_tick(0.05f);
+            }
+            for (i = 0; i < dungeon_count(); i++) {
+                const Entity *e = dungeon_entity(i);
+
+                if (!e || !e->live || e->dead || people_index(e) < 0) { continue; }
+                dx = e->x - g_camera.x; dz = e->z - g_camera.z;
+                if (dungeon_kind(i) == ENEMY_CITY_WATCH) {
+                    guards_back++;
+                    /* The wounded one: its health, awake, and a count that is neither the watch's whole one nor a creature's fresh one. */
+                    if (dungeon_health(i) == guard_health && dungeon_awake(i) && dungeon_give_up(i) <= STREET_SAVE_GIVE_UP && dungeon_give_up(i) > FOE_GIVE_UP &&
+                        (dx - guard_x) * (dx - guard_x) + (dz - guard_z) * (dz - guard_z) <= STREET_SAVE_SLACK * STREET_SAVE_SLACK) { guard_back++; }
+                } else if (dungeon_kind(i) == folk_kind && people_hostile(e) && dungeon_health(i) == folk_health && !dungeon_awake(i) &&
+                           (dx - folk_x) * (dx - folk_x) + (dz - folk_z) * (dz - folk_z) <= STREET_SAVE_SLACK * STREET_SAVE_SLACK) { folk_back++; }
+            }
+            check_expect(!law_owed() && guards_back >= chasing, "street save: the guards chasing at the save did not all come back after the load");
+            check_expect(guard_back == 1, "street save: the wounded guard is not back where it stood with its health and its count before it gives up");
+            check_expect(folk_back == 1, "street save: the class person who had turned is not back where it stood, hostile, with its health, asleep as it was");
+            printf("street save: %d guard(s) chasing and a class person at the save; after the load %d guard(s), the wounded one %d, the class person %d\n", chasing, guards_back, guard_back, folk_back);
+            /* The street is left without them. */
+            for (i = dungeon_count() - 1; i >= 0; i--) {
+                Entity *e = dungeon_entity(i);
+
+                if (e && people_index(e) >= 0 && dungeon_kind(i) != ENEMY_CITY_WATCH) { dungeon_release_actor(i); people_fell(e); }
+            }
+        }
         guards_dismiss();
     }
     law_state()->crime = 0;
@@ -1726,6 +1779,8 @@ static int check_shop_music(void)
  */
 #define OPEN_SKY_SAVE 7
 #define OPEN_SKY_WOUND 3
+/* The ticks the wounded soul has left before it gives up at the save: neither a creature's fresh count (FOE_GIVE_UP) nor the watch's. */
+#define OPEN_SKY_GIVE_UP 77
 static void check_open_sky_save(void)
 {
     const Scene *scene = &seam_level()->scene;
@@ -1745,7 +1800,7 @@ static void check_open_sky_save(void)
                  "open sky: a soul let out and an ally summoned under the open sky are not among its creatures");
     if (soul < 0 || ally < 0) { return; }
     soul_health = dungeon_max_health(soul) > OPEN_SKY_WOUND ? dungeon_max_health(soul) - OPEN_SKY_WOUND : 1;
-    dungeon_put_back(soul, soul_health, dungeon_max_health(soul), 1);
+    dungeon_put_back(soul, soul_health, dungeon_max_health(soul), 1, OPEN_SKY_GIVE_UP);
     /* The weather over them: a storm at the save. */
     weather_set(WEATHER_THUNDER);
     state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
@@ -1773,11 +1828,12 @@ static void check_open_sky_save(void)
             const Entity *e = dungeon_entity(i);
 
             if (!e->live || e->dead || !encounter_outdoor_actor(e)) { continue; }
-            if (dungeon_kind(i) == ENEMY_RAT && dungeon_team(i) == TEAM_HOSTILE && dungeon_health(i) == soul_health && dungeon_awake(i) && !dungeon_summoned(i)) { found_soul++; }
+            if (dungeon_kind(i) == ENEMY_RAT && dungeon_team(i) == TEAM_HOSTILE && dungeon_health(i) == soul_health && dungeon_awake(i) && !dungeon_summoned(i) &&
+                dungeon_give_up(i) == OPEN_SKY_GIVE_UP) { found_soul++; }
             if (dungeon_kind(i) == ENEMY_SKELETAL_WARRIOR && dungeon_team(i) == TEAM_PLAYER && dungeon_summoned(i)) { found_ally++; }
         }
         check_expect(found_soul == 1 && found_ally == 1 && !encounter_owed(),
-                     "open sky: the wounded soul and the summoned ally are not both back on the street, as they were, after a save and a load");
+                     "open sky: the wounded soul (its health, its count before it gives up) and the summoned ally are not both back on the street, as they were, after a save and a load");
     }
     /* The street and its sky are left as they were found. */
     weather_set(was_weather.kind);
@@ -1934,7 +1990,7 @@ static void check_haunting(int indoors)
 
                 if (!QUEST_FOE_IS(dungeon_quest(i)) || !e->live || e->dead) { continue; }
                 /* The first is wounded, so a spectre made afresh would not pass for it. */
-                if (!n) { dungeon_put_back(i, dungeon_max_health(i) - 1, dungeon_max_health(i), 1); }
+                if (!n) { dungeon_put_back(i, dungeon_max_health(i) - 1, dungeon_max_health(i), 1, FOE_GIVE_UP); }
                 was_x[n] = e->x - g_camera.x; was_z[n] = e->z - g_camera.z; was_kind[n] = dungeon_kind(i); was_health[n] = dungeon_health(i); n++;
             }
             made = q->foe[0].made + q->foe[1].made; live = q->foe[0].live + q->foe[1].live;

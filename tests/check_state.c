@@ -37,6 +37,8 @@
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/combat/encounter.h"
@@ -48,7 +50,10 @@
 #include <sys/resource.h>
 
 /* Guards chasing in the save check. */
-#define PURSUERS_TEST 3
+/* A street fighter's row for the save's round trip: which row, where it stands, its health. */
+#define STREET_ROW_TEST 3
+#define STREET_ROW_TEST_X 1234.5f
+#define STREET_ROW_TEST_HEALTH 9
 
 static int copy_objects(ObjectStore *destination, const ObjectStore *source)
 {
@@ -318,11 +323,22 @@ static void check_entry_memory_saved(void)
     law_state()->wanted_until = 0;
     check_expect(!law_wanted() && save_read(7) && law_wanted(), "a save did not keep the player wanted");
     law_state()->wanted_until = 0;
-    /* A save made in a chase keeps how many guards were on the player's heels (schema 28). */
-    law_state()->wanted_until = game_state()->minutes+WANTED_MINUTES; law_state()->pursuers = PURSUERS_TEST;
-    check_expect(state_capture_world() && save_write(7), "the state with guards chasing did not save");
-    law_state()->pursuers = 0;
-    check_expect(save_read(7) && law_state()->pursuers == PURSUERS_TEST, "a save did not keep the guards chasing the player");
+    /* A save made among the street's fighters keeps a row for each (version 31; law.h, StreetRoll): where it stood, its health and its count before it gives up. */
+    {
+        StreetRoll *row = &law_state()->street[STREET_ROW_TEST];
+
+        law_state()->wanted_until = game_state()->minutes+WANTED_MINUTES;
+        row->flags = STREET_BACK_USED | STREET_BACK_AWAKE; row->kind = ENEMY_CITY_WATCH; row->archive = ENEMY_ARCHIVE_WATCH;
+        row->x = STREET_ROW_TEST_X; row->y = 0.0f; row->z = -STREET_ROW_TEST_X;
+        row->health = STREET_ROW_TEST_HEALTH; row->maximum = STREET_ROW_TEST_HEALTH + 1; row->give_up = WATCH_GIVE_UP;
+        check_expect(state_capture_world() && save_write(7), "the state with the street's fighters did not save");
+        mem_zero(law_state()->street, sizeof(law_state()->street));
+        check_expect(save_read(7) && row->flags == (STREET_BACK_USED | STREET_BACK_AWAKE) && row->kind == ENEMY_CITY_WATCH && row->archive == ENEMY_ARCHIVE_WATCH && row->x == STREET_ROW_TEST_X &&
+                     row->z == -STREET_ROW_TEST_X && row->health == STREET_ROW_TEST_HEALTH && row->maximum == STREET_ROW_TEST_HEALTH + 1 && row->give_up == WATCH_GIVE_UP &&
+                     law_owed() == 1, "a save did not keep the street's fighters, or the load does not owe them");
+        mem_zero(law_state()->street, sizeof(law_state()->street));
+        law_fresh();
+    }
     guards_reset();
 }
 

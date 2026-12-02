@@ -80,27 +80,61 @@ enum {
     CRIME_THEFT
 };
 
+/*
+ * A fighter of the street as a save keeps it (ours; version 31): a guard of the watch in pursuit, a person the watch took in, or a class person (a rider too) a blow or a killing
+ * turned on the player. They are persons of the street's pool made creatures where they stand (apps/gfall/people/street.c), with no key, so neither the keep nor the open sky's
+ * rows (encounter.h, EncounterRoll) hold them. A save used to keep a count of the guards alone and a load made that many fresh ones near the player, at full health, with the
+ * watch's whole count before giving up: wounding the watch and loading healed it, and a class person's fight was gone while its crime stayed noted. Now each is made again where
+ * it stood, by the same call that made it, then given the health and the count it had (dungeon_put_back). Which it is is told by its creature kind and the archive it walked as:
+ * the watch (ENEMY_CITY_WATCH, ENEMY_ARCHIVE_WATCH), or a class (ENEMY_FIRST_CLASS + the class) in a class person's own archive (people_archive_folk); the class is in the row
+ * because a look is worn by several classes and the person's was rolled when it came (people.c, folk_class_of). Its gear is not in the row: one with no key is given its gear
+ * when it dies (dungeon_gear_to).
+ */
+#define STREET_BACK_USED 1
+/* It knew where the player was (dungeon_awake); one without had given up and stood where it stopped. */
+#define STREET_BACK_AWAKE 2
+#define STREET_BACK_FLAGS 3
+/* The most fighters a save keeps: the street takes no new one past GUARDS_CREATURES_MOST creatures, and a summons may bring five more. */
+#define STREET_ROWS 16
+/* Ours: the most health a row may claim (a save's reader refuses more), as an open sky's creature's (ENC_BACK_HEALTH_MOST). */
+#define STREET_BACK_HEALTH_MOST 100000
+/* Ours: how far from the scene's origin a row may stand, either way, for a save's reader (the bound state.c puts on every saved position). */
+#define STREET_BACK_FAR 100000000.0f
+typedef struct StreetRoll {
+    int flags;
+    int kind, archive;
+    /* Its feet in the scene's frame at the save; the stream's origin may be another at the load and move after it (law_shift). */
+    float x, y, z;
+    int health, maximum;
+    /* The ticks it had left before it gives up (dungeon_give_up), 0..FOE_GIVE_UP_MOST. */
+    int give_up;
+} StreetRoll;
+
 /* What is kept between frames of play (crime_current) and per region (the region's punishment_flags: 1 banished, 2 death sentence). */
 typedef struct LawState {
     int crime;
     unsigned char punishment[REGIONS];
     /* The game minute the player stops being wanted, 0 for not wanted (law_wanted; saved from schema 26). */
     df_u32 wanted_until;
-    /* The guards on the player's heels (guards_present, kept each tick; saved from schema 28). A save made in a chase is loaded with them made again near the player (law_restored). */
-    int pursuers;
+    /* The street's fighters at the save (StreetRoll above; law_capture writes them, version 31). A load makes each again where it stood (law_restored, guards_tick). */
+    StreetRoll street[STREET_ROWS];
 } LawState;
-/* The bytes the save writes for them (schemas 26 and 28). */
-#define WANTED_WIRE_BYTES 4
-#define PURSUERS_WIRE_BYTES 4
-/* The most guards a save puts back, and how long the street is given to take them after a load (it fills over its first frames) before the chase is let go. */
-#define PURSUERS_MOST 16
-#define PURSUIT_RESUME_SECONDS 10.0f
+/* How long the street is given to take a load's fighters (it fills, and its ground loads, over its first frames) before those still owed are let go, and how often each is tried
+ * (a try is a search for floor: not one a frame for each). */
+#define STREET_RESUME_SECONDS 10.0f
+#define STREET_RESUME_EVERY 0.25f
 /* A session begins (a new game or a load; state.c): what the law holds between frames and no save keeps goes back to its start. That is a summons counting down, the offer to surrender made,
  * the crime's penalty taken, the court's grace and a sentence being served. They used to outlive the game they belonged to: a theft seen in one game brought the watch, seconds after a load,
  * to a character who had done nothing, and the grace of a release from court left the next character proof against every hurt until a creature came within reach. */
 void law_fresh(void);
-/* A state was loaded: the guards it was saved with are owed to the street (guards_tick makes them). Called after law_fresh. */
+/* A state was loaded: the fighters it was saved with are owed to the street (guards_tick makes them). Called after law_fresh. */
 void law_restored(void);
+/* Before a save is written: the street's fighters alive now into LawState.street (the world's capture hook), then those a load still owes. */
+void law_capture(void);
+/* The stream's origin moved by (dx, dz): the fighters still owed stood in the old frame. */
+void law_shift(float dx, float dz);
+/* How many of a load's fighters the street is still owed. */
+int law_owed(void);
 
 LawState *law_state(void);
 int law_valid(const LawState *law);
@@ -198,6 +232,10 @@ typedef struct GuardWorld {
     void (*dismiss)(void);
     /* The street's people made into guards (guards_summon): guards_only is 1 for a guard seen, else the people behind the player, a quarter of them, are too; how many. */
     int (*convert)(int guards_only);
+    /* A save's rows (law.h, StreetRoll): the street's fighters alive now written into rows, at most `most`; how many. */
+    int (*capture)(StreetRoll *rows, int most);
+    /* One of a load's rows made again where it stood and as it was; 1 when it is, 0 for not yet (the street or its floor is not there). */
+    int (*restore)(const StreetRoll *row);
 } GuardWorld;
 void guards_set_world(const GuardWorld *world);
 int guards_present(void);

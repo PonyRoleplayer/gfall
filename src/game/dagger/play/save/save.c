@@ -460,6 +460,8 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
         wire_float(w,&actor->x); wire_float(w,&actor->y); wire_float(w,&actor->z);
         /* The open sky's creatures (encounter.h, EncounterRoll; version 30). */
         wire_int(w,&actor->health); wire_int(w,&actor->maximum); wire_int(w,&actor->flags);
+        /* The count before it gives up (version 31). */
+        wire_int(w,&actor->give_up);
     }
     wire_u32(w,&s->magic.ready); wire_u32(w,&s->magic.last); wire_int(w,&s->magic.paid);
     for (i = 0; i < EFFECTS; i++) {
@@ -692,8 +694,14 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
 
     /* Wanted (schema 26): the watch is after the player until this minute. */
     wire_u32(w, &s->law.wanted_until);
-    /* The guards chasing the player (schema 28): made again after the load. */
-    wire_int(w, &s->law.pursuers);
+    /* The street's fighters (law.h, StreetRoll; version 31): each made again where it stood after the load. */
+    for (i = 0; i < STREET_ROWS; i++) {
+        StreetRoll *fighter = &s->law.street[i];
+
+        wire_int(w, &fighter->flags); wire_int(w, &fighter->kind); wire_int(w, &fighter->archive);
+        wire_float(w, &fighter->x); wire_float(w, &fighter->y); wire_float(w, &fighter->z);
+        wire_int(w, &fighter->health); wire_int(w, &fighter->maximum); wire_int(w, &fighter->give_up);
+    }
     /* The region events (schema 29; docs/game-events.md 10): the last roll, their own generator, then each region's six, 12 bytes each. */
     {
         EventsState *ev = &s->events;

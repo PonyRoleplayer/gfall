@@ -390,6 +390,8 @@ int seam_land(Camera *camera, int restoring, int changing)
         magic_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
         /* The creatures the load owes the open sky stood in the save's frame too (encounter.h, EncounterRoll). */
         encounter_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
+        /* And the street's fighters it owes (law.h, StreetRoll). */
+        law_shift((ox-g_saved_where.origin_x)*STREAM_CHUNK,(oz-g_saved_where.origin_z)*STREAM_CHUNK);
     }
     if (!restoring && !changing && hold_world && world_where()->where.kind == WHERE_DUNGEON) { marker6(&at.x,&at.y,&at.z); }
     if (!(restoring && game_state()->motion_valid)) {
@@ -477,6 +479,8 @@ int seam_capture_world(void)
     world_capture();
     actions_capture();
     encounter_capture();
+    /* The street's fighters, the watch and the class people who turned (law.h, StreetRoll). */
+    law_capture();
     travel_keep_now();
     keep_save(&hold_level.scene,0,hold_level.scene.nmovers,hold_level.scene.entities,hold_level.scene.nentities,0,0,0);
     return state_capture_world();
@@ -624,7 +628,7 @@ void seam_world_step(Camera *camera, float seconds)
     travel_update(camera,1,2,seconds,&dx,&dz);
     if (dx || dz) {
         move_shift(dx,dz); dungeon_shift(dx,dz);
-        magic_shift(dx,dz); encounter_shift(dx,dz);
+        magic_shift(dx,dz); encounter_shift(dx,dz); law_shift(dx,dz);
     }
     travel_capture();
     gfall_event_mood_step();

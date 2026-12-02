@@ -79,7 +79,7 @@ int encounter_crime_kind(int k);
  * summoned and a soul let out of its gem too, and a quest's creature for good, since its quest had counted it made. encounter_capture writes a row for each one alive (a dungeon's
  * creatures are keep rows: there the table is empty). A load owes the rows to the open sky (encounter_restored); encounter_update makes each again where it stood, as it was, once
  * its floor is loaded, trying ENC_BACK_TRIES frames, after which a quest's creature is handed back to its quest (quest_foe_left) and another is let go. A corpse has no row: its
- * things already lie in a pile, which the objects keep. Not kept: the street's own people, the watch among them (LawState.pursuers) and a class person turned on the player.
+ * things already lie in a pile, which the objects keep. The street's own fighters (the watch, a class person turned on the player) are persons of the street, not these: their rows are the law's (law.h, StreetRoll). Not kept: the crowd.
  */
 /* EncounterRoll.flags: the row holds a creature; it fights for the player; an artifact summoned it; the Wabbajack made it; it is at peace with the player; it was awake; it was a
  * quest's creature still waiting for its pictures (encounter_coming: no place and no health yet, it takes its place in the line again). */
@@ -103,6 +103,8 @@ typedef struct EncounterRoll {
     float x, y, z;
     int health, maximum;
     int flags;
+    /* The ticks it had left before it gives up (dungeon_give_up; version 31), 0..FOE_GIVE_UP_MOST: an awake creature goes on with them after the load. */
+    int give_up;
 } EncounterRoll;
 typedef struct EncounterState {
     df_u32 place, serial;

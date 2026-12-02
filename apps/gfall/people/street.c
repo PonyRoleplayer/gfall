@@ -12,6 +12,7 @@
 #include "engine/core/mem.h"
 #include "engine/ui/pic.h"
 #include "engine/scene/interact.h"
+#include "engine/scene/spawn.h"
 
 #include "game/dagger/places/people.h"
 #include "game/dagger/places/wild.h"
@@ -86,6 +87,26 @@ static int street_witnesses(void)
     return bits;
 }
 
+/* A person of the street made the watch's fighter where they stand, woken: its creature index, -1 for none. Whether the street has room is the caller's (street_enlist; a load's
+ * fighter is made again whatever the count, street_restore). */
+static int street_make_watch(int index)
+{
+    Entity *e = people_at(index);
+    int foe;
+
+    if (!e || !people_hold_guard(index)) { return -1; }
+    foe = dungeon_add(e, ENEMY_CITY_WATCH, 0, gfall_creature_rate(ENEMY_ARCHIVE_WATCH));
+    if (foe < 0) {
+        people_unhold(e);
+        return -1;
+    }
+    /* A guard of the watch in pursuit is not talked to (the street's talk refuses the hostile). */
+    people_set_hostile(e, 1);
+    dungeon_loaded(foe);
+    dungeon_wake(foe);
+    return foe;
+}
+
 /* A pedestrian becomes a creature of the watch where they stand. */
 static int street_enlist(int index)
 {
@@ -97,15 +118,7 @@ static int street_enlist(int index)
     foe = dungeon_index(e);
     if (foe < 0) {
         if (guards_count() > GUARDS_CREATURES_MOST) { return 0; }
-        if (!people_hold_guard(index)) { return 0; }
-        foe = dungeon_add(e, ENEMY_CITY_WATCH, 0, gfall_creature_rate(ENEMY_ARCHIVE_WATCH));
-        if (foe < 0) {
-            people_unhold(e);
-            return 0;
-        }
-        /* A guard of the watch in pursuit is not talked to (the street's talk refuses the hostile). */
-        people_set_hostile(e, 1);
-        dungeon_loaded(foe);
+        return street_make_watch(index) >= 0;
     }
     dungeon_wake(foe);
     return 1;
@@ -252,13 +265,21 @@ void gfall_street_tick(float seconds)
  * into the creature of their class at the player's level where they stand, hostile, armed with the class's gear: the watch's own way of becoming a fighter. Its creature index, -1 for none
  * (not a folk, or the street already holds more than GUARDS_CREATURES_MOST fighters).
  */
+static int street_make_folk(int index);
 static int street_turn(int index)
+{
+    if (guards_count() > GUARDS_CREATURES_MOST) { return -1; }
+    return street_make_folk(index);
+}
+
+/* The turning itself, whatever the street's count (a load's fighter is made again by it too, street_restore). */
+static int street_make_folk(int index)
 {
     Entity *e = people_at(index);
     int cls, foe;
 
     cls = people_folk_class(e);
-    if (cls < 0 || guards_count() > GUARDS_CREATURES_MOST || !people_hold_folk(index)) { return -1; }
+    if (cls < 0 || !people_hold_folk(index)) { return -1; }
     foe = dungeon_add(e, ENEMY_FIRST_CLASS + cls, 0, gfall_creature_rate(people_archive(e)));
     if (foe < 0) {
         people_unhold(e);
@@ -525,6 +546,62 @@ static void street_dismiss(void)
 
 static int guards_dungeon(void) { return world_where()->where.kind == WHERE_DUNGEON; }
 
+/*
+ * A save's rows (play/people/law.h, StreetRoll): every fighter of the street alive now, the watch's and the class people who turned, with where it stands, its health, whether it
+ * still knows where the player is and the count it has left before it gives up. How many.
+ */
+static int street_capture(StreetRoll *rows, int most)
+{
+    StreetRoll *row;
+    int i, n = 0;
+
+    for (i = 0; i < dungeon_count() && n < most; i++) {
+        const Entity *e = dungeon_entity(i);
+
+        if (!e || !street_actor(dungeon_kind(i), e) || !e->live || e->dead || dungeon_health(i) <= 0) { continue; }
+        row = &rows[n++];
+        row->flags = STREET_BACK_USED | (dungeon_awake(i) ? STREET_BACK_AWAKE : 0);
+        row->kind = dungeon_kind(i); row->archive = people_archive(e);
+        row->x = e->x; row->y = e->y; row->z = e->z;
+        row->health = dungeon_health(i); row->maximum = dungeon_max_health(i);
+        /* Within what a save's reader takes (law_valid): a row past it would have the whole save refused. */
+        if (row->health > STREET_BACK_HEALTH_MOST) { row->health = STREET_BACK_HEALTH_MOST; }
+        if (row->maximum < row->health) { row->maximum = row->health; }
+        if (row->maximum > STREET_BACK_HEALTH_MOST) { row->maximum = STREET_BACK_HEALTH_MOST; }
+        row->give_up = dungeon_give_up(i);
+    }
+    return n;
+}
+
+/*
+ * One of a load's rows made again: a person of its archive put where the fighter stood (on the floor there, looked for as a load's open sky creature's is: its chunk may still be
+ * to come, and then the answer is 0 and the law tries again), made the fighter it was by the call that made it the first time (the watch's, or its class's, a rider with its
+ * weight and second swing), then given its health, its count and its sleep back.
+ */
+static int street_restore(const StreetRoll *row)
+{
+    SpawnSpot spot;
+    Camera cam;
+    float x, y, z;
+    int index, foe;
+
+    if (world_where()->where.kind != WHERE_WORLD || !seam_level()->streamed) { return 0; }
+    move_camera(&cam);
+    mem_zero(&spot, sizeof(spot));
+    spot.x = row->x; spot.y = row->y; spot.z = row->z; spot.outer = ENC_AT_OUTER; spot.climb = ENC_SLOPE_CLIMB;
+    spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY;
+    if (!spawn_find(&seam_level()->scene, &cam, &spot, &x, &y, &z)) { return 0; }
+    index = people_put(&cam, row->archive, row->kind - ENEMY_FIRST_CLASS, x, y, z);
+    if (index < 0) { return 0; }
+    foe = row->kind == ENEMY_CITY_WATCH ? street_make_watch(index) : street_make_folk(index);
+    if (foe < 0) {
+        people_fell(people_at(index));
+        return 0;
+    }
+    dungeon_put_back(foe, row->health, row->maximum, (row->flags & STREET_BACK_AWAKE) != 0, row->give_up);
+    return 1;
+}
+
 void gfall_street_open(void)
 {
     mem_zero(g_street_blood, sizeof(g_street_blood));
@@ -536,7 +613,7 @@ void gfall_street_install(void)
 {
     static const GuardWorld world = {
         seam_guards_present, guards_count, street_spawn, street_witnesses,
-        guards_dungeon, street_dismiss, street_convert
+        guards_dungeon, street_dismiss, street_convert, street_capture, street_restore
     };
 
     dungeon_set_street(street_hit, street_died);

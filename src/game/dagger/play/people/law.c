@@ -8,6 +8,8 @@
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/tables/lawdata.h"
+#include "game/dagger/tables/enemies.h"
+#include "game/dagger/places/people.h"
 #include "engine/core/mem.h"
 
 /* See law.h. */
@@ -15,6 +17,7 @@ static int g_penalized;
 
 int law_valid(const LawState *law)
 {
+    const StreetRoll *row;
     int i;
 
     for (i = 0; i < REGIONS; i++) {
@@ -22,7 +25,20 @@ int law_valid(const LawState *law)
             return 0;
         }
     }
-    return law->crime >= 0 && law->crime <= CRIMES && law->pursuers >= 0 && law->pursuers <= PURSUERS_MOST;
+    if (law->crime < 0 || law->crime > CRIMES) { return 0; }
+    /* The street's fighters (law.h, StreetRoll): a row in use is the watch in its archive or a class in a class person's, stands somewhere, is alive and counts no longer than any creature is given. */
+    for (i = 0; i < STREET_ROWS; i++) {
+        row = &law->street[i];
+        if (!(row->flags & STREET_BACK_USED)) { continue; }
+        if ((row->flags & ~STREET_BACK_FLAGS) ||
+            !(row->kind == ENEMY_CITY_WATCH ? row->archive == ENEMY_ARCHIVE_WATCH :
+              row->kind >= ENEMY_FIRST_CLASS && row->kind < ENEMY_FIRST_CLASS + ENEMY_CLASS_COUNT && people_archive_folk(row->archive)) ||
+            !(row->x > -STREET_BACK_FAR && row->x < STREET_BACK_FAR) || !(row->y > -STREET_BACK_FAR && row->y < STREET_BACK_FAR) ||
+            !(row->z > -STREET_BACK_FAR && row->z < STREET_BACK_FAR) ||
+            row->health <= 0 || row->maximum < row->health || row->maximum > STREET_BACK_HEALTH_MOST ||
+            row->give_up < 0 || row->give_up > FOE_GIVE_UP_MOST) { return 0; }
+    }
+    return 1;
 }
 
 static int g_serving;
@@ -339,9 +355,10 @@ static float g_guard_timer = -1.0f;
 static int g_asked;
 /* The minute the player stops being wanted, 0 for not wanted (transient: a save does not keep it); the time since the last look; the crime's penalty already taken. */
 static float g_wanted_clock;
-/* The guards a loaded save owes the street (law_restored), and how long it has been owed them. */
-static int g_resume;
-static float g_resume_clock;
+/* The fighters a loaded save owes the street (law_restored; law.h, StreetRoll), how long it has been owed them, and the time to the next try. */
+static StreetRoll g_owed[STREET_ROWS];
+static int g_owed_n;
+static float g_owed_clock, g_owed_wait;
 
 void law_fresh(void)
 {
@@ -351,15 +368,40 @@ void law_fresh(void)
     g_grace = 0;
     g_serving = 0;
     g_wanted_clock = 0.0f;
-    g_resume = 0;
-    g_resume_clock = 0.0f;
+    g_owed_n = 0;
+    g_owed_clock = g_owed_wait = 0.0f;
 }
 
 void law_restored(void)
 {
-    g_resume = law_wanted() ? law_state()->pursuers : 0;
-    g_resume_clock = 0.0f;
+    int i;
+
+    g_owed_n = 0;
+    for (i = 0; i < STREET_ROWS; i++) { if (law_state()->street[i].flags & STREET_BACK_USED) { g_owed[g_owed_n++] = law_state()->street[i]; } }
+    g_owed_clock = g_owed_wait = 0.0f;
 }
+
+void law_capture(void)
+{
+    StreetRoll *rows = law_state()->street;
+    int i, n;
+
+    mem_zero(rows, sizeof(law_state()->street));
+    n = g_world.capture ? g_world.capture(rows, STREET_ROWS) : 0;
+    if (n < 0) { n = 0; }
+    if (n > STREET_ROWS) { n = STREET_ROWS; }
+    /* Saved again before the load's fighters are back: the rows still owed are the save's. */
+    for (i = 0; i < g_owed_n && n < STREET_ROWS; i++) { rows[n++] = g_owed[i]; }
+}
+
+void law_shift(float dx, float dz)
+{
+    int i;
+
+    for (i = 0; i < g_owed_n; i++) { g_owed[i].x -= dx; g_owed[i].z -= dz; }
+}
+
+int law_owed(void) { return g_owed_n; }
 
 int law_wanted(void)
 {
@@ -395,8 +437,6 @@ void guards_reset(void)
     g_guard_timer = -1.0f;
     g_asked = 0;
     law_state()->wanted_until = 0;
-    law_state()->pursuers = 0;
-    g_resume = 0;
     g_penalized = 0;
 }
 
@@ -450,30 +490,28 @@ int guards_summon(int now)
     return 0;
 }
 
-/* The chase a save was made in, put back: the guards are made near the player as a summons makes them, once the street can take them. */
-static void pursuit_resume(float seconds)
+/* The fighters a save was made among, put back (law.h, StreetRoll): each where it stood once the street can take it, tried every STREET_RESUME_EVERY for STREET_RESUME_SECONDS. */
+static void street_resume(float seconds)
 {
-    int made, k;
+    int i, n;
 
-    if (guards_present() || !law_wanted() || law_is_serving() || (g_world.in_dungeon && g_world.in_dungeon())) { g_resume = 0; return; }
-    made = 0;
-    for (k = 0; k < g_resume; k++) { if (g_world.spawn && g_world.spawn()) { made++; } }
-    g_resume_clock += seconds;
-    if (made || g_resume_clock >= PURSUIT_RESUME_SECONDS) { g_resume = 0; }
+    /* Not in a dungeon or a cell: the street they stood in is not this place. */
+    if (!g_world.restore || law_is_serving() || (g_world.in_dungeon && g_world.in_dungeon())) { g_owed_n = 0; return; }
+    g_owed_clock += seconds; g_owed_wait -= seconds;
+    if (g_owed_wait <= 0.0f) {
+        g_owed_wait = STREET_RESUME_EVERY;
+        for (i = 0, n = 0; i < g_owed_n; i++) { if (!g_world.restore(&g_owed[i])) { g_owed[n++] = g_owed[i]; } }
+        g_owed_n = n;
+    }
+    if (g_owed_clock >= STREET_RESUME_SECONDS) { g_owed_n = 0; }
 }
 
 void guards_tick(float seconds)
 {
-    if (g_resume > 0) {
-        pursuit_resume(seconds);
-    } else {
-        /* What a save would have to put back: how many are about (the hook's count, where guards_present says only whether). */
-        int present = g_world.present ? g_world.present() : 0;
-
-        law_state()->pursuers = present > PURSUERS_MOST ? PURSUERS_MOST : present;
-    }
-    if (law_wanted() && !guards_present()) {
-        /* Wanted and not pursued: a guard that sees the player sets on them, as a guard that sees a crime does. */
+    if (g_owed_n > 0) { street_resume(seconds); }
+    if (law_wanted() && !guards_present() && !g_owed_n) {
+        /* Wanted and not pursued: a guard that sees the player sets on them, as a guard that sees a crime does. Not while a load's own fighters are still owed: the chase
+         * the save was made in comes back as it was, not with a guard more. */
         g_wanted_clock += seconds;
         if (g_wanted_clock >= WANTED_LOOK_SECONDS) {
             g_wanted_clock = 0.0f;

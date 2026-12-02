@@ -146,6 +146,15 @@ int people_is_folk(const Entity *e);
 int people_folk_class(const Entity *e);
 /* The picture archive a person wears, -1 for no person of the pool. */
 int people_archive(const Entity *e);
+/* 1 for an archive a class person or a rider walks as (FOLK_ARCHIVE_FIRST..FOLK_ARCHIVE_LAST): what a save's reader asks of a street fighter's row (play/people/law.h, StreetRoll). */
+int people_archive_folk(int archive);
+/*
+ * A person of the given archive standing at a point of the scene's frame: a load's street fighter put back where it stood (play/people/law.h, StreetRoll), for the game to arm
+ * as it arms any (people_hold_guard, people_hold_folk). The watch's archive (cls unread) or a class person's with the class it was (0..17: a look is worn by several classes, and
+ * a person's is rolled when it comes); its pictures are read now (once, at a load). In a free slot, or a citizen's sent away for it as a called guard's is. Its pool index; -1
+ * with the street closed, no settlement near, another archive, no such class, no slot or no pictures.
+ */
+int people_put(const Camera *cam, int archive, int cls, float x, float y, float z);
 /* 1 for a horse and rider (archives 491..495). */
 int people_is_rider(const Entity *e);
 int people_hold_folk(int index);

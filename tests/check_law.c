@@ -3,6 +3,8 @@
 #include "check_law.h"
 #include "check_util.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/character/chargen.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
@@ -198,6 +200,42 @@ static int fake_convert(int guards_only) { if (!guards_only) { return 0; } g_con
 static int fake_witnesses(void) { return g_bits; }
 static int fake_dungeon(void) { return g_dungeon; }
 static void fake_release(int where) { g_released = where; }
+/*
+ * The street's fighters for the law's rows (law.h, StreetRoll): what the fake street holds at a save (two: a wounded guard of the watch still counting, and a class person who
+ * gave up), and what a load asked it to make again.
+ */
+#define STREET_TEST_ROWS 2
+#define STREET_TEST_FOLK_ARCHIVE 485
+#define STREET_TEST_FOLK_CLASS 4
+#define STREET_TEST_HEALTH 7
+#define STREET_TEST_MAXIMUM 30
+#define STREET_TEST_GIVE_UP 123
+#define STREET_TEST_SHIFT 4096.0f
+static const StreetRoll g_street_rows[STREET_TEST_ROWS] = {
+    { STREET_BACK_USED | STREET_BACK_AWAKE, ENEMY_CITY_WATCH, ENEMY_ARCHIVE_WATCH, 100.0f, 8.0f, -200.0f, STREET_TEST_HEALTH, STREET_TEST_MAXIMUM, STREET_TEST_GIVE_UP },
+    { STREET_BACK_USED, ENEMY_FIRST_CLASS + STREET_TEST_FOLK_CLASS, STREET_TEST_FOLK_ARCHIVE, -300.0f, 0.0f, 400.0f, STREET_TEST_MAXIMUM, STREET_TEST_MAXIMUM, 0 }
+};
+static StreetRoll g_street_made[STREET_ROWS];
+static int g_street_here, g_street_ready, g_street_asked, g_street_made_n;
+static int fake_capture(StreetRoll *rows, int most)
+{
+    int i;
+
+    for (i = 0; i < g_street_here && i < most; i++) { rows[i] = g_street_rows[i]; }
+    return i;
+}
+static int fake_restore(const StreetRoll *row)
+{
+    g_street_asked++;
+    if (!g_street_ready || g_street_made_n >= STREET_ROWS) { return 0; }
+    g_street_made[g_street_made_n++] = *row;
+    return 1;
+}
+static int street_row_same(const StreetRoll *a, const StreetRoll *b)
+{
+    return a->flags == b->flags && a->kind == b->kind && a->archive == b->archive && a->x == b->x && a->y == b->y && a->z == b->z && a->health == b->health && a->maximum == b->maximum &&
+           a->give_up == b->give_up;
+}
 
 static void shot(const char *name)
 {
@@ -298,7 +336,7 @@ void check_law_time_pass_hook(void)
 
 void check_law_guards(void)
 {
-    static const GuardWorld world = { fake_present, fake_count, fake_spawn, fake_witnesses, fake_dungeon, 0, fake_convert };
+    static const GuardWorld world = { fake_present, fake_count, fake_spawn, fake_witnesses, fake_dungeon, 0, fake_convert, fake_capture, fake_restore };
     const Possessions *view;
     Court court;
     CourtStep step;
@@ -376,23 +414,71 @@ void check_law_guards(void)
     g_bits = 0; g_present = 0;
     guards_reset();
 
-    /* A chase is kept (GFALL's): the guards about are counted each tick, a loaded state is owed them, and the street makes them once; none are owed once they are there, or after an arrest. */
-    law_note(CRIME_ASSAULT); g_bits = 2; g_converted = 0;
-    guards_summon(0);
-    g_present = 2;
-    guards_tick(0.1f);
-    check_expect(law_state()->pursuers == 2, "pursuit: the guards chasing were not counted");
-    g_present = 0; g_spawned = 0;
-    law_restored();
-    guards_tick(0.1f);
-    check_expect(g_spawned == 2 && law_state()->pursuers == 2, "pursuit: a loaded chase did not bring its guards back");
-    g_present = 2; g_spawned = 0;
-    guards_tick(0.1f);
-    check_expect(g_spawned == 0, "pursuit: the guards were made a second time");
-    g_present = 0;
-    law_restored(); guards_reset();
-    guards_tick(0.1f);
-    check_expect(g_spawned == 0 && law_state()->pursuers == 0, "pursuit: guards were owed after the chase was over");
+    /*
+     * The street's fighters are kept (GFALL's; law.h, StreetRoll): a save writes a row for each as the street has it, a loaded state owes them, and the street makes each again as
+     * it was, once, when it can; a save made before they are back still holds them. Until version 31 a count of guards was kept and that many fresh ones were made near the player.
+     */
+    {
+        LawState bad;
+        int tick;
+
+        g_street_here = STREET_TEST_ROWS; g_street_ready = 0; g_street_asked = g_street_made_n = 0;
+        law_capture();
+        check_expect(street_row_same(&law_state()->street[0], &g_street_rows[0]) && street_row_same(&law_state()->street[1], &g_street_rows[1]) &&
+                     !law_state()->street[STREET_TEST_ROWS].flags && law_valid(law_state()), "street rows: a save did not take the street's fighters as the street gave them");
+        g_street_here = 0;
+        law_fresh(); law_restored();
+        check_expect(law_owed() == STREET_TEST_ROWS, "street rows: a loaded state does not owe the street its fighters");
+        guards_tick(0.1f);
+        check_expect(g_street_asked == STREET_TEST_ROWS && g_street_made_n == 0 && law_owed() == STREET_TEST_ROWS, "street rows: a street not ready was not asked, or lost its fighters");
+        /* Not asked again every frame: each try is a search for floor. */
+        guards_tick(STREET_RESUME_EVERY/4);
+        check_expect(g_street_asked == STREET_TEST_ROWS, "street rows: the street was asked again before the wait was over");
+        /* Saved before they are back: the rows are still the save's. */
+        law_capture();
+        check_expect(street_row_same(&law_state()->street[0], &g_street_rows[0]) && street_row_same(&law_state()->street[1], &g_street_rows[1]),
+                     "street rows: a save made before the load's fighters were back lost them");
+        /* The stream's origin moves under them. */
+        law_shift(STREET_TEST_SHIFT, -STREET_TEST_SHIFT);
+        g_street_ready = 1;
+        guards_tick(STREET_RESUME_EVERY);
+        check_expect(g_street_made_n == STREET_TEST_ROWS && law_owed() == 0 &&
+                     g_street_made[0].x == g_street_rows[0].x - STREET_TEST_SHIFT && g_street_made[0].z == g_street_rows[0].z + STREET_TEST_SHIFT &&
+                     g_street_made[0].health == STREET_TEST_HEALTH && g_street_made[0].give_up == STREET_TEST_GIVE_UP && (g_street_made[0].flags & STREET_BACK_AWAKE) &&
+                     g_street_made[1].archive == STREET_TEST_FOLK_ARCHIVE && g_street_made[1].kind == ENEMY_FIRST_CLASS + STREET_TEST_FOLK_CLASS &&
+                     !(g_street_made[1].flags & STREET_BACK_AWAKE),
+                     "street rows: the load's fighters were not made again as they were, moved with the origin");
+        guards_tick(STREET_RESUME_EVERY);
+        check_expect(g_street_made_n == STREET_TEST_ROWS, "street rows: the fighters were made a second time");
+        /* A street that never takes them is let go of after a while; a dungeon is no street at all. */
+        g_street_ready = 0; g_street_made_n = 0;
+        law_restored();
+        for (tick = 0; tick < (int)(STREET_RESUME_SECONDS/STREET_RESUME_EVERY) + 1; tick++) { guards_tick(STREET_RESUME_EVERY); }
+        check_expect(law_owed() == 0 && g_street_made_n == 0, "street rows: fighters no street took were owed for ever");
+        law_restored(); g_dungeon = 1;
+        guards_tick(0.1f);
+        g_dungeon = 0;
+        check_expect(law_owed() == 0, "street rows: a dungeon was owed the street's fighters");
+        /* A new game owes nothing of the game before. */
+        law_restored(); law_fresh();
+        check_expect(law_owed() == 0, "street rows: a session's start left the last game's fighters owed");
+        /* What a save's reader refuses: a row of another archive, dead, healthier than its most, counting longer than any creature, or with a flag no build writes. */
+        bad = *law_state(); bad.street[0].archive = ENEMY_ARCHIVE_CLASSIC;
+        check_expect(!law_valid(&bad), "street rows: a row of a creature's archive was taken");
+        bad = *law_state(); bad.street[1].kind = ENEMY_CITY_WATCH;
+        check_expect(!law_valid(&bad), "street rows: a guard of the watch in a class person's archive was taken");
+        bad = *law_state(); bad.street[1].kind = ENEMY_FIRST_CLASS + ENEMY_CLASS_COUNT;
+        check_expect(!law_valid(&bad), "street rows: a class past the last was taken");
+        bad = *law_state(); bad.street[0].health = 0;
+        check_expect(!law_valid(&bad), "street rows: a dead fighter's row was taken");
+        bad = *law_state(); bad.street[0].health = STREET_TEST_MAXIMUM + 1;
+        check_expect(!law_valid(&bad), "street rows: a row healthier than its most was taken");
+        bad = *law_state(); bad.street[0].give_up = FOE_GIVE_UP_MOST + 1;
+        check_expect(!law_valid(&bad), "street rows: a row counting longer than the watch was taken");
+        bad = *law_state(); bad.street[0].flags |= STREET_BACK_FLAGS + 1;
+        check_expect(!law_valid(&bad), "street rows: a row with an unknown flag was taken");
+        mem_zero(law_state()->street, sizeof(law_state()->street));
+    }
     g_bits = 0; g_present = 0;
     guards_reset();
 

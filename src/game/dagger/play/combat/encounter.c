@@ -573,7 +573,7 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
                 if (back ? (back->flags & ENC_BACK_PACIFIED) != 0 : thing && quest_foe_pacified(QUEST_FOE_NUMBER(thing))) { dungeon_set_pacified(foe,1); }
                 if (back) {
                     if (back->flags & ENC_BACK_ALLY) { dungeon_set_team(foe,TEAM_PLAYER); }
-                    dungeon_put_back(foe,back->health,back->maximum,(back->flags & ENC_BACK_AWAKE) != 0);
+                    dungeon_put_back(foe,back->health,back->maximum,(back->flags & ENC_BACK_AWAKE) != 0,back->give_up);
                 }
                 return 1;
             }
@@ -646,6 +646,7 @@ void encounter_capture(void)
         if (row->maximum > ENC_BACK_HEALTH_MOST) { row->maximum = ENC_BACK_HEALTH_MOST; }
         row->flags = ENC_BACK_USED | (dungeon_team(foe) == TEAM_PLAYER ? ENC_BACK_ALLY : 0) | (dungeon_summoned(foe) ? ENC_BACK_SUMMONED : 0) |
                      (dungeon_transformed(foe) ? ENC_BACK_TRANSFORMED : 0) | (dungeon_is_pacified(foe) ? ENC_BACK_PACIFIED : 0) | (dungeon_awake(foe) ? ENC_BACK_AWAKE : 0);
+        row->give_up = dungeon_give_up(foe);
     }
     for (i = 0; i < g_back_n && n < ENCOUNTERS; i++) { table[n++] = g_back[i]; }
     for (i = 0; i < g_coming_n && n < ENCOUNTERS; i++) {

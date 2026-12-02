@@ -1360,6 +1360,8 @@ int people_archive(const Entity *e)
     return i >= 0 ? pp_set[pp_per[i].set].archive : -1;
 }
 
+int people_archive_folk(int archive) { return archive_is_folk(archive); }
+
 int people_folk_class(const Entity *e)
 {
     int i;
@@ -1508,6 +1510,38 @@ int people_spawn_guard(const Camera *cam)
         }
     }
     return -1;
+}
+
+int people_put(const Camera *cam, int archive, int cls, float x, float y, float z)
+{
+    double x0, z0, wx, wz, cx, cz;
+    int most, climate, day, set, slot;
+
+    if (!pp_on || !cam || !pp_town_near(cam, &x0, &z0, &most, &climate, &day) ||
+        (archive != GUARD_ARCHIVE && !(archive_is_folk(archive) && cls >= 0 && cls < ENEMY_CLASS_COUNT))) {
+        return -1;
+    }
+    set = set_of(archive);
+    if (set < 0) {
+        return -1;
+    }
+    if (!pp_set[set].ready) {
+        load_set(set);
+    }
+    slot = room_for_guard(cam);
+    if (slot < 0) {
+        return -1;
+    }
+    /* The cell it stands in is where its walk starts from, should the game ever let it walk again (people_unhold); it stands on the point itself. */
+    stream_world(x, z, &wx, &wz);
+    cell_centre(x0, z0, wx, wz, &cx, &cz);
+    if (!embody(slot, set, x, z, cx, cz)) {
+        return -1;
+    }
+    pp_ent[slot].y = y;
+    /* The class it was, not a new draw among its look's (embody). */
+    if (archive != GUARD_ARCHIVE) { pp_per[slot].cls = cls + 1; }
+    return slot;
 }
 
 int people_in_view(const Camera *cam, float reach, int *female, unsigned *who)
