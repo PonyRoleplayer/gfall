@@ -372,6 +372,12 @@ void quest_foe_killed(int number);
 void quest_foe_killed_in(int number, df_u32 corpse);
 void quest_foe_hit(int number);
 int quest_foe_pacified(int number);
+/*
+ * A living copy of a quest's foe was let go by the world, not killed: one made under the open sky that the player left behind, that went with its place, or that was asked for
+ * and could not be made (encounter_place answers 1 for one on its way). A foe an op placed (22, 33) is owed again and is made when the player is next where it belongs; a foe
+ * of op 9 or 87 is only one fewer alive. A kept creature (a dungeon's, a building's) never comes here: its row holds it.
+ */
+void quest_foe_left(df_u32 thing);
 
 /* quest_run_opcodes for every quest: from the frame and from each passing minute. */
 void quest_run(void);

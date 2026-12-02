@@ -35,9 +35,15 @@ typedef struct OutdoorActor {
 
 static const EncounterOutdoors *g_outdoors;
 static OutdoorActor g_outdoor_actor[ENCOUNTERS];
-/* The walking encounter waiting for its pictures (encounter_coming): its kind, the archive drawn for it at the roll, and whether a settlement was round the player then. */
-static struct { int waiting, kind, archive, settlement; } g_coming;
-static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement);
+/*
+ * The encounters waiting for their pictures (encounter_coming), the first of them being read: each one's kind, the archive drawn for it at the roll, whether a settlement was
+ * round the player then, and the quest's key when a quest asked for it (0: the street's or the wilds' own). The street's own roll waits only alone (a roll while one waits is
+ * lost); a quest's creatures wait in a line, since a quest may ask for two kinds in one minute (S0000977's wraith and ghost) or several of one (op 9 with a count).
+ */
+typedef struct Coming { int kind, archive, settlement; df_u32 thing; } Coming;
+static Coming g_coming[ENCOUNTERS];
+static int g_coming_n;
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing);
 
 static int archive_for(int kind)
 {
@@ -191,6 +197,8 @@ static void outdoor_retire(OutdoorActor *actor)
 
     entity = spawn_get(actor->id);
     if (entity) {
+        /* A quest's creature let go alive (the leash, the place left) is the quest's to make again (quest_foe_left); one taken out by the quest itself is not live any more. */
+        if (entity->live && !entity->dead && dungeon_quest(actor->foe)) { quest_foe_left(dungeon_quest(actor->foe)); }
         if (g_outdoors->release_art) { g_outdoors->release_art(entity); }
         dungeon_release_actor(actor->foe);
         spawn_remove(actor->id);
@@ -205,23 +213,27 @@ void encounter_update(const Scene *scene, const Camera *camera)
     int i;
 
     if (!g_outdoors || scene != g_scene || !camera) { return; }
-    /* The one that is coming: a little more of its pictures, and in when they are all there. */
-    if (g_coming.waiting) {
-        int state = g_outdoors->art_parts(g_coming.kind,g_coming.archive);
+    /* The one that is coming: a little more of its pictures, and in when they are all there. Then the next in the line. */
+    if (g_coming_n) {
+        int state = g_outdoors->art_parts(g_coming[0].kind,g_coming[0].archive);
 
         if (state != ENC_ART_LOADING) {
-            g_coming.waiting = 0;
-            if (state == ENC_ART_READY) { outdoor_spawn(camera,g_coming.kind,g_coming.archive,g_coming.settlement); }
+            /* One a quest asked for that cannot be made after all (no pictures, no spot out of sight) is the quest's to ask for again. */
+            if (state != ENC_ART_READY || !outdoor_spawn(camera,g_coming[0].kind,g_coming[0].archive,g_coming[0].settlement,g_coming[0].thing)) { quest_foe_left(g_coming[0].thing); }
             g_outdoors->art_parts_end();
+            g_coming_n--;
+            for (i = 0; i < g_coming_n; i++) { g_coming[i] = g_coming[i+1]; }
         }
     }
     for (i = 0; i < ENCOUNTERS; i++) {
         if (!g_outdoor_actor[i].id) { continue; }
         entity = spawn_get(g_outdoor_actor[i].id);
-        if (entity) {
-            dx = entity->x-camera->x; dz = entity->z-camera->z;
-            if (dx*dx+dz*dz > (float)ENC_OUTDOOR_RETIRE*ENC_OUTDOOR_RETIRE) { outdoor_retire(&g_outdoor_actor[i]); }
-        }
+        /* One the pool no longer has, or one taken out of the world (a quest that ended, its foe placed again: dungeon_remove): its slot is free again. It held the slot for good,
+         * and eight of them left no room for any encounter until the place was left. */
+        if (!entity) { g_outdoor_actor[i].id = 0; continue; }
+        if (!entity->live) { outdoor_retire(&g_outdoor_actor[i]); continue; }
+        dx = entity->x-camera->x; dz = entity->z-camera->z;
+        if (dx*dx+dz*dz > (float)ENC_OUTDOOR_RETIRE*ENC_OUTDOOR_RETIRE) { outdoor_retire(&g_outdoor_actor[i]); }
     }
 }
 
@@ -244,11 +256,12 @@ void encounter_close(void)
 
     if (g_outdoors) {
         /* One still waiting for its pictures does not come: what was read for it is let go while the place's pictures still stand. */
-        if (g_coming.waiting) { g_outdoors->art_parts_end(); }
+        if (g_coming_n) { g_outdoors->art_parts_end(); }
+        for (i = 0; i < g_coming_n; i++) { quest_foe_left(g_coming[i].thing); }
         for (i = 0; i < ENCOUNTERS; i++) { if (g_outdoor_actor[i].id) { outdoor_retire(&g_outdoor_actor[i]); } }
         g_outdoors = 0;
     }
-    g_coming.waiting = 0;
+    g_coming_n = 0;
     pool = g_scene && g_art ? ent_pool(g_scene,&n) : 0;
     for (i = 0; pool && i < n; i++) {
         if (pool[i].key.thing && (pool[i].flags & ENT_KEPT)) { ent_remove(ent_id(&pool[i])); }
@@ -338,7 +351,40 @@ int encounter_try(const Camera *camera)
     return place_actor(camera, encounter_state()->choices[random_range(0,ENC_REST_CHOICES-1)], 0, 0, 0, 1, 0, TEAM_HOSTILE);
 }
 
-int encounter_place(const Camera *camera, int kind, df_u32 thing) { return place_actor(camera, kind, thing, 0, 0, 0, 0, TEAM_HOSTILE); }
+/* How many more creatures of its own the streamed world has room for. */
+static int outdoor_room(void)
+{
+    int i, room;
+
+    for (i = 0, room = 0; i < ENCOUNTERS; i++) { if (!g_outdoor_actor[i].id) { room++; } }
+    return room;
+}
+
+/*
+ * A quest's creature under the open sky (quest_place_object with no place, qinit.c 293: spawn_find_point(object, 512, 1024), which out of doors is spawn_point_town or
+ * spawn_point_wilderness). place_actor makes a kept creature of a place loaded whole and answered 0 here, where there is none: no quest's foe ever came on a street or in
+ * the wilds (the ghost and the wraith of S0000977 on Daggerfall's streets, every ambush of op 9). It is an encounter of the streamed world with the quest's key: never kept,
+ * gone past its leash and with the place. Its pictures are read a part a frame where the place can (encounter_coming); 1 then means it is on its way, in the line of those
+ * that wait, and 0 that there is no room for it, for the quest to try again.
+ */
+static int outdoor_place(const Camera *camera, int kind, df_u32 thing)
+{
+    Coming *coming;
+    int settlement;
+
+    if (!g_scene || !camera || !g_outdoors->site || !g_outdoors->art || g_coming_n >= outdoor_room()) { return 0; }
+    g_outdoors->site(camera,&settlement);
+    if (!g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive_for(kind),settlement,thing); }
+    coming = &g_coming[g_coming_n++];
+    coming->kind = kind; coming->archive = archive_for(kind); coming->settlement = settlement; coming->thing = thing;
+    return 1;
+}
+
+int encounter_place(const Camera *camera, int kind, df_u32 thing)
+{
+    if (g_outdoors) { return outdoor_place(camera, kind, thing); }
+    return place_actor(camera, kind, thing, 0, 0, 0, 0, TEAM_HOSTILE);
+}
 
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb)
 {
@@ -371,7 +417,7 @@ static int outdoor_table(int climate, int settlement, int night)
     return table + (night ? ENC_TABLE_NIGHT : ENC_TABLE_DAY);
 }
 
-int encounter_coming(void) { return g_coming.waiting; }
+int encounter_coming(void) { return g_coming_n != 0; }
 
 /* An encounter of a kind out of doors: made now, or, rolled while walking where the place reads pictures in parts, a moment later (encounter_coming). 1 when it was made. */
 static int outdoor_come(const Camera *camera, int kind, int settlement, int activity)
@@ -379,12 +425,12 @@ static int outdoor_come(const Camera *camera, int kind, int settlement, int acti
     int archive;
 
     archive = archive_for(kind);
-    if (activity != ENCOUNTER_WALK || !g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive,settlement); }
-    if (!g_coming.waiting) { g_coming.waiting = 1; g_coming.kind = kind; g_coming.archive = archive; g_coming.settlement = settlement; }
+    if (activity != ENCOUNTER_WALK || !g_outdoors->art_parts || !g_outdoors->art_parts_end) { return outdoor_spawn(camera,kind,archive,settlement,0); }
+    if (!g_coming_n) { g_coming_n = 1; g_coming[0].kind = kind; g_coming[0].archive = archive; g_coming[0].settlement = settlement; g_coming[0].thing = 0; }
     return 0;
 }
 
-static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement)
+static int outdoor_spawn(const Camera *camera, int kind, int archive, int settlement, df_u32 thing)
 {
     OutdoorActor *actor;
     Entity entity, *live;
@@ -404,7 +450,8 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
     if (spot.height > FOE_BODY_HEIGHT_MAX) { spot.height = FOE_BODY_HEIGHT_MAX; }
     spot.flags = (foe_flags(kind) & FOE_FLAGS_NO_FLOOR) ? 0 : SPAWN_DRY;
     if (settlement) {
-        spot.inner = ENC_HIDDEN_INNER; spot.outer = ENC_HIDDEN_OUTER; spot.climb = ENC_HIDDEN_CLIMB;
+        /* spawn_point_town: out of the player's sight, the street's own within 384..768 (mplace.c 423), a quest's within 512..1024 (qinit.c 299). */
+        spot.inner = thing ? ENC_QUEST_INNER : ENC_HIDDEN_INNER; spot.outer = thing ? ENC_QUEST_OUTER : ENC_HIDDEN_OUTER; spot.climb = ENC_HIDDEN_CLIMB;
         spot.flags |= SPAWN_UNSEEN;
     } else {
         spot.x += ENC_AHEAD*df_sin(camera->yaw); spot.z += ENC_AHEAD*df_cos(camera->yaw);
@@ -421,6 +468,11 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
                 actor->foe = foe;
                 if (ENEMY_IS_CLASS_ONLY(kind)) { dungeon_variant(foe,archive-ENEMY_ARCHIVE_CLASS); }
                 dungeon_loaded(foe);
+                if (thing) {
+                    /* The quest's own: its kills and blows are the quest's events, and a foe the quest made peaceful stays so. */
+                    dungeon_set_quest(foe,thing);
+                    if (quest_foe_pacified(QUEST_FOE_NUMBER(thing))) { dungeon_set_pacified(foe,1); }
+                }
                 return 1;
             }
             spawn_remove(actor->id);

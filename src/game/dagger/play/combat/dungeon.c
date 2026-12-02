@@ -7,6 +7,7 @@
 #include "game/dagger/tables/magicdefs.h"
 #include "engine/core/mem.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
+#include "game/dagger/play/quests/quest.h"
 /*
  * The creatures of the place that is open: the table of them, what each is and how it stands, its keep row, and the calls the rest of the game asks them through (split on 2026-11-29
  * from one file of 66 KB: blows.c has what hits a creature and the player's blows and arrows, motor.c the creatures' own step; dungeon_internal.h is what the three share).
@@ -191,6 +192,17 @@ void dungeon_close(void)
 }
 
 int dungeon_count(void) { return dg_count; }
+void dungeon_set_quest(int index, df_u32 thing)
+{
+    if (index >= 0 && index < dg_count) { dg_foe[index].quest = thing; }
+}
+
+df_u32 dungeon_quest(int index)
+{
+    if (index < 0 || index >= dg_count) { return 0; }
+    if (dg_foe[index].quest) { return dg_foe[index].quest; }
+    return QUEST_FOE_IS(dg_foe[index].entity->key.thing) ? dg_foe[index].entity->key.thing : 0;
+}
 int dungeon_has(const Entity *entity)
 {
     int i;

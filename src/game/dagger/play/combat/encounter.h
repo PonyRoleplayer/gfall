@@ -65,6 +65,9 @@ int encounter_crime_kind(int k);
 #define SUMMON_CLIMB 128
 #define ENC_HIDDEN_INNER 384
 #define ENC_HIDDEN_OUTER 768
+/* A quest's creature with no place of its own, put near the player in a town (quest_place_object, qinit.c 299: spawn_find_point(object, 512, 1024)). */
+#define ENC_QUEST_INNER 512
+#define ENC_QUEST_OUTER 1024
 #define ENC_HIDDEN_CLIMB 384
 #define ENC_AHEAD 1024
 #define ENC_AHEAD_RING 128
@@ -116,6 +119,8 @@ int encounter_try(const Camera *camera);
 #define ENC_FLOOR_DOWN 256.0f
 #define ENC_RESCUE_BAND 128.0f
 #define ENC_RESCUE_REACH 2048.0f
+/* Under the open sky (the streamed world) it is no kept creature but an encounter of the street or the wilds with the quest's key (dungeon_quest), ENC_QUEST_INNER to
+ * ENC_QUEST_OUTER from the player and unseen in a town, ahead of the player in the wilds; 1 there also when it is on its way, its pictures being read (encounter_coming). */
 int encounter_place(const Camera *camera, int kind, df_u32 thing);
 /* The same on the floor near a point (a quest marker's), not unseen; 0 while the point has no floor loaded, to be tried again. */
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb);
@@ -128,7 +133,8 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
 /*
  * 1 while an encounter rolled as the player walked is waiting for its pictures (ours). Its kind's 30 pictures read in the frame of the roll were 0.9 ms on the host,
  * 50 to 90 ms of the 233 with the disk's wait on top, in the street at night: they are read a part a frame (EncounterOutdoors.art_parts, from encounter_update) and
- * the creature is let in when they are in memory, a second or two after its roll, where the player is by then. One at a time: a roll while one waits is lost.
+ * the creature is let in when they are in memory, a second or two after its roll, where the player is by then. One at a time: a roll while one waits is lost. A quest's
+ * creatures under the open sky (encounter_place) come the same way and wait in a line behind it, one read at a time.
  */
 int encounter_coming(void);
 int encounter_pick(int dungeon_type, int level);

@@ -147,6 +147,13 @@ int dungeon_guards(void);
 Entity *dungeon_entity(int index);
 /* Attach a creature whose Entity remains valid until release or place close. */
 int dungeon_add(Entity *entity, int kind, int passive, int rate);
+/*
+ * A quest's creature: its quest key (QUEST_FOE_THING, the foe's number and the copy), 0 when the creature is no quest's. A kept creature (a dungeon's, a building's) has it as its
+ * entity's key; one made under the open sky has no key (it is never kept: a row for it could not be put back) and is given it here by dungeon_set_quest. Every reader of "whose
+ * creature is this" asks dungeon_quest, not the entity's key.
+ */
+void dungeon_set_quest(int index, df_u32 thing);
+df_u32 dungeon_quest(int index);
 void dungeon_rebind(Entity *entities, int count);
 int dungeon_kind(int index);
 void dungeon_enchant_damage(int index, int damage, int source);

@@ -1657,7 +1657,57 @@ static void check_haunting(int indoors)
         }
         set_sound(gfall_play_sound);
     }
-    quest_end(slot);
+    if (!indoors) {
+        /*
+         * The spectres themselves: op 9 puts the wraith and the ghost near the player on the street (quest_place_object with no place). The chance is forced; the hour, the
+         * place and the streamed world's own way to a creature are what is tested. They never came: the placing knew only places loaded whole.
+         */
+        const Scene *scene = &seam_level()->scene;
+        int before = dungeon_count(), frames, spectres = 0, tagged = 0, near = 0;
+
+        for (i = 0; i < q->qbn.n_op; i++) {
+            if (q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { q->qbn.op[i].arg[QARG_SPAWN_CHANCE].value = 100; q->qbn.op[i].last_minutes = 0; }
+        }
+        state->minutes = minutes - minutes % 1440u + 1204u;
+        state->ticks = state->tick_fraction = 0;
+        state_advance_ms(5000);
+        check_expect(encounter_coming(), "haunting: night on Daggerfall's streets did not call a spectre");
+        for (frames = 0; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(scene, &g_camera); }
+        for (i = before; i < dungeon_count(); i++) {
+            const Entity *e = dungeon_entity(i);
+            float dx = e->x - g_camera.x, dz = e->z - g_camera.z;
+
+            if (dungeon_kind(i) != ENEMY_GHOST && dungeon_kind(i) != ENEMY_WRAITH) { continue; }
+            spectres++;
+            if (QUEST_FOE_IS(dungeon_quest(i)) && !e->key.thing && !(e->flags & ENT_KEPT) && encounter_outdoor_actor(e)) { tagged++; }
+            if (dx * dx + dz * dz >= (float)ENC_QUEST_INNER * ENC_QUEST_INNER && dx * dx + dz * dz <= (float)ENC_QUEST_OUTER * ENC_QUEST_OUTER) { near++; }
+        }
+        printf("haunting: %d spectre(s) on Daggerfall's streets after %d frames\n", spectres, frames);
+        /* Both ops fall due in the same minute: the wraith and the ghost wait in a line for their pictures, and both come. */
+        check_expect(spectres == 2 && tagged == spectres && near == spectres,
+                     "haunting: the quest's wraith and ghost do not both stand near the player on Daggerfall's streets at night");
+        check_expect(q->foe[0].live + q->foe[1].live == spectres, "haunting: the quest does not count its spectres on the street");
+        {
+            /* Left behind past the leash they are let go like any encounter of the street, and the quest knows they are gone. */
+            Camera away = g_camera;
+
+            away.x += ENC_OUTDOOR_RETIRE + ENC_QUEST_OUTER + 1;
+            encounter_update(scene, &away);
+            check_expect(dungeon_count() == before && q->foe[0].live + q->foe[1].live == 0,
+                         "haunting: spectres left far behind stayed, or the quest still counts them");
+        }
+        /* The next that fall due come as the first did. */
+        for (i = 0; i < q->qbn.n_op; i++) { if (q->qbn.op[i].opcode == QOP_SPAWN_REPEAT) { q->qbn.op[i].last_minutes = 0; } }
+        state_advance_ms(5000);
+        for (frames = 0; encounter_coming() && frames < ENCOUNTER_COMING_FRAMES_MOST; frames++) { encounter_update(scene, &g_camera); }
+        check_expect(dungeon_count() == before + 2, "haunting: no spectres came after the first were left behind");
+        /* The quest over, its spectres go with it and leave their room to the street. */
+        quest_end(slot);
+        encounter_update(scene, &g_camera);
+        check_expect(dungeon_count() == before, "haunting: the quest's spectres outlived the quest");
+    } else {
+        quest_end(slot);
+    }
     state->minutes = minutes; state->ticks = ticks; state->tick_fraction = fraction;
     random_seed(seed);
 }

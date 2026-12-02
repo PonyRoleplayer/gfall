@@ -155,6 +155,24 @@ int quest_foe_pacified(int number)
     return foe && foe->pacified;
 }
 
+void quest_foe_left(df_u32 thing)
+{
+    int slot, f;
+
+    if (!QUEST_FOE_IS(thing)) { return; }
+    for (slot = 0; slot < QUESTS; slot++) {
+        QuestState *q = &quest_runtime.slots[slot];
+
+        if (!q->used) { continue; }
+        for (f = 0; f < q->qbn.n_foe; f++) {
+            if (q->foe[f].number != QUEST_FOE_NUMBER(thing)) { continue; }
+            if (q->foe[f].live > 0) { q->foe[f].live--; }
+            if (q->foe[f].placed && q->foe[f].made > 0) { q->foe[f].made--; }
+            return;
+        }
+    }
+}
+
 static void forget_foe_row(KeepKey key)
 {
     df_u32 loot = loot_container_find(key.place, key.thing);
@@ -177,6 +195,9 @@ void quest_forget_foe(const QuestFoe *foe)
             forget_foe_row(entity->key);
             dungeon_release_actor(i);
             ent_remove(id);
+        } else if (!(entity->flags & ENT_KEPT) && (dungeon_quest(i) & ~(df_u32)QUEST_FOE_COPY_MASK) == thing && entity->live && !entity->dead) {
+            /* One made under the open sky (no key, no row): it goes, and the encounter module frees its slot when it finds it gone. A body is left to be looted. */
+            dungeon_remove(i);
         }
     }
     for (i = keep_count() - 1; i >= 0; i--) {
@@ -206,7 +227,7 @@ void quest_set_foe_pacified(QuestFoe *foe, int pacified)
     foe->pacified = pacified != 0;
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key) { dungeon_set_pacified(i,pacified); }
+        if ((dungeon_quest(i) & ~(df_u32)QUEST_FOE_COPY_MASK) == key) { dungeon_set_pacified(i,pacified); }
     }
 }
 
@@ -218,7 +239,7 @@ void quest_cast_on_foe(const QuestFoe *foe, int spell)
 
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live && !dungeon_entity(i)->dead) { magic_apply(spell, QUEST_CASTER_PLAYER, i, character_state()->level, 0); }
+        if ((dungeon_quest(i) & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live && !dungeon_entity(i)->dead) { magic_apply(spell, QUEST_CASTER_PLAYER, i, character_state()->level, 0); }
     }
 }
 
@@ -230,7 +251,7 @@ void quest_remove_foe(const QuestFoe *foe)
 
     key = QUEST_FOE_THING(foe->number,0);
     for (i = 0; i < dungeon_count(); i++) {
-        if ((dungeon_entity(i)->key.thing & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live) { dungeon_remove(i); }
+        if ((dungeon_quest(i) & ~(df_u32)QUEST_FOE_COPY_MASK) == key && dungeon_entity(i)->live) { dungeon_remove(i); }
     }
 }
 

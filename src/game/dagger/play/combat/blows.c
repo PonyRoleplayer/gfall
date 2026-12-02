@@ -136,7 +136,8 @@ int dg_hit_foe_from(const Scene *scene, int i, int damage, float yaw, int source
         sound_at(SOUND_DEATH,e->x,e->y,e->z);
         state_event(EVENT_KILL,e->key.thing,attacker,damage);
         /* Event 2 of the quests: a creature a quest placed died. */
-        if (QUEST_FOE_IS(e->key.thing)) { quest_foe_killed_in(QUEST_FOE_NUMBER(e->key.thing), dungeon_container(i)); }
+        /* What it carried for the quest goes into its corpse; one with no key of its own (made under the open sky) has no corpse container, and the item is set down. */
+        if (dungeon_quest(i)) { quest_foe_killed_in(QUEST_FOE_NUMBER(dungeon_quest(i)), e->key.place || e->key.thing ? dungeon_container(i) : 0); }
         if (dg_street_died) { dg_street_died(f->kind,e); }
         /* damage_creature_death: a watchman killed is counted by the Brotherhood (guild_count_crime(6, 1)). */
         if (source == TARGET_PLAYER && f->kind == ENEMY_CITY_WATCH) { guild_count_crime(GUILD_COUNT_KILL, GUILD_KILL_WATCH, game_state()->minutes); }
@@ -199,7 +200,7 @@ static void resolve_player(const Scene *scene, const Camera *cam, int target, co
     if (god_mode() && damage < 1) { damage = 1; }
     if (backstab && random_range(1,100) <= backstab) { damage *= BACKSTAB_MULTIPLIER; msg_set("Backstab!"); }
     /* Event 21: the player hit a creature of a quest. */
-    if (damage && QUEST_FOE_IS(f->entity->key.thing)) { quest_foe_hit(QUEST_FOE_NUMBER(f->entity->key.thing)); }
+    if (damage && dungeon_quest(target)) { quest_foe_hit(QUEST_FOE_NUMBER(dungeon_quest(target))); }
     damage = dg_hit_foe(scene,target,damage,cam->yaw);
     /* A weapon the player poisoned: the first blow that wounds puts the poison on the creature (which may resist) and is spent (qkey.c 403..408). */
     if (damage && s->item && weapon_poison(s->item)) { poison_apply(target,weapon_poison(s->item),0); weapon_poison_spend(s->item); }

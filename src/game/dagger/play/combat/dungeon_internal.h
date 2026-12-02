@@ -33,6 +33,9 @@ typedef struct FoeState {
     /* A creature the Wabbajack made (character flag 0x1000): another blow of it does not change it again. */
     int transformed;
     int team, target, marker_rolled;
+    /* The quest's key of a creature a quest made that has no key of its own (QUEST_FOE_THING; 0 for none): one made under the open sky is an entity of the pool, never kept, so its
+     * entity's key is (0, 0) and this says whose it is (dungeon_quest). */
+    df_u32 quest;
     /* Whether its marker made it passive, and whether the keep holds its bytes now (dg_store_health): a creature still as its marker made it has no row. */
     int born_passive, kept;
     /* A creature with two ways to strike (ours: a street rider turned, records 5..9 and 10..14): each blow draws one, and swing_pose is the pose of the blow now on (0: the first). */
