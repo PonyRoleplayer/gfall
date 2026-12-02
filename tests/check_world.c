@@ -3154,6 +3154,31 @@ static void check_every_service(void)
 }
 
 /*
+ * Where a rest in the open is vagrancy (rest_allowed, lodging.h): the app says what kind of location the player stands in (gfall_rest_site). A graveyard's ground is no town, and a
+ * rest there is allowed; a city's street is. The kind was never filled in, so every location was a city.
+ */
+static void check_rest_outdoors(void)
+{
+    static const int kinds[2] = { WORLDMAP_GRAVEYARD, WORLDMAP_TOWN_CITY };
+    static const int allowed[2] = { REST_OK, REST_VAGRANT };
+    LocationInfo place;
+    RestSite site;
+    int k, i, to_room, found;
+    df_u32 stream = ((GameState *)game_state())->random;
+
+    for (k = 0; k < 2; k++) {
+        found = 0;
+        for (i = 0; i < travel_count() && !found; i++) { found = travel_location(i, &place) && place.type == kinds[k]; }
+        if (!found || !travel_go(place.region, place.index) || !change()) { check_expect(0, "rest outdoors: a graveyard or a city could not be gone to"); continue; }
+        gfall_people_set_camera(&g_camera);
+        check_expect(gfall_rest_site(&site) && site.kind == SITE_TOWN && site.location_kind == kinds[k], "rest outdoors: the site does not say what kind of location the player stands in");
+        check_expect(rest_allowed(&site, game_state()->minutes, &to_room) == allowed[k], "rest outdoors: a graveyard's ground is vagrancy, or a city's street is not");
+    }
+    cmd_run("goto Daggerfall"); change();
+    random_seed(stream);
+}
+
+/*
  * A dungeon's own song and its palace blocks (tables/sounds.h, world_block_special): Castle Daggerfall plays its own song; in a block whose start marker has the special flag the
  * palace's song plays and the dungeon's noises are silenced, and both come back outside it. PALACE_MARKS is the most start markers looked at.
  */
@@ -3939,6 +3964,7 @@ void check_world(const char *root)
     /* The region events' streets and the street's talk (check_streetlife.c). */
     check_street_life();
     check_castle_entry();
+    check_rest_outdoors();
     check_palace_music();
     check_noise_rules();
     check_quest_codes();

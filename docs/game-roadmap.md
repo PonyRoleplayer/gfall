@@ -96,8 +96,7 @@ they disagree, game-later.md wins.
 - Host tests and Win98 binary checks pass. Full-game stability, peak RAM/VRAM,
   frame pacing, outdoor encounter art loads and animated panel repaints still
   need measurement on the MMX 233/Voodoo 1. Dungeons load whole, and streaming
-  them remains measured-first work. The reported crash when entering a second
-  building during a watch pursuit still needs a target reproduction.
+  them remains measured-first work.
 - Deliberately deferred work includes the original tutorial, P13, EAX, a modern
   indoor map and further work on Pony97.
 

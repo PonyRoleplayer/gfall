@@ -988,7 +988,13 @@ int gfall_rest_site(RestSite *site)
         site->own_house = bank_owns_place(place) ? place : 0;
         site->fighters_member = guild_find_faction(FACTION_FIGHTERS_GUILD) != 0; /* a bed is for the Fighters Guild's members, not the knights (run_0006DC35.c) */
     } else if (g_site_camera && travel_town_here(g_site_camera, &region, &index, &x, &z, &block, &record)) {
+        int px, py, kind;
+
         site->kind = SITE_TOWN;
+        /* The location's kind, which decides whether its people leave a sleeper be (rest_allowed): a dungeon's grounds, a graveyard, a coven and a lone home are no town. Left at
+         * 0 (a city) until 2026-12-01, so a rest at a dungeon's door was vagrancy and called a watch that the place does not have. */
+        kind = worldmap_pixel_of(region, index, &px, &py) ? worldmap_location_type(px, py) : -1;
+        site->location_kind = kind >= 0 ? kind : WORLDMAP_TOWN_CITY;
     } else {
         site->kind = SITE_WILD;
     }

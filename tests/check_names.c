@@ -5,6 +5,8 @@
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/buildingtypes.h"
+#include "game/dagger/play/people/bank.h"
+#include "game/dagger/places/town.h"
 #include "../apps/gfall/buildings/buildings.h"
 
 static int has_space(const char *s)
@@ -102,6 +104,23 @@ void check_names(void)
     bld.type = 20; bld.faction = 108; bld.brotherhood = 1; building_name(&bld, a, sizeof(a));
     check_expect(!strcmp(a, "The Dark Brotherhood"), "names: the Brotherhood's hall");
 
+    {
+        /* The app's sign for a house the bank sells (gfall_building_name): for sale until the player owns it, by its place key. */
+        TownBuilding house = {0};
+        df_u32 was = bank_state()->house;
+
+        house.type = BUILDING_HOUSE_FOR_SALE; house.block = 3; house.record = 5;
+        bank_state()->house = 0;
+        gfall_building_name(&house, 17, 1231, a, sizeof(a));
+        check_expect(!strcmp(a, "House for sale"), "names: a house the bank sells is not named as for sale");
+        bank_state()->house = town_building_key(17, 1231, house.block, house.record);
+        gfall_building_name(&house, 17, 1231, a, sizeof(a));
+        check_expect(!strcmp(a, "Your house."), "names: the player's own house is not named as theirs");
+        house.type = BUILDING_HOUSE1;
+        gfall_building_name(&house, 17, 1231, a, sizeof(a));
+        check_expect(!strcmp(a, "Your house."), "names: a residence the player owns is not named as theirs");
+        bank_state()->house = was;
+    }
     {
         TownBuilding shop = {0};
 

@@ -92,6 +92,14 @@ void gfall_building_name(const TownBuilding *t, int region, int index, char *out
     b.faction = t->faction;
     b.name_seed = t->name_seed;
     b.region_name = g_building_words.region;
+    {
+        /* The player's own house says so, and a house still the bank's is for sale (building_name). Neither was filled in until 2026-12-01, so every house for sale in every town
+         * was named "Your house." */
+        int own = bank_owns_place(town_building_key(region, index, t->block, t->record));
+
+        b.player_house = own;
+        b.for_sale = t->type == BUILDING_HOUSE_FOR_SALE && !own;
+    }
     f = faction_def(faction_index(t->faction));
     if (f) {
         b.faction_name = f->name;

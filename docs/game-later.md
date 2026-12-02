@@ -74,7 +74,6 @@ for now. Each line names where to look.
 - A citizen struck down gets a second of blood (TEXTURE.380 record 0, in the people pool) and the death sound before they go. The original kills a citizen at once and they never fight back: the counterattack is the watch summoned by a witnessed murder.
 
 ## Still open from the same report
-- Crash entering a building while pursued, after being inside another: not reproduced by the host test (two enter/leave cycles with the watch active) nor under AddressSanitizer. Needs the target's log or a save near it.
 
 ## Rest and sight rays (2026-11-10)
 - Resting was refused for any non-passive creature within 1024 units, asleep or not, through walls; the original refuses for any creature among those collected round the player (`creature_list`, `world_collect_object`). A sleeper now counts only when the player is in its sight; an awake creature always counts. The exact collected area is not yet read out of the decomp.
@@ -97,7 +96,6 @@ for now. Each line names where to look.
 - The sheet's Affiliations button always said "You have no guild affiliations." It now lists each membership (`sheet_show_affiliations`: faction name and the rank title from FALL.EXE's `faction_rank_names`, 22 kinds of ten) and says TEXT.RSC 19 only when there are none. The original's tabbed columns (`\xfb\x80` in its format strings) are a colon here.
 
 ## Still open after the 2026-11-10 bug pass
-- Crash entering a second building while pursued by the watch: not reproduced (host test with two enter/leave cycles, AddressSanitizer). Wanted: a save or the log from just before it.
 - The watch's roll is built (`law_time_pass`, `tamriel.c` 247..254): once for each pass of game time, not each minute, 4 % under -10 legal reputation and 9 % banished (the banishment's bit is never cleared, as in the original), crime 7, only while the world runs. `guards_summon(0)` reads our fresh witnesses, where the original reads a stored byte that can be stale. Still open: the post-court no-damage flag (`D_001962B2`).
 - House containers: whether every piece of furniture the user finds unlootable is outside the original's variants (3, 4, 7, 8, 32..38, 50, 51) is unchecked; a container's stock uses `shelf_stock`.
 - The Affiliations list uses a colon where the original has tab columns; the town's building name is not shown when a wall is clicked (`click_show_building_info`).
