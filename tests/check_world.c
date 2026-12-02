@@ -843,6 +843,11 @@ static void walk_across_origin(void)
     check_expect(check_near((float)(after_x-x),0,0.1f) && check_near((float)(after_z-z),0,0.1f),
                  "an outdoor Recall anchor names a world position, not the current origin's local coordinates");
 }
+/* Heaps laid in a ring round the player, each in a ground cell of its own (ground.c keys a heap by a 64-unit cell), within the range heaps are shown in (320). */
+#define HEAPS_TEST 10
+#define HEAPS_TEST_RING 200.0f
+#define HEAPS_TEST_RISE 8.0f
+#define HEAPS_TEST_RISE_MOST 32.0f
 /* The picture the dropped pile was given, for the checks that it is kept. */
 static int g_dropped_picture;
 static void drop_outside(void)
@@ -4424,6 +4429,36 @@ void check_world(const char *root)
         dx = px-g_camera.x; dy = py+12-g_camera.y; dz = pz-g_camera.z; length = df_sqrt(dx*dx+dy*dy+dz*dz);
         check_expect(ground_aim(g_camera.x,g_camera.y,g_camera.z,dx/length,dy/length,dz/length,128) == g_dropped,
                      "a revisited outdoor pile is visible and pickable at its saved world position");
+    }
+    {
+        /*
+         * Ten heaps round the player (2026-12-02): what a fight with the watch leaves in a street. Only the four nearest were shown, and a heap not shown cannot be used: the other
+         * six were not there until the player walked onto them. Every one within the range is shown and can be aimed at now (ground.c, GROUND_VISIBLE).
+         */
+        df_u32 heap[HEAPS_TEST];
+        float px, py, pz, dx, dy, dz, length, rise;
+        int k, seen = 0, hit;
+
+        for (k = 0; k < HEAPS_TEST; k++) {
+            float turn = DF_TAU * (float)k / HEAPS_TEST;
+
+            heap[k] = ground_container(g_camera.x + HEAPS_TEST_RING * df_sin(turn), move_body()->feet[1], g_camera.z + HEAPS_TEST_RING * df_cos(turn));
+            if (heap[k]) { item_create(heap[k], 3, 0, 1); }
+        }
+        seam_creatures(&g_camera);
+        for (k = 0; k < HEAPS_TEST; k++) {
+            if (!heap[k] || !ground_position(object_at(heap[k]), &px, &py, &pz)) { continue; }
+            /* A heap is picked near the middle of its picture, and the pictures are 21 to 53 high: the aim is tried up its height. */
+            for (rise = HEAPS_TEST_RISE, hit = 0; rise <= HEAPS_TEST_RISE_MOST && !hit; rise += HEAPS_TEST_RISE) {
+                dx = px - g_camera.x; dy = py + rise - g_camera.y; dz = pz - g_camera.z; length = df_sqrt(dx * dx + dy * dy + dz * dz);
+                hit = ground_aim(g_camera.x, g_camera.y, g_camera.z, dx / length, dy / length, dz / length, HEAPS_TEST_RING * 2) == heap[k];
+            }
+            seen += hit;
+        }
+        printf("heaps: %d of %d heaps round the player can be aimed at\n", seen, HEAPS_TEST);
+        check_expect(seen == HEAPS_TEST, "heaps: ten heaps lie round the player and not every one is shown and can be used");
+        for (k = 0; k < HEAPS_TEST; k++) { if (heap[k] && heap[k] != g_dropped) { object_purge(heap[k]); } }
+        seam_creatures(&g_camera);
     }
     folk_checks();
     /* The region events' streets and the street's talk (check_streetlife.c). */

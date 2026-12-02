@@ -1,5 +1,6 @@
 /* A buffer for what quest_pack makes in these tests (the save itself sizes its own). */
 #define TEST_QUEST_BUFFER 65536
+#include "game/dagger/play/people/guild.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
@@ -1002,6 +1003,44 @@ void check_quest(void)
             }
             check_expect(found999 && found977, "quest: _BRISIEN out of the hold did not start S0000977 and S0000999");
             for (k = 0; k < quest_count(); k++) { quest_end(k); }
+            {
+                /*
+                 * Every slot taken (2026-12-02): a quest's own child and a guild's invitation wait for room. They were lost: the child's op was marked done with nothing started (the
+                 * main story's next step, never begun), and the invitation was spent. _BRISIEN starts, the other slots are held, the game runs: neither child begins and the Thieves'
+                 * invitation, due, is still owed. The slots let go, both children begin and the invitation is taken.
+                 */
+                int held[QUESTS], was_count = guilds_state()->thieves_count, was_out = g_out;
+                df_u32 was_invite = guilds_state()->thieves_invite;
+
+                /* Every slot but the first is held before the game runs: _BRISIEN takes the one left, and its children find none. */
+                quest_start_initial_later();
+                held[0] = 0;
+                for (k = 1; k < QUESTS; k++) { held[k] = !quest_runtime.slots[k].used; if (held[k]) { quest_runtime.slots[k].used = 1; } }
+                g_out = 1; guilds_state()->thieves_count = 0; guilds_state()->thieves_invite = 0;
+                quest_run();
+                check_expect(quest_at(0) && !strcmp(quest_at(0)->qbn.name, "_BRISIEN") && !quest_room(), "quest: _BRISIEN did not take the one slot left, or there is still room");
+                /* The Thieves' invitation falls due with no slot free. */
+                guilds_state()->thieves_invite = 1;
+                quest_run(); quest_run(); quest_run();
+                found999 = 0; found977 = 0;
+                for (k = 0; k < quest_count(); k++) {
+                    if (quest_at(k) && !held[k] && !strcmp(quest_at(k)->qbn.name, "S0000999")) { found999 = 1; }
+                    if (quest_at(k) && !held[k] && !strcmp(quest_at(k)->qbn.name, "S0000977")) { found977 = 1; }
+                }
+                check_expect(!found999 && !found977 && guilds_state()->thieves_invite == 1 && guilds_state()->thieves_count != GUILD_INVITED,
+                             "quest: with every slot taken a child quest began, or the Thieves' invitation was spent");
+                for (k = 0; k < QUESTS; k++) { if (held[k]) { quest_runtime.slots[k].used = 0; } }
+                quest_run(); quest_run(); quest_run();
+                found999 = 0; found977 = 0;
+                for (k = 0; k < quest_count(); k++) {
+                    if (quest_at(k) && !strcmp(quest_at(k)->qbn.name, "S0000999")) { found999 = 1; }
+                    if (quest_at(k) && !strcmp(quest_at(k)->qbn.name, "S0000977")) { found977 = 1; }
+                }
+                check_expect(found999 && found977 && guilds_state()->thieves_count == GUILD_INVITED,
+                             "quest: with room again, the children that waited did not begin, or the invitation was not taken");
+                for (k = 0; k < quest_count(); k++) { quest_end(k); }
+                guilds_state()->thieves_count = was_count; guilds_state()->thieves_invite = was_invite; g_out = was_out;
+            }
             quest_set_world(0);
         }
         /* A person with a body: Brisienna's kind (-1, a faction of an individual, flags 0x101: any building, a woman asked for by neither sex bit so tossed) put by op 30 in a tavern of another

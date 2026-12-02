@@ -17,6 +17,9 @@
  */
 
 #define ROOMS_MOST 16
+/* Ours: what the inn says when ROOMS_MOST rooms are held at once and none has run out (room_take answers 0 with no text of TEXT.RSC's). A room that has run out gives its row to the
+ * next one rented (room_take), so this is sixteen rooms paid for at the same time. */
+#define ROOM_LINE_TOO_MANY "You already keep rooms in too many taverns. Let one run out first."
 /* tavern_room_offer, tavern_buy_food, rest_allowed (tavern.c, rest.c; inline there): TEXT_ROOM_TOO_LONG answers a stay over ROOM_DAYS_MOST; a stay over DAY_HEARTS_DAY (the festival) has a night free;
  * food is half on HOLIDAY_HARVESTS_END and free on HOLIDAY_NEW_LIFE, and a meal heals MEAL_HEAL_PER_GOLD for each gold. The Fighters Guild's hall (FACTION_FIGHTERS_GUILD) lends a bed. Resting in
  * the open is allowed at the location kinds LOCATION_LABYRINTH, LOCATION_KEEP and past LOCATION_LAST_TOWN (the dungeons, graveyards, covens, homes). */

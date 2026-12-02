@@ -285,7 +285,8 @@ static void inn_room_paid(int yes)
     /* tavern_rent: a bed drawn at random from the building's (rand() % how many). */
     n = bed_count();
     if (!room_take(g_inn_building, &g_inn_offer, n > 0 ? random_range(0, 32767) % n : 0, game_state()->minutes, &text)) {
-        if (text) { hall_text(text); }
+        /* Refused with a record of TEXT.RSC (no gold), or with none: every row is a room still held (ROOM_LINE_TOO_MANY). */
+        if (text) { hall_text(text); } else { possessions_message(ROOM_LINE_TOO_MANY, 0); }
     }
 }
 
@@ -303,8 +304,9 @@ static void inn_days(int days)
     if (r == ROOM_FREE) {
         int text;
 
-        possessions_message(g_inn_offer.line, 0);
-        room_take(g_inn_building, &g_inn_offer, bed_count() > 0 ? random_range(0, 32767) % bed_count() : 0, game_state()->minutes, &text);
+        /* A free stay (a knight's, Heart's Day) is told only when the room was given. */
+        if (room_take(g_inn_building, &g_inn_offer, bed_count() > 0 ? random_range(0, 32767) % bed_count() : 0, game_state()->minutes, &text)) { possessions_message(g_inn_offer.line, 0); }
+        else { possessions_message(ROOM_LINE_TOO_MANY, 0); }
         return;
     }
     gfall_offer_say(trade_offer_text(1, days * ROOM_DAY_PRICE, g_inn_offer.price), g_inn_offer.price, line, (int)sizeof(line));

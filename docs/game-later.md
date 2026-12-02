@@ -327,3 +327,31 @@ What a load puts back is `docs/game.md`, What a load puts back. Not kept, in the
 - **Arrows in flight** (the player's and a creature's: `dg_arrow`), blood, a spell's light. The player's spell missiles are kept.
 - **The weather's course**: its kind is kept; a change half blended lands whole, and the minutes to the next roll are drawn again.
 - **A soul let out or an ally summoned inside a building** (a place loaded whole that is no dungeon): made there by `apps/gfall/world/summon.c` as a plain pool entity, not one of the open sky's and not a kept one. Rare; a dungeon's and the open sky's are kept.
+
+## Fixed lists (2026-12-02, the sweep of what a full list does)
+
+Measured on ARENA2 (a probe that loaded every dungeon whole and every town block; not kept in the tests). The most real data asks of each list, and its cap:
+
+| List | Most | Cap | Where the most is |
+| --- | --- | --- | --- |
+| A dungeon's models / flats / lights | 1802 / 508 / 319 | 8192 each | Wayrest, Orsinium, Wayrest |
+| A dungeon's pictures / texture files | 461 / 72 | 512 / 96 | Mantellan Crux (the closest of all: 51 pictures to spare) |
+| A dungeon's usables / movers / emitters | 296 / 294 / 265 | 2048 / 1024 / 2048 | Wayrest |
+| A dungeon's creatures | 180 | 192 minds (`FOES`), 1024 loaded | Scourg Barrow |
+| A dungeon's markers, in one block | 255, 64 | 4096, 128 | Wayrest |
+| A dungeon's treasure markers | 45 | 128 (`HOLD_TREASURES`) | Ruins of Moorhart Court |
+| A dungeon's blocks / people / water | 22 / 26 / 46 | 64 / 48 / 1024 | Scourg Barrow, Sentinel, Daggerfall |
+| A town chunk's models / sprites / usables / movers / lit flats | 105 / 97 / 54 / 0 / 8 | 192 / 272 / 128 / 8 / 16 | GRVEAM08, TVRNGS04, KROSGL00 |
+
+Lists a game fills while it is played, and what a full one does:
+
+- **Grow as needed:** the objects (pages of 64, ids to 53,000), the world's rows (`keep.c`), the automap's rows, the piles of a place loaded whole.
+- **Give up the oldest, by design:** the dungeons remembered (`PLACE_ROWS` 64: the one left longest ago is swept), the finished quests of the logbook (24), the notes (trimmed from the front), the rooms rented (16, since 2026-12-02: the one that ran out longest ago), creatures' spell points (64, since 2026-12-02: a row of another place).
+- **Refuse with a word:** a spell made when the book or the 32 custom spells are full (`TEXT_SPELLBOOK_FULL`), ailments past 32 ("Too many active ailments."), sixteen rooms held at once.
+- **Refuse without a word (left as they are):**
+  - *Spell effects*, 96 rows for the player and every creature: a spell cast with all in use spends its cost and its effect is dropped (`extend_or_allocate` answers 0 for "added to the one running" and for "no room" alike). The effects run out by the clock everywhere, so it takes some thirty spells of three effects alive at once.
+  - *Items made at the item maker*, 64 alive at once: the sixty-fifth is refused with the "not enough gold" record (`IM_NO_GOLD`); no gold is taken. A row comes back when its item is gone.
+  - *Spell missiles in flight*, 8: the ninth is not cast and stays readied.
+  - *Quests running*, 32: one the player asks for is refused as "nothing for you"; a child quest and a guild's invitation wait (since 2026-12-02).
+  - *The engine's pool*, 64 entities made while playing: eight creatures of the open sky, eight blood effects, eight missiles, Light and twelve heaps are 37. Past 64 a thing is not made (a creature not placed is its quest's to ask for again).
+- **The streamed world's pictures**, 4,096 slots (`WRES_PICTURES`), a slot fixed for the session: a town and its country take some 420, each kind of creature met 31, another climate or season its own set. They are only given back when the streets close (a building, a dungeon, a journey). A walk of many hours across climates with no door opened could fill it (an estimate from those numbers, not a measured walk). Filled by hand in the host's stream test, under the sanitizers: nothing crashes, but a chunk that comes after has no ground under it ("a walk east lost the ground under the camera"), so the player would fall, and its buildings, people and lamps are missing. The engine's residency has the same number (`TEXRES_SLOTS`, `gfx/texres.h`), so more slots is ENGINE's change. Not built: closing and opening the streets where the player stands when the registry is nearly full, as `wild_restart` does for the meshes' RAM (`docs/gaps-to-fix.md`).

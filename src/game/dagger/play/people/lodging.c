@@ -103,7 +103,22 @@ int room_take(df_u32 building, const RoomOffer *offer, int room, df_u32 now, int
         for (i = 0; i < ROOMS_MOST && lodging_state()->room[i].building; i++) {
         }
         if (i == ROOMS_MOST) {
-            return 0;
+            /*
+             * No row free: the room that ran out longest ago gives its row. A row was never given back, so the sixteenth tavern stayed in over a whole game was the last: after it no
+             * room could be rented anywhere, without a word (the inn asked its price and nothing came of the yes). Only sixteen rooms held at once, none run out, are refused now.
+             */
+            int k, oldest = -1;
+
+            for (k = 0; k < ROOMS_MOST; k++) {
+                const RoomInfo *held = &lodging_state()->room[k];
+
+                if (held->expires <= now && (oldest < 0 || held->expires < lodging_state()->room[oldest].expires)) { oldest = k; }
+            }
+            if (oldest < 0) {
+                return 0;
+            }
+            i = oldest;
+            lodging_state()->room[i].building = 0;
         }
         r = &lodging_state()->room[i];
     }

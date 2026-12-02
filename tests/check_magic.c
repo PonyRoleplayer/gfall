@@ -321,6 +321,8 @@ static void souls_and_rest(void)
     rest_frame(&input,&g_camera); input.mouse_pressed = 0; input.dt = 0.6f; rest_frame(&input,&g_camera);
     check_expect(!character_state()->health && !rest_state()->open,"fatal poison interrupts Rest before hourly recovery can revive the player");
 }
+/* A place key no test's creature has: the rows that fill the table in creature_casting stand for creatures of other dungeons. */
+#define ACTOR_ELSEWHERE 0x40001000u
 static void creature_casting(void)
 {
     CharacterState who;
@@ -337,6 +339,26 @@ static void creature_casting(void)
     check_expect(state_capture_world() && save_write(6) && save_read(6),"save a creature's spent spell points");
     dungeon_open(&g_scene,&kind,&passive,&rate); magic_target(0,&who,&career,base);
     check_expect(who.magicka == magicka,"reopening a creature does not refill its saved magicka");
+    /*
+     * The table of creatures' spell points full (2026-12-02): MAGIC_ACTORS creatures of other dungeons, touched by a spell some time in the game. A row was never given back, so from
+     * then on no creature's spent points were kept. One of another place gives its row: the imp casts, and its points are still spent after a save and a load.
+     */
+    for (i = 0; i < MAGIC_ACTORS; i++) {
+        MagicActor *a = &magic_state()->actor[i];
+
+        a->active = 1; a->key.place = ACTOR_ELSEWHERE + (df_u32)i; a->key.thing = 1; a->magicka = a->fatigue = 1;
+    }
+    dungeon_open(&g_scene,&kind,&passive,&rate); dungeon_loaded(0);
+    magic_target(0,&who,&career,base); magicka = who.magicka;
+    cast = 0;
+    for (i = 0; i < 400 && !cast; i++) { cast = magic_creature(0,&g_camera); }
+    magic_target(0,&who,&career,base);
+    check_expect(cast && who.magicka < magicka,"with the creatures' table full, an imp's spell did not spend its magicka");
+    magicka = who.magicka;
+    check_expect(state_capture_world() && save_write(6) && save_read(6),"save with the creatures' table full");
+    dungeon_open(&g_scene,&kind,&passive,&rate); magic_target(0,&who,&career,base);
+    check_expect(who.magicka == magicka,"with the creatures' table full, a creature's spent magicka was not kept (no row was given up for it)");
+    for (i = 0; i < MAGIC_ACTORS; i++) { magic_state()->actor[i].active = 0; }
 }
 
 /* The spell an item readies here: a missile, so it waits for the attack button (SPELLS.STD's id; the tests above ready the same from the book). */

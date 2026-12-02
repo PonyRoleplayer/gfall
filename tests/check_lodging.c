@@ -93,5 +93,33 @@ void check_lodging(void)
     for (i = 0; i < ROOMS_MOST; i++) {
         lodging_state()->room[i].building = 0;
     }
+    {
+        /*
+         * A whole game of taverns (2026-12-02): a room that has run out gives its row to the next. ROOMS_MOST rooms are rented a day each in as many taverns, all run out; the next
+         * tavern's room is rented all the same (it was refused without a word, for good), in the row of the one that ran out first, and the others are still known. With ROOMS_MOST
+         * rooms held at once and none run out, one more is refused and no gold is taken.
+         */
+        df_u32 first = 2000u, later = 400u * 1440u;
+        int gold;
+
+        character_state()->gold = 10000;
+        for (i = 0; i < ROOMS_MOST; i++) {
+            room_offer(first + (df_u32)i, 1, &shop, 50, 50, 0, now0, &o);
+            /* The second tavern's is the first to run out. */
+            check_expect(room_take(first + (df_u32)i, &o, i, now0 + (i == 1 ? 0u : 60u), &text), "lodging: one of the first sixteen rooms was refused");
+        }
+        room_offer(first + ROOMS_MOST, 1, &shop, 50, 50, 0, later, &o);
+        check_expect(room_take(first + ROOMS_MOST, &o, 5, later, &text) && room_rented(first + ROOMS_MOST, later + 1u), "lodging: with sixteen rooms run out, a seventeenth tavern's room was refused");
+        check_expect(!room_expired(first + 1u, later) && room_expired(first, later) && room_expired(first + 2u, later),
+                     "lodging: the row given to the new room was not the one that ran out first, or another was lost with it");
+        for (i = 0; i < ROOMS_MOST; i++) {
+            room_offer(first + 100u + (df_u32)i, 300, &shop, 50, 50, 1, later, &o);
+            room_take(first + 100u + (df_u32)i, &o, i, later, &text);
+        }
+        gold = character_state()->gold;
+        room_offer(first + 200u, 1, &shop, 50, 50, 0, later + 1u, &o);
+        check_expect(!room_take(first + 200u, &o, 0, later + 1u, &text) && !text && character_state()->gold == gold, "lodging: a seventeenth room held at once was given, or paid for");
+        for (i = 0; i < ROOMS_MOST; i++) { lodging_state()->room[i].building = 0; }
+    }
     check_expect(lodging_valid(lodging_state()), "lodging: the state is not valid after use");
 }

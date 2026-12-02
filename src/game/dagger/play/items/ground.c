@@ -9,9 +9,10 @@
 #include "game/dagger/formats/rdb.h"
 #include "game/dagger/tables/itemdefs.h"
 
-/* Four nearby piles leave room for eight encounters, eight blood effects,
- * eight spell missiles and Light in the engine's fixed 32-entry spawn pool. */
-#define GROUND_VISIBLE 4
+/* The piles shown, and so the piles that can be used: the nearest GROUND_VISIBLE within GROUND_SHOW_RANGE. Twelve leave room in the engine's pool of 64 (ENT_POOL) for eight
+ * creatures of the open sky, eight blood effects, eight spell missiles and Light. It was four, for a pool of 32: after a fight in the street, with the watch's ten bodies down, only
+ * the four nearest heaps of their things were to be seen or picked up, and the rest came into being one by one as the player walked among them. */
+#define GROUND_VISIBLE 12
 /* A world map pixel is GROUND_PIXEL_CHUNKS chunks wide; a pile's row is keyed by GROUND_KEY_BIT, the pixel and a GROUND_CELL-unit cell (ours: the original keeps a
  * dropped item as a child of the place's record). Shown within GROUND_SHOW_RANGE as a GROUND_SPRITE-unit sprite, picked within GROUND_PICK_RADIUS. */
 #define GROUND_PIXEL_CHUNKS 8
@@ -177,6 +178,9 @@ void ground_frame(const Camera *camera)
             entity.pose[ENTITY_IDLE].slot[0] = (df_u16)g_slot;
             entity.pose[ENTITY_IDLE].w[0] = entity.pose[ENTITY_IDLE].h[0] = GROUND_SPRITE;
             g_picture[i] = spawn_add(g_scene,&entity,0); live = spawn_get(g_picture[i]);
+            /* The engine's pool is full: the pile is not shown now, and is asked for again at the next choosing (a move, a change of the objects), not every frame (ground_stale walks
+             * every object when a pile shown has no sprite). */
+            if (!live) { g_container[i] = 0; }
         }
         item = object_at(chosen[i]);
         if (live) {

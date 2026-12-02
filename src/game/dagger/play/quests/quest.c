@@ -91,6 +91,14 @@ static int start_with(const char *name, const df_u8 *bytes, df_u32 size, int fac
 }
 
 int quest_start(const char *name, int faction) { return start_with(name, 0, 0, faction); }
+
+int quest_room(void)
+{
+    int slot;
+
+    for (slot = 0; slot < QUESTS && quest_runtime.slots[slot].used; slot++) { }
+    return slot < QUESTS;
+}
 int quest_start_bytes(const char *name, const df_u8 *bytes, df_u32 size, int faction) { return start_with(name, bytes, size, faction); }
 
 int quest_pick(char letter, char letter2, char membership, int rank, char *name)

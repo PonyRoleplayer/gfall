@@ -330,6 +330,9 @@ int quest_start_bytes(const char *name, const df_u8 *bytes, df_u32 size, int fac
 int quest_count(void);
 /* The console command that lists the running quests (cheats_startup registers it). */
 void quest_commands(void);
+/* 1 while a quest can be started: one of the QUESTS slots is free. What starts a quest nobody asked for (a quest's own child, a guild's invitation) waits for room instead of losing
+ * its turn: with every slot taken the child's op was marked done and the invitation spent, and neither quest ever began. */
+int quest_room(void);
 const QuestState *quest_at(int slot);
 /* A quest ended (op 6): its slot and owned foes are removed. */
 void quest_end(int slot);

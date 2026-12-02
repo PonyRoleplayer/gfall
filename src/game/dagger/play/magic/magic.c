@@ -146,7 +146,16 @@ void magic_commit(int index, const CharacterState *who, int caster)
             if (!a->active && free < 0) { free = i; }
             if (a->active && same(a->key,magic_key(index))) { free = i; break; }
         }
-        if (free >= 0) {
+        /*
+         * No row free: one of another place gives its row, then the first. A creature's row was only given back when a creature of the pool was let go, never a place's own: after
+         * MAGIC_ACTORS creatures of the dungeons had been touched by a spell or had cast one, over the whole game, the table was full for good and no creature's spell points were
+         * kept any more. A row lost is a creature whose spell points are full again.
+         */
+        if (free < 0) {
+            for (i = 0; i < MAGIC_ACTORS && free < 0; i++) { if (magic_state()->actor[i].key.place != magic_key(index).place) { free = i; } }
+            if (free < 0) { free = 0; }
+        }
+        {
             a = &magic_state()->actor[free]; a->active = 1; a->key = magic_key(index);
             a->magicka = copy.magicka; a->fatigue = copy.fatigue;
         }

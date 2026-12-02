@@ -297,6 +297,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
                 log_format(child, sizeof(child), "S%07d", random_range(lo < hi ? lo : hi, lo < hi ? hi : lo));
                 active = 0;
                 for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && same_text(quest_runtime.slots[k].qbn.name, child)) { active = 1; } }
+                /* No slot free: the op stays to be done, and is tried again when one is (quest.h, quest_room). The name is drawn again then, as it was this time. */
+                if (!active && !quest_room()) { break; }
                 if (!active) { quest_start(child, 0); }
             }
             quest_op_done(q, op);
@@ -797,6 +799,8 @@ static void invitations(void)
     int kind;
 
     if (!quest_world || !quest_world->outdoors || !quest_world->outdoors()) { return; }
+    /* The invitation is not spent on a quest that cannot start (quest.h, quest_room): it waits for a free slot. */
+    if (!quest_room()) { return; }
     if (guild_invitation(game_state()->minutes, 1, &kind)) { quest_start(kind == GUILD_THIEVES ? "O0A0AL00" : "L0A01L00", 0); }
 }
 
