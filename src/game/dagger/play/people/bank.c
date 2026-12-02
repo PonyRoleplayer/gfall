@@ -149,17 +149,21 @@ void bank_loans_due(df_u32 start, df_u32 end)
     }
 }
 
+/* The minute of the collectors' next check. Not kept in saves: a new game or a load starts it again (bank_fresh), so the first check is a day off, as an arrival in a place does in the
+ * original, and a load draws for it the same whatever was played before. */
+static df_u32 g_collectors_next;
+
+void bank_fresh(void) { g_collectors_next = 0; }
+
 int bank_collectors(df_u32 now, int region, int in_dungeon, int *kinds)
 {
     static const int collector[COLLECTOR_KINDS] = { ENEMY_FIRST_CLASS + 1, ENEMY_FIRST_CLASS + 16, ENEMY_FIRST_CLASS + 2, ENEMY_FIRST_CLASS + 11 };
-    static df_u32 next;
     int n, i;
 
     if (in_dungeon) { return 0; }
-    /* Not kept in saves: after a load the first check is a day off, as an arrival in a place does in the original. */
-    if (!next || next > now + COLLECTOR_CHECK_MAX) { next = now + (df_u32)random_range(COLLECTOR_CHECK_MIN, COLLECTOR_CHECK_MAX); return 0; }
-    if (next > now) { return 0; }
-    next = now + (df_u32)random_range(COLLECTOR_CHECK_MIN, COLLECTOR_CHECK_MAX);
+    if (!g_collectors_next || g_collectors_next > now + COLLECTOR_CHECK_MAX) { g_collectors_next = now + (df_u32)random_range(COLLECTOR_CHECK_MIN, COLLECTOR_CHECK_MAX); return 0; }
+    if (g_collectors_next > now) { return 0; }
+    g_collectors_next = now + (df_u32)random_range(COLLECTOR_CHECK_MIN, COLLECTOR_CHECK_MAX);
     if (region < 0 || region >= REGIONS || !bank_state()->account[region].loan_due || bank_state()->account[region].loan_due >= now) { return 0; }
     n = random_range(COLLECTORS_MIN, COLLECTORS_MAX);
     for (i = 0; i < n; i++) { kinds[i] = collector[random_range(0, COLLECTOR_KINDS - 1)]; }

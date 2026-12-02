@@ -77,6 +77,8 @@ typedef struct BankState {
 void bank_loans_due(df_u32 start, df_u32 end);
 /* The collectors to send now: their kinds into kinds[COLLECTORS_MAX] (class creature ids), 0 when none. */
 int bank_collectors(df_u32 now, int region, int in_dungeon, int *kinds);
+/* A new game or a load: the collectors' clock starts again. */
+void bank_fresh(void);
 BankState *bank_state(void);
 int bank_valid(const BankState *bank);
 

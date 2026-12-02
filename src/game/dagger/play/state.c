@@ -1,3 +1,5 @@
+#include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/market.h"
 #include "game/dagger/play/noises.h"
@@ -222,6 +224,12 @@ static void session_fresh(void)
     combat_reset();
     noises_reset();
     death_reset();
+    /* A rest panel left open by the old game is not the new one's: the world would stand still behind it, and its watch for a creature come in the night (encounter_rest_watch) would
+     * refuse every encounter and quest creature after the first. */
+    rest_reset();
+    encounter_rest_watch(0);
+    /* The debt collectors' clock starts again, so a load draws for it the same whatever was played before. */
+    bank_fresh();
 }
 
 void state_clear(void)

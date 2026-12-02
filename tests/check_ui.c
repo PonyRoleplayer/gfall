@@ -1551,6 +1551,230 @@ static void monkey(int frames)
     check_expect(!bad, "the soak left a screen's mode on, or a page that cannot be left");
 }
 
+/*
+ * The saves' probes (GFALL_LOADS in the environment; not part of a plain run, and nothing runs after them), found useful on 2026-12-02:
+ *   GFALL_LOADS=same   a save is loaded and LOADS_FRAMES frames of a fixed script are played, twice: once at once, once after LOADS_DIRT_FRAMES frames of the soak's random keys (with
+ *                      GFALL_LOADS_TROUBLE set, after a murder and its guards in Daggerfall too). A load is a session's start: the two games must be the same byte for byte, state,
+ *                      objects and the world's rows. GFALL_LOADS_TOWN=hour makes the save in Daggerfall at that hour instead of in the Hold.
+ *   GFALL_LOADS=mid    the script played through, against the script saved and loaded half way: what a save and a load in the middle of play change is printed.
+ *   GFALL_LOADS=fuzz   GFALL_LOADS_ROUNDS damaged copies of a save, each with its length and checksum made right again so the reader goes on to judge it: a refused one must leave the
+ *                      game being played as it was, and a taken one must open its place and play. Run it under -fsanitize=address,undefined.
+ * The load is play.c's Load and then main.c's enter_place, in their order.
+ */
+#include <stddef.h>
+#include "engine/scene/keep.h"
+#include "engine/ui/cmd.h"
+#include "game/dagger/play/cheats.h"
+void seam_prime(const Camera *camera);
+void seam_world_step(Camera *camera, float seconds);
+int seam_open_place(int restoring, int changing, float *x, float *y, float *z);
+int seam_land(Camera *camera, int restoring, int changing);
+int seam_capture_world(void);
+int check_world_change(void);
+/* The probes' own slots (the suite's are 1..9), the script's length, the random play before the second load, and the damaged saves of a plain fuzz. */
+#define LOADS_SLOT 11
+#define LOADS_SLOT_MID 12
+#define LOADS_SLOT_BAD 13
+#define LOADS_FRAMES 400
+#define LOADS_DIRT_FRAMES 3000
+#define LOADS_ROUNDS 300
+/* The fixed script: an action pressed every LOADS_ACT_EVERY frames in turn, a swing every LOADS_SWING_EVERY, the use key every LOADS_USE_EVERY; of every LOADS_LEG frames the first
+ * LOADS_WALK are walked forward and the next LOADS_TURN turned. */
+#define LOADS_ACT_EVERY 40
+#define LOADS_SWING_EVERY 7
+#define LOADS_USE_EVERY 60
+#define LOADS_LEG 100
+#define LOADS_WALK 70
+#define LOADS_TURN 10
+/* A save's header (save.c): the length of what follows at LOADS_HEAD_SIZE, its FNV-1a sum at LOADS_HEAD_SUM, LOADS_HEAD bytes in all. */
+#define LOADS_HEAD 24
+#define LOADS_HEAD_SIZE 12
+#define LOADS_HEAD_SUM 16
+#define LOADS_FNV_BASIS 2166136261u
+#define LOADS_FNV_PRIME 16777619u
+typedef struct LoadShot { GameState state; int span, keeps; df_u32 objects, rows; } LoadShot;
+
+static df_u32 loads_hash(df_u32 h, const void *p, df_u32 n) { const df_u8 *b = p; while (n-- > 0) { h = (h ^ *b++) * LOADS_FNV_PRIME; } return h; }
+
+static int loads_save(int slot)
+{
+    /* The script's walk may have got the player killed: the dead are raised, since they cannot be saved. */
+    if (character_state()->health <= 0) { character_state()->health = character_state()->max_health; death_reset(); }
+    options_close(); possessions_reset(); weapon_cancel(); state_mode_settle();
+    move_camera(&g_camera); state_pose(g_camera.x, g_camera.y, g_camera.z, move_yaw(), 0); state_capture_motion();
+    if (seam_capture_world() && save_write(slot)) { return 1; }
+    printf("loads: the save failed: %s\n", save_error());
+    return 0;
+}
+
+static int loads_load(int slot)
+{
+    float x, y, z;
+
+    if (!save_read(slot)) { return 0; }
+    config_apply(); options_close(); chargen_resume(); msg_clear();
+    hud_set_mode(game_state()->hud_mode);
+    if (hud_weapon_ready() != game_state()->weapon_ready) { hud_toggle_ready(); }
+    if (!(seam_open_place(1, 0, &x, &y, &z) && seam_land(&g_camera, 1, 0))) { printf("loads: the saved place did not open\n"); return 0; }
+    seam_creatures(&g_camera); seam_prime(&g_camera);
+    return 1;
+}
+
+static void loads_play(int from, int to)
+{
+    PlayIn in;
+    int f;
+
+    for (f = from; f < to; f++) {
+        mem_zero(&in, sizeof(in)); in.dt = MONKEY_DT;
+        if (f % LOADS_ACT_EVERY == LOADS_ACT_EVERY / 2) { in.pressed[f / LOADS_ACT_EVERY % ACTS] = 1; }
+        if (f % LOADS_SWING_EVERY == 0) { in.pressed[SWING_BUTTON] = in.held[SWING_BUTTON] = 1; }
+        if (f % LOADS_USE_EVERY == 0) { in.pressed[ACTIVATE] = 1; }
+        if (f % LOADS_LEG < LOADS_WALK) { in.held[FORWARD] = 1; }
+        else if (f % LOADS_LEG < LOADS_WALK + LOADS_TURN) { in.held[TURN_LEFT] = 1; }
+        frame(&in);
+        seam_world_step(&g_camera, MONKEY_DT); seam_creatures(&g_camera);
+        /* Whatever the script opened is closed: the world is what is compared. */
+        if (possessions_state()->page) { mem_zero(&in, sizeof(in)); in.dt = MONKEY_DT; in.ch = 27; frame(&in); }
+        if (options_up()) { options_close(); }
+        if (maps_up()) { maps_close(); }
+        if (rest_state()->open) { rest_close(); }
+    }
+}
+
+static void loads_shot(LoadShot *shot)
+{
+    int i;
+
+    shot->state = *game_state(); shot->span = object_span(); shot->keeps = keep_count();
+    shot->objects = shot->rows = LOADS_FNV_BASIS;
+    for (i = 0; i < object_span(); i++) { shot->objects = loads_hash(shot->objects, object_row(i), sizeof(ObjectInfo)); }
+    for (i = 0; i < keep_count(); i++) { shot->rows = loads_hash(shot->rows, keep_at(i), sizeof(Keep)); }
+}
+
+/* The members of the state that differ between two shots, by name; how many bytes differ. */
+static int loads_compare(const LoadShot *a, const LoadShot *b)
+{
+    static const struct { const char *name; size_t at; } member[] = {
+#define M(f) { #f, offsetof(GameState, f) }
+        M(version), M(who), M(career), M(base_attribute), M(skill_uses), M(equipped), M(random), M(next_low), M(minutes), M(world_seed), M(place), M(places), M(sweep_epoch), M(tick_fraction),
+        M(ticks), M(frame_fraction), M(settings_flags), M(mouse_mode), M(mode), M(depth), M(mode_stack), M(region), M(location), M(environment), M(x), M(eye_y), M(z), M(yaw), M(pitch),
+        M(move_id), M(eye_id), M(entity_id), M(inventory_id), M(motion_valid), M(motion), M(world_count), M(hud_mode), M(weapon_ready), M(cursor_active), M(save_label), M(preview_valid),
+        M(preview), M(event_serial), M(last_event), M(stealth_minute), M(progress), M(survival), M(encounters), M(magic), M(world_state), M(standing), M(bank), M(lodging), M(entry), M(law),
+        M(guilds), M(politics), M(events), M(curse), M(custom_spell), M(enchant), M(last_kill), M(quest_len)
+#undef M
+    };
+    const df_u8 *pa = (const df_u8 *)&a->state, *pb = (const df_u8 *)&b->state;
+    size_t i;
+    int k, last = -1, differ = 0;
+
+    printf("loads: objects %d and %d %s, world rows %d and %d %s\n", a->span, b->span, a->objects == b->objects ? "the same" : "DIFFERENT", a->keeps, b->keeps, a->rows == b->rows ? "the same" : "DIFFERENT");
+    for (i = 0; i < sizeof(GameState); i++) {
+        if (pa[i] == pb[i]) { continue; }
+        differ++;
+        for (k = (int)(sizeof(member) / sizeof(member[0])) - 1; k > 0 && member[k].at > i; k--) { }
+        if (k != last) { printf("loads: the state's %s differs (first at its byte %d: %d and %d)\n", member[k].name, (int)(i - member[k].at), pa[i], pb[i]); }
+        last = k;
+    }
+    return differ + (a->objects != b->objects) + (a->rows != b->rows);
+}
+
+static void loads_put(df_u8 *d, df_u32 v) { d[0] = (df_u8)v; d[1] = (df_u8)(v >> 8); d[2] = (df_u8)(v >> 16); d[3] = (df_u8)(v >> 24); }
+
+/* GFALL_LOADS=fuzz. 1 when no refused save changed the game being played. */
+static int loads_fuzz(int rounds)
+{
+    static LoadShot before, after;
+    static const df_u32 edge[] = { 0xffffffffu, 0x7fffffffu, 0x80000000u, 0x10000u, 0xffffu, 256u, 1000000u, 0u, 1u, 0xfffffffeu };
+    enum { EDGES = (int)(sizeof(edge) / sizeof(edge[0])), FUZZ_KINDS = 7, FUZZ_HEAD_SPAN = 600, FUZZ_SMALL = 70000, FUZZ_PLAY = 3 };
+    char good_path[64], bad_path[64];
+    FsFile *f;
+    df_u8 *good, *bad;
+    df_u32 n, m, at;
+    int it, k, refused = 0, taken = 0, changed = 0, opened = 0;
+
+    if (!loads_load(LOADS_SLOT)) { return 0; }
+    loads_play(0, LOADS_FRAMES / 2);
+    if (!loads_save(LOADS_SLOT_MID)) { return 0; }
+    snprintf(good_path, sizeof(good_path), SAVE_DIR "\\S%04d.SAV", LOADS_SLOT_MID); snprintf(bad_path, sizeof(bad_path), SAVE_DIR "\\S%04d.SAV", LOADS_SLOT_BAD);
+    f = fs_open_beside(good_path);
+    if (!f) { printf("loads: the save cannot be opened\n"); return 0; }
+    n = fs_size(f); good = malloc(n); bad = malloc(n);
+    if (!good || !bad || n <= LOADS_HEAD + FUZZ_HEAD_SPAN || !fs_read_at(f, 0, good, n)) { fs_close(f); printf("loads: the save cannot be read\n"); return 0; }
+    fs_close(f);
+    printf("loads: a save of %u bytes, %d objects, %d world rows\n", n, object_span(), keep_count());
+    for (it = 0; it < rounds; it++) {
+        memcpy(bad, good, n); m = n;
+        switch (monkey_draw(FUZZ_KINDS)) {
+        case 0: bad[LOADS_HEAD + monkey_draw((int)n - LOADS_HEAD)] = (df_u8)monkey_draw(256); break;
+        case 1: at = LOADS_HEAD + (df_u32)monkey_draw((int)(n - LOADS_HEAD - 4) / 4) * 4; loads_put(bad + at, edge[monkey_draw(EDGES)]); break;
+        case 2: m = LOADS_HEAD + (df_u32)monkey_draw((int)n - LOADS_HEAD); break;
+        case 3: bad[LOADS_HEAD + monkey_draw((int)n - LOADS_HEAD)] ^= (df_u8)(1 << monkey_draw(8)); break;
+        case 4: for (k = 2 + monkey_draw(6); k > 0; k--) { bad[LOADS_HEAD + monkey_draw((int)n - LOADS_HEAD)] = (df_u8)monkey_draw(256); } break;
+        case 5: at = LOADS_HEAD + (df_u32)monkey_draw(FUZZ_HEAD_SPAN); loads_put(bad + at, edge[monkey_draw(EDGES)]); break;
+        default: at = LOADS_HEAD + (df_u32)monkey_draw((int)n - LOADS_HEAD - 4); loads_put(bad + at, (df_u32)monkey_draw(FUZZ_SMALL)); break;
+        }
+        loads_put(bad + LOADS_HEAD_SIZE, m - LOADS_HEAD); loads_put(bad + LOADS_HEAD_SUM, loads_hash(LOADS_FNV_BASIS, bad + LOADS_HEAD, m - LOADS_HEAD));
+        if (!(fs_create(bad_path) && fs_append(bad, m) && fs_finish())) { printf("loads: the damaged save cannot be written\n"); break; }
+        loads_shot(&before);
+        if (!save_read(LOADS_SLOT_BAD)) {
+            refused++;
+            loads_shot(&after);
+            if (memcmp(&before.state, &after.state, sizeof(GameState)) || before.objects != after.objects || before.rows != after.rows || state_invalid(game_state(), state_objects())) {
+                if (!changed++) { printf("loads: round %d: a refused save changed the game being played (%s)\n", it, state_invalid(game_state(), state_objects()) ? state_invalid(game_state(), state_objects()) : "it is still one a save takes"); }
+            }
+        } else {
+            float x, y, z;
+
+            taken++;
+            config_apply(); options_close(); chargen_resume(); msg_clear();
+            if (seam_open_place(1, 0, &x, &y, &z) && seam_land(&g_camera, 1, 0)) { seam_creatures(&g_camera); seam_prime(&g_camera); opened++; loads_play(0, FUZZ_PLAY); }
+            if (!loads_load(LOADS_SLOT_MID)) { printf("loads: the good save no longer loads: %s\n", save_error()); break; }
+        }
+    }
+    printf("loads: %d damaged saves: %d refused, %d taken (%d opened their place), %d refusals changed the game being played\n", it, refused, taken, opened, changed);
+    free(good); free(bad);
+    return it == rounds && changed == 0 && opened == taken;
+}
+
+/* 1 when the probe named found nothing wrong. */
+static int loads_probe(const char *which)
+{
+    static LoadShot a, b;
+    int k;
+
+    if (getenv("GFALL_LOADS_TOWN")) {
+        cmd_run("goto Daggerfall"); check_world_change();
+        state_pass_minutes((df_u32)((atoi(getenv("GFALL_LOADS_TOWN")) * 60 + MINUTES_PER_DAY - (int)(game_state()->minutes % MINUTES_PER_DAY)) % MINUTES_PER_DAY));
+    }
+    if (!loads_save(LOADS_SLOT)) { return 0; }
+    if (!strcmp(which, "fuzz")) { return loads_fuzz(getenv("GFALL_LOADS_ROUNDS") ? atoi(getenv("GFALL_LOADS_ROUNDS")) : LOADS_ROUNDS); }
+    /* Played through against saved half way: nobody dies in either run (the cheat's protection), since a death in one would be the whole difference. */
+    if (!strcmp(which, "mid")) { god_set(1); }
+    if (!loads_load(LOADS_SLOT)) { printf("loads: the save did not load: %s\n", save_error()); return 0; }
+    loads_play(0, LOADS_FRAMES); loads_shot(&a);
+    if (!strcmp(which, "mid")) {
+        if (!loads_load(LOADS_SLOT)) { return 0; }
+        loads_play(0, LOADS_FRAMES / 2);
+        if (!loads_save(LOADS_SLOT_MID) || !loads_load(LOADS_SLOT_MID)) { return 0; }
+        loads_play(LOADS_FRAMES / 2, LOADS_FRAMES); loads_shot(&b);
+        /* A report, not a verdict: creatures out of the pictures' reach are not live at once after a load, so the dice differ. */
+        printf("loads: played through, and saved and loaded half way: %d differences\n", loads_compare(&a, &b));
+        god_set(0);
+        return 1;
+    }
+    if (getenv("GFALL_LOADS_TROUBLE")) { cmd_run("goto Daggerfall"); check_world_change(); law_note(CRIME_MURDER); guards_summon(1); }
+    monkey(LOADS_DIRT_FRAMES);
+    for (k = 0; k < MONKEY_LEAVE_FRAMES && possessions_state()->page; k++) { key((k & 1) ? 13 : 27, 0); if (options_up()) { options_close(); } }
+    /* Left as the keys left it but for the screens the player could not load from under: a page, and a click still held (play.c's own Load lets both go). */
+    possessions_reset(); state_mode_settle(); key(0, 0);
+    if (!loads_load(LOADS_SLOT)) { printf("loads: the save did not load again: %s\n", save_error()); return 0; }
+    loads_play(0, LOADS_FRAMES); loads_shot(&b);
+    k = loads_compare(&a, &b);
+    printf("loads: the same save loaded clean and after other play: %s\n", k ? "the two games differ" : "the same game");
+    return k == 0;
+}
+
 void check_ui(const char *root)
 {
     Config preferences;
@@ -1602,6 +1826,14 @@ void check_ui(const char *root)
         check_expect(seam_open_hold(&x,&y,&z),"restore the Hold after testing the complete death/title flow");
     }
     /* The soak, in the Hold restored, and nothing after it: it leaves the game wherever its keys took it. */
+    if (getenv("GFALL_LOADS")) {
+        int ok;
+
+        move_camera(&g_camera);
+        ok = loads_probe(getenv("GFALL_LOADS"));
+        fflush(0);
+        _exit(ok ? 0 : 1);
+    }
     if (getenv("GFALL_MONKEY")) {
         move_camera(&g_camera);
         monkey(atoi(getenv("GFALL_MONKEY")));

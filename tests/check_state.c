@@ -37,6 +37,10 @@
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/play/people/bank.h"
+#include "game/dagger/play/character/rest.h"
+#include "game/dagger/play/combat/encounter.h"
+#include "engine/gfx/camera.h"
 #include "engine/scene/keep.h"
 #include "engine/scene/automap.h"
 #include <string.h>
@@ -365,8 +369,29 @@ static void check_session_start(void)
     guards_summon(0);
     court_restore_vitals();
     check_expect(guards_timer() >= 0.0f && law_grace(), "session: there was no summons and no grace to test with");
+    /* A rest left open with its watch for a creature come in the night, and the debt collectors' clock set by a first look (2026-12-02). */
+    {
+        static Scene nowhere;
+        Camera here;
+        int kinds[COLLECTORS_MAX];
+
+        mem_zero(&nowhere, sizeof(nowhere)); camera_set(&here, 0, 0, 0, 0, 0);
+        move_body()->grounded = 1;
+        check_expect(rest_open(&nowhere, &here) && rest_state()->open && encounter_rest_watching(), "session: there was no rest open to test with");
+        bank_collectors(game_state()->minutes, 0, 0, kinds);
+    }
     check_expect(save_read(7) && weapon_hand() == 1, "session: a load kept the hand of the game played before");
     check_expect(guards_timer() < 0.0f && !law_grace(), "session: a load kept the summons or the grace of the game played before");
+    check_expect(!rest_state()->open && !encounter_rest_watching(), "session: a load kept the rest the game played before had open, or its watch");
+    {
+        int kinds[COLLECTORS_MAX];
+        df_u32 dice = game_state()->random;
+
+        /* The clock starts again: the first look after a load draws for it, as the first look of all did. */
+        bank_collectors(game_state()->minutes, 0, 0, kinds);
+        check_expect(game_state()->random != dice, "session: a load kept the debt collectors' clock of the game played before");
+        random_seed(dice);
+    }
     guards_set_world(0);
     object_edit(game_state()->entity_id)->flags = 0;
     weapon_reset(); guards_reset();

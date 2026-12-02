@@ -130,6 +130,8 @@ int encounter_place(const Camera *camera, int kind, df_u32 thing);
  */
 void encounter_rest_watch(int on);
 int encounter_rest_came(void);
+/* 1 while the watch is on. A load or a new game turns it off (state.c, session_fresh): left on by a rest the old game had open, it would refuse every creature after the first. */
+int encounter_rest_watching(void);
 /* The same on the floor near a point (a quest marker's), not unseen; 0 while the point has no floor loaded, to be tried again. */
 int encounter_place_at(const Camera *camera, int kind, df_u32 thing, float x, float y, float z, float climb);
 int encounter_summon(const Camera *camera, int kind, int team);

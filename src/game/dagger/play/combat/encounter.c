@@ -385,6 +385,7 @@ static int g_rest_watch, g_rest_came;
 
 void encounter_rest_watch(int on) { g_rest_watch = on != 0; g_rest_came = 0; }
 int encounter_rest_came(void) { return g_rest_watch && g_rest_came; }
+int encounter_rest_watching(void) { return g_rest_watch; }
 
 int encounter_place(const Camera *camera, int kind, df_u32 thing)
 {
