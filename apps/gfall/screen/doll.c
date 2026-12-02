@@ -13,7 +13,7 @@
 #include "pages.h"
 /*
  * The paper doll and the items' pictures (split from possessions.c on 2026-11-29): the doll's layers and its cache, an item's icon in a list cell, and the two animated marks a cell can
- * carry (a shop's coins behind unpaid goods, the glint on an enchanted item).
+ * carry (a shop's coins over unpaid goods, the glint over an enchanted item).
  */
 static df_u8 g_doll[110 * 184], g_doll_back[110 * 184];
 /* What the doll in g_doll was made from (paint_doll): an FNV-1a hash of the worn items, the objects' serial, the race, sex, face and form. */
@@ -207,7 +207,7 @@ void paint_item_icon(const ObjectInfo *item, int x, int y, int width, int height
     }
 }
 
-/* Classic's eight coin frames (TEXTURE.380 record 6), used behind unpaid goods. */
+/* Classic's eight coin frames (TEXTURE.380 record 6), drawn over unpaid goods. */
 static int g_coin_now, g_coin_shown = -1, g_coin_visible;
 static const Image *g_coin_mark;
 
@@ -285,9 +285,11 @@ void paint_enchant_mark(int x, int y, int w, int h, int scale)
 void paint_item_cell(const ObjectInfo *item, int x, int y, int for_sale)
 {
     char line[32];
+    /* The item first, its marks over it. Ours, on the user's word (2026-12-01): FALL.EXE draws the mark under the item's picture (item-enchantments-in-play.md), and a wide item hid its
+     * coins and its glint. */
+    paint_item_icon(item,x+2,y+2,46,33);
     if (item_enchanted(item->id)) { paint_enchant_mark(x,y,50,37,0); }
     if (for_sale) { paint_coins(x,y); }
-    paint_item_icon(item,x+2,y+2,46,33);
     if (item_equipped(item->id) >= 0) { gfall_screen_outline(x,y,50,37,145); }
     if (item->count > 1 || item->group == 28) {
         log_format(line,sizeof(line),"%d",item->group == 28 ? item->value : item->count);

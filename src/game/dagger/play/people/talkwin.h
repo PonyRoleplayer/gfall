@@ -57,9 +57,9 @@ typedef struct TalkWinWorld {
     /* rumor_pick_news: one piece of news for the faction; 0 when none. */
     int (*news)(int faction, char *out, int cap);
     /* The quests' topics of "Tell me about" (a name and its answer, by number), and the rumour the person who gave a quest tells in their greeting (rumor_find_for_npc); 0 for none. */
-    int (*topic_count)(void);
-    int (*topic_name)(int i, char *out, int cap);
-    int (*topic_answer)(int i, char *out, int cap);
+    int (*topic_count)(unsigned npc);
+    int (*topic_name)(unsigned npc, int i, char *out, int cap);
+    int (*topic_answer)(unsigned npc, int i, char *out, int cap);
     int (*rumour_for)(unsigned npc, char *out, int cap);
     /* The quests' people of the town the window is in who stand in a building (the Where-is PEOPLE tab, talk_add_quest_topics(5)): how many, an i-th one's name, and the key of the building they stand in (0 for none). */
     int (*people_count)(unsigned npc);

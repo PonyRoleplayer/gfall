@@ -235,10 +235,11 @@ int quest_news_drawn(df_u32 *draw, char *out, int cap);
 /* rumor_find_for_npc: the questor's own rumour (the person is the one who gave the quest); 0 when there is none. */
 int quest_rumour_for(int who, char *out, int cap);
 
-/* The talk window's quest topics ("Tell me about": every place, person and item the quest names that is not hidden and has a message): how many, a topic's name and its answer. */
-int quest_topic_count(void);
-int quest_topic_name(int i, char *out, int cap);
-int quest_topic_answer(int i, char *out, int cap);
+/* The talk window's quest topics ("Tell me about", talk_add_quest_info_topics): each running quest's places, people and items, in that order, that are not hidden and have a message; not
+ * the person being talked to (whose talk id is npc), and never a letter (its message is the letter itself). How many, a topic's name and its answer. */
+int quest_topic_count(unsigned npc);
+int quest_topic_name(unsigned npc, int i, char *out, int cap);
+int quest_topic_answer(unsigned npc, int i, char *out, int cap);
 /*
  * The Where-is PEOPLE list (talk_add_quest_topics(5), talk.c 986..1090): the running quests' people, quest order then file order, who stand in a building of the town the player is in, are not hidden
  * (the topic flag 0x8000) and are not the person being talked to (whose talk id is npc). Not sorted, no distance. (The original wrote these rows over the town's own list, which could name a quest

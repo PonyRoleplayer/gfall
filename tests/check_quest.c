@@ -8,6 +8,7 @@
 #include "engine/platform/fs.h"
 #include "game/dagger/formats/qbn.h"
 #include "game/dagger/play/quests/quest.h"
+#include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/quests/internal.h"
 #include "game/dagger/play/people/talk.h"
 #include "game/dagger/play/items/inventory.h"
@@ -858,17 +859,17 @@ void check_quest(void)
             quest_set_names(0);
             slot = quest_start_bytes("TEST0010", f3, 0x100 + 5 * 87 + 5 * 8, 0);
             check_expect(slot == 0 && quest_news(0, text, sizeof(text)) == 1, "quest: the quest's start left no rumour to tell as news");
-            check_expect(quest_topic_count() == 1 && quest_topic_answer(0, text, sizeof(text)) == 1 && text[0], "quest: the item with a message was not a topic with an answer");
+            check_expect(quest_topic_count(0) == 1 && quest_topic_answer(0, 0, text, sizeof(text)) == 1 && text[0], "quest: the item with a message was not a topic with an answer");
             quest_run(); quest_run();
             check_expect(quest_state(0, 2) == 0, "quest: op 25 set its flag before three runs");
             quest_run();
             check_expect(quest_state(0, 2) == 1, "quest: op 25 did not set its flag at the third run");
             quest_set_state(0, 0, 1);
             quest_run();
-            check_expect(quest_topic_count() == 0, "quest: op 11 did not hide the topic");
+            check_expect(quest_topic_count(0) == 0, "quest: op 11 did not hide the topic");
             quest_set_state(0, 1, 1);
             quest_run();
-            check_expect(quest_topic_count() == 1, "quest: op 10 did not show the topic again");
+            check_expect(quest_topic_count(0) == 1, "quest: op 10 did not show the topic again");
             quest_set_state(0, 3, 1);
             quest_run();
             check_expect(quest_face(0) && quest_face(0)->kind == 1 && quest_face(0)->index == 0, "quest: op 55 did not put the person's face up");
@@ -885,6 +886,20 @@ void check_quest(void)
                 check_expect(left == 0, "quest: a quest that never finished left its start rumour");
             }
             (void)name;
+        }
+        /* A letter is no topic (talk_add_quest_info_topics leaves out item group 9, index 5: its second message is the letter's own words, read out to anyone who asked about the
+         * "Parchment"); the same item as a gem is one. The item's record is at 0x80: its group at +3, its index at +5, its messages at +15 and +17. */
+        {
+            memset(f3, 0, sizeof(f3));
+            put16(f3 + 0x10 + 0 * 2, 1); put16(f3 + 0x24 + 0 * 2, 0x80);
+            put16(f3 + 0x80 + 3, ITEM_GROUP_CURIO); put16(f3 + 0x80 + 5, CURIO_LETTER); put16(f3 + 0x80 + 17, 1051);
+            slot = quest_start_bytes("TEST0012", f3, 0x100, 0);
+            check_expect(slot == 0 && quest_topic_count(0) == 0, "quest: a letter is a topic people can be asked about");
+            quest_end(0);
+            put16(f3 + 0x80 + 3, ITEM_GROUP_GEM); put16(f3 + 0x80 + 5, 0);
+            slot = quest_start_bytes("TEST0013", f3, 0x100, 0);
+            check_expect(slot == 0 && quest_topic_count(0) == 1, "quest: an item that is no letter, with a message, is not a topic");
+            quest_end(0);
         }
         /* Op 9 repeats a foe (every ten minutes, twice in all, two of them each time), op 17 grants access to a place's building, op 30 puts the questor in a place and takes the player to it,
          * op 81 marks the place and person open, op 8 starts a child quest. */

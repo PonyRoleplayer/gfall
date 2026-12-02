@@ -260,8 +260,8 @@ static void rebuild(void)
         /* talk_draw_tell_list: the news, then the organisations (the quest's topics would come between). */
         add_item(g_any_news, -1);
         /* The quests' topics come between the news and the organisations. */
-        for (i = 0; g_world.topic_count && g_world.topic_name && i < g_world.topic_count() && g.count < TW_ITEMS - 34; i++) {
-            if (g_world.topic_name(i, name, (int)sizeof(name)) && name[0]) { add_item(name, 1000 + i); }
+        for (i = 0; g_world.topic_count && g_world.topic_name && i < g_world.topic_count(g.who.npc) && g.count < TW_ITEMS - 34; i++) {
+            if (g_world.topic_name(g.who.npc, i, name, (int)sizeof(name)) && name[0]) { add_item(name, 1000 + i); }
         }
         for (i = 0; i < 34; i++) {
             const FactionDef *f;
@@ -509,7 +509,7 @@ static void ask(void)
     /* rumor_pick_news: the person's one piece of news, if the region has any. */
     /* A quest's topic answers in its own words. */
     if (g.mode == 0 && g.row >= 0 && g.row < g.count && g.item[g.row].value >= 1000 && g_world.topic_answer) {
-        if (g_world.topic_answer(g.item[g.row].value - 1000, text, (int)sizeof(text))) { say_lines(text); }
+        if (g_world.topic_answer(g.who.npc, g.item[g.row].value - 1000, text, (int)sizeof(text))) { say_lines(text); }
         refresh();
         return;
     }

@@ -4,6 +4,7 @@
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/tables/combatdefs.h"
 #include "game/dagger/tables/enemies.h"
+#include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/people/names.h"
 #include "engine/core/log.h"
 #include "engine/core/mem.h"
@@ -513,27 +514,42 @@ int quest_rumour_for(int who, char *out, int cap)
 
 /* ---- Talk topics ---- */
 
-/* The nth topic: its quest, the section (0 item, 3 person, 4 place) and the record. A resource is a topic when it is not hidden (an item and a place 128, a person 0x8000) and has a message. */
-static int topic_find(int n, int *quest, int *section, int *index)
+/*
+ * The nth topic, or with n below 0 how many there are: its quest, the section (0 item, 3 person, 4 place) and the record. talk_add_quest_info_topics (talk.c 1285): for each running
+ * quest its places, then its people, then its items; a resource is a topic when it has a message and is not hidden (QBN_TOPIC_HIDDEN on an item and a place, QBN_PERSON_TOPIC_HIDDEN on a
+ * person). Not the person being talked to (npc), and not a letter (item group ITEM_GROUP_CURIO, index CURIO_LETTER): a letter's second message is the letter itself, and listed, anyone
+ * asked about the "Parchment" read it out, the main quest's among them.
+ */
+static int topic_walk(unsigned npc, int n, int *quest, int *section, int *index)
 {
-    int s, i;
+    int s, i, count = 0;
 
     for (s = 0; s < QUESTS; s++) {
         const QuestState *q;
 
         q = &quest_runtime.slots[s];
         if (!q->used) { continue; }
-        for (i = 0; i < q->qbn.n_item; i++) {
-            if (!(q->qbn.item[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 0; *index = i; return 1; }
+        for (i = 0; i < q->qbn.n_place; i++) {
+            if ((q->qbn.place[i].flags & QBN_TOPIC_HIDDEN) || (q->qbn.place[i].message[0] <= 0 && q->qbn.place[i].message[1] <= 0)) { continue; }
+            if (count++ == n) { *quest = s; *section = 4; *index = i; return 1; }
         }
         for (i = 0; i < q->qbn.n_person; i++) {
-            if (!(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 3; *index = i; return 1; }
+            if ((q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) || (q->qbn.person[i].message[0] <= 0 && q->qbn.person[i].message[1] <= 0)) { continue; }
+            if (q->person[i].bound && q->person[i].who == (int)npc) { continue; }
+            if (count++ == n) { *quest = s; *section = 3; *index = i; return 1; }
         }
-        for (i = 0; i < q->qbn.n_place; i++) {
-            if (!(q->qbn.place[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0) && n-- == 0) { *quest = s; *section = 4; *index = i; return 1; }
+        for (i = 0; i < q->qbn.n_item; i++) {
+            if ((q->qbn.item[i].flags & QBN_TOPIC_HIDDEN) || (q->qbn.item[i].message[0] <= 0 && q->qbn.item[i].message[1] <= 0)) { continue; }
+            if (q->qbn.item[i].group == ITEM_GROUP_CURIO && q->qbn.item[i].index == CURIO_LETTER) { continue; }
+            if (count++ == n) { *quest = s; *section = 0; *index = i; return 1; }
         }
     }
-    return 0;
+    return n < 0 ? count : 0;
+}
+
+static int topic_find(unsigned npc, int n, int *quest, int *section, int *index)
+{
+    return n >= 0 && topic_walk(npc, n, quest, section, index);
 }
 
 /* The i-th person of the Where-is list (quest.h): the quest and the person in it. */
@@ -581,29 +597,19 @@ int quest_where_person(unsigned npc, int i, char *name, int cap, int *region, in
     return 1;
 }
 
-int quest_topic_count(void)
+int quest_topic_count(unsigned npc)
 {
-    int n, s, i;
+    int quest, section, index;
 
-    n = 0;
-    for (s = 0; s < QUESTS; s++) {
-        const QuestState *q;
-
-        q = &quest_runtime.slots[s];
-        if (!q->used) { continue; }
-        for (i = 0; i < q->qbn.n_item; i++) { if (!(q->qbn.item[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.item[i].message[0] > 0 || q->qbn.item[i].message[1] > 0)) { n++; } }
-        for (i = 0; i < q->qbn.n_person; i++) { if (!(q->qbn.person[i].flags & QBN_PERSON_TOPIC_HIDDEN) && (q->qbn.person[i].message[0] > 0 || q->qbn.person[i].message[1] > 0)) { n++; } }
-        for (i = 0; i < q->qbn.n_place; i++) { if (!(q->qbn.place[i].flags & QBN_TOPIC_HIDDEN) && (q->qbn.place[i].message[0] > 0 || q->qbn.place[i].message[1] > 0)) { n++; } }
-    }
-    return n;
+    return topic_walk(npc, -1, &quest, &section, &index);
 }
 
-int quest_topic_name(int i, char *out, int cap)
+int quest_topic_name(unsigned npc, int i, char *out, int cap)
 {
     int quest, section, index, ok;
 
     out[0] = 0;
-    if (!topic_find(i, &quest, &section, &index) || !g_names) { return 0; }
+    if (!topic_find(npc, i, &quest, &section, &index) || !g_names) { return 0; }
     ok = 0;
     if (section == 0 && g_names->item) { ok = g_names->item(quest, index, 0, out, cap); }
     else if (section == 3 && g_names->person) { ok = g_names->person(quest, index, 0, out, cap); }
@@ -611,13 +617,13 @@ int quest_topic_name(int i, char *out, int cap)
     return ok;
 }
 
-int quest_topic_answer(int i, char *out, int cap)
+int quest_topic_answer(unsigned npc, int i, char *out, int cap)
 {
     int quest, section, index, message;
     char raw[1024];
 
     out[0] = 0;
-    if (!quest_text_hooks.read || !topic_find(i, &quest, &section, &index)) { return 0; }
+    if (!quest_text_hooks.read || !topic_find(npc, i, &quest, &section, &index)) { return 0; }
     if (section == 0) { message = quest_runtime.slots[quest].qbn.item[index].message[1] > 0 ? quest_runtime.slots[quest].qbn.item[index].message[1] : quest_runtime.slots[quest].qbn.item[index].message[0]; }
     else if (section == 3) { message = quest_runtime.slots[quest].qbn.person[index].message[1] > 0 ? quest_runtime.slots[quest].qbn.person[index].message[1] : quest_runtime.slots[quest].qbn.person[index].message[0]; }
     else { message = quest_runtime.slots[quest].qbn.place[index].message[1] > 0 ? quest_runtime.slots[quest].qbn.place[index].message[1] : quest_runtime.slots[quest].qbn.place[index].message[0]; }

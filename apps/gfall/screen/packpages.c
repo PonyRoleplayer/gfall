@@ -105,8 +105,8 @@ void paint_inventory(void)
             int left, top;
 
             left = i%2*23; top = 10+i/2*31;
-            if (item_enchanted(item->id)) { paint_enchant_mark(left,top,22,21,1); }
             paint_item_icon(item,left,top,22,21);
+            if (item_enchanted(item->id)) { paint_enchant_mark(left,top,22,21,1); }
         }
     }
     {

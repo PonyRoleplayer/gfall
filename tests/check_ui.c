@@ -649,7 +649,7 @@ static void check_enchant_mark(df_u32 sword, df_u32 loot)
     screen = seam_screen(0);
     changed = 0;
     for (row = 0; row < 37; row++) { changed |= memcmp(cell+row*50,screen+(48+row)*320+270,50) != 0; }
-    check_expect(changed,"the enchanted mark is visible under the item in the composed inventory");
+    check_expect(changed,"the enchanted mark is visible on the item in the composed inventory");
     for (row = 0; row < 37; row++) { mem_copy(cell+row*50,screen+(48+row)*320+270,50); }
     different = 0;
     for (frame = 1; frame < 9; frame++) {
