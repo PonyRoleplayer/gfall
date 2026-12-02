@@ -48,9 +48,12 @@ int wild_season_turned(void);
 void wild_reseason(Camera *cam);
 /*
  * 1 when the meshes read for the session (every climate's variant of
- * every model met) have passed their RAM cap (WRES_MESH_RAM, 10 MB).
- * wild_restart drops every chunk and every mesh and loads the whole
- * radius again, its meshes with it: hold the frame first.
+ * every model met) have passed their RAM cap (WRES_MESH_RAM, 10 MB), or
+ * the pictures' slots are nearly all taken and a restart would win
+ * enough back (wres_crowded, WRES_SLOTS_SPARE). wild_restart drops
+ * every chunk and every mesh, gives back every picture's slot nothing
+ * holds (wres_reclaim), and loads the whole radius again, its meshes
+ * with it: hold the frame first.
  */
 int wild_crowded(void);
 void wild_restart(Camera *cam);

@@ -3368,7 +3368,8 @@ static void stream_frame(Camera *cam, float secs)
     stream_set_radius(stream_radius_for_far());
     /*
      * The season turned (the chunks again in its pictures), or the meshes
-     * passed their cap (read again for what is round the camera): behind
+     * or the pictures' slots passed their cap (read again for what is
+     * round the camera, the slots nothing holds given back): behind
      * "Loading...", sharp before the first frame (docs/streaming.md).
      */
     if (wild_season_turned() || wild_crowded()) {
@@ -3377,7 +3378,7 @@ static void stream_frame(Camera *cam, float secs)
             log_line("the season turned: the world again in its pictures");
             wild_reseason(cam);
         } else {
-            log_line("the meshes passed their cap: the world again round the camera");
+            log_line("the meshes or the pictures passed their cap: the world again round the camera");
             wild_restart(cam);
         }
         gfx_prime(g_stream_level, cam);

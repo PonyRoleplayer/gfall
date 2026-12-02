@@ -823,7 +823,7 @@ void travel_reload(Camera *cam)
         log_text(LOG_INFO, "the season turned: the world again in its pictures");
         wild_reseason(cam);
     } else {
-        log_text(LOG_INFO, "the meshes passed their cap: the world again round the camera");
+        log_text(LOG_INFO, "the meshes or the pictures passed their cap: the world again round the camera");
         wild_restart(cam);
     }
 }

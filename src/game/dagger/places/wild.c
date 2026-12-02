@@ -417,23 +417,34 @@ int wild_location_at(double wx, double wz, int *region, int *index, double *ox, 
 
 int wild_crowded(void)
 {
-    return g_open && wres_full();
+    return g_open && (wres_full() || wres_crowded());
 }
 
 void wild_restart(Camera *cam)
 {
     df_u32 had;
+    int slots;
+    int given;
 
     if (!g_open) {
         return;
     }
-    wres_stats(0, 0, 0, 0, 0, &had);
+    wres_stats(&slots, 0, 0, 0, 0, &had);
     /* Every chunk first: their models point into the meshes' heap. */
     stream_reload();
     wres_meshes_reset();
+    /*
+     * No chunk and no mesh names a slot now: every picture nothing holds
+     * gives its slot back (wres.h, Slots given back), before the radius
+     * registers its own again. What the game and the townspeople hold
+     * keeps its number.
+     */
+    given = wres_reclaim();
     wild_fill(cam);
-    log_print(LOG_INFO, "wild: the meshes passed %u KB (%u KB): read again for what is round the camera",
-              (unsigned int)(WRES_MESH_RAM / 1024u), (unsigned int)(had / 1024u));
+    log_print(LOG_INFO, "wild: the meshes at %u KB of %u KB, the pictures at %d slots of %d, %d given back: "
+              "read again for what is round the camera",
+              (unsigned int)(had / 1024u), (unsigned int)(WRES_MESH_RAM / 1024u),
+              slots, WRES_PICTURES, given);
 }
 
 int wild_town(double wx, double wz, double *x0, double *z0, double *x1, double *z1,

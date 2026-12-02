@@ -2150,6 +2150,9 @@ static void check_land(void)
  * least recently released first when trimmed, come back when held
  * again, and a game-made picture's slot is reused once forgotten.
  */
+/* An archive past every TEXTURE file: a picture registered in wres and never read. */
+#define TEST_NO_ARCHIVE 1000
+
 static void check_wres(const Palette *pal)
 {
     Level wl;
@@ -2257,6 +2260,69 @@ static void check_wres(const Palette *pal)
         check_expect(!wres_image(f) && !wres_image(first) && !wres_image(first + 2), "a released wall's frames stayed when it was trimmed");
         check_expect(wres_acquire(f) && wres_image(f) && wres_image(f)->wall_first == first && wres_image(first + 2) && wl.nimages == slots,
                      "a wall's frames did not come back in their own slots when it was held again");
+        /*
+         * Slots given back (wres.h): with no chunk and no mesh left, every
+         * picture nothing holds frees its slot. The held ones keep their
+         * numbers, their pixels and their place in the hash; the released
+         * fire gives back its frames with it, and the end of the used
+         * slots moves down over them; the next new picture takes the
+         * lowest slot given back; the fire held again finds a run for its
+         * frames past the used ones.
+         */
+        {
+            const Image *kept;
+            int wall, sprite, given, lowest, again;
+
+            wall = wres_slot(302, 2, WRES_WALL);
+            sprite = wres_slot(386, 1, WRES_SPRITE);
+            kept = wres_image(c);
+            /* b, (302, 3), was registered second, after (302, 2), which is held: the lowest to be given back. */
+            lowest = b;
+            wres_release(f);
+            given = wres_reclaim();
+            check_expect(given >= 5 && wres_slot(210, 0, WRES_SPRITE) == c && wres_image(c) == kept && wl.images[c] == kept
+                         && wres_slot(302, 2, WRES_WALL) == wall && wres_image(wall) && wres_slot(386, 1, WRES_SPRITE) == sprite,
+                         "a reclaim moved or freed a held picture, or lost it from the hash");
+            check_expect(!wres_image(f) && !wres_picture(f, &d, &e) && !wl.images[first] && wl.nimages <= f,
+                         "a reclaim kept a released wall or its frames, or the end of the used slots did not move down");
+            again = wres_slot(302, 3, WRES_WALL);
+            check_expect(again == lowest && !wres_image(again) && wres_acquire(again) && wres_image(again),
+                         "the next picture after a reclaim did not take the lowest slot given back");
+            f = wres_slot(87, 0, WRES_WALL);
+            check_expect(f >= 0 && wres_acquire(f) && wres_image(f) && wres_image(f)->wall_frames == 4
+                         && wres_image(f)->wall_first > f && wres_image(wres_image(f)->wall_first + 2),
+                         "a wall of frames held after a reclaim found no run of slots for them");
+        }
+    }
+    /*
+     * Crowded: fewer than WRES_SLOTS_SPARE slots free, and at least as
+     * many held by nothing, so a restart would win them back. Filled with
+     * registrations alone (an archive no file has, never read): crowded
+     * the first time the spare is short; not while they are held; given
+     * back, not crowded.
+     */
+    {
+        int used, k, n, given;
+
+        check_expect(!wres_crowded(), "a handful of pictures is crowded");
+        for (k = 0; !wres_crowded() && wres_slot(TEST_NO_ARCHIVE + k / 256, k % 256, WRES_SPRITE) >= 0; k++) {
+        }
+        n = k;
+        wres_stats(&used, 0, 0, 0, 0, 0);
+        check_expect(wres_crowded() && used == WRES_PICTURES - WRES_SLOTS_SPARE + 1,
+                     "the slots were not crowded the first time fewer than the spare were free");
+        for (k = 0; k < n; k++) {
+            wres_hold(wres_slot(TEST_NO_ARCHIVE + k / 256, k % 256, WRES_SPRITE));
+        }
+        check_expect(!wres_crowded(), "slots held were counted as slots a restart wins back");
+        for (k = 0; k < n; k++) {
+            wres_release(wres_slot(TEST_NO_ARCHIVE + k / 256, k % 256, WRES_SPRITE));
+        }
+        check_expect(wres_crowded(), "slots let go were not counted as slots a restart wins back");
+        given = wres_reclaim();
+        wres_stats(&k, 0, 0, 0, 0, 0);
+        check_expect(given == n && !wres_crowded() && k == used - n && wres_image(c),
+                     "a reclaim did not give back every slot nothing held, or freed one held");
     }
     wres_end();
 }
@@ -3385,6 +3451,83 @@ static void check_stream(void)
         check_expect(stream_outran() - outran <= 5, "the stream does not load ahead of the camera's motion");
         stream_local(rx, rz, &cam.x, &cam.z);
         settle(&cam);
+    }
+    /*
+     * The pictures' slots all taken (docs/gaps-to-fix.md: a session of
+     * hours across climates with no door opened), filled here by hand
+     * with pictures nothing holds, as SUPER BUG FIXER's probe did: full,
+     * a chunk after had no ground. The stream says it is crowded while
+     * slots are still free, which the game asks each frame
+     * (travel_must_reload, LEVELFALL alike); its restart gives back every
+     * slot nothing holds, a held picture keeps its number and its pixels,
+     * and a walk on, asking as the game does, keeps its ground.
+     */
+    {
+        const Image *kept_img;
+        int kept;
+        int file;
+        int record;
+        int slots;
+        int crowded_free;
+        int full;
+        int restarts;
+        int f;
+        int r;
+        int k;
+
+        kept = -1;
+        for (k = 0; k < level.scene.nmodels && kept < 0; k++) {
+            const Mesh *mesh;
+
+            /* A face's picture read from a file (a far chunk's ground is made, and has no record). */
+            mesh = level.scene.models[k].mesh;
+            if (mesh && mesh->ntris > 0 && mesh->tris[0].slot != SLOT_NONE
+                && wres_picture((int)mesh->tris[0].slot, &file, &record)) {
+                kept = (int)mesh->tris[0].slot;
+            }
+        }
+        check_expect(kept >= 0 && wres_acquire(kept),
+                     "the stream has no picture of its own to hold");
+        kept_img = wres_image(kept);
+        crowded_free = -1;
+        full = 0;
+        for (f = 1; f < 512 && !full; f++) {
+            for (r = 0; r < 64 && !full; r++) {
+                full = wres_slot(f, r, WRES_SPRITE) < 0;
+                if (crowded_free < 0 && wild_crowded()) {
+                    wres_stats(&slots, 0, 0, 0, 0, 0);
+                    crowded_free = WRES_PICTURES - slots;
+                }
+            }
+        }
+        printf("stream: the pictures' slots crowded with %d free, full %d\n", crowded_free, full);
+        check_expect(full && crowded_free > 0 && crowded_free < WRES_SLOTS_SPARE && wild_crowded(),
+                     "the stream did not say it was crowded before its pictures' slots were all taken");
+        wild_restart(&cam);
+        wres_stats(&slots, 0, 0, 0, 0, 0);
+        printf("stream: restarted for the pictures: %d slots in use\n", slots);
+        check_expect(!wild_crowded() && slots < WRES_PICTURES - WRES_SLOTS_SPARE
+                     && stream_missing(STREAM_RADIUS_MAX) == 0 && ground_under(&level.scene, cam.x, cam.z),
+                     "a restart did not give back the slots nothing held, or did not load the radius again");
+        check_expect(wres_slot(file, record, WRES_WALL) == kept && wres_image(kept) == kept_img,
+                     "a restart moved or freed a picture held through it");
+        /* East 16 chunks more, restarting whenever the stream asks, as the game does. */
+        under = 1;
+        restarts = 0;
+        for (step = 0; step < 16 * 8; step++) {
+            cam.x += 512.0f;
+            settle(&cam);
+            if (wild_crowded()) {
+                wild_restart(&cam);
+                restarts++;
+            }
+            under = under && ground_under(&level.scene, cam.x, cam.z);
+        }
+        printf("stream: 16 chunks east after the restart, %d restarts more, ground under all the way %d\n",
+               restarts, under);
+        check_expect(under && restarts == 0 && stream_missing(STREAM_RADIUS_MAX) == 0,
+                     "a walk after the pictures' restart lost the ground under the camera");
+        wres_release(kept);
     }
     wild_close();
     check_wres(level.palette);

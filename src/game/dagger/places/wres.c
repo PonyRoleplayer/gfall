@@ -8,6 +8,8 @@
 /* See wres.h and docs/streaming.md. */
 
 #define HASH 8192
+/* The hash never past three quarters full, whatever the slots: wres_slot needs no check of its own. */
+typedef char wres_hash_room[HASH / 4 * 3 >= WRES_PICTURES ? 1 : -1];
 /* Allocations one picture may make and still be freed: an image, its pot, a sheet of frames. */
 #define TRACK_MAX 160
 /* Climate variants: four families, summer and winter. */
@@ -25,6 +27,8 @@ typedef struct Pic {
     df_u8 card;
     /* A picture the game made (a far chunk's ground), not read: its image is the game's. */
     df_u8 dynamic;
+    /* A slot given back (wres_forget, wres_reclaim): on g_free, in no hash, nothing in it. */
+    df_u8 freed;
     /*
      * A wall of several frames (Image.wall_frames, docs/sprites.md, Walls
      * that move): on frame 0, how many (0 not known until its first read,
@@ -61,9 +65,16 @@ static df_u32 g_pic_ram;
 static df_u32 g_stamp;
 static ArchEnt *g_mesh[VARIANTS];
 static int g_nmesh[VARIANTS];
-/* Dynamic slots given back, for the next dynamic picture: a long walk makes thousands. */
+/*
+ * Slots given back, for the next picture of either kind: a far chunk's
+ * ground forgotten (a long walk makes thousands), or a slot nothing held
+ * at a restart (wres_reclaim, which leaves the lowest on top).
+ */
 static df_u16 g_free[WRES_PICTURES];
 static int g_nfree;
+/* Slots some holder counts in (refs above 0), and live game-made ones: wres_crowded's sums. */
+static int g_nheld;
+static int g_ndyn;
 
 int wres_begin(const Palette *pal, Level *level)
 {
@@ -79,6 +90,8 @@ int wres_begin(const Palette *pal, Level *level)
     g_level = level;
     g_npic = 0;
     g_nfree = 0;
+    g_nheld = 0;
+    g_ndyn = 0;
     g_pic_ram = 0;
     g_stamp = 0;
     for (i = 0; i < HASH; i++) {
@@ -119,36 +132,72 @@ static int hash_of(int key)
     return (int)(((df_u32)key * 2654435761u) >> 19) & (HASH - 1);
 }
 
+static int key_of(int file, int record, int use)
+{
+    return (file * 256 + record) * 2 + use;
+}
+
+/* A slot for a new picture, zeroed: one given back first, else the next never used. -1 when none. */
+static int take_slot(void)
+{
+    int slot;
+
+    if (g_nfree > 0) {
+        slot = (int)g_free[--g_nfree];
+    } else if (g_npic < WRES_PICTURES) {
+        slot = g_npic++;
+        g_level->nimages = g_npic;
+    } else {
+        return -1;
+    }
+    mem_zero(&g_pic[slot], sizeof(Pic));
+    return slot;
+}
+
+/* A holder counts in, or out (1 when that was the last). */
+static void ref_up(Pic *p)
+{
+    if (p->refs++ == 0) {
+        g_nheld++;
+    }
+}
+
+static int ref_down(Pic *p)
+{
+    if (p->refs > 0 && --p->refs == 0) {
+        g_nheld--;
+        return 1;
+    }
+    return 0;
+}
+
 int wres_slot(int file, int record, int use)
 {
-    int key;
     int h;
+    int slot;
     Pic *p;
 
     if (!g_on || file < 0 || record < 0 || record > 255) {
         return -1;
     }
-    key = (file * 256 + record) * 2 + use;
-    for (h = hash_of(key); g_hash[h]; h = (h + 1) & (HASH - 1)) {
+    for (h = hash_of(key_of(file, record, use)); g_hash[h]; h = (h + 1) & (HASH - 1)) {
         p = &g_pic[g_hash[h] - 1];
         if (p->file == file && p->record == record && p->use == use) {
             return g_hash[h] - 1;
         }
     }
-    if (g_npic >= WRES_PICTURES || g_npic >= HASH * 3 / 4) {
+    slot = take_slot();
+    if (slot < 0) {
         return -1;
     }
-    p = &g_pic[g_npic];
-    mem_zero(p, sizeof(Pic));
+    p = &g_pic[slot];
     p->file = (short)file;
     p->record = (short)record;
     p->use = (df_u8)use;
-    g_cutout[g_npic] = (df_u8)(use == WRES_SPRITE);
-    g_glass[g_npic] = (df_u8)(use == WRES_WALL && swap_window(file, record));
-    g_hash[h] = g_npic + 1;
-    g_npic++;
-    g_level->nimages = g_npic;
-    return g_npic - 1;
+    g_cutout[slot] = (df_u8)(use == WRES_SPRITE);
+    g_glass[slot] = (df_u8)(use == WRES_WALL && swap_window(file, record));
+    g_hash[h] = slot + 1;
+    return slot;
 }
 
 /*
@@ -171,6 +220,11 @@ static void wall_frames(int slot, Image *img)
         n = texture_frame_count(p->file, p->record);
         ms = texture_frame_ms(p->file, p->record);
         p->frames = 1;
+        /*
+         * The draw finds frame k at frame 1's slot + k - 1: the frames
+         * after frame 0 are a run of slots, taken past the last used one.
+         * With no room there the wall stands still (frames 1).
+         */
         if (n > 1 && ms > 0 && g_npic + n - 1 <= WRES_PICTURES) {
             p->first = g_npic;
             p->frames = (df_u8)n;
@@ -185,6 +239,7 @@ static void wall_frames(int slot, Image *img)
                 q->use = WRES_WALL;
                 q->frame = (df_u8)k;
                 q->refs = p->refs;
+                g_nheld += q->refs > 0;
                 q->released = p->released;
                 g_cutout[g_npic] = 0;
                 g_glass[g_npic] = g_glass[slot];
@@ -294,11 +349,11 @@ void wres_hold(int slot)
 {
     int k;
 
-    if (g_on && slot >= 0 && slot < g_npic) {
-        g_pic[slot].refs++;
+    if (g_on && slot >= 0 && slot < g_npic && !g_pic[slot].freed) {
+        ref_up(&g_pic[slot]);
         /* A wall's other frames are held with it. */
         for (k = 1; k < g_pic[slot].frames; k++) {
-            g_pic[g_pic[slot].first + k - 1].refs++;
+            ref_up(&g_pic[g_pic[slot].first + k - 1]);
         }
     }
 }
@@ -307,7 +362,7 @@ int wres_load(int slot)
 {
     Pic *p;
 
-    if (!g_on || slot < 0 || slot >= g_npic) {
+    if (!g_on || slot < 0 || slot >= g_npic || g_pic[slot].freed) {
         return 0;
     }
     p = &g_pic[slot];
@@ -360,7 +415,7 @@ void wres_release(int slot)
         return;
     }
     p = &g_pic[slot];
-    if (p->refs > 0 && --p->refs == 0) {
+    if (ref_down(p)) {
         p->released = ++g_stamp;
     }
     /* A wall's other frames go with it. */
@@ -368,7 +423,7 @@ void wres_release(int slot)
         Pic *q;
 
         q = &g_pic[p->first + k - 1];
-        if (q->refs > 0 && --q->refs == 0) {
+        if (ref_down(q)) {
             q->released = p->released;
         }
     }
@@ -382,16 +437,12 @@ int wres_dynamic(Image *img, float density)
     if (!g_on || !img) {
         return -1;
     }
-    if (g_nfree > 0) {
-        slot = (int)g_free[--g_nfree];
-    } else if (g_npic < WRES_PICTURES) {
-        slot = g_npic++;
-        g_level->nimages = g_npic;
-    } else {
+    slot = take_slot();
+    if (slot < 0) {
         return -1;
     }
+    g_ndyn++;
     p = &g_pic[slot];
-    mem_zero(p, sizeof(Pic));
     p->file = -1;
     p->record = -1;
     p->dynamic = 1;
@@ -415,6 +466,8 @@ void wres_forget(int slot)
     g_images[slot] = 0;
     p->img = 0;
     p->dynamic = 0;
+    p->freed = 1;
+    g_ndyn--;
     g_free[g_nfree++] = (df_u16)slot;
 }
 
@@ -600,6 +653,103 @@ int wres_full(void)
     return g_on && mem_heap_bytes(g_mesh_heap) > WRES_MESH_RAM;
 }
 
+int wres_crowded(void)
+{
+    int used;
+
+    used = g_npic - g_nfree;
+    return g_on && WRES_PICTURES - used < WRES_SLOTS_SPARE
+        && used - g_nheld - g_ndyn >= WRES_SLOTS_SPARE;
+}
+
+/*
+ * Whether wres_reclaim may give slot's picture back: held by nothing,
+ * not the game's, not free already, and not a picture whose pieces
+ * overflowed the track (they cannot be freed one by one, decode_pic: it
+ * keeps its slot, which is all it costs).
+ */
+static int can_give(const Pic *p)
+{
+    return p->refs == 0 && !p->dynamic && !p->freed && !((p->img || p->pending) && !p->track);
+}
+
+static void give_back(int slot)
+{
+    Pic *p;
+
+    p = &g_pic[slot];
+    if (p->img || p->pending) {
+        free_pic(slot);
+    }
+    mem_zero(p, sizeof(Pic));
+    p->file = -1;
+    p->record = -1;
+    p->freed = 1;
+    g_cutout[slot] = 0;
+    g_glass[slot] = 0;
+}
+
+int wres_reclaim(void)
+{
+    int given;
+    int i;
+    int k;
+
+    if (!g_on) {
+        return 0;
+    }
+    given = 0;
+    for (i = 0; i < g_npic; i++) {
+        Pic *p;
+
+        p = &g_pic[i];
+        /* A wall's frames after frame 0 go with it, or stay with it: the draw finds them from it. */
+        if (p->frame || !can_give(p)) {
+            continue;
+        }
+        for (k = 1; k < p->frames && can_give(&g_pic[p->first + k - 1]); k++) {
+        }
+        if (k < p->frames) {
+            continue;
+        }
+        for (k = p->frames - 1; k >= 1; k--) {
+            give_back(p->first + k - 1);
+            given++;
+        }
+        give_back(i);
+        given++;
+    }
+    /* The free slots at the end are never used again: the next past the last used one. */
+    while (g_npic > 0 && g_pic[g_npic - 1].freed) {
+        g_npic--;
+    }
+    g_level->nimages = g_npic;
+    /* The free list again, the lowest slot on top: what is used stays low, a wall's run of frames finds room past it. */
+    g_nfree = 0;
+    for (i = g_npic - 1; i >= 0; i--) {
+        if (g_pic[i].freed) {
+            g_free[g_nfree++] = (df_u16)i;
+        }
+    }
+    /* The hash again, of what stays: a slot given back cannot be left in a run of probes. */
+    for (i = 0; i < HASH; i++) {
+        g_hash[i] = 0;
+    }
+    for (i = 0; i < g_npic; i++) {
+        const Pic *p;
+        int h;
+
+        p = &g_pic[i];
+        if (p->freed || p->dynamic || p->frame) {
+            continue;
+        }
+        for (h = hash_of(key_of(p->file, p->record, p->use)); g_hash[h]; h = (h + 1) & (HASH - 1)) {
+        }
+        g_hash[h] = i + 1;
+    }
+    return given;
+}
+
 void wres_stats(int *slots, int *in_ram, df_u32 *ram, int *held, int *meshes, df_u32 *mesh_ram)
 {
     int i;
@@ -618,7 +768,7 @@ void wres_stats(int *slots, int *in_ram, df_u32 *ram, int *held, int *meshes, df
         m += g_nmesh[i];
     }
     if (slots) {
-        *slots = g_npic;
+        *slots = g_npic - g_nfree;
     }
     if (in_ram) {
         *in_ram = r;
