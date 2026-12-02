@@ -1,6 +1,8 @@
 #ifndef GFALL_SHOPDEFS_H
 #define GFALL_SHOPDEFS_H
 
+#include "engine/core/df.h"
+
 /* Generated tables from FALL.EXE (tools/gfall-data.py); read src/lifted/equip.c shop_generate_stock. */
 
 #define SHOP_TYPES 21
@@ -33,6 +35,9 @@ int shop_groups(int variant, int building_type, int *groups);
 #define SHOP_LIST_END 255
 /* A list's entry is two bytes: the item group, then its stock chance. */
 #define SHOP_LIST_ENTRY 2
+/* A building type's list: SHOP_LIST_ENTRY bytes an entry (the item group, its stock chance) up to SHOP_LIST_END; 0 for a type past SHOP_TAKES_TYPES. What its shelves are stocked from
+ * (shelf_stock_shop) and what it buys. */
+const df_u8 *shop_list(int building_type);
 /* 1 when a shop of building_type buys things of this item group; 0 for a type with no list. */
 int shop_takes_group(int building_type, int group);
 

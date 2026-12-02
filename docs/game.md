@@ -1802,6 +1802,10 @@ Slice 2, second part. `play/people/shelf.c`, with `tables/shopdefs.c` generated 
 (`src/lifted/equip.c` 755), `interior_stock_shelves` and `furniture_is_container`
 (`src/lifted/engsupp.c`), `building_load_interior` (`src/lifted/maplogic.c` 372).
 
+- **Two rules, since 2026-12-02.** What follows is FALL.EXE's rule for furniture that holds things (a house's
+  cupboard, a shop's chest): `shelf_stock`. A shop's shelf of goods is not stocked this way: it rolls the
+  shop's own list of groups and chances when first opened (`shelf_stock_shop`, from `shelf_open_stock` and
+  `shelf_stock_items`; `docs/fixed-bugs.md`). Until then both used the rule below, and shops sold the wrong goods.
 - **Which models are shelves:** interior model 418, or 410 when its variant is a container
   (3, 4, 7, 8, 50, 51 or 32..38).
 - **A shelf** draws its groups from the building type's list, whose width and entries depend on the
@@ -1883,8 +1887,7 @@ Source: `inventory_draw` (`src/hand/func_00092ED8.c`), `inventory_load_images` a
   stocks the models whose id is 418, or 410 with a container variant (`interior_stock_shelves`), which is
   not the dagger's shelf list; the two should be reconciled when interior models are read from the RMB
   blocks directly. A building's quality and type come from the town (`travel_building`), the price from
-  the region's standing, the holiday from the clock. Armorer, general store, pawn shop and weaponsmith
-  shelves roll their own ammunition stock using the building type's weapon odds and quality. Opening
+  the region's standing, the holiday from the clock. A shop's shelf rolls its building type's own list (`shelf_stock_shop`, 2026-12-02), arrows among the weapons. Opening
   hours and a closed shop are left to the door.
 - **Not done:** the haggling window; Steal; selling and repair are reachable by the session API but no
   shopkeeper opens them yet (that is talk, slice 6); a save made inside a shop would leave the shelf

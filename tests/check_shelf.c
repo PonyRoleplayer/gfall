@@ -5,6 +5,9 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/tables/shopdefs.h"
+#include "game/dagger/play/magic/itemmaker.h"
+#include "game/dagger/tables/buildingtypes.h"
+#include "game/dagger/tables/itemdefs.h"
 
 /* The groups an item belongs to, by what was stocked (ObjectInfo.group). */
 static int in_list(int group, const int *list, int n)
@@ -46,9 +49,75 @@ static void check_building_metal(void)
     character_state()->level = saved;
 }
 
+/* How many shelves of a shop the stock check fills, and the quality it fills them at. */
+#define SHOP_SHELVES 60
+#define SHOP_QUALITY 12
+/* The most items the check reads off one shelf. */
+#define SHOP_SHELF_ITEMS 128
+
+/*
+ * A shop's shelves hold its own list's groups and nothing else (shelf_stock_shop): building_type's shelves filled SHOP_SHELVES times, every item's group in the list
+ * (shop_takes_group), no kind rarer than the quality, each naming its shelf. Returns how many items of `group` there were (a group below 0 counts them all).
+ */
+static int shop_shelves(int building_type, int group, int shut)
+{
+    df_u32 ids[SHOP_SHELF_ITEMS];
+    int i, k, n, count = 0;
+
+    for (i = 0; i < SHOP_SHELVES; i++) {
+        df_u32 box = object_new(RECORD_CONTAINER, WORLD_ROOT, 0, 1);
+
+        check_expect(box != 0, "shop shelf: no room for a shelf");
+        if (!box) { return count; }
+        shelf_stock_shop(box, SHOP_QUALITY, building_type, i, shut);
+        n = inventory_rows(box, -1, ids, SHOP_SHELF_ITEMS);
+        for (k = 0; k < n; k++) {
+            const ObjectInfo *it = object_at(ids[k]);
+            /* A magic item is a base item of whatever group its maker drew: it is of the list when the list has the magic group. */
+            int magic = it && item_enchanted(it->id);
+            int listed = it && (magic ? shop_takes_group(building_type, ITEM_GROUP_MAGIC_ITEM) :
+                                (shop_takes_group(building_type, it->group) || (it->group == ITEM_GROUP_WOMENS_CLOTHING && shop_takes_group(building_type, ITEM_GROUP_MENS_CLOTHING)) ||
+                                 (it->group == ITEM_GROUP_MENS_CLOTHING && shop_takes_group(building_type, ITEM_GROUP_WOMENS_CLOTHING))));
+
+            check_expect(listed, "shop shelf: a shop sells a thing of a group that is not its own");
+            check_expect(it && it->thing_key == (df_u32)i + 1u, "shop shelf: an item does not name its shelf");
+            if (it && it->group != ITEM_GROUP_BOOK && !magic) {
+                check_expect(item_rarity(it->group, it->index) <= SHOP_QUALITY, "shop shelf: a kind rarer than the shop's quality is on its shelf");
+            }
+            count += it && (group < 0 || (group == ITEM_GROUP_MAGIC_ITEM ? magic : (!magic && it->group == group)));
+        }
+        shelf_discard(box);
+    }
+    return count;
+}
+
+static void check_shop_stock(void)
+{
+    int female = character_state()->female;
+
+    random_seed(11);
+    character_state()->female = 0;
+    /* An armourer: armour and weapons, the armour at four times the weapons' chance; a weaponsmith the other way. */
+    check_expect(shop_shelves(BUILDING_ARMORER, ITEM_GROUP_ARMOR, 0) > shop_shelves(BUILDING_ARMORER, ITEM_GROUP_WEAPON, 0), "shop shelf: an armourer does not sell more armour than weapons");
+    check_expect(shop_shelves(BUILDING_WEAPONS, ITEM_GROUP_WEAPON, 0) > shop_shelves(BUILDING_WEAPONS, ITEM_GROUP_ARMOR, 0), "shop shelf: a weaponsmith does not sell more weapons than armour");
+    /* The others by their lists (the check inside refuses any other group): gems and jewellery, ingredients, clothes, the general store's goods. */
+    check_expect(shop_shelves(BUILDING_GEMS, ITEM_GROUP_GEM, 0) > 0 && shop_shelves(BUILDING_GEMS, ITEM_GROUP_JEWELRY, 0) > 0, "shop shelf: a gem store has no gems or no jewellery");
+    check_expect(shop_shelves(BUILDING_ALCHEMIST, -1, 0) > 0 && shop_shelves(BUILDING_GENERAL, ITEM_GROUP_CURIO, 0) > 0, "shop shelf: an alchemist or a general store has empty shelves");
+    check_expect(shop_shelves(BUILDING_CLOTHING, ITEM_GROUP_MENS_CLOTHING, 0) > 0 && shop_shelves(BUILDING_CLOTHING, ITEM_GROUP_WOMENS_CLOTHING, 0) == 0, "shop shelf: a man's clothier sells no men's clothes, or women's");
+    character_state()->female = 1;
+    check_expect(shop_shelves(BUILDING_CLOTHING, ITEM_GROUP_WOMENS_CLOTHING, 0) > 0 && shop_shelves(BUILDING_CLOTHING, ITEM_GROUP_MENS_CLOTHING, 0) == 0, "shop shelf: a woman's clothier sells no women's clothes, or men's");
+    character_state()->female = female;
+    /* A pawn shop's list has the magic group, which has no kinds of its own to roll (FALL.EXE's table for it is empty too: its magic items are the Mages Guild's, shop_stock_magic):
+     * none on a shelf, open or shut. A tavern has no list and no stock. */
+    check_expect(shop_shelves(BUILDING_PAWN, -1, 0) > 0 && shop_shelves(BUILDING_PAWN, ITEM_GROUP_MAGIC_ITEM, 0) == 0 && shop_shelves(BUILDING_PAWN, ITEM_GROUP_MAGIC_ITEM, 1) == 0,
+                 "shop shelf: a pawn shop's shelf is empty, or holds a magic item");
+    check_expect(shop_shelves(BUILDING_TAVERN, -1, 0) == 0, "shop shelf: a tavern's shelf has stock");
+}
+
 void check_shelf(void)
 {
     check_building_metal();
+    check_shop_stock();
     int groups[SHOP_GROUPS_MOST];
     df_u32 container, ids[64];
     int n, i, total, stocks, one_group, shelves;

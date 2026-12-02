@@ -17,6 +17,13 @@
 /* A book's rarity is (quality + BOOK_RARITY_ADD) / BOOK_RARITY_DIV (equip.c:804). */
 #define BOOK_RARITY_ADD 3
 #define BOOK_RARITY_DIV 5
+/* shelf_stock_items (equip.c 360): a kind is stocked when its rarity is no more than the shop's quality and a roll of 1..100 is within
+ * (SHELF_RARITY_OVER - rarity) * SHELF_RARITY_STEP * the list's chance for its group / 100. */
+#define SHELF_RARITY_OVER 21
+#define SHELF_RARITY_STEP 5
+/* shelf_stock_books (equip.c 430): the book class drops one from this class up; item_init_from_template (func_0005DE74.c 50..54) knows BOOK_CLASSES classes, 0..3. */
+#define SHELF_BOOK_CLASS_DROP 4
+#define BOOK_CLASSES 4
 
 int shelf_model(int model_id, int variant)
 {
@@ -38,7 +45,7 @@ static int pick(int n)
     return random_range(0, n - 1);
 }
 
-static int stock(df_u32 container, int variant, int quality, int building_type, int model_index, int shop)
+static int stock(df_u32 container, int variant, int quality, int building_type, int model_index)
 {
     int groups[SHOP_GROUPS_MOST];
     int n, group, chance, made;
@@ -64,7 +71,6 @@ static int stock(df_u32 container, int variant, int quality, int building_type, 
             id = item_create(container, ITEM_GROUP_BOOK, (quality + BOOK_RARITY_ADD) / BOOK_RARITY_DIV, -1);
         } else if (group != ITEM_GROUP_MAGIC_ITEM && group != ITEM_GROUP_ARTIFACT && group != ITEM_GROUP_MAP) {
             kinds = item_kinds(group);
-            if (shop && group == ITEM_GROUP_WEAPON) { kinds = WEAPON_ARROW; }
             if (kinds > 0) {
                 id = item_create(container, group, pick(kinds), -1);
             }
@@ -84,27 +90,55 @@ static int stock(df_u32 container, int variant, int quality, int building_type, 
 
 int shelf_stock(df_u32 container, int variant, int quality, int building_type, int model_index)
 {
-    return stock(container, variant, quality, building_type, model_index, 0);
+    return stock(container, variant, quality, building_type, model_index);
 }
 
-int shelf_stock_shop(df_u32 container, int variant, int quality, int building_type, int model_index)
+/* A thing made on a shop's shelf names its shelf, as a container's stock does. */
+static int shelved(df_u32 id, int model_index)
 {
-    /* shelf_stock_items rolls each weapon template for these buildings,
-     * regardless of the shelf model. Use that roll for ammunition. */
-    static const df_u8 weapon_chance[BUILDING_TYPES] = {
-        [BUILDING_ARMORER] = 20, [BUILDING_GENERAL] = 20, [BUILDING_PAWN] = 10, [BUILDING_WEAPONS] = 70
-    };
-    int rarity = item_rarity(ITEM_GROUP_WEAPON, WEAPON_ARROW);
-    int chance = building_type >= 0 && building_type < BUILDING_TYPES ? weapon_chance[building_type] : 0;
-    int made = stock(container, variant, quality, building_type, model_index, 1);
+    if (!id) { return 0; }
+    object_edit(id)->thing_key = (df_u32)model_index + 1u;
+    return 1;
+}
 
-    chance = (21 - rarity) * 5 * chance / 100;
-    if (chance && rarity <= quality && random_range(1, PERCENT) <= chance) {
-        df_u32 id = item_create(container, ITEM_GROUP_WEAPON, WEAPON_ARROW, 0);
+/* shelf_stock_books (equip.c 430): the quality's book class (BOOK_RARITY_ADD, BOOK_RARITY_DIV; one less from SHELF_BOOK_CLASS_DROP up, then one more), and one book more than the class,
+ * each made of that class. item_init_from_template takes a class past the last, BOOK_CLASSES - 1, as one drawn among them all. */
+static int stock_books(df_u32 container, int quality, int model_index)
+{
+    int cls, i, made;
 
-        if (id) {
-            object_edit(id)->thing_key = (df_u32)model_index + 1u;
-            made++;
+    cls = (quality + BOOK_RARITY_ADD) / BOOK_RARITY_DIV;
+    if (cls >= SHELF_BOOK_CLASS_DROP) { cls--; }
+    cls++;
+    made = 0;
+    for (i = 0; i <= cls; i++) {
+        made += shelved(item_create(container, ITEM_GROUP_BOOK, cls >= BOOK_CLASSES ? pick(BOOK_CLASSES) : cls, -1), model_index);
+    }
+    return made;
+}
+
+int shelf_stock_shop(df_u32 container, int quality, int building_type, int model_index, int shut)
+{
+    const df_u8 *list = shop_list(building_type);
+    int made, group, mod, kinds, index, rarity, chance;
+
+    if (!list) { return 0; }
+    made = 0;
+    for (; list[0] != SHOP_LIST_END; list += SHOP_LIST_ENTRY) {
+        group = list[0]; mod = list[1];
+        /* Clothes are the player's sex's, whichever of the two groups the list names: a clothier's list names both, and each is a pass over the same group. */
+        if (group == ITEM_GROUP_MENS_CLOTHING || group == ITEM_GROUP_WOMENS_CLOTHING) { group = character_state()->female ? ITEM_GROUP_WOMENS_CLOTHING : ITEM_GROUP_MENS_CLOTHING; }
+        /* Furniture and containers are never stocked, whatever the list; nor an enchanted thing while the shop is shut. */
+        if (group == ITEM_GROUP_FURNITURE || group == ITEM_GROUP_USELESS) { continue; }
+        if (shut && (group == ITEM_GROUP_MAGIC_ITEM || group == ITEM_GROUP_ARTIFACT)) { continue; }
+        if (group == ITEM_GROUP_BOOK) { made += stock_books(container, quality, model_index); continue; }
+        kinds = item_kinds(group);
+        for (index = 0; index < kinds; index++) {
+            rarity = item_rarity(group, index);
+            chance = (SHELF_RARITY_OVER - rarity) * SHELF_RARITY_STEP * mod / PERCENT;
+            if (rarity > quality || random_range(1, PERCENT) > chance) { continue; }
+            /* item_make of the magic group is a magic item drawn at random, whichever of its kinds rolled. */
+            made += shelved(item_create(container, group, group == ITEM_GROUP_MAGIC_ITEM ? -1 : index, -1), model_index);
         }
     }
     return made;

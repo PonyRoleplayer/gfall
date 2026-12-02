@@ -933,6 +933,8 @@ int gfall_shelf_used(int index, int variant)
     int type, faction, quality, region, shut, use;
     unsigned place;
 
+    /* A shop's shelf is stocked by its shop, not by which shelf it is (shelf_stock_shop): the variant is the furniture's rule, kept in the call for the callers that pass it. */
+    (void)variant;
     if (!travel_building(&type, &faction, &quality, &place)) {
         interact_say("There is nothing here you want.");
         return 1;
@@ -965,7 +967,8 @@ int gfall_shelf_used(int index, int variant)
         place_container_stamp(g_shelf_box[index]);
         /* The shelf holds what its building's seed says this epoch: the same on every visit and every reload, new when the epoch turns over (docs/gfall-place-state.md, 4). */
         seed_stream_begin(thing_seed(place, SHELF_SEED_BASE + (df_u32)index));
-        shelf_stock_shop(g_shelf_box[index], variant, quality, type, index);
+        /* A shelf of goods is stocked from its shop's list; a shelf of books (a bookseller's, a library's, a hall's, a temple's) only with the books below (shelf_open_books). */
+        if (use == SHELF_USE_STOCK) { shelf_stock_shop(g_shelf_box[index], quality, type, index, shut); }
         /* shelf_open_stock: an alchemist's shelf, a quarter of the time, also holds a recipe for a potion; each shelf of a general store, when first opened, a horse and a cart (collected_count == 0). */
         if (type == 0 && random_range(1, 100) < 25) { item_create(g_shelf_box[index], 27, 4, 0); }
         if (type == 9) {
@@ -973,16 +976,6 @@ int gfall_shelf_used(int index, int variant)
             item_create(g_shelf_box[index], 23, 0, -1);
         }
         seed_stream_end();
-        /* A shelf stocked for the first time while its shop is shut holds no magic item and no artifact (shop_generate_stock skips groups 4 and 5 then: equip.c 383). */
-        if (shut) {
-            int k;
-
-            for (k = object_span() - 1; k >= 0; k--) {
-                const ObjectInfo *item = object_row(k);
-
-                if (item->id && item->type == RECORD_ITEM && item->parent == g_shelf_box[index] && (item->group == ITEM_GROUP_MAGIC_ITEM || item->group == ITEM_GROUP_ARTIFACT)) { object_delete(item->id); }
-            }
-        }
     }
     if (use == SHELF_USE_BOOKS_READ || use == SHELF_USE_BOOKS_SOLD) {
         /* shelf_open_books: the shelf's books, some made for a shelf that has none, from the shelf's own seed like the rest of its stock. */
