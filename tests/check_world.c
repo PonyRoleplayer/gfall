@@ -2534,9 +2534,9 @@ static void check_court_talk(void)
 #define SWEEP_DAYS 3
 #define SWEEP_STEP_MINUTES 60
 #define SWEEP_GIVER 0x5E000000u
-/* Quests refused by name (N0C00Y01), and those still with a blank symbol (nine =person_ of a faction with no flat, S0000500's queen): docs/game-later.md. */
+/* Quests refused by name (N0C00Y01), and those still with a blank symbol (S0000500's queen; the =person_ of a faction with no flat says the flat they stand as since 2026-12-02): docs/game-later.md. */
 #define SWEEP_REFUSED 1
-#define SWEEP_BLANK_KNOWN 11
+#define SWEEP_BLANK_KNOWN 1
 /* Daggerfall's region and its castle's location number, whose outside is the town (dungeon_outside). */
 #define DAGGERFALL_REGION 17
 #define CASTLE_DAGGERFALL_LOCATION 50026

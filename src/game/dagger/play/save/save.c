@@ -969,6 +969,8 @@ int save_write(int slot)
         return 0;
     }
     if (!state_valid(game_state(), state_objects())) {
+        /* Which part the save will not take, for whoever reads the log: the player is only told there is nothing to save. */
+        log_print(LOG_WARN, "save: the state is not one a save takes: %s", state_invalid(game_state(), state_objects()));
         g_error = "No valid GFALL session to save";
         return 0;
     }

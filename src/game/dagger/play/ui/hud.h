@@ -14,6 +14,16 @@
 #define HUD_BUTTONS 11
 #define HUD_NONE 255
 #define HUD_BAR_Y 154
+/* The portrait's overlay (hud_draw, func_0005CE17.c: xn_draw_image at the picture's own x, y, width and height): each of MCOL00I0.CIF's four frames is the whole panel of the portrait
+ * and the three vital bars, HUD_OVERLAY_W x HUD_OVERLAY_H at HUD_OVERLAY_X, HUD_OVERLAY_Y of classic's screen, drawn whole under the portrait and the bars. */
+#define HUD_OVERLAY_X 5
+#define HUD_OVERLAY_Y 159
+#define HUD_OVERLAY_W 66
+#define HUD_OVERLAY_H 36
+/* The portrait is centred here at its own size (hud_draw: 23 - width / 2, 176 - height / 2), on classic's screen of HUD_SCREEN_H rows. */
+#define HUD_FACE_X 23
+#define HUD_FACE_Y 176
+#define HUD_SCREEN_H 200
 
 enum {
     HUD_SHEET,

@@ -29,6 +29,7 @@
 #include "engine/scene/stream.h"
 #include "game/dagger/play/magic/magic.h"
 #include "engine/ui/pic.h"
+#include "game/dagger/formats/cif.h"
 #include "engine/sound/sound.h"
 
 #include "game/dagger/places/place.h"
@@ -1356,6 +1357,23 @@ static void check_hold(const char *root)
     check_expect(g_card_quads && g_card_bottom == 0 && g_card_top == 92 &&
                  g_card_left == 0 && g_card_right == 640,
                  "the actual HUD quads meet the screen bottom across its full width");
+    /* The portrait's overlay is the whole panel, portrait and bars: drawn at the picture's own place and size, not squeezed into the portrait's square (the bars showed again, small, behind
+     * the face of a player at low health). */
+    {
+        CifSet overlays;
+        int k, w, h;
+
+        mem_zero(&overlays, sizeof(overlays));
+        check_expect(cif_open("MCOL00I0.CIF", &overlays), "MCOL00I0.CIF opens");
+        for (k = 0; k <= PIC_OVERLAY_3 - PIC_OVERLAY; k++) {
+            const CifFrame *frame = cif_frame(&overlays, k);
+
+            check_expect(frame && frame->x == HUD_OVERLAY_X && frame->y == HUD_OVERLAY_Y && frame->w == HUD_OVERLAY_W && frame->h == HUD_OVERLAY_H &&
+                         pic_size(play_pic(PIC_OVERLAY + k), &w, &h) && w == HUD_OVERLAY_W && h == HUD_OVERLAY_H,
+                         "a portrait overlay is not drawn at MCOL00I0's own place and size");
+        }
+        cif_close(&overlays);
+    }
     move_place(x, y, z, 0);
     for (i = 0; i < ACTS; i++) {
         held[i] = 0;

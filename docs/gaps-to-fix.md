@@ -58,6 +58,8 @@ From the performance pass of 2026-12-01 (`docs/game-performance-audit.md`, A sec
 
 182 creatures' behaviour: an archer follows a target that went out of sight; two creatures fighting each other keep facing each other.
 
+183 the HUD's face: the overlay (red at low health) recolours the whole panel with no second set of bars; the face at its own size, not stretched.
+
 Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 
 ## 4. Rules to ask DOCUMENTER or ENGINE

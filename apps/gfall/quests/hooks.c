@@ -256,6 +256,24 @@ static int quest_region_name(int region, char *out, int cap);
  * own), __name_ the building they stand in, ___name_ its town, ____name_ the region; =name_ what their flat is; ==name_ their faction, or "an unknown". Missing until 2026-11-29: every such
  * person read blank. Not built: __name_ of a named person who stands in no building (a castle's: the original names the castle by the person's location).
  */
+/* A quest's person with no flat of their faction's, nor of the region's people, is drawn as TEXTURE.182's first. */
+#define QUEST_PERSON_FLAT 182
+/*
+ * The flat a quest's person is shown as: their faction's, a man's or a woman's; for a faction with none, the one of the region's people; with none of those, QUEST_PERSON_FLAT's first.
+ * One rule for the picture that stands in a building and for what =name_ says of them: the word used to come from the faction's flat alone, and was blank for a contact, a chemist or a
+ * victim of a faction with no flat, who stood there all the same as one of the region's people.
+ */
+static void quest_person_flat(int faction, int female, int region, int *file, int *image)
+{
+    const Faction *f = factionfile_open() && faction ? faction_find(faction) : 0;
+
+    female = female ? 1 : 0;
+    if (!f || !f->flat_archive[female]) { f = faction_people_of(region); }
+    if (f && !f->flat_archive[female]) { f = 0; }
+    *file = f ? f->flat_archive[female] : QUEST_PERSON_FLAT;
+    *image = f ? f->flat_record[female] : 0;
+}
+
 static int quest_person_words(int slot, int i, int form, char *out, int cap)
 {
     const QuestState *q = quest_at(slot);
@@ -271,10 +289,12 @@ static int quest_person_words(int slot, int i, int form, char *out, int cap)
         return out[0] != 0;
     }
     if (form & QSYMBOL_FORM_EQUALS) {
-        /* =name_: what their flat is (FLATS.CFG's caption). Ours: the flat their faction shows them as, a man's or a woman's; the original reads their own person object's. */
-        const Faction *f = p->faction ? faction_find(p->faction) : 0;
+        /* =name_: what their flat is (FLATS.CFG's caption). Ours: the flat they are shown as (quest_person_flat), where they live or, with no home, here; the original reads their own
+         * person object's. */
+        int file, image;
 
-        return f && f->flat_archive[p->female ? 1 : 0] && faces_caption(f->flat_archive[p->female ? 1 : 0], f->flat_record[p->female ? 1 : 0], out, cap);
+        quest_person_flat(p->faction, p->female, p->homed ? p->home_region : travel_region(), &file, &image);
+        return faces_caption(file, image, out, cap);
     }
     if (form >= QSYMBOL_FORM_REGION) { return p->homed ? quest_region_name(p->home_region, out, cap) : quest_region_name(travel_region(), out, cap); }
     if (form >= QSYMBOL_FORM_TOWN) {
@@ -342,8 +362,7 @@ static int quest_region_name(int region, char *out, int cap)
 #define BUILDING_SPAWN_NEAR 80.0f
 #define BUILDING_SPAWN_CHEST 24.0f
 #define BUILDING_SPAWN_VIEW_COS 0.34f
-/* A quest's person with no flat of their faction's is drawn as TEXTURE.182's first; those with no marker stand this far apart from the building's first person. */
-#define QUEST_PERSON_FLAT 182
+/* A quest's people with no marker stand this far apart from the building's first person. */
 #define QUEST_PERSON_SPACING 48.0f
 static int quest_spawn_in_building(const Camera *cam, int kind, df_u32 thing)
 {
@@ -580,14 +599,10 @@ static int quest_people_change(const EntBuild *b, Entity *e)
 
     if (b->nth == 0) { quest_people_for(b); }
     for (i = 0; i < g_here_count; i++) {
-        const Faction *f;
         int slot, w, h, file, image;
 
         if (!g_here[i].takeover || g_here_done[i] || b->count < 1 || (int)(g_here[i].seed % (unsigned)b->count) != b->nth) { continue; }
-        f = factionfile_open() && g_here[i].faction ? faction_find(g_here[i].faction) : 0;
-        if (!f || !f->flat_archive[g_here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[g_here[i].female] : QUEST_PERSON_FLAT;
-        image = f ? f->flat_record[g_here[i].female] : 0;
+        quest_person_flat(g_here[i].faction, g_here[i].female, b->region, &file, &image);
         if (!entbuild_slot(file, image, &slot, &w, &h)) { continue; }
         /* The NPC site (8.5 of quest-places-and-start.md): the picture is the quest person's, the faction kept, the tag theirs, the place the NPC's own. */
         e->pose[ENTITY_IDLE].slot[0] = (df_u16)slot; e->pose[ENTITY_IDLE].w[0] = (df_u16)w; e->pose[ENTITY_IDLE].h[0] = (df_u16)h;
@@ -621,7 +636,6 @@ static int quest_dungeon_people(const EntBuild *b, Entity *out, int cap)
     if (b->block >= 0) { stream_origin(&ox, &oz); }
     made = 0;
     for (i = 0; i < n && made < cap; i++) {
-        const Faction *f;
         float lx, lz;
         int file, image;
 
@@ -632,10 +646,7 @@ static int quest_dungeon_people(const EntBuild *b, Entity *out, int cap)
             lx -= (float)(b->cx - ox) * DUNSTREAM_BLOCK; lz -= (float)(b->cz - oz) * DUNSTREAM_BLOCK;
             if (lx < 0.0f || lx >= DUNSTREAM_BLOCK || lz < 0.0f || lz >= DUNSTREAM_BLOCK) { continue; }
         }
-        f = factionfile_open() && here[i].faction ? faction_find(here[i].faction) : 0;
-        if (!f || !f->flat_archive[here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[here[i].female] : QUEST_PERSON_FLAT;
-        image = f ? f->flat_record[here[i].female] : 0;
+        quest_person_flat(here[i].faction, here[i].female, b->region, &file, &image);
         if (entbuild_person(&out[made], file, image, QUEST_PERSON_TAG(here[i].slot, here[i].person), lx, here[i].y, lz)) { made++; }
     }
     return made;
@@ -651,15 +662,11 @@ static int quest_people_add(const EntBuild *b, Entity *out, int cap)
     if (g_here_key[0] != b->region || g_here_key[1] != b->index || g_here_key[2] != b->block || g_here_key[3] != b->record || b->count == 0) { quest_people_for(b); }
     made = 0;
     for (i = 0; i < g_here_count && made < cap; i++) {
-        const Faction *f;
         int file, image;
         float x, y, z;
 
         if (g_here_done[i]) { continue; }
-        f = factionfile_open() && g_here[i].faction ? faction_find(g_here[i].faction) : 0;
-        if (!f || !f->flat_archive[g_here[i].female]) { f = faction_people_of(b->region); }
-        file = f ? f->flat_archive[g_here[i].female] : QUEST_PERSON_FLAT;
-        image = f ? f->flat_record[g_here[i].female] : 0;
+        quest_person_flat(g_here[i].faction, g_here[i].female, b->region, &file, &image);
         if (entbuild_marker_nth(QUEST_MARKER_PERSON, made, &mx, &my, &mz)) { x = mx; y = my; z = mz; }
         else if (b->has_first) { x = b->first_x + QUEST_PERSON_SPACING * (float)(made + 1); y = b->first_y; z = b->first_z; }
         else { continue; }

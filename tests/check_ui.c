@@ -1482,7 +1482,7 @@ static void monkey(int frames)
     static const int keys[] = { KEY_UP, KEY_DOWN, KEY_PRIOR, KEY_NEXT, KEY_LEFT, KEY_RIGHT };
     static const char names[3][LIST_NAME] = { "One", "Two", "Three" };
     PlayIn in;
-    int f, bad = 0, seen_world = 0, seen_page = 0, seen_rest = 0;
+    int f, bad = 0, seen_world = 0, seen_page = 0, seen_rest = 0, invalid_seen = 0;
 
     options_close(); possessions_reset(); weapon_cancel(); state_mode_settle();
     for (f = 0; f < frames && bad < MONKEY_FAULTS_MOST; f++) {
@@ -1524,6 +1524,11 @@ static void monkey(int frames)
             printf("soak: frame %d, page %d prompt %d rest %d: mode %d with %d under it\n", f, view->page, view->prompt, rest_state()->open, game_state()->mode, game_state()->depth);
             bad++;
             state_mode_settle();
+        }
+        /* Whatever the keys did, the state is one a save takes: an invalid one is a game that cannot be saved. */
+        if (!modal && !invalid_seen && state_invalid(game_state(), state_objects())) {
+            printf("soak: frame %d: the state cannot be saved: %s\n", f, state_invalid(game_state(), state_objects()));
+            bad++; invalid_seen = 1;
         }
         /* Every so often: Escape and Enter get out of whatever is up, the sheet's unspent points aside. */
         if (f % MONKEY_LEAVE_EVERY == MONKEY_LEAVE_EVERY - 1) {

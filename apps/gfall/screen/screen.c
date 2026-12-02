@@ -235,18 +235,13 @@ const df_u8 *seam_screen(const df_u8 **palette)
 
 static int g_hud_form = -1;
 
-/* The 32 x 32 portrait of the bar: the race's face, a vampire's VAMP00I0.CIF frame (the sex's eight, the race's), a beast's WERE01I0.IMG (werewolf) or WERE00I0.IMG (wereboar) (docs/curses.md 5.1, 7.3). */
+/* The portrait of the bar, at the picture's own size: the race's face, a vampire's VAMP00I0.CIF frame (the sex's eight, the race's), a beast's WERE01I0.IMG (werewolf) or WERE00I0.IMG (wereboar) (docs/curses.md 5.1, 7.3). */
 static void selected_hud_face(void)
 {
     const CifFrame *frame;
     const df_u8 *source;
     CifSet vampire;
     ImgPicture beast;
-    df_u8 pixels[32 * 32];
-    int x;
-    int y;
-    int sx;
-    int sy;
     int sw;
     int sh;
     int id;
@@ -271,17 +266,11 @@ static void selected_hud_face(void)
         if (frame) { source = frame->pixels; sw = frame->w; sh = frame->h; }
     }
     if (source) {
-        mem_zero(pixels, sizeof(pixels));
-        for (y = 0; y < 32; y++) {
-            sy = y * sh / 32;
-            for (x = 0; x < 32; x++) {
-                sx = x * sw / 32;
-                pixels[y * 32 + x] = source[sy * sw + sx];
-            }
-        }
+        /* The picture as it is (func_00058E15.c copies the face whole; hud_draw centres it at its own size): the faces are 24..37 wide and 25..49 tall, and stretched to a square of 32
+         * a narrow one was a third too wide. */
         id = play_pic(PIC_FACE);
         if (id) { pic_free(id); }
-        pic_set(PIC_FACE, pic_load(pixels, 32, 32, scr_art_rgb, 1));
+        pic_set(PIC_FACE, pic_load(source, sw, sh, scr_art_rgb, 1));
         g_face_index = who->face;
         g_hud_race = who->race;
         g_hud_sex = who->female;

@@ -918,9 +918,19 @@ void play_draw(void)
         overlay = magic_indicators();
         overlay = hud_overlay(who->health,who->max_health,overlay & 1,overlay & 2,overlay & 4);
         if (overlay >= 0) {
-            hud_blit(g_pic[PIC_OVERLAY+overlay], 5, 159, 36, 35);
+            /* The whole panel, portrait and bars, at its own size: squeezed into the portrait's square it showed the three bars again, small, behind the face. */
+            hud_blit(g_pic[PIC_OVERLAY+overlay], HUD_OVERLAY_X, HUD_OVERLAY_Y, HUD_OVERLAY_W, HUD_OVERLAY_H);
         }
-        hud_blit(g_pic[PIC_FACE], 7, 160, 32, 32);
+        {
+            /* hud_draw: the portrait at its own size, centred on HUD_FACE_X, HUD_FACE_Y; what falls under the screen's last row is not drawn. */
+            int face_w, face_h, face_y, shown;
+
+            if (pic_size(g_pic[PIC_FACE], &face_w, &face_h)) {
+                face_y = HUD_FACE_Y - face_h / 2;
+                shown = face_y + face_h > HUD_SCREEN_H ? HUD_SCREEN_H - face_y : face_h;
+                hud_blit_part(g_pic[PIC_FACE], 0, 0, face_w, shown, HUD_FACE_X - face_w / 2, face_y, face_w, shown);
+            }
+        }
         if (g_comp_n > 0) {
             int frame;
 

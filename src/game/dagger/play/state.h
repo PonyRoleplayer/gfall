@@ -340,6 +340,8 @@ void skill_add_uses(int skill, int n);
 void state_stealth_checked(void);
 void state_clear_skill_uses(int skill);
 void state_base_attribute(int attribute, int value);
+/* 0 when a state may be saved and loaded; else the part of it that is not as the save requires ("the character", "the objects"), for the log. state_valid is the same as a yes or no. */
+const char *state_invalid(const GameState *snapshot, const ObjectStore *objects);
 int state_valid(const GameState *snapshot, const ObjectStore *objects);
 /* Takes the staged object store on success. Failure leaves both stores intact. */
 int state_restore(const GameState *snapshot, ObjectStore *objects);

@@ -140,7 +140,7 @@ A press remembers the index. A release fires only on that same index, then plays
 - fatigue: max is `(STR + END) << 6`, then `(((fatigue << 8) / max) << 5) >> 8`
 - magicka: numerator is `magicka + spell_points_bonus`, denominator is max magicka, same shape as health
 
-Portrait overlay from `hud_portrait_overlay_index`, first match: health under a tenth (frame 2), under a spell (frame 0), poisoned (frame 3), diseased (frame 1). Slice 1 has no spell, poison, or disease, so only the low-health frame can appear. Keep the order in the function anyway.
+The overlay is the whole panel (portrait and bars, `MCOL00I0.CIF`'s 66 x 36 at (5, 159)), drawn at its own size under the portrait and the live bars; the portrait is drawn at its own size too, never resampled (2026-12-02, `docs/fixed-bugs.md`). Portrait overlay from `hud_portrait_overlay_index`, first match: health under a tenth (frame 2), under a spell (frame 0), poisoned (frame 3), diseased (frame 1). Slice 1 has no spell, poison, or disease, so only the low-health frame can appear. Keep the order in the function anyway.
 
 Compass frame is `(yaw & 0x7ff) >> 6` into `CMPA00I0.BSS` (`hud_draw_compass`). The weapon-ready and detect-arrow decorations are drawn when those flags are set. Detect stays clear. Ready shows its frames.
 

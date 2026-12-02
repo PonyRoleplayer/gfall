@@ -1133,13 +1133,32 @@ static int magic_references_valid(const GameState *state, const ObjectStore *obj
     return 1;
 }
 
+const char *state_invalid(const GameState *snapshot, const ObjectStore *objects)
+{
+    if (!snapshot || snapshot->version != STATE_VERSION || snapshot->ready != 1) { return "no session"; }
+    if (!character_valid(snapshot)) { return "the character"; }
+    if (!clock_and_view_valid(snapshot)) { return "the clock or the view"; }
+    if (!objects_valid(snapshot, objects)) { return "the objects"; }
+    if (!saved_world_valid(snapshot, objects)) { return "the saved world"; }
+    if (!encounters_valid(&snapshot->encounters)) { return "the encounters"; }
+    if (!magic_valid(&snapshot->magic)) { return "the magic"; }
+    if (!world_valid(&snapshot->world_state)) { return "the world state"; }
+    if (!magic_references_valid(snapshot, objects)) { return "the magic's objects"; }
+    if (!inventory_valid(snapshot, objects)) { return "the inventory"; }
+    if (snapshot->standing.ready && !standing_valid(&snapshot->standing)) { return "the standing"; }
+    if (!bank_valid(&snapshot->bank)) { return "the bank"; }
+    if (!lodging_valid(&snapshot->lodging)) { return "the lodging"; }
+    if (!law_valid(&snapshot->law)) { return "the law"; }
+    if (!guilds_valid(&snapshot->guilds)) { return "the guilds"; }
+    if (!politics_valid(&snapshot->politics)) { return "the politics"; }
+    if (!events_valid(&snapshot->events)) { return "the events"; }
+    if (!curse_valid(&snapshot->curse)) { return "the curse"; }
+    return 0;
+}
+
 int state_valid(const GameState *snapshot, const ObjectStore *objects)
 {
-    return snapshot && snapshot->version == STATE_VERSION && snapshot->ready == 1 &&
-        character_valid(snapshot) && clock_and_view_valid(snapshot) && objects_valid(snapshot, objects) &&
-        saved_world_valid(snapshot, objects) && encounters_valid(&snapshot->encounters) &&
-        magic_valid(&snapshot->magic) && world_valid(&snapshot->world_state) && magic_references_valid(snapshot, objects) && inventory_valid(snapshot, objects) &&
-        (!snapshot->standing.ready || standing_valid(&snapshot->standing)) && bank_valid(&snapshot->bank) && lodging_valid(&snapshot->lodging) && law_valid(&snapshot->law) && guilds_valid(&snapshot->guilds) && politics_valid(&snapshot->politics) && events_valid(&snapshot->events) && curse_valid(&snapshot->curse);
+    return state_invalid(snapshot, objects) == 0;
 }
 
 int state_restore(const GameState *snapshot, ObjectStore *objects)
