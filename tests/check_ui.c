@@ -39,6 +39,7 @@
 #include "game/dagger/play/ui/screen.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/character/rest.h"
+#include "game/dagger/play/character/progress.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -1463,7 +1464,14 @@ static void check_feed(void)
 /* A frame of the soak, in seconds; how often it tries to leave whatever is up, and in how many frames it must; the faults it stops at. */
 #define MONKEY_DT 0.05f
 #define MONKEY_LEAVE_EVERY 400
+void seam_prime(const Camera *camera);
+void seam_world_step(Camera *camera, float seconds);
+int check_world_change(void);
+/* The journeys the soak made (after_frame). */
+static int g_soak_journeys;
 #define MONKEY_LEAVE_FRAMES 60
+/* Rounds of the attributes the soak goes through to spend a level's points (an attribute at its most takes none). */
+#define MONKEY_SPEND_ROUNDS 8
 #define MONKEY_FAULTS_MOST 5
 /* The classic screen the pointer is drawn on, and the kinds of the service panel. */
 #define MONKEY_SCREEN_W 320
@@ -1475,6 +1483,22 @@ static void monkey_answer(int yes) { (void)yes; }
 static void monkey_number(int amount) { (void)amount; }
 static void monkey_pick(int row) { (void)row; }
 static void monkey_choose(int option) { (void)option; }
+
+/*
+ * What main.c does with a frame's answer, for the soak and the save probes (2026-12-02): a journey asked for is made (the next place opened, the player landed), and the world
+ * steps when the game is not paused. Neither was done: the first door or journey the keys took left the request standing, every frame after it returned at once (play_frame asks
+ * again before it looks at a page or the world), and the rest of the run tested nothing; the creatures and the street never moved at all. 0 when the journey could not be made.
+ */
+static int after_frame(int asked)
+{
+    if (asked == FRAME_TRAVEL) {
+        if (!check_world_change()) { return 0; }
+        move_camera(&g_camera); seam_prime(&g_camera);
+        g_soak_journeys++;
+    }
+    if (!play_paused()) { seam_world_step(&g_camera, MONKEY_DT); seam_creatures(&g_camera); }
+    return 1;
+}
 
 static void monkey(int frames)
 {
@@ -1513,7 +1537,7 @@ static void monkey(int frames)
             default: possessions_transport((1u << TRANSPORT_ON_FOOT) | (1u << TRANSPORT_RIDE_HORSE) | (1u << TRANSPORT_RIDE_CART), monkey_choose); break;
             }
         }
-        frame(&in);
+        if (!after_frame(frame(&in))) { printf("soak: frame %d: the journey the keys asked for could not be made\n", f); bad++; break; }
         if (options_up()) { options_close(); }
         if (maps_up()) { maps_close(); }
         if (character_state()->health <= 0) { character_state()->health = character_state()->max_health; death_reset(); }
@@ -1534,6 +1558,11 @@ static void monkey(int frames)
         if (f % MONKEY_LEAVE_EVERY == MONKEY_LEAVE_EVERY - 1) {
             int k;
 
+            /* A level gained opens the sheet, which is not left with points unspent (the original's rule): they are spent as a player spends them, a point an attribute in turn. The
+             * keys only level since the world steps under them (2026-12-02): the creatures come, the player strikes. */
+            if (possessions_state()->page == VIEW_SHEET && progress_state()->active) {
+                for (k = 0; progress_state()->points > 0 && k < ATTRS * MONKEY_SPEND_ROUNDS; k++) { progress_adjust(k % ATTRS, 1); }
+            }
             for (k = 0; k < MONKEY_LEAVE_FRAMES && (possessions_state()->page || rest_state()->open); k++) {
                 mem_zero(&in, sizeof(in)); in.dt = MONKEY_DT; in.ch = (k & 1) ? 13 : 27;
                 frame(&in);
@@ -1547,7 +1576,7 @@ static void monkey(int frames)
             }
         }
     }
-    printf("soak: %d frames, %d faults; in the world %d, a page up %d, resting %d\n", f, bad, seen_world, seen_page, seen_rest);
+    printf("soak: %d frames, %d faults; in the world %d, a page up %d, resting %d; %d journeys made\n", f, bad, seen_world, seen_page, seen_rest, g_soak_journeys);
     check_expect(!bad, "the soak left a screen's mode on, or a page that cannot be left");
 }
 
@@ -1565,12 +1594,9 @@ static void monkey(int frames)
 #include "engine/scene/keep.h"
 #include "engine/ui/cmd.h"
 #include "game/dagger/play/cheats.h"
-void seam_prime(const Camera *camera);
-void seam_world_step(Camera *camera, float seconds);
 int seam_open_place(int restoring, int changing, float *x, float *y, float *z);
 int seam_land(Camera *camera, int restoring, int changing);
 int seam_capture_world(void);
-int check_world_change(void);
 /* The probes' own slots (the suite's are 1..9), the script's length, the random play before the second load, and the damaged saves of a plain fuzz. */
 #define LOADS_SLOT 11
 #define LOADS_SLOT_MID 12
@@ -1632,8 +1658,7 @@ static void loads_play(int from, int to)
         if (f % LOADS_USE_EVERY == 0) { in.pressed[ACTIVATE] = 1; }
         if (f % LOADS_LEG < LOADS_WALK) { in.held[FORWARD] = 1; }
         else if (f % LOADS_LEG < LOADS_WALK + LOADS_TURN) { in.held[TURN_LEFT] = 1; }
-        frame(&in);
-        seam_world_step(&g_camera, MONKEY_DT); seam_creatures(&g_camera);
+        if (!after_frame(frame(&in))) { printf("loads: frame %d: the journey the script asked for could not be made\n", f); return; }
         /* Whatever the script opened is closed: the world is what is compared. */
         if (possessions_state()->page) { mem_zero(&in, sizeof(in)); in.dt = MONKEY_DT; in.ch = 27; frame(&in); }
         if (options_up()) { options_close(); }
@@ -1771,7 +1796,9 @@ static int loads_probe(const char *which)
     monkey(LOADS_DIRT_FRAMES);
     for (k = 0; k < MONKEY_LEAVE_FRAMES && possessions_state()->page; k++) { key((k & 1) ? 13 : 27, 0); if (options_up()) { options_close(); } }
     /* Left as the keys left it but for the screens the player could not load from under: a page, and a click still held (play.c's own Load lets both go). */
-    possessions_reset(); state_mode_settle(); key(0, 0);
+    possessions_reset(); state_mode_settle();
+    /* One frame with no key: a click still held is let go, and a journey the keys asked for last is made (after_frame), as the game's own loop would have made it before any load. */
+    { PlayIn none; mem_zero(&none, sizeof(none)); none.dt = MONKEY_DT; after_frame(frame(&none)); after_frame(frame(&none)); }
     if (!loads_load(LOADS_SLOT)) { printf("loads: the save did not load again: %s\n", save_error()); return 0; }
     loads_play(0, LOADS_FRAMES); loads_shot(&b);
     k = loads_compare(&a, &b);
@@ -1839,6 +1866,12 @@ void check_ui(const char *root)
         _exit(ok ? 0 : 1);
     }
     if (getenv("GFALL_MONKEY")) {
+        /* Where the keys play: the Hold, the player stood in it (it is open here, with nobody in it: the soak used to walk off into the void under the origin), or with
+         * GFALL_MONKEY_TOWN=hour Daggerfall's streets at that hour. */
+        if (getenv("GFALL_MONKEY_TOWN")) {
+            cmd_run("goto Daggerfall"); check_world_change();
+            state_pass_minutes((df_u32)((atoi(getenv("GFALL_MONKEY_TOWN")) * 60 + MINUTES_PER_DAY - (int)(game_state()->minutes % MINUTES_PER_DAY)) % MINUTES_PER_DAY));
+        } else if (seam_land(&g_camera, 0, 0)) { seam_creatures(&g_camera); seam_prime(&g_camera); }
         move_camera(&g_camera);
         monkey(atoi(getenv("GFALL_MONKEY")));
         fflush(0);
