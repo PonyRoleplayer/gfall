@@ -434,8 +434,8 @@ static int outdoor_room(void)
 /*
  * A quest's creature under the open sky (quest_place_object with no place, qinit.c 293: spawn_find_point(object, 512, 1024), which out of doors is spawn_point_town or
  * spawn_point_wilderness). place_actor makes a kept creature of a place loaded whole and answered 0 here, where there is none: no quest's foe ever came on a street or in
- * the wilds (the ghost and the wraith of S0000977 on Daggerfall's streets, every ambush of op 9). It is an encounter of the streamed world with the quest's key: never kept,
- * gone past its leash and with the place. Its pictures are read a part a frame where the place can (encounter_coming); 1 then means it is on its way, in the line of those
+ * the wilds (the ghost and the wraith of S0000977 on Daggerfall's streets, every ambush of op 9). It is an encounter of the streamed world with the quest's key: never in the keep,
+ * gone past its leash and with the place, and written by a save with the others (EncounterRoll). Its pictures are read a part a frame where the place can (encounter_coming); 1 then means it is on its way, in the line of those
  * that wait, and 0 that there is no room for it, for the quest to try again.
  */
 static int outdoor_place(const Camera *camera, int kind, df_u32 thing)
