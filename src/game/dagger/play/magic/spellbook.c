@@ -121,20 +121,6 @@ int spell_cycle_icon(df_u32 id, int step)
     spell->spell_icon = (spell->spell_icon + (step < 0 ? 68 : 1)) % 69;
     return 1;
 }
-void spell_upgrade(ObjectStore *objects)
-{
-    int i;
-    for (i = 0; i < objects->span; i++) {
-        ObjectInfo *spell;
-        const SpellDef *def;
-        spell = object_store_row(objects, i);
-        if (!spell->id || spell->type != RECORD_SPELL) { continue; }
-        def = spell_def(spell->index);
-        if (!def) { continue; }
-        df_copy(spell->name,def->name,25);
-        spell->spell_icon = def->icon;
-    }
-}
 int spell_rows(df_u32 book, df_u32 *ids, int capacity)
 {
     int i, count, at, j;

@@ -177,7 +177,6 @@ Range tests of the class band. `128` is `ENEMY_FIRST_CLASS`. `146` is `ENEMY_CIT
 | `inventory.c:98` | `group == 3 && index == 18` sets a random count and condition 0 |
 | `inventory.c:129` | `group == 3 && index != 18` prefixes the material name |
 | `inventory.c:394`, `inventory.c:400` | taking arrows merges a stack of `group == 3 && index == 18` |
-| `inventory.c:516` | `inventory_upgrade` skips metal on `index != 18` |
 | `dungeon.c:625` | a foe's container, same pair |
 | `state.c:361` | a new character's gift, same pair |
 | `magicitem.c:172` | a generated weapon that is the arrow stack is deleted |
@@ -291,7 +290,7 @@ Groups this pass can attach to a use or a decomp line:
 | 27 index 0 | the spellbook. `state.c` calls `inventory_start_spells` for that pair | `inventory.c`, `bank.c`, `possessions.c` |
 | 18 inside group 3 | the arrow. Already `ARROW_INDEX` | section A |
 
-Weapon indexes 16 and 17 are the bows (`weapon.c:109`). Index 17 with `count > 1` is rewritten to 18 by `inventory_upgrade` (`inventory.c:512`). That 17 is a save migration, not the bow; see section C. `foegear.c` rolls weapon indexes `0..3`, `5..7`, `9..14` by tier. Those ranges are unnamed.
+Weapon indexes 16 and 17 are the bows (`weapon.c:109`). `inventory_upgrade`, which rewrote an old save's index 17 with a count to 18, went with the old save versions on 2026-12-02. `foegear.c` rolls weapon indexes `0..3`, `5..7`, `9..14` by tier. Those ranges are unnamed.
 
 Other group numbers tested in `play/` (`0`, `1`, `4`, `5`, `7`, `8`, `9`, `11`, `13`, `14`, `23`, `24`, `25`, `28`, and the magic effect groups which reuse the word `group`) are left here as unknown rather than labeled from memory. `possessions.c` treats group 7 as a book, group 13 as a painting, group 9 index 5 as a letter, and skips group 23. Those are uses, not a header.
 
@@ -332,7 +331,6 @@ Quest opcodes stay numbers. `quest.c` says "op 29", "ops 54 and 36", "opcode == 
 | `combat.c:112`..`122` | flash `4..32`, `/32`, decay `dt*2` | `4` and `32` match `damage_player_hurt`, which then shakes by `n << 3`. The division and the `dt*2` fade are not in that function. At the cap the fade lasts half a second. Unknown whether that was chosen to match the shake |
 | `dungeon.c:204` | `(thing % 4000) / 1000`, then `+ 1` | first bark is spread over about 1..5 seconds by the entity key. Later barks use `random_range(2000,6000)/1000` (`dungeon.c` voice reset). Not found as a decomp formula in this pass |
 | `dungeon.c:340` `RAY_STRETCH` 384 | a named local | the comment says one box the length of a long sight ray overflows the collide gather, so the ray is walked in stretches of 384. The pattern to copy. Not a missing name |
-| `inventory.c:512` | weapon index 17 with `count > 1` becomes 18 | `inventory_upgrade`. Index 17 is also a bow (`weapon.c:109`). The upgrade only fires when the count is above 1, which a bow is not. It is a save rewrite of an old arrow index, not FALL.EXE's bow |
 | `magic.c:187` race `2` and `0` | look like `RACE_NORD` / `RACE_BRETON` if those enums are read as player races | they are player Nord and player Breton. `RACE_NORD` is 3 and `RACE_BRETON` is 1. The elements beside them are `ELEMENT_COLD` and `ELEMENT_MAGIC` |
 | `words.c:80` | `career_race(player race)` | record ids are 1..8, player race is 0..7. Breton misses. Not a magic number at the call; it is the two numberings |
 | condition `0x400000` | preserved across spell commit | the shield bit in `qkey.c`. Groups 39 and 42 (`0x800000`, `0x1000000`) have no such note. Unknown which effects |

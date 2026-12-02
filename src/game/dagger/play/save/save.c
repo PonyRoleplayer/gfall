@@ -11,7 +11,6 @@
 
 static GameState g_candidate;
 static ObjectStore g_candidate_objects;
-static int g_legacy;
 static const char *g_error = "";
 
 const char *save_error(void)
@@ -67,7 +66,7 @@ static int magic_matches(const df_u8 *data)
 #define WIRE_OBJECT_BYTES 124u
 typedef struct Wire {
     df_u32 pos, limit;
-    int read, bad, version;
+    int read, bad;
     /* Writing: count only (nothing leaves), the checksum of the bytes after the header, and the file failing. */
     int count_only, io_failed;
     df_u32 sum;
@@ -359,15 +358,13 @@ static void wire_object(Wire *w, ObjectInfo *o)
     wire_int(w, &o->material);
     wire_int(w, &o->count);
     wire_int(w, &o->condition);
-    if (w->version >= 3) {
-        wire_int(w, &o->max_condition); wire_int(w, &o->weight); wire_int(w, &o->value);
-        wire_bytes(w, o->name, sizeof(o->name));
-        wire_int(w, &o->inventory_image); wire_int(w, &o->dropped_image);
-        wire_int(w, &o->armor_type); wire_int(w, &o->color); wire_int(w, &o->message);
-        wire_u32(w, &o->place_key); wire_u32(w, &o->thing_key);
-        wire_float(w, &o->x); wire_float(w, &o->y); wire_float(w, &o->z);
-    }
-    if (w->version >= 4) { wire_int(w, &o->spell_icon); }
+    wire_int(w, &o->max_condition); wire_int(w, &o->weight); wire_int(w, &o->value);
+    wire_bytes(w, o->name, sizeof(o->name));
+    wire_int(w, &o->inventory_image); wire_int(w, &o->dropped_image);
+    wire_int(w, &o->armor_type); wire_int(w, &o->color); wire_int(w, &o->message);
+    wire_u32(w, &o->place_key); wire_u32(w, &o->thing_key);
+    wire_float(w, &o->x); wire_float(w, &o->y); wire_float(w, &o->z);
+    wire_int(w, &o->spell_icon);
 }
 
 static void transfer(Wire *w, GameState *s, ObjectStore *objects)
@@ -445,67 +442,63 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     wire_u32(w, &s->last_event.subject);
     wire_u32(w, &s->last_event.other);
     wire_int(w, &s->last_event.value);
-    if (w->version >= 5) {
-        wire_u32(w,&s->stealth_minute);
-        wire_u32(w,&s->progress.checked); wire_u32(w,&s->progress.raised_lo); wire_u32(w,&s->progress.raised_hi);
-        wire_int(w,&s->progress.base_sum); wire_int(w,&s->progress.points); wire_int(w,&s->progress.active);
-        for (i = 0; i < ATTRS; i++) { wire_int(w,&s->progress.floor[i]); }
-        wire_int(w,&s->survival.breath); wire_u32(w,&s->survival.ticks);
-        wire_u32(w,&s->survival.last_tick); wire_float(w,&s->survival.fraction);
-        wire_float(w,&s->survival.climb_time); wire_u32(w,&s->survival.climb_minute);
-        wire_int(w,&s->survival.climbing); wire_int(w,&s->survival.climb_failed);
-        wire_u32(w,&s->encounters.place); wire_u32(w,&s->encounters.serial);
-        for (i = 0; i < 6; i++) { wire_int(w,&s->encounters.choices[i]); }
-        for (i = 0; i < ENCOUNTERS; i++) {
-            EncounterRoll *actor;
-            actor = &s->encounters.actor[i];
-            wire_u32(w,&actor->key.place); wire_u32(w,&actor->key.thing);
-            wire_int(w,&actor->kind); wire_int(w,&actor->archive);
-            wire_float(w,&actor->x); wire_float(w,&actor->y); wire_float(w,&actor->z);
-        }
+    wire_u32(w,&s->stealth_minute);
+    wire_u32(w,&s->progress.checked); wire_u32(w,&s->progress.raised_lo); wire_u32(w,&s->progress.raised_hi);
+    wire_int(w,&s->progress.base_sum); wire_int(w,&s->progress.points); wire_int(w,&s->progress.active);
+    for (i = 0; i < ATTRS; i++) { wire_int(w,&s->progress.floor[i]); }
+    wire_int(w,&s->survival.breath); wire_u32(w,&s->survival.ticks);
+    wire_u32(w,&s->survival.last_tick); wire_float(w,&s->survival.fraction);
+    wire_float(w,&s->survival.climb_time); wire_u32(w,&s->survival.climb_minute);
+    wire_int(w,&s->survival.climbing); wire_int(w,&s->survival.climb_failed);
+    wire_u32(w,&s->encounters.place); wire_u32(w,&s->encounters.serial);
+    for (i = 0; i < 6; i++) { wire_int(w,&s->encounters.choices[i]); }
+    for (i = 0; i < ENCOUNTERS; i++) {
+        EncounterRoll *actor;
+        actor = &s->encounters.actor[i];
+        wire_u32(w,&actor->key.place); wire_u32(w,&actor->key.thing);
+        wire_int(w,&actor->kind); wire_int(w,&actor->archive);
+        wire_float(w,&actor->x); wire_float(w,&actor->y); wire_float(w,&actor->z);
     }
-    if (w->version >= 6) {
-        wire_u32(w,&s->magic.ready); wire_u32(w,&s->magic.last); wire_int(w,&s->magic.paid);
-        for (i = 0; i < EFFECTS; i++) {
-            Effect *e;
-            e = &s->magic.effect[i];
-            wire_u32(w,&e->target.place); wire_u32(w,&e->target.thing);
-            wire_u32(w,&e->caster.place); wire_u32(w,&e->caster.thing);
-            wire_int(w,&e->active); wire_int(w,&e->group); wire_int(w,&e->sub); wire_int(w,&e->rounds);
-            wire_int(w,&e->magnitude); wire_int(w,&e->chance); wire_int(w,&e->change); wire_int(w,&e->spell);
-            wire_int(w,&e->level); wire_int(w,&e->icon); wire_int(w,&e->element); wire_int(w,&e->permanent);
-        }
-        for (i = 0; i < AILMENTS; i++) {
-            AilmentInfo *a;
-            a = &s->magic.ailment[i];
-            wire_u32(w,&a->target.place); wire_u32(w,&a->target.thing);
-            wire_int(w,&a->active); wire_int(w,&a->id);
-            for (j = 0; j < 11; j++) { wire_int(w,&a->stat[j]); }
-            wire_int(w,&a->delay); wire_int(w,&a->maximum); wire_int(w,&a->left); wire_int(w,&a->stage);
-            for (j = 0; j < 8; j++) { wire_int(w,&a->drained[j]); }
-        }
-        for (i = 0; i < MISSILES; i++) {
-            MissileInfo *m;
-            m = &s->magic.missile[i];
-            wire_u32(w,&m->caster.place); wire_u32(w,&m->caster.thing);
-            wire_int(w,&m->live); wire_int(w,&m->spell); wire_int(w,&m->level);
-            wire_int(w,&m->element); wire_int(w,&m->target); wire_int(w,&m->burst);
-            wire_float(w,&m->x); wire_float(w,&m->y); wire_float(w,&m->z);
-            wire_float(w,&m->dx); wire_float(w,&m->dy); wire_float(w,&m->dz);
-        }
-        for (i = 0; i < MAGIC_ACTORS; i++) {
-            MagicActor *a;
-            a = &s->magic.actor[i]; wire_u32(w,&a->key.place); wire_u32(w,&a->key.thing);
-            wire_int(w,&a->active); wire_int(w,&a->magicka); wire_int(w,&a->fatigue);
-        }
-        wire_int(w,&s->magic.recall.valid); wire_u32(w,&s->magic.recall.place);
-        wire_float(w,&s->magic.recall.x); wire_float(w,&s->magic.recall.y); wire_float(w,&s->magic.recall.z);
-        wire_int(w,&s->magic.recall.yaw); wire_int(w,&s->magic.recall.pitch);
+    wire_u32(w,&s->magic.ready); wire_u32(w,&s->magic.last); wire_int(w,&s->magic.paid);
+    for (i = 0; i < EFFECTS; i++) {
+        Effect *e;
+        e = &s->magic.effect[i];
+        wire_u32(w,&e->target.place); wire_u32(w,&e->target.thing);
+        wire_u32(w,&e->caster.place); wire_u32(w,&e->caster.thing);
+        wire_int(w,&e->active); wire_int(w,&e->group); wire_int(w,&e->sub); wire_int(w,&e->rounds);
+        wire_int(w,&e->magnitude); wire_int(w,&e->chance); wire_int(w,&e->change); wire_int(w,&e->spell);
+        wire_int(w,&e->level); wire_int(w,&e->icon); wire_int(w,&e->element); wire_int(w,&e->permanent);
+    }
+    for (i = 0; i < AILMENTS; i++) {
+        AilmentInfo *a;
+        a = &s->magic.ailment[i];
+        wire_u32(w,&a->target.place); wire_u32(w,&a->target.thing);
+        wire_int(w,&a->active); wire_int(w,&a->id);
+        for (j = 0; j < 11; j++) { wire_int(w,&a->stat[j]); }
+        wire_int(w,&a->delay); wire_int(w,&a->maximum); wire_int(w,&a->left); wire_int(w,&a->stage);
+        for (j = 0; j < 8; j++) { wire_int(w,&a->drained[j]); }
+    }
+    for (i = 0; i < MISSILES; i++) {
+        MissileInfo *m;
+        m = &s->magic.missile[i];
+        wire_u32(w,&m->caster.place); wire_u32(w,&m->caster.thing);
+        wire_int(w,&m->live); wire_int(w,&m->spell); wire_int(w,&m->level);
+        wire_int(w,&m->element); wire_int(w,&m->target); wire_int(w,&m->burst);
+        wire_float(w,&m->x); wire_float(w,&m->y); wire_float(w,&m->z);
+        wire_float(w,&m->dx); wire_float(w,&m->dy); wire_float(w,&m->dz);
+    }
+    for (i = 0; i < MAGIC_ACTORS; i++) {
+        MagicActor *a;
+        a = &s->magic.actor[i]; wire_u32(w,&a->key.place); wire_u32(w,&a->key.thing);
+        wire_int(w,&a->active); wire_int(w,&a->magicka); wire_int(w,&a->fatigue);
+    }
+    wire_int(w,&s->magic.recall.valid); wire_u32(w,&s->magic.recall.place);
+    wire_float(w,&s->magic.recall.x); wire_float(w,&s->magic.recall.y); wire_float(w,&s->magic.recall.z);
+    wire_int(w,&s->magic.recall.yaw); wire_int(w,&s->magic.recall.pitch);
 
-    }
 
     /* Standing (people and law, slice 1): reputations and powers by the table's order, then each region's legal standing and prices. */
-    if (w->version >= 8) {
+    {
         StandingState *st;
         int n, k;
 
@@ -529,7 +522,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* Banks (slice 3): each region's balance, loan, its due minute and flags, then the house and the ship. */
-    if (w->version >= 9) {
+    {
         BankState *b;
         int k;
 
@@ -543,7 +536,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* Lodging (slice 4): the rooms held (building, the minute they run out, the room) and the minute of the last meal. */
-    if (w->version >= 10) {
+    {
         int k;
 
         for (k = 0; k < ROOMS_MOST; k++) {
@@ -554,7 +547,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* Law (slice 5): the crime noted and each region's punishment flags. */
-    if (w->version >= 11) {
+    {
         int k;
 
         wire_int(w, &s->law.crime);
@@ -565,7 +558,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* Guilds (slice 9): the memberships (kind, rank, faction, the minute of the rank, the armour received), the crime counts and the invitations. */
-    if (w->version >= 12) {
+    {
         int k;
 
         for (k = 0; k < MEMBERSHIPS; k++) {
@@ -583,7 +576,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* The spells the player made (schema 13): the 89-byte records, each used or not. */
-    if (w->version >= 13) {
+    {
         int k;
 
         for (k = 0; k < CUSTOM_SPELLS; k++) {
@@ -593,7 +586,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* The items made at the item maker (schema 14). */
-    if (w->version >= 14) {
+    {
         int k, j;
 
         for (k = 0; k < ENCHANTED_ITEMS; k++) {
@@ -606,32 +599,30 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* The last kill (schema 15). */
-    if (w->version >= 15) { wire_u32(w, &s->last_kill); }
+    wire_u32(w, &s->last_kill);
 
     /* The quests (schema 16): a length and the bytes quest.c packed. */
-    if (w->version >= 16) {
-        wire_int(w, &s->quest_len);
-        if (w->bad) { return; }
-        if (s->quest_len < 0 || (w->read && (df_u32)s->quest_len > w->limit - w->pos)) { w->bad = 1; return; }
-        if (w->read) {
-            df_u8 *blob;
+    wire_int(w, &s->quest_len);
+    if (w->bad) { return; }
+    if (s->quest_len < 0 || (w->read && (df_u32)s->quest_len > w->limit - w->pos)) { w->bad = 1; return; }
+    if (w->read) {
+        df_u8 *blob;
 
-            /* A save only asked about (the slot list) skips the bytes in a scratch of its own, a piece at a time. */
-            if (w->discard) {
-                int left;
+        /* A save only asked about (the slot list) skips the bytes in a scratch of its own, a piece at a time. */
+        if (w->discard) {
+            int left;
 
-                for (left = s->quest_len; left > 0 && !w->bad; left -= (int)sizeof(g_scratch)) { wire_bytes(w, g_scratch, (df_u32)(left < (int)sizeof(g_scratch) ? left : (int)sizeof(g_scratch))); }
-            } else {
-                blob = state_stage_quest(s->quest_len);
-                if (!blob) { g_error = "Not enough memory to read this save"; w->bad = 1; return; }
-                wire_bytes(w, blob, (df_u32)s->quest_len);
-            }
+            for (left = s->quest_len; left > 0 && !w->bad; left -= (int)sizeof(g_scratch)) { wire_bytes(w, g_scratch, (df_u32)(left < (int)sizeof(g_scratch) ? left : (int)sizeof(g_scratch))); }
         } else {
-            wire_bytes(w, w->quest, (df_u32)s->quest_len);
+            blob = state_stage_quest(s->quest_len);
+            if (!blob) { g_error = "Not enough memory to read this save"; w->bad = 1; return; }
+            wire_bytes(w, blob, (df_u32)s->quest_len);
         }
+    } else {
+        wire_bytes(w, w->quest, (df_u32)s->quest_len);
     }
 
-    if (w->version >= 7) {
+    {
         WorldState *world;
         world = &s->world_state;
         wire_where(w,&world->where); wire_where(w,&world->recall_where);
@@ -652,10 +643,10 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
         }
     }
 
-    if (w->version >= 18) { wire_curse(w, &s->curse); }
+    wire_curse(w, &s->curse);
 
     /* The politics (schema 20): the factions' alliances and enmities, then the region flags, the factors and the rumours. */
-    if (w->version >= 20) {
+    {
         StandingState *st = &s->standing;
         PoliticsState *po = &s->politics;
         int k, j;
@@ -673,42 +664,36 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
         wire_df_u32_politics(w, po);
     }
 
-    if (w->version >= 24) { wire_u32(w, &s->motion.mount); }
+    wire_u32(w, &s->motion.mount);
 
     /* The world's seed (schema 23). */
-    if (w->version >= 23) {
-        wire_u32(w, &s->world_seed);
-        wire_u32(w, &s->sweep_epoch);
-        wire_int(w, &s->places);
-        if (s->places < 0 || s->places > PLACE_ROWS) { w->bad = 1; return; }
-        for (i = 0; i < s->places; i++) {
-            PlaceRow *row = &s->place[i];
+    wire_u32(w, &s->world_seed);
+    wire_u32(w, &s->sweep_epoch);
+    wire_int(w, &s->places);
+    if (s->places < 0 || s->places > PLACE_ROWS) { w->bad = 1; return; }
+    for (i = 0; i < s->places; i++) {
+        PlaceRow *row = &s->place[i];
 
-            wire_u32(w, &row->place); wire_u32(w, &row->seed_epoch); wire_u32(w, &row->last_epoch); wire_int(w, &row->roll_level);
-        }
+        wire_u32(w, &row->place); wire_u32(w, &row->seed_epoch); wire_u32(w, &row->last_epoch); wire_int(w, &row->roll_level);
     }
 
     /* The ship's way back (schema 22). */
-    if (w->version >= 22) {
-        ShipBack *sh = &s->world_state.ship;
+    ShipBack *sh = &s->world_state.ship;
 
-        wire_int(w, &sh->valid); wire_where(w, &sh->where);
-        wire_float(w, &sh->x); wire_float(w, &sh->y); wire_float(w, &sh->z);
-        wire_int(w, &sh->yaw); wire_int(w, &sh->pitch);
-    }
+    wire_int(w, &sh->valid); wire_where(w, &sh->where);
+    wire_float(w, &sh->x); wire_float(w, &sh->y); wire_float(w, &sh->z);
+    wire_int(w, &sh->yaw); wire_int(w, &sh->pitch);
 
     /* The house's region and town names (schema 21). */
-    if (w->version >= 21) {
-        wire_bytes(w, s->bank.house_region, BANK_PLACE_NAME); wire_bytes(w, s->bank.house_town, BANK_PLACE_NAME);
-        s->bank.house_region[BANK_PLACE_NAME - 1] = 0; s->bank.house_town[BANK_PLACE_NAME - 1] = 0;
-    }
+    wire_bytes(w, s->bank.house_region, BANK_PLACE_NAME); wire_bytes(w, s->bank.house_town, BANK_PLACE_NAME);
+    s->bank.house_region[BANK_PLACE_NAME - 1] = 0; s->bank.house_town[BANK_PLACE_NAME - 1] = 0;
 
     /* Wanted (schema 26): the watch is after the player until this minute. */
-    if (w->version >= 26) { wire_u32(w, &s->law.wanted_until); }
+    wire_u32(w, &s->law.wanted_until);
     /* The guards chasing the player (schema 28): made again after the load. */
-    if (w->version >= 28) { wire_int(w, &s->law.pursuers); }
+    wire_int(w, &s->law.pursuers);
     /* The region events (schema 29; docs/game-events.md 10): the last roll, their own generator, then each region's six, 12 bytes each. */
-    if (w->version >= 29) {
+    {
         EventsState *ev = &s->events;
         int r, k;
 
@@ -725,7 +710,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
-    if (w->version >= 25) {
+    {
         EntryMemory *e = &s->entry;
         int k;
 
@@ -735,15 +720,13 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* The biography's lasting modifiers (schema 19). */
-    if (w->version >= 19) {
-        CharacterState *c = &s->who;
+    CharacterState *c = &s->who;
 
-        wire_int(w, &c->bio_resist_disease); wire_int(w, &c->bio_resist_magic); wire_int(w, &c->bio_to_hit_against);
-        wire_int(w, &c->bio_resist_poison); wire_int(w, &c->bio_fatigue);
-    }
+    wire_int(w, &c->bio_resist_disease); wire_int(w, &c->bio_resist_magic); wire_int(w, &c->bio_to_hit_against);
+    wire_int(w, &c->bio_resist_poison); wire_int(w, &c->bio_fatigue);
 
     /* What an entity the game made keeps in its keep row (schema 17: ENT_KEPT, docs/entities.md, Kept; a row is the whole entity): after everything else, a record a row. */
-    if (w->version >= 17) {
+    {
         int k;
 
         for (k = 0; k < s->world_count; k++) {
@@ -757,7 +740,7 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
     }
 
     /* Schema 27 appends object slots through the last occupied slot. */
-    if (w->version >= 27 && !w->bad) {
+    if (!w->bad) {
         int extra = w->read ? 0 : objects->span - WIRE_BASE_OBJECTS;
 
         if (extra < 0) { extra = 0; }
@@ -821,7 +804,8 @@ static int path_for(char *path, int slot, const char *suffix)
     return 1;
 }
 
-/* The header (24 bytes) and the checksum of the rest, read a window at a time: 1 when the file is a save of ours that was written whole. */
+/* The header (24 bytes) and the checksum of the rest, read a window at a time: 1 when the file is a save of ours that was written whole, whatever its version (given back for the
+ * caller to judge: only STATE_VERSION is read, save.h). */
 static int file_sound(FsFile *f, df_u32 size, df_u32 *version)
 {
     df_u8 head[24];
@@ -829,7 +813,7 @@ static int file_sound(FsFile *f, df_u32 size, df_u32 *version)
 
     if (size < 24 || !fs_read_at(f, 0, head, 24)) { return 0; }
     *version = df_ru32(head + 8);
-    if (!magic_matches(head) || *version < 2 || *version > STATE_VERSION || df_ru32(head + 12) != size - 24 || df_ru32(head + 20) != 0) { return 0; }
+    if (!magic_matches(head) || df_ru32(head + 12) != size - 24 || df_ru32(head + 20) != 0) { return 0; }
     sum = FNV_BASIS;
     for (at = 24; at < size; at += n) {
         n = size - at < WIRE_WINDOW ? size - at : WIRE_WINDOW;
@@ -846,7 +830,6 @@ static int read_save(const char *path, int rows)
     df_u32 size, version;
     Wire *w;
 
-    g_legacy = 0;
     g_error = "";
     object_store_clear(&g_candidate_objects);
     if (rows) { state_stage_drop(); }
@@ -861,11 +844,16 @@ static int read_save(const char *path, int rows)
         g_error = size < 24 ? "Incomplete GFALL save" : "Unsupported or damaged GFALL save";
         return 0;
     }
+    /* One format is read, the one this build writes (the user's rule of 2026-12-02: no older save is carried forward). A save of another version is whole and is said to be that. */
+    if (version != STATE_VERSION) {
+        fs_close(f);
+        g_error = SAVE_OTHER_VERSION;
+        return 0;
+    }
     mem_zero(&g_candidate, sizeof(g_candidate));
     w = &g_w;
     w->pos = 24;
     w->limit = size;
-    w->version = (int)version;
     w->read = 1;
     w->bad = 0;
     w->io_failed = 0;
@@ -878,24 +866,6 @@ static int read_save(const char *path, int rows)
     transfer(w, &g_candidate, &g_candidate_objects);
     fs_close(f);
     w->file = 0;
-    if (w->version == 2 && !w->bad) {
-        if (!inventory_upgrade(&g_candidate, &g_candidate_objects)) { w->bad = 1; }
-        else { g_legacy = 1; }
-    }
-    if (w->version < 4 && !w->bad) { spell_upgrade(&g_candidate_objects); }
-    if (w->version < 5 && !w->bad) {
-        g_candidate.version = STATE_VERSION;
-        g_candidate.progress.checked = g_candidate.minutes;
-        g_candidate.progress.base_sum = progress_sum(&g_candidate.who,&g_candidate.career)-(g_candidate.who.level-1)*15;
-    }
-    if (w->version < 8) { standing_defaults(&g_candidate.standing); }
-    if (w->version < 20 && g_candidate.standing.ready) { standing_relations_defaults(&g_candidate.standing); }
-    /* A save from before the world seed is given one from what it holds: the same save always gets the same world. */
-    if (w->version < 23) {
-        g_candidate.world_seed = seed_mix(g_candidate.random, g_candidate.minutes);
-        g_candidate.sweep_epoch = g_candidate.minutes / (MINUTES_PER_DAY * PLACE_EPOCH_DAYS);
-    }
-    if (w->version < STATE_VERSION) { g_candidate.version = STATE_VERSION; }
     spells_sync_custom(&g_candidate);
     if (!w->bad && rows) {
         int i;
@@ -945,7 +915,6 @@ static int write_pass(int counting, df_u8 *quests)
 
     w->pos = 24;
     w->limit = 0xFFFFFFFFu;
-    w->version = STATE_VERSION;
     w->read = 0;
     w->bad = 0;
     w->io_failed = 0;
@@ -1047,7 +1016,6 @@ int save_write(int slot)
 int save_read(int slot)
 {
     char path[64];
-    int i;
     if (!path_for(path, slot, ".SAV")) {
         return 0;
     }
@@ -1067,17 +1035,6 @@ int save_read(int slot)
         object_store_clear(&g_candidate_objects);
         state_stage_drop();
         return 0;
-    }
-    if (g_legacy) {
-        /* Version 2 retained gifts but had no live equipment or spell contents.
-         * Materialise them once, after validating and restoring the snapshot. */
-        for (i = 0; i < object_span(); i++) {
-            const ObjectInfo *item;
-            item = object_row(i);
-            if (!item->id || item->type != RECORD_ITEM || item->parent != game_state()->inventory_id) { continue; }
-            if (item->group == ITEM_GROUP_MISC && item->index == MISC_SPELLBOOK) { inventory_start_spells(item->id); }
-            else if (item->group == 6 || item->group == 12) { inventory_equip(item->id); }
-        }
     }
     g_error = "";
     return 1;

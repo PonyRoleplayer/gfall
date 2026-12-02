@@ -1559,7 +1559,6 @@ static void monkey(int frames)
  *   GFALL_LOADS=mid    the script played through, against the script saved and loaded half way: what a save and a load in the middle of play change is printed.
  *   GFALL_LOADS=fuzz   GFALL_LOADS_ROUNDS damaged copies of a save, each with its length and checksum made right again so the reader goes on to judge it: a refused one must leave the
  *                      game being played as it was, and a taken one must open its place and play. Run it under -fsanitize=address,undefined.
- *                      GFALL_LOADS_OLD=1 makes each damaged save claim an older version as well.
  * The load is play.c's Load and then main.c's enter_place, in their order.
  */
 #include <stddef.h>
@@ -1587,10 +1586,8 @@ int check_world_change(void);
 #define LOADS_LEG 100
 #define LOADS_WALK 70
 #define LOADS_TURN 10
-/* A save's header (save.c): its version at LOADS_HEAD_VERSION (the oldest read is LOADS_VERSION_FIRST), the length of what follows at LOADS_HEAD_SIZE, its FNV-1a sum at LOADS_HEAD_SUM, LOADS_HEAD bytes in all. */
+/* A save's header (save.c): the length of what follows at LOADS_HEAD_SIZE, its FNV-1a sum at LOADS_HEAD_SUM, LOADS_HEAD bytes in all. */
 #define LOADS_HEAD 24
-#define LOADS_HEAD_VERSION 8
-#define LOADS_VERSION_FIRST 2
 #define LOADS_HEAD_SIZE 12
 #define LOADS_HEAD_SUM 16
 #define LOADS_FNV_BASIS 2166136261u
@@ -1717,8 +1714,6 @@ static int loads_fuzz(int rounds)
         case 5: at = LOADS_HEAD + (df_u32)monkey_draw(FUZZ_HEAD_SPAN); loads_put(bad + at, edge[monkey_draw(EDGES)]); break;
         default: at = LOADS_HEAD + (df_u32)monkey_draw((int)n - LOADS_HEAD - 4); loads_put(bad + at, (df_u32)monkey_draw(FUZZ_SMALL)); break;
         }
-        /* GFALL_LOADS_OLD: the save says it is of an older version too, so the reader takes its old formats' ways through bytes that are not theirs. */
-        if (getenv("GFALL_LOADS_OLD")) { loads_put(bad + LOADS_HEAD_VERSION, (df_u32)(LOADS_VERSION_FIRST + monkey_draw(STATE_VERSION - LOADS_VERSION_FIRST))); }
         loads_put(bad + LOADS_HEAD_SIZE, m - LOADS_HEAD); loads_put(bad + LOADS_HEAD_SUM, loads_hash(LOADS_FNV_BASIS, bad + LOADS_HEAD, m - LOADS_HEAD));
         if (!(fs_create(bad_path) && fs_append(bad, m) && fs_finish())) { printf("loads: the damaged save cannot be written\n"); break; }
         loads_shot(&before);

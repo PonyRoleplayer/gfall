@@ -292,9 +292,8 @@ static void check_time(void)
     check_restore(&g_initial);
 }
 
-/* Independent old-wire fixtures: a 1272-byte prefix, then 256 records.
- * Version 2 used 36-byte records, version 3 used 120; current records use 124. */
-static void legacy_word(df_u8 *p, df_u32 value)
+/* A little-endian word put in a save's bytes by hand (the fixtures below: a save of another version, a dead character's). */
+static void put_word(df_u8 *p, df_u32 value)
 {
     p[0] = (df_u8)value; p[1] = (df_u8)(value>>8); p[2] = (df_u8)(value>>16); p[3] = (df_u8)(value>>24);
 }
@@ -397,55 +396,26 @@ static void check_session_start(void)
     weapon_reset(); guards_reset();
 }
 
-static void check_legacy_save(const df_u8 *current, df_u32 size)
+/*
+ * One format is read, the one this build writes (save.h, SAVE_OTHER_VERSION): the same save with its header saying the version before, or the one after, is whole (its checksum
+ * holds) and is refused by name, the slot list shows it as one that cannot be read, and the game being played is not touched.
+ */
+static void check_other_version_save(const df_u8 *current, df_u32 size)
 {
-    static df_u8 legacy[131072];
-    df_u32 from, to, hash, i;
-    int row, spell_count, version, record_bytes;
-    df_u32 spells[SPELLBOOK_MOST];
-    /* Standing, from schema 8, sits between the magic rows and the world: ready, a count, a pair a faction and a pair a region. */
-    static df_u8 quest_buf[TEST_QUEST_BUFFER];
-    int quest_bytes = quest_pack(quest_buf, TEST_QUEST_BUFFER);
-    const df_u32 mount_bytes = 4u;
-    df_u32 stand = 8u + (game_state()->standing.ready ? (df_u32)faction_total()*8u + REGIONS*8u : 0u) + (REGIONS*16u + 16u) + (ROOMS_MOST*12u + 4u) + (4u + REGIONS*4u) + (MEMBERSHIPS*24u + 16u + 4u + 4u + 20u) + CUSTOM_SPELLS*(4u + 89u) + ENCHANTED_ITEMS*(4u + 4u + 80u) + 4u + 4u + (df_u32)quest_bytes + CURSE_WIRE_BYTES + ENTRY_WIRE_BYTES + WANTED_WIRE_BYTES + PURSUERS_WIRE_BYTES + EVENTS_WIRE_BYTES + BIO_WIRE_BYTES + 2u*BANK_PLACE_NAME + SHIP_WIRE_BYTES + (4u + (game_state()->standing.ready ? (df_u32)faction_total()*FACTION_LINKS*8u : 0u) + 4u + REGIONS*29u + REGIONS*14u + REGIONS*4u + FACTIONS_MAX + FACTIONS_MAX*4u + RUMOURS_MOST*(4u+4u+4u+3u+4u+RUMOUR_TEXT)) + 4u + 4u + 4u + (df_u32)game_state()->places * 16u + (df_u32)game_state()->world_count * 18u;
-    /* This fixture needs only the original object slots, so the new suffix is an empty count. */
-    check_expect(size >= 4u && !df_ru32(current+size-4u), "legacy fixture has no extra object rows");
-    if (size < 4u || df_ru32(current+size-4u)) { return; }
-    size -= 4u;
-    check_expect(size > 24u+1272u+256u*124u && df_ru32(current+24+1272) == WORLD_ROOT,
-                 "fixture locates the documented original object section");
-    if (size <= 24u+1272u+256u*124u) { return; }
-    for (version = 2; version <= 6; version++) {
-        memcpy(legacy,current,24+1272);
-        /* Old creation had no equipped items or starting spell records. */
-        if (version == 2) { memset(legacy+24+1044,0,27*4); }
-        from = to = 24+1272;
-        record_bytes = version == 2 ? 36 : version == 3 ? 120 : 124;
-        for (row = 0; row < 256; row++) {
-            if (version == 2 && df_ru32(current+from+8) == 9) { memset(legacy+to,0,36); }
-            else {
-                memcpy(legacy+to,current+from,record_bytes);
-                if (version == 3 && df_ru32(current+from+8) == 9) { memset(legacy+to+48,0,32); }
-            }
-            from += 124; to += record_bytes;
-        }
-        memcpy(legacy+to,current+from,size-from-WORLD_WIRE_BASE-game_state()->world_state.map_count*20-stand-mount_bytes-(version < 6 ? MAGIC_WIRE_BYTES : 0)-(version < 5 ? STATE5_WIRE_BYTES : 0));
-        to += size-from-WORLD_WIRE_BASE-game_state()->world_state.map_count*20-stand-mount_bytes-(version < 6 ? MAGIC_WIRE_BYTES : 0)-(version < 5 ? STATE5_WIRE_BYTES : 0);
-        legacy_word(legacy+8,version); legacy_word(legacy+24,version); legacy_word(legacy+12,to-24);
-        hash = 2166136261u;
-        for (i = 24; i < to; i++) { hash = (hash ^ legacy[i])*16777619u; }
-        legacy_word(legacy+16,hash);
-        check_expect(fs_create("gfall\\saves\\S0003.SAV") && fs_append(legacy,to),"write an independent version-2/version-3 save fixture");
+    static df_u8 other[131072];
+    SaveInfo info;
+    int step, gold;
+
+    if (size > sizeof(other)) { return; }
+    gold = character_state()->gold;
+    for (step = -1; step <= 1; step += 2) {
+        memcpy(other, current, size);
+        put_word(other + 8, (df_u32)(STATE_VERSION + step));
+        check_expect(fs_create("gfall\\saves\\S0003.SAV") && fs_append(other, size), "write a save that says it is of another version");
         fs_finish();
-        check_expect(save_read(3) && game_state()->version == STATE_VERSION && character_state()->gold == 731,
-                     "the previous GFALL schema upgrades without losing the character");
-        spell_count = spell_rows(inventory_book(),spells,SPELLBOOK_MOST);
-        check_expect(game_state()->equipped[17] && spell_count > 0,
-                     "upgrading materialises equipment and starting spells once");
-        check_expect(save_write(3) && save_read(3) && spell_rows(inventory_book(),spells,SPELLBOOK_MOST) == spell_count,
-                     "resaving an upgraded session does not duplicate spells");
-        check_expect(object_at(spells[0])->name[0] && object_at(spells[0])->spell_icon >= 0 && object_at(spells[0])->spell_icon < 69,
-                     "older owned spell records acquire their standard editable name and icon");
+        check_expect(!save_read(3) && !strcmp(save_error(), SAVE_OTHER_VERSION) && character_state()->gold == gold && state_valid(game_state(), state_objects()),
+                     "a save of another version was read, or refused without saying why, or the game being played was touched");
+        check_expect(save_info(3, &info) == -1, "the slot list took a save of another version for one it can load");
     }
 }
 
@@ -457,10 +427,10 @@ static void check_dead_save(const df_u8 *current, df_u32 size)
     if (size > sizeof(dead)) { return; }
     memcpy(dead,current,size);
     /* Wire header, version/ready, name, race/sex/class, attributes, skills. */
-    legacy_word(dead+24+8+NAME_LEN+(3+ATTRS+SKILLS)*4,0);
+    put_word(dead+24+8+NAME_LEN+(3+ATTRS+SKILLS)*4,0);
     hash = 2166136261u;
     for (i = 24; i < size; i++) { hash = (hash ^ dead[i])*16777619u; }
-    legacy_word(dead+16,hash);
+    put_word(dead+16,hash);
     check_expect(fs_create("gfall\\saves\\S0003.SAV") && fs_append(dead,size),"write a checksum-valid dead save from the old writer");
     fs_finish();
     health = character_state()->health;
@@ -642,10 +612,10 @@ static void check_disk(const char *root)
     file = fs_open_beside("gfall\\saves\\S0001.SAV");
     if (file) {
         size = fs_size(file);
-        check_expect(size < sizeof(data) && fs_read_at(file,0,data,size),"read the current inventory save as a legacy fixture source");
+        check_expect(size < sizeof(data) && fs_read_at(file,0,data,size),"read the current inventory save as a fixture source");
         fs_close(file);
-        check_legacy_save(data,size);
-        check_expect(save_read(1),"return to the unmodified current save after migration");
+        check_other_version_save(data,size);
+        check_expect(save_read(1),"return to the unmodified current save after the refusals");
         check_dead_save(data,size);
     }
     check_entry_memory_saved();

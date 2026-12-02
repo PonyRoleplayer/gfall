@@ -24,7 +24,6 @@ int spell_replace(const df_u8 *record, int id);
 df_u32 spell_create(df_u32 book, int definition);
 int spell_rename(df_u32 id, const char *name);
 int spell_cycle_icon(df_u32 id, int step);
-void spell_upgrade(ObjectStore *objects);
 /* The registry made to hold the state's own spells (and none left from another game). */
 void spells_sync_custom(const GameState *state);
 #define SPELLBOOK_MOST 128

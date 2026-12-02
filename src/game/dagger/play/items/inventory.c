@@ -595,25 +595,3 @@ int inventory_valid(const GameState *state, const ObjectStore *objects)
     }
     return 1;
 }
-
-int inventory_upgrade(GameState *state, ObjectStore *objects)
-{
-    int i;
-    ObjectInfo *item;
-    const ItemDef *def;
-    for (i = 0; i < objects->span; i++) {
-        item = object_store_row(objects, i);
-        if (!item->id || item->type != RECORD_ITEM) { continue; }
-        if (item->group == ITEM_GROUP_WEAPON && item->index == 17 && item->count > 1) { item->index = 18; }
-        def = item_def(item->group, item->index);
-        if (!def) { return 0; }
-        init_item(item, def);
-        if (item->group == ITEM_GROUP_WEAPON && item->index != WEAPON_ARROW) { set_metal(item, item->material); }
-        if (item->group == ITEM_GROUP_ARMOR || item->group == ITEM_GROUP_MENS_CLOTHING || item->group == ITEM_GROUP_WOMENS_CLOTHING) {
-            if (item->group == ITEM_GROUP_ARMOR && !state->who.female) { item->inventory_image += ARMOR_MALE_OFFSET * IMAGE_ARCHIVE_STRIDE; }
-            item->inventory_image += body_shape(state->who.race) * IMAGE_ARCHIVE_STRIDE;
-        }
-    }
-    state->version = STATE_VERSION;
-    return 1;
-}

@@ -4,7 +4,6 @@
  * World/back positions are whole engine units; stream origins are chunks. */
 #include "engine/scene/automap.h"
 #define KNOWN_BYTES 2048
-#define WORLD_WIRE_BASE (96 + 8 + KNOWN_BYTES + 4)
 enum { WHERE_DUNGEON, WHERE_WORLD, WHERE_INSIDE };
 typedef struct PlaceWhere {
     int kind, located, region, index, block, record;

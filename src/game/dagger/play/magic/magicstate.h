@@ -6,7 +6,6 @@
 #define AILMENTS 32
 #define MISSILES 8
 #define MAGIC_ACTORS 64
-#define MAGIC_WIRE_BYTES (40 + EFFECTS*64 + AILMENTS*108 + MISSILES*56 + MAGIC_ACTORS*20)
 typedef struct MagicActor { KeepKey key; int active, magicka, fatigue; } MagicActor;
 typedef struct RecallState { int valid; df_u32 place; float x, y, z; int yaw, pitch; } RecallState;
 typedef struct Effect {

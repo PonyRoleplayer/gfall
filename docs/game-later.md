@@ -65,7 +65,7 @@ for now. Each line names where to look.
 
 - Several flows (a hall's cure and blessing, the innkeeper's room and food, the potion shops through a hall, the magic shop) need a building to stand in and are not driven; only their rules and the windows are.
 - `tests/check_world.c` finds a person by scanning entities and calls `activate` at a made-up camera; it proves the wiring, not the aim.
-- The legacy-save fixture in `tests/check_state.c` adds the wire size of each new block by hand (`stand`); a new block means a new term there.
+- Gone (2026-12-02): the legacy-save fixture in `tests/check_state.c` that added the wire size of each new block by hand. One save format is read (`docs/game.md`, Saves), so a new block needs no term anywhere.
 
 ## Fixed 2026-11-10
 - A crouched player's blows and aim started 35 units under the eye, inside the floor: `dg_chest()` in `play/combat/blows.c` now takes the middle of the body (test in `check_combat.c`).

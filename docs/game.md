@@ -539,7 +539,7 @@ A new game and a load are the two doors into a session, and a module may hold no
 - **Never hold an object id across a session.** An id of this session's objects names another object, or none, in the game loaded: ids are handed out from `next_low`, which a load puts back. What must be found again after a load is found by a key: a shelf's box carries its building's key and `SHELF_THING_BASE` + its shelf from the moment it is made, the sell counter `SELL_COUNTER_PLACE`/`SELL_COUNTER_THING`.
 - **What needs no reset:** a cache that is a function of where the game stands and nothing else. The one such today is the town's draw of class folk in `places/people.c` (`g_town_look`, `g_town_rider`, kept by the town's corner): the town a loaded game stands in gives the same draw whether it is asked again or not. A cache of that kind says so in its comment.
 - **A new static in the game layer** that changes what the player can do gets a line in one of the two places above, and a test that sets it, loads a save and finds it gone (`check_session_start` in `check_state.c` is the pattern).
-- **The probes** (`check_ui.c`, opt-in beside the soak; 2026-12-02): `GFALL_LOADS=same ./build/hostcheck --gfall-suite <ARENA2>` loads one save twice, clean and after 3,000 frames of random keys (`GFALL_LOADS_TROUBLE=1`: after a murder and its guards in Daggerfall too; `GFALL_LOADS_TOWN=23`: the save made in Daggerfall at that hour), plays the same 400-frame script after each and fails if the two games differ in one byte of the state, the objects or the world's rows: any module's static that reaches a loaded game shows as a difference, by the name of the state's member. `GFALL_LOADS=mid` reports what a save and a load half way through the script change against playing through (expected: the dice, since creatures beyond the pictures' reach are not live at once after a load). `GFALL_LOADS=fuzz` (`GFALL_LOADS_ROUNDS=n`) reads damaged copies of a save with the length and the checksum made right again: a refused one must leave the game being played untouched, a taken one must open its place and play; run it on a build with `-fsanitize=address,undefined`; `GFALL_LOADS_OLD=1` makes each damaged save claim an older version as well, so the reader's old-format paths (versions 2 to 28, 34 version tests in `save.c`) are walked with bytes that are not theirs. All were clean on 2026-12-02 (2,500 damaged saves under the sanitizers, and 1,500 claiming an older version, every one of those refused).
+- **The probes** (`check_ui.c`, opt-in beside the soak; 2026-12-02): `GFALL_LOADS=same ./build/hostcheck --gfall-suite <ARENA2>` loads one save twice, clean and after 3,000 frames of random keys (`GFALL_LOADS_TROUBLE=1`: after a murder and its guards in Daggerfall too; `GFALL_LOADS_TOWN=23`: the save made in Daggerfall at that hour), plays the same 400-frame script after each and fails if the two games differ in one byte of the state, the objects or the world's rows: any module's static that reaches a loaded game shows as a difference, by the name of the state's member. `GFALL_LOADS=mid` reports what a save and a load half way through the script change against playing through (expected: the dice, since creatures beyond the pictures' reach are not live at once after a load). `GFALL_LOADS=fuzz` (`GFALL_LOADS_ROUNDS=n`) reads damaged copies of a save with the length and the checksum made right again: a refused one must leave the game being played untouched, a taken one must open its place and play; run it on a build with `-fsanitize=address,undefined`. All were clean on 2026-12-02 (2,500 damaged saves under the sanitizers; and 1,500 more that claimed an older version, each refused, before the old versions were taken out of the reader the same day).
 
 A shop's shelves, as built now: a box is made and keyed when its shelf is first used; when the building is left the boxes nothing was bought from are let go (stocked again from the seed at the next visit, so the same until the epoch turns), the others stay until the sweep; a game saved and loaded in the shop finds the same boxes. A building's place key is `town_building_key` everywhere (the keep, the chests, the piles, the map, the seed, the shop, the doors, the bank): `docs/interact.md`, Keys.
 
@@ -595,6 +595,8 @@ to the executable directory. It never writes GFALL's `saves` folder. These
 are GFALL saves; DOS Daggerfall import/export compatibility is out of scope.
 Future GFALL versions may explicitly reject incompatible files.
 
+**One format is read (2026-12-02, the user's rule: no older save is carried forward).** `save.c` reads the version this build writes (`STATE_VERSION`) and no other: a save whose header says another version, older or newer, is refused with `SAVE_OTHER_VERSION` ("This save was made by another version of GFALL and cannot be loaded."), the slot list shows it as unreadable, and the game being played is not touched. The codec has no version tests and no upgrade steps: a change to the format raises `STATE_VERSION` and replaces what was there, and nothing is added to read the format before it. Everything below and in the milestone notes that speaks of upgrading versions 2 to 28 (the wire sizes of old records, the standing's defaults for old saves, the world seed given to a save from before it, `inventory_upgrade`, `spell_upgrade`) is history: that code was removed on 2026-12-02. `tests/check_state.c` (`check_other_version_save`).
+
 The current version 3 has a 24-byte header: eight-byte `OGSAVE\r\n` magic, little-endian
 32-bit version, payload length, FNV-1a payload checksum and a reserved zero.
 The payload serializes named fields explicitly as little-endian 32-bit
@@ -611,8 +613,8 @@ power loss or storage-controller caching.
 
 The initial state APIs are now connected to the title/Options menus and Hold
 reconstruction described below. Version 3 adds item statistics, names, pictures,
-container keys/positions and owned spell records. Version 2 saves are upgraded
-and their starting clothing and spell contents materialised once. Effects,
+container keys/positions and owned spell records. Version 2 saves were upgraded
+and their starting clothing and spell contents materialised once (until 2026-12-02: one format is read, above). Effects,
 factions and quest state will extend the schema as their systems are built.
 
 `tests/check_state.c` verifies ownership/cycle/reference validation, bounded
@@ -705,8 +707,8 @@ The UI uses `gfall/saves/S0001.SAV` through `S0006.SAV`. The numeric codec API
 still permits 1..9999; the classic screen intentionally exposes six. **Version
 3** retains the label/preview, pointer-free body/motion snapshot, HUD state and
 up to 512 keyed world-change rows, and adds inventory/container details. Its
-maximum file size is 128 KB. Version 2 upgrades are tested; version 1 files are
-incompatible and explicitly rejected; DOS save
+maximum file size is 128 KB. A file of any other version than the build's is
+explicitly rejected (2026-12-02; version 2 was upgraded until then); DOS save
 compatibility remains out of scope. The writer normalizes transient modal state
 so a load resumes the world.
 

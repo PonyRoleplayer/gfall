@@ -76,6 +76,4 @@ df_u32 loot_container_find(df_u32 place, df_u32 thing);
 void inventory_hide_enchanted(df_u32 container);
 df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int table);
 int inventory_valid(const GameState *state, const ObjectStore *objects);
-/* Fill the additional fields when reading a version 2 save. */
-int inventory_upgrade(GameState *state, ObjectStore *objects);
 #endif

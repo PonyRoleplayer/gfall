@@ -42,7 +42,6 @@
 #define MONTHS 12
 
 #define STATE_VERSION 29
-#define STATE5_WIRE_BYTES 348
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
 #define THUMB_W 80
