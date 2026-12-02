@@ -203,6 +203,13 @@ int enemy_has_idle(int kind);
 int enemy_flies(int kind);
 /* 1: a ghost or a wraith, which float where the marker is as flyers do. */
 int enemy_spectral(int kind);
+/*
+ * 1: its pictures are drawn see-through, the engine's ENT_TRANSLUCENT on its entity (docs/entities.md, See-through). FALL.EXE marks the Ghost's and the Wraith's picture archives
+ * translucent, by kind (monster_init, func_00078566.c 109, and archives 273 and 278 at startup, func_00010585.c 168); its corpse, another archive, is not, and the engine draws the
+ * dead pose whole. Ours asks the row's behaviour (ENEMY_SPECTRAL), which only those two have, so a mod's spectral kind is see-through too. Every builder of a creature's entity
+ * sets the flag from this: worldfoes.c and dunstream.c for a place's own, apps/gfall/world/art.c for an encounter's, a quest's and the streamed world's.
+ */
+int enemy_translucent(int kind);
 /* 1: it lives in water only (a slaughterfish, a dreugh, a lamia). */
 int enemy_aquatic(int kind);
 

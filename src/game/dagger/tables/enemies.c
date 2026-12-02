@@ -138,6 +138,8 @@ int enemy_spectral(int kind)
     return k && k->behaviour == ENEMY_SPECTRAL;
 }
 
+int enemy_translucent(int kind) { return enemy_spectral(kind); }
+
 int enemy_aquatic(int kind)
 {
     const EnemyKind *k;

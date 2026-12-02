@@ -782,6 +782,7 @@ static int creature_look(Entity *e, int kind, int female)
     if (kind == ENEMY_GHOST || kind == ENEMY_WRAITH) {
         e->pose[ENTITY_WALK].right = 1u << 2;
     }
+    if (enemy_translucent(kind)) { e->flags |= ENT_TRANSLUCENT; }
     if (enemy_has_idle(kind)) {
         for (k = 0; k < ENTITY_VIEWS; k++) {
             int rec;

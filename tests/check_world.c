@@ -1679,13 +1679,14 @@ static void check_haunting(int indoors)
 
             if (dungeon_kind(i) != ENEMY_GHOST && dungeon_kind(i) != ENEMY_WRAITH) { continue; }
             spectres++;
-            if (QUEST_FOE_IS(dungeon_quest(i)) && !e->key.thing && !(e->flags & ENT_KEPT) && encounter_outdoor_actor(e)) { tagged++; }
+            /* The quest's own, an encounter of the street with no key, and see-through as a ghost and a wraith are everywhere (ENT_TRANSLUCENT). */
+            if (QUEST_FOE_IS(dungeon_quest(i)) && !e->key.thing && !(e->flags & ENT_KEPT) && encounter_outdoor_actor(e) && (e->flags & ENT_TRANSLUCENT)) { tagged++; }
             if (dx * dx + dz * dz >= (float)ENC_QUEST_INNER * ENC_QUEST_INNER && dx * dx + dz * dz <= (float)ENC_QUEST_OUTER * ENC_QUEST_OUTER) { near++; }
         }
         printf("haunting: %d spectre(s) on Daggerfall's streets after %d frames\n", spectres, frames);
         /* Both ops fall due in the same minute: the wraith and the ghost wait in a line for their pictures, and both come. */
         check_expect(spectres == 2 && tagged == spectres && near == spectres,
-                     "haunting: the quest's wraith and ghost do not both stand near the player on Daggerfall's streets at night");
+                     "haunting: the quest's wraith and ghost do not both stand near the player on Daggerfall's streets at night, see-through");
         check_expect(q->foe[0].live + q->foe[1].live == spectres, "haunting: the quest does not count its spectres on the street");
         {
             /* Left behind past the leash they are let go like any encounter of the street, and the quest knows they are gone. */
@@ -2235,6 +2236,9 @@ static void check_stranded_creature(void)
     }
     check_expect(made >= 0 && dungeon_entity(made) && dungeon_entity(made)->live, "stranded: no creature could be made to test with");
     if (made < 0 || !dungeon_entity(made)) { encounter_state()->serial = serial; random_seed(stream); return; }
+    /* A dungeon's encounter is see-through when it is a ghost or a wraith and never otherwise (the place's encounter art, enemy_translucent). */
+    check_expect(((dungeon_entity(made)->flags & ENT_TRANSLUCENT) != 0) == (enemy_translucent(dungeon_kind(made)) != 0),
+                 "a dungeon's encounter is see-through and should not be, or the other way round");
     /* In the air, awake, with no target and no new one due: it comes down to the floor it stood on. */
     stood = dungeon_entity(made)->y; thing = dungeon_entity(made)->key.thing;
     dg_foe[made].awake = 1; dg_foe[made].target = TARGET_NONE; dg_foe[made].retarget = STRANDED_FRAMES*STRANDED_DT*2.0f;

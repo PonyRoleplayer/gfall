@@ -10,6 +10,7 @@
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/formats/texture.h"
 #include "game/dagger/tables/combatdefs.h"
+#include "game/dagger/tables/enemies.h"
 #include "game/dagger/places/wres.h"
 
 #include "../seam.h"
@@ -300,6 +301,8 @@ int hold_streamed_foe_art(int kind, int archive, Entity *entity, int *rate)
     }
     if (kind == 0) { entity->pose[ENTITY_IDLE].right = 14; }
     if (kind == 18 || kind == 23) { entity->pose[ENTITY_WALK].right = 4; }
+    /* A ghost and a wraith are see-through (enemies.h, enemy_translucent). */
+    if (enemy_translucent(kind)) { entity->flags |= ENT_TRANSLUCENT; }
     if (entity->pose[ENTITY_WALK].w[0]) { return 1; }
     hold_streamed_foe_release(entity);
     return 0;
@@ -366,6 +369,7 @@ static int prepare_encounter_art(int kind, int archive, Image **images, df_u8 *c
     }
     if (kind == 0) { art->entity.pose[ENTITY_IDLE].right = 14; }
     if (kind == 18 || kind == 23) { art->entity.pose[ENTITY_WALK].right = 4; }
+    if (enemy_translucent(kind)) { art->entity.flags |= ENT_TRANSLUCENT; }
     return art->entity.pose[ENTITY_WALK].w[0] > 0;
 }
 

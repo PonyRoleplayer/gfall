@@ -491,6 +491,13 @@ static void check_hold_creatures(const World *world, const Dungeon *hold)
     ok_floor = 1;
     floats = 0;
     drawn = 0;
+    {
+        /* FALL.EXE marks two kinds' pictures translucent, the Ghost's and the Wraith's (func_00078566.c 109): of the classic kinds those two and no other. */
+        int seen = 0;
+
+        for (i = 0; i < ENEMY_KINDS; i++) { if (enemy_translucent(i)) { seen++; } }
+        check_expect(enemy_translucent(ENEMY_GHOST) && enemy_translucent(ENEMY_WRAITH) && seen == 2, "the see-through kinds are not the ghost and the wraith alone");
+    }
     for (i = 0; i < world_entity_count(world); i++) {
         const Entity *e;
         Flat fl;
@@ -514,6 +521,8 @@ static void check_hold_creatures(const World *world, const Dungeon *hold)
             ok_views = ok_views && (enemy_has_idle(kind) ? e->pose[ENTITY_IDLE].slot[k] != 0xffff : e->pose[ENTITY_IDLE].slot[0] == 0xffff);
         }
         ok_views = ok_views && e->live && !e->moving;
+        /* See-through is the ghost's and the wraith's alone (enemy_translucent): no other creature of a place is built with the flag, and those two always are. */
+        check_expect(((e->flags & ENT_TRANSLUCENT) != 0) == (enemy_translucent(kind) != 0), "a creature of the place is see-through and should not be, or the other way round");
         if (enemy_flies(kind) || enemy_spectral(kind)) {
             floats++;
         } else {

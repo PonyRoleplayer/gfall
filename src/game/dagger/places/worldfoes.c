@@ -178,6 +178,7 @@ int wld_add_foes(World *world)
         if (kind == ENEMY_GHOST || kind == ENEMY_WRAITH) {
             e->pose[ENTITY_WALK].right = 1u << 2;
         }
+        if (enemy_translucent(kind)) { e->flags |= ENT_TRANSLUCENT; }
         e->pose[ENTITY_IDLE].slot[0] = 0xffff;
         if (enemy_has_idle(kind)) {
             if (!foe_pose(world, archive, f->female && archive == 483 ? idle_483 : idle,
