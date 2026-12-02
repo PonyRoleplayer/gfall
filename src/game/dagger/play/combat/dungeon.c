@@ -40,6 +40,24 @@ float dg_splash_time[SPLASHES];
 #define FOE_ROW_ENCOUNTERED 15
 #define FOE_ROW_NAV_TURN_SHIFT 4
 #define FOE_ROW_NAV_DIR_MASK 15
+/*
+ * The give-up byte counts this many ticks, rounded up: the watch's count (WATCH_GIVE_UP, 600) is past a byte's 255, and the plain byte kept 600 as 88, so a creature woken that way and
+ * put back by its row gave up early. 255 of these is 1020 ticks, past any count the game sets.
+ */
+#define FOE_ROW_GIVE_UP_UNIT 4
+#define FOE_ROW_BYTE_MOST 255
+
+/* The mind's give-up count as its row's byte: whole units, rounded up so a count still running never reads as none, and held at the byte's most. */
+static df_u8 give_up_byte(float ticks)
+{
+    int whole, units;
+
+    if (ticks <= 0) { return 0; }
+    whole = df_ifloor(ticks);
+    if ((float)whole < ticks) { whole++; }
+    units = (whole+FOE_ROW_GIVE_UP_UNIT-1)/FOE_ROW_GIVE_UP_UNIT;
+    return (df_u8)(units > FOE_ROW_BYTE_MOST ? FOE_ROW_BYTE_MOST : units);
+}
 
 static void write32(df_u8 *p, df_u32 value)
 {
@@ -84,7 +102,7 @@ void dg_store_health(FoeState *f)
     row->game[FOE_ROW_NAV] = (df_u8)(f->mind.direction | (f->mind.turns << FOE_ROW_NAV_TURN_SHIFT));
     write32(row->game+FOE_ROW_HEALTH,(df_u32)f->fighter.health);
     write32(row->game+FOE_ROW_MAXIMUM,(df_u32)f->fighter.maximum);
-    row->game[FOE_ROW_GIVE_UP] = (df_u8)f->mind.give_up;
+    row->game[FOE_ROW_GIVE_UP] = give_up_byte(f->mind.give_up);
     row->game[FOE_ROW_STUCK] = (df_u8)f->mind.stuck;
     row->game[FOE_ROW_DETECTED] = (df_u8)f->mind.detected;
     row->game[FOE_ROW_ENCOUNTERED] = (df_u8)f->mind.encountered;
@@ -271,7 +289,7 @@ int dungeon_add(Entity *entity, int kind, int passive, int rate)
         if (row->game[FOE_ROW_FLAGS] & FOE_ALLIED) { f->team = TEAM_PLAYER; dg_allies++; }
         f->mind.blocked = row->game[FOE_ROW_BLOCKED]; f->mind.direction = row->game[FOE_ROW_NAV] & FOE_ROW_NAV_DIR_MASK;
         f->mind.turns = row->game[FOE_ROW_NAV] >> FOE_ROW_NAV_TURN_SHIFT;
-        f->mind.give_up = row->game[FOE_ROW_GIVE_UP]; f->mind.stuck = row->game[FOE_ROW_STUCK];
+        f->mind.give_up = (float)(row->game[FOE_ROW_GIVE_UP]*FOE_ROW_GIVE_UP_UNIT); f->mind.stuck = row->game[FOE_ROW_STUCK];
         f->mind.detected = row->game[FOE_ROW_DETECTED]; f->mind.encountered = row->game[FOE_ROW_ENCOUNTERED];
     } else {
         /* Its health comes from its marker's own seed, so it is the same creature whenever the place is entered in its epoch (docs/gfall-place-state.md); one with no key rolls on the stream. */

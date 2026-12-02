@@ -16,6 +16,7 @@
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/character/vitals.h"
 #include "game/dagger/play/combat/dungeon.h"
+#include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/tables/careers.h"
@@ -782,6 +783,24 @@ static void untouched_rows(void)
     check_expect(dungeon_health(1) == health-UNTOUCHED_HURT,"untouched: a hurt creature was not put back hurt");
 }
 
+/*
+ * A creature woken as the watch is (dungeon_wake) counts WATCH_GIVE_UP ticks before it gives up, past what one byte holds: its row kept 600 as 88 and it was put back about to give up.
+ * The row counts in units now, so the count comes back whole; a creature's own shorter count (the hurt one's) comes back as it was too.
+ */
+static void give_up_kept(void)
+{
+    arena(0);
+    /* Stored by hand: a blow would store it too, and would set the hurt creature's shorter count first. */
+    dungeon_wake(1); dg_store_health(&dg_foe[1]);
+    check_expect(dg_foe[1].mind.give_up == WATCH_GIVE_UP && keep_find(g_entity[1].key) != 0,"give up: a woken creature does not count the watch's ticks, or has no row");
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(dg_foe[1].mind.give_up == WATCH_GIVE_UP,"give up: the watch's count did not come back whole from the creature's row");
+    dungeon_enchant_damage(1,UNTOUCHED_HURT,-1);
+    check_expect(dg_foe[1].mind.give_up == FOE_GIVE_UP_HURT,"give up: a hurt creature does not count the hurt one's ticks");
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(1);
+    check_expect(dg_foe[1].mind.give_up == FOE_GIVE_UP_HURT,"give up: a hurt creature's count did not come back from its row");
+}
+
 /* Steps a hostile creature beside the player is given to strike in, for both of a rider's blows to be seen. */
 #define TWO_SWINGS_STEPS 3000
 /* Ours: a creature with two ways to strike (a street rider turned) shows one or the other at each blow, the second in the pose a caster casts with; one with a single way never shows it. */
@@ -1333,6 +1352,7 @@ void check_combat(const char *root)
     poisoned_weapons();
     rules(); ai_rules(); swings(sword); melee(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
     untouched_rows();
+    give_up_kept();
     two_swings();
     small_creature_floor(); flying_creature_floor(); flight_stairwell();
     dungeon_close(); weapon_cancel(); check_restore(&g_before); state_restore_world();

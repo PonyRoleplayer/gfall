@@ -1300,7 +1300,9 @@ the player; the two that do not are a creature penned behind a 33-unit rise, the
 original's limit.
 
 Creature health Keep rows marked `0xc1` now also hold blocked/direction/turn
-state, give-up, stuck, detected and previously encountered flags. Earlier health
+state, give-up, stuck, detected and previously encountered flags. The give-up
+byte counts units of four ticks, rounded up (`FOE_ROW_GIVE_UP_UNIT`): the
+watch's count of 600 (`WATCH_GIVE_UP`) is past a plain byte. Earlier health
 rows remain readable. Navigation still uses the engine's collision solver and
 frame-time movement rather than importing XnGine. It is not a pathfinder:
 original axis navigation can oscillate against an isolated wall. Fleeing, teams,
