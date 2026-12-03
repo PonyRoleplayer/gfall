@@ -144,6 +144,12 @@ static int expand_macro(const char *src, const Description *d, char *out, int ca
     return n;
 }
 
+/* What parse_expand reads as a code after a %: a letter or a digit (Watcom's _IsTable, xn_str_copy_alnum). */
+static int code_char(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+}
+
 static void expand(const char *source, const Description *d, char *out, int cap)
 {
     char value[160];
@@ -155,6 +161,10 @@ static void expand(const char *source, const Description *d, char *out, int cap)
         if (n) {
             source += n;
             for (i = 0; value[i] && used < cap-1; i++) { out[used++] = value[i]; }
+        } else if (*source == '%' && code_char(source[1])) {
+            /* parse_expand drops a code it has no answer for: the run of letters and digits after the % is skipped and nothing is written. ARENA2's Fortify Luck help
+             * (TEXT.RSC 1239) has a stray "%cs"; until 2026-12-03 it was shown as it stands. A % before anything else is copied. */
+            for (source++; code_char(*source); source++) { }
         } else { out[used++] = *source++; }
     }
     out[used] = 0;

@@ -29,6 +29,8 @@
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/magic/magic.h"
+#include "game/dagger/play/items/describe.h"
+#include "game/dagger/tables/magic.h"
 #include "game/dagger/play/travel/maps.h"
 #include "game/dagger/play/travel/townmap.h"
 #include "game/dagger/play/travel/travelmap.h"
@@ -3522,6 +3524,29 @@ static void svc_hall_words(const char *where, const TownBuilding *b)
     }
 }
 
+/*
+ * Every standard spell's help, each effect, as the spell book and the spell shop show it: none is empty and no % code is left in it. ARENA2's Fortify Luck help (TEXT.RSC 1239)
+ * has a stray "%cs", which parse_expand drops; describe.c showed it as it stands until 2026-12-03.
+ */
+static void check_every_spell_help(void)
+{
+    char text[2048];
+    int s, e, empty = 0, left = 0, said = 0;
+
+    for (s = 0; s < spell_standard_count(); s++) {
+        const SpellDef *def = spell_standard(s);
+
+        for (e = 0; e < SPELL_EFFECTS; e++) {
+            if (def->group[e] == MAGIC_EFFECT_NONE) { continue; }
+            spell_help_def(def, e, text, (int)sizeof(text));
+            said++;
+            empty += !text[0];
+            if (strchr(text, '%')) { left++; printf("spell help: %s, effect %d: a code left in [%.60s]\n", def->name, e, strchr(text, '%')); }
+        }
+    }
+    check_expect(said > 0 && !empty && !left, "spells: a standard spell's help is empty or shows a % code");
+}
+
 static void check_every_service(void)
 {
     static int done[KIND_GUILD_MASK + 1 + TEMPLES * 2][SVC_NONE + 1];
@@ -4507,6 +4532,7 @@ void check_world(const char *root)
     check_curse_arrival();
     check_every_quest();
     check_every_service();
+    check_every_spell_help();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");
