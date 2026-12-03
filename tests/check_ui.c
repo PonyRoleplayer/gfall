@@ -31,6 +31,8 @@
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/items/describe.h"
 #include "game/dagger/play/input/activate.h"
+#include "game/dagger/play/magic/magicstate.h"
+#include "game/dagger/play/items/ground.h"
 #include "game/dagger/play/ui/hud.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/tables/careers.h"
@@ -1196,6 +1198,142 @@ static void check_drawn_weapon_pickup(void)
     possessions_close(); weapon_cancel();
 }
 
+/* One frame of the world with a key's action pressed: the use key and the Abort key reach play_frame as FALL.EXE's actions do. */
+static void press_action(const Scene *scene, int action)
+{
+    PlayIn input;
+
+    mem_zero(&input,sizeof(input));
+    input.pressed[action] = input.held[action] = 1;
+    play_frame(&input,&g_camera,scene);
+}
+
+/*
+ * E at loot (2026-12-02, docs/fixed-bugs.md): FALL.EXE's keys put Activate on Space and Abort on E, and loot opened in Grab mode alone. Now the Abort key with no spell readied uses the centre,
+ * a heap opens in every mode (click_loot_container) and a corpse in every mode but Info (click_corpse), and the use key puts the page away again.
+ */
+static void check_use_key_loot(void)
+{
+    Scene scene;
+    Usable treasure;
+    Flat heap;
+
+    options_close(); possessions_reset();
+    if (hud_weapon_ready()) { hud_toggle_ready(); }
+    weapon_reset(); options_set_mouse(0);
+    move_init(); move_place(0,WALK_EYE,0,0);
+    mem_zero(&scene,sizeof(scene)); mem_zero(&treasure,sizeof(treasure));
+    treasure.kind = USE_OTHER; treasure.model = treasure.mover = -1; treasure.sprite = 0;
+    treasure.nz = 1;
+    treasure.cy = WALK_EYE; treasure.cz = 60;
+    treasure.hw = treasure.hh = treasure.hd = 16; treasure.reach = 128;
+    treasure.what = USE_TREASURE+1; treasure.tag = 0x123abce; treasure.label = "Treasure";
+    /* A heap's usable is its flat's box (interact.c): the flat stands where the usable does. */
+    mem_zero(&heap,sizeof(heap));
+    heap.y = WALK_EYE; heap.z = 60; heap.w = heap.h = 32;
+    scene.sprites = &heap; scene.nsprites = 1;
+    scene.usables = &treasure; scene.nusables = 1;
+    magic_state()->ready = 0;
+    hud_set_mode(MODE_TALK);
+    press_action(&scene,ABORT);
+    check_expect(possessions_state()->page == VIEW_INVENTORY && possessions_state()->remote,
+                 "E (Abort, no spell readied) at a treasure heap opens the loot page, in Talk mode too");
+    press_action(&scene,ABORT);
+    check_expect(!possessions_state()->page, "E again puts the loot page away");
+    hud_set_mode(MODE_INFO);
+    press_action(&scene,ACTIVATE);
+    check_expect(possessions_state()->page == VIEW_INVENTORY, "the centre's use key opens a heap in Info mode (click_loot_container: every mode)");
+    press_action(&scene,ACTIVATE);
+    check_expect(!possessions_state()->page, "the use key puts the loot page away");
+    treasure.sprite = -1; treasure.label = "Corpse";
+    press_action(&scene,ACTIVATE);
+    check_expect(!possessions_state()->page, "a corpse is named, not opened, in Info mode (click_corpse)");
+    hud_set_mode(MODE_STEAL);
+    press_action(&scene,ABORT);
+    check_expect(possessions_state()->page == VIEW_INVENTORY, "E opens a corpse in Steal mode");
+    possessions_close();
+    hud_set_mode(MODE_GRAB);
+    magic_state()->ready = 1;
+    press_action(&scene,ABORT);
+    check_expect(!magic_state()->ready && !possessions_state()->page, "with a spell readied E aborts it and uses nothing");
+    hud_set_mode(MODE_GRAB);
+}
+
+/* The arrow stack on one side of the open inventory: its row, 0 on, in that side's list (the pack's weapons tab); -1 when none. */
+static int arrow_row(int remote, df_u32 *id)
+{
+    df_u32 rows[SPELLBOOK_MOST];
+    int i, n;
+
+    n = possessions_inventory_rows(remote,0,rows,SPELLBOOK_MOST);
+    for (i = 0; i < n && i < SPELLBOOK_MOST; i++) {
+        const ObjectInfo *item = object_at(rows[i]);
+
+        if (item && item->group == ITEM_GROUP_WEAPON && item->index == WEAPON_ARROW) { *id = rows[i]; return i; }
+    }
+    return -1;
+}
+
+/* Clicks a side's row of the open inventory, scrolling it into view by the list's own arrows. */
+static void click_row(int remote, int row)
+{
+    int x0 = remote ? 261 : 163, item_x = remote ? 290 : 190;
+
+    while (row - possessions_state()->scroll[remote] > 3) {
+        int before = possessions_state()->scroll[remote];
+
+        click(x0+4,190);
+        if (possessions_state()->scroll[remote] == before) { break; }
+    }
+    click(item_x,48+(row-possessions_state()->scroll[remote])*38+10);
+}
+
+/* Taking part of a stack (ours, docs/game.md): a stack moved either way asks how many, all by default; the part keeps weight and value per arrow, and joins a stack where one is. */
+static void check_stack_part(void)
+{
+    df_u32 pile, stack, carried;
+    int before, pile_weight, pack_weight, row;
+    ObjectInfo *made;
+
+    options_close(); possessions_reset();
+    pile = ground_pile(0,0,0,-1);
+    check_expect(pile != 0, "a ground pile for the stack checks");
+    if (!pile) { return; }
+    stack = item_create(pile,ITEM_GROUP_WEAPON,WEAPON_ARROW,0);
+    made = object_edit(stack);
+    check_expect(made != 0, "fifty-two arrows in the pile");
+    if (!made) { return; }
+    made->count = 52;
+    before = arrow_count();
+    pile_weight = inventory_weight(pile); pack_weight = inventory_weight(game_state()->inventory_id);
+    possessions_open(VIEW_INVENTORY,pile);
+    row = arrow_row(1,&carried);
+    click_row(1,row);
+    check_expect(possessions_state()->prompt == PROMPT_STACK && !strcmp(possessions_state()->input,"52"), "moving a stack asks how many, all of it by default");
+    key('2','2'); key('0','0');
+    key(0,KEY_UP); key(0,KEY_DOWN); key(0,KEY_DOWN);
+    check_expect(!strcmp(possessions_state()->input,"19"), "a digit typed replaces the default; Up and Down step it");
+    key(0,KEY_UP); key(13,13);
+    check_expect(!possessions_state()->prompt && object_at(stack) && object_at(stack)->count == 32 && object_at(stack)->parent == pile && arrow_count() == before+20,
+                 "taking 20 of 52 leaves 32 in the pile and adds 20 to the pack's arrows");
+    check_expect(inventory_weight(pile) == pile_weight - 20*made->weight &&
+                 inventory_weight(game_state()->inventory_id) == pack_weight + 20*made->weight,
+                 "the part's weight leaves the pile and joins the pack, arrow for arrow");
+    row = arrow_row(0,&carried);
+    check_expect(row >= 0, "the pack lists its arrow stack");
+    click(240,87); /* Remove, the third of the column's buttons (y 80..94) */
+    check_expect(possessions_state()->action == ITEM_REMOVE, "the Remove button is chosen");
+    click_row(0,row);
+    check_expect(possessions_state()->prompt == PROMPT_STACK, "removing a stack asks how many");
+    key('5','5'); key(13,13);
+    check_expect(object_at(stack) && object_at(stack)->count == 37 && arrow_count() == before+15 && inventory_rows(pile,-1,0,0) == 1,
+                 "five put back join the pile's stack: one stack of 37");
+    click_row(1,arrow_row(1,&carried));
+    key(27,27);
+    check_expect(!possessions_state()->prompt && object_at(stack)->count == 37 && possessions_state()->page == VIEW_INVENTORY, "Escape moves none and keeps the page");
+    possessions_close();
+}
+
 /*
  * One screen a frame (play.c, modal_up): Escape and the inventory's key in one slow frame open the options alone, and closing them leaves the world's mode with nothing under it. Both
  * used to open, each with its own mode pushed.
@@ -1833,6 +1971,8 @@ void check_ui(const char *root)
     check_possessions(test_root);
     check_inventory_completion(test_root);
     check_drawn_weapon_pickup();
+    check_use_key_loot();
+    check_stack_part();
     check_one_screen_a_frame();
     check_dungeon_teleport();
     check_spatial_sound();

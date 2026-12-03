@@ -50,6 +50,14 @@ int item_two_handed(const ObjectInfo *item);
 int inventory_equip(df_u32 id);
 void inventory_unequip(df_u32 id);
 int inventory_transfer(df_u32 id, df_u32 parent);
+/*
+ * Ours (docs/game.md, Taking part of a stack): FALL.EXE always moves a stack whole (inv_merge_arrows); its only number box is the gold's. item_stacks says an item is a stack that can be
+ * cut, a paid-for stack of arrows, the one item that carries a count. inventory_transfer_part moves count of it to parent: a new item of the same kind with that count, the rest left where it
+ * was, so weight and value (per unit) stay right on both sides. Into the pack the part joins the carried stack as a whole move does; into a container it joins a stack of its kind there when
+ * the two fit under STACK_MAX. A count of the whole stack or more is a whole move. 1 when something moved (inventory_error says why not, or why only part did).
+ */
+int item_stacks(const ObjectInfo *item);
+int inventory_transfer_part(df_u32 id, df_u32 parent, int count);
 /* Give ownership of an unpaid shop item and combine any purchased arrows with carried arrows. */
 void inventory_claim(df_u32 id);
 int inventory_weight(df_u32 parent);

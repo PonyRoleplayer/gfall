@@ -333,6 +333,93 @@ int possessions_use(df_u32 id)
     return 0;
 }
 
+/* Moves count of id between the two sides: from the container on the right into the pack (remote), or from the pack to the ground or the container (Remove). */
+static void move_item(df_u32 id, int remote, int count)
+{
+    const ObjectInfo *item = object_at(id);
+
+    if (!item) { return; }
+    if (remote) {
+        if (!inventory_transfer_part(id, game_state()->inventory_id, count)) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
+        else {
+            if (inventory_error()[0]) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
+            if (possessions_view.action == ITEM_EQUIP && object_at(id) && item_slot(item->group,item->index) >= 0 &&
+                !inventory_equip(id)) { df_copy(possessions_view.notice,inventory_error(),sizeof(possessions_view.notice)); }
+        }
+    } else if (ground() && !inventory_transfer_part(id, possessions_view.remote, count)) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
+}
+
+/*
+ * Ours (docs/game.md, Taking part of a stack): a stack of more than one moved either way asks how many first. The whole stack is typed in already, so Enter moves it all, as FALL.EXE
+ * does; a digit typed first replaces it, Up and Down (or the wheel) step it by one, and the number is held to 1..the stack's count.
+ */
+static df_u32 g_stack_id;
+static int g_stack_remote, g_stack_fresh;
+
+static void stack_set(int count)
+{
+    log_format(possessions_view.input, sizeof(possessions_view.input), "%d", count);
+    possessions_view.revision++;
+}
+
+static void stack_ask(df_u32 id, int remote)
+{
+    const ObjectInfo *item = object_at(id);
+
+    g_stack_id = id; g_stack_remote = remote; g_stack_fresh = 1;
+    log_format(possessions_view.offer, sizeof(possessions_view.offer), "How many? (1 to %d)", item->count);
+    possessions_view.prompt = PROMPT_STACK;
+    stack_set(item->count);
+}
+
+static int stack_typed(void)
+{
+    int value, k;
+
+    value = 0;
+    for (k = 0; possessions_view.input[k]; k++) { value = value * 10 + possessions_view.input[k] - '0'; }
+    return value;
+}
+
+static void stack_done(void)
+{
+    possessions_view.prompt = 0; possessions_view.offer[0] = 0; possessions_view.input[0] = 0;
+    g_stack_id = 0;
+    possessions_view.revision++;
+}
+
+void possessions_stack_frame(const PlayIn *in, int click)
+{
+    const ObjectInfo *item = object_at(g_stack_id);
+    int value, most, n;
+
+    if (!item) { stack_done(); return; }
+    most = item->count;
+    value = stack_typed();
+    if (in->ch == 27 || (click && possessions_hit(in->cx,in->cy,169,116,236,134))) { stack_done(); return; }
+    if (in->ch == 13 || (click && possessions_hit(in->cx,in->cy,84,116,151,134))) {
+        df_u32 id = g_stack_id;
+        int remote = g_stack_remote;
+
+        stack_done();
+        if (value > most) { value = most; }
+        if (value >= 1) { move_item(id, remote, value); }
+        return;
+    }
+    if (in->key == KEY_UP || in->wheel > 0) { value = value < most ? value + 1 : most; g_stack_fresh = 0; stack_set(value < 1 ? 1 : value); return; }
+    if (in->key == KEY_DOWN || in->wheel < 0) { value = value > 1 ? value - 1 : 1; g_stack_fresh = 0; stack_set(value > most ? most : value); return; }
+    for (n = 0; possessions_view.input[n]; n++) { }
+    if (in->ch == 8) {
+        if (n) { possessions_view.input[n-1] = 0; possessions_view.revision++; }
+        g_stack_fresh = 0;
+    } else if (in->ch >= '0' && in->ch <= '9') {
+        if (g_stack_fresh) { n = 0; g_stack_fresh = 0; }
+        if (n < (int)sizeof(possessions_view.input)-1) { possessions_view.input[n] = (char)in->ch; possessions_view.input[n+1] = 0; }
+        if (stack_typed() > most) { stack_set(most); }
+        possessions_view.revision++;
+    }
+}
+
 static void select_item(df_u32 id, int remote)
 {
     const ObjectInfo *item;
@@ -356,14 +443,10 @@ static void select_item(df_u32 id, int remote)
     }
     if (possessions_view.action == ITEM_INFO) { show_item_info(item); }
     else if (possessions_view.action == ITEM_USE) { possessions_use(id); }
-    else if (remote) {
-        if (!inventory_transfer(id, game_state()->inventory_id)) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
-        else if (possessions_view.action == ITEM_EQUIP && object_at(id) && item_slot(item->group,item->index) >= 0 &&
-                 !inventory_equip(id)) { df_copy(possessions_view.notice,inventory_error(),sizeof(possessions_view.notice)); }
-    } else if (possessions_view.action == ITEM_EQUIP) {
+    else if ((remote || possessions_view.action == ITEM_REMOVE) && item_stacks(item) && item->count > 1) { stack_ask(id, remote); }
+    else if (remote || possessions_view.action == ITEM_REMOVE) { move_item(id, remote, item->count); }
+    else if (possessions_view.action == ITEM_EQUIP) {
         if (!inventory_equip(id)) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
-    } else if (possessions_view.action == ITEM_REMOVE) {
-        if (ground() && !inventory_transfer(id, possessions_view.remote)) { df_copy(possessions_view.notice, inventory_error(), sizeof(possessions_view.notice)); }
     }
     possessions_view.revision++;
 }
@@ -478,7 +561,8 @@ void possessions_trade_quote(void)
 
 void possessions_inventory_frame(const PlayIn *in, int click)
 {
-    if (in->pressed[INVENTORY]) { possessions_close(); }
+    /* Ours: the use key that opened a pile (Activate, or Abort with no spell readied: play.c) puts the pack away again, as the Inventory key does; a shop's counter keeps Escape and Exit. */
+    if (in->pressed[INVENTORY] || (!possessions_view.trade && (in->pressed[ACTIVATE] || in->pressed[ABORT]))) { possessions_close(); }
     else if (in->pressed[SHEET]) { possessions_close(); possessions_open(VIEW_SHEET,0); }
     else if (click) { inventory_click(in->cx,in->cy); }
 }

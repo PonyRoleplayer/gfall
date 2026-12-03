@@ -500,6 +500,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
     int casting;
     int draw_bow;
     int sprinting;
+    int abort_use;
     df_u32 minute;
     MoveIn mv;
 
@@ -693,7 +694,10 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         else if (in->pressed[CAST]) { possessions_cast(); }
     }
     if (in->pressed[RECAST]) { magic_recast(); }
-    if (in->pressed[ABORT]) { magic_abort(); }
+    /* Ours: FALL.EXE's keys keep Activate on Space and Abort on E, and a player used to E for using things pressed it at a pile and nothing happened. With no spell readied to abort,
+     * the Abort key is the centre's use as well (docs/game.md, Controls); with one readied it aborts it, as before. */
+    abort_use = 0;
+    if (in->pressed[ABORT]) { if (magic_pending()) { magic_abort(); } else { abort_use = 1; } }
     if (in->pressed[STATUS_KEY]) { magic_status(); }
     region = control_region(in->on_picture ? in->cx : 160, in->on_picture ? in->cy : 77,
                                bar, options_mouse(), g_cursor_active,
@@ -786,7 +790,7 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         int grab_click;
         int view_click;
 
-        centre = in->pressed[ACTIVATE];
+        centre = in->pressed[ACTIVATE] || abort_use;
         if (in->mouse_pressed & 2) { g_attack_motion = 0; g_attack_click = 1; }
         if ((in->mouse_held | in->mouse_released) & 2) {
             g_attack_motion += (in->mouse_dx < 0 ? -in->mouse_dx : in->mouse_dx)

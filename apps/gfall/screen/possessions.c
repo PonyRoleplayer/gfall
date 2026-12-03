@@ -194,7 +194,7 @@ int gfall_screen_present_possessions(void)
         const char *prompt;
         prompt = view->prompt == PROMPT_GOLD ? "How much gold?" : view->prompt == PROMPT_NAME ? "Name thyself" :
                  view->prompt == PROMPT_SPELL_NAME ? "Enter spell name" :
-                 view->prompt == PROMPT_ANSWER ? "Your answer:" : view->prompt == PROMPT_NUMBER ? view->offer :
+                 view->prompt == PROMPT_ANSWER ? "Your answer:" : (view->prompt == PROMPT_NUMBER || view->prompt == PROMPT_STACK) ? view->offer :
                  "Enter new page:";
         if (gfall_screen_paper_ready()) {
             /* The prompt on the parchment, the typed line under the words, the Yes and No pictures at the bottom. */

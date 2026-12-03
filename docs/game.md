@@ -148,7 +148,7 @@ Pictures the seam should load, which this repo already reads: `TITL00I0.IMG` and
 
 ### Controls
 
-Forward, back and turn use the arrow keys. Ctrl with a turn is a slide. J jumps, D crouches, P runs, and Shift sprints. Page Up and Page Down are the float keys. Space activates the object at the centre of the view, and E aborts a spell. A readies the weapon, and W opens the travel map. Rebind these actions on the Controls screen.
+Forward, back and turn use the arrow keys. Ctrl with a turn is a slide. J jumps, D crouches, P runs, and Shift sprints. Page Up and Page Down are the float keys. Space activates the object at the centre of the view, and E aborts a spell. Ours: with no spell readied the Abort key (E) is the centre's use as well, so a player used to E for using things opens a door, a corpse or a pile with it; with a spell readied it aborts it and uses nothing (`play.c`, `abort_use`). On the loot page the use key (Activate or that Abort) puts the page away, as the Inventory key does; a shop's counter keeps Escape and Exit. A readies the weapon, and W opens the travel map. Rebind these actions on the Controls screen.
 
 Regions, matching `intrface_key_region` and `docs/state.md`:
 
@@ -848,6 +848,12 @@ The world's reserved creature-image slots are still synchronised when their
 pictures stream in; adding treasure does not freeze the copied image table.
 
 ### Dungeon loot and persistence
+
+Which modes open loot follow `click.c` (`loot_opens`, `play/input/activate.h`): a treasure heap or a dropped pile (`click_loot_container`) opens in all four modes, Info too; a corpse (`click_corpse`) and a house's chest or cupboard (`click_interior_model`) in Grab, Steal and Talk, Info naming it. A corpse's usable is told from a heap's by having no sprite of its own (its creature's entity is drawn). Until 2026-12-02 every one of them opened in Grab mode alone.
+
+#### Taking part of a stack (ours)
+
+FALL.EXE always moves a stack whole: a stack of arrows taken joins the pack's (`inv_merge_arrows`, held to 199), and its one number box (`inpstr_begin_number`) is the Gold button's. Arrows are the only items with a count, in FALL.EXE and here. Ours: a stack of more than one moved either way on the inventory page (taken from the right, or Removed from the pack) asks "How many? (1 to N)" first (`PROMPT_STACK`, `possessions_stack_frame`), on the same parchment as the gold's. The whole count is typed in, so Enter alone moves it all as FALL.EXE does; a digit typed first replaces it, Backspace takes one off, Up and Down or the wheel step it by one, and it is held to 1..N; Escape or Reject moves none. `inventory_transfer_part` (`play/items/inventory.c`) makes the part a new item of the stack's record (its fields, the high word of its id) with that count and leaves the rest: weight and value are per arrow, so both sides stay right. Into the pack the part joins the carried stack as a whole move does (what a full stack cannot take goes back to the stack it came from); into a pile or chest it joins a stack of arrows there when the two fit under `STACK_MAX`. A shop's counter is not touched: its stacks stay whole to be priced. Tested in `tests/check_ui.c` (`check_stack_part`).
 
 The Hold adapter adds activation bounds for authored TEXTURE.216 flats and
 random-treasure marker 199/19. Random markers settle onto the floor and currently

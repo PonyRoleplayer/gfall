@@ -492,6 +492,75 @@ int inventory_transfer(df_u32 id, df_u32 parent)
     return 1;
 }
 
+int item_stacks(const ObjectInfo *item)
+{
+    return item && item->type == RECORD_ITEM && item->group == ITEM_GROUP_WEAPON && item->index == WEAPON_ARROW && !(item->flags & ITEM_UNPAID);
+}
+
+/* A stack of moved's kind already in container (not the pack, whose stack inventory_transfer finds), that moved can join under STACK_MAX. */
+static ObjectInfo *container_stack(df_u32 container, const ObjectInfo *moved)
+{
+    int i;
+
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *item = object_row(i);
+
+        if (item->id && item->id != moved->id && item->parent == container && item_stacks(item) &&
+            item->group == moved->group && item->index == moved->index && item->count + moved->count <= STACK_MAX) {
+            return object_edit(item->id);
+        }
+    }
+    return 0;
+}
+
+int inventory_transfer_part(df_u32 id, df_u32 parent, int count)
+{
+    const ObjectInfo *item;
+    ObjectInfo *part, copy;
+    df_u32 moved, from;
+
+    item = object_at(id);
+    g_error = "";
+    if (!item || count < 1) { return 0; }
+    from = item->parent;
+    moved = id;
+    if (!item_stacks(item) || count >= item->count) {
+        if (!inventory_transfer(id, parent)) { return 0; }
+    } else {
+        if (from == parent) { return 1; }
+        /* The part is a new item of the same record: the high word of the id, the fields and the identity are the stack's (object pages never move, so item stays good). */
+        moved = object_new(RECORD_ITEM, from, item->index, (unsigned)(id >> OBJECT_ID_HIGH_SHIFT));
+        part = object_edit(moved);
+        if (!part) { g_error = "There is no room for another item."; return 0; }
+        copy = *item; copy.id = moved; copy.parent = from; copy.count = count;
+        *part = copy;
+        object_edit(id)->count -= count;
+        if (!inventory_transfer(moved, parent)) {
+            object_edit(id)->count += count;
+            object_delete(moved);
+            return 0;
+        }
+        /* The pack's stack was full: what it could not take goes back to the stack it was cut from. */
+        part = object_edit(moved);
+        if (part && part->parent == from) {
+            object_edit(id)->count += part->count;
+            object_delete(moved);
+            return 1;
+        }
+    }
+    item = object_at(moved);
+    if (item && item->parent == parent && parent != game_state()->inventory_id && item_stacks(item)) {
+        ObjectInfo *stack = container_stack(parent, item);
+
+        if (stack) {
+            int n = item->count;
+
+            if (object_delete(moved)) { stack->count += n; }
+        }
+    }
+    return 1;
+}
+
 static void roll_loot(df_u32 container, int index)
 {
     const df_u16 *table;

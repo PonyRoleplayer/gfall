@@ -146,6 +146,11 @@ void activate_set_shelf(int what, int (*use)(int index, int tag))
     g_shelf_use = use;
 }
 
+int loot_opens(int mode, int heap)
+{
+    return heap || mode != MODE_INFO;
+}
+
 int activate(const Scene *scene, const Camera *cam, int mode,
                 int cursor_mode, int cursor_active, int at_centre,
                 int classic_x, int classic_y)
@@ -184,11 +189,8 @@ int activate(const Scene *scene, const Camera *cam, int mode,
         reach = hit.wall < 128 ? hit.wall : 128;
         if (hit.usable >= 0 && hit.dist < reach) { reach = hit.dist; }
         pile = ground_aim(x,y,z,dx,dy,dz,reach);
-        if (pile) {
-            if (mode == MODE_GRAB) { return possessions_open(VIEW_INVENTORY,pile); }
-            if (mode == MODE_INFO) { interact_say("Treasure"); }
-            return 1;
-        }
+        /* A dropped pile is a loot container (click_loot_container): it opens in every mode, Info too. */
+        if (pile) { return possessions_open(VIEW_INVENTORY,pile); }
     }
     /* click_creature in Steal mode (pickpocket_attempt on a creature, steal.c): a creature in reach of the view is robbed, at its level against the player's; failing wakes every sleeper of the place. */
     if (mode == MODE_STEAL && world_where()->where.kind == WHERE_DUNGEON) {
@@ -236,7 +238,7 @@ int activate(const Scene *scene, const Camera *cam, int mode,
         usable = &scene->usables[hit.usable];
         if (usable->kind == USE_TALK && g_talk_use && g_talk_use(usable, mode, hit.dist, cam)) { return 1; }
         if (usable->kind == USE_OTHER && g_container_use && usable->what == g_container_what) {
-            if (mode == MODE_GRAB) { return g_container_use(hit.usable); }
+            if (loot_opens(mode, 0)) { return g_container_use(hit.usable); }
             if (mode == MODE_INFO) { interact_say("container"); }
             return 1;
         }
@@ -261,13 +263,14 @@ int activate(const Scene *scene, const Camera *cam, int mode,
             return 1;
         }
         if (usable->kind == USE_OTHER && usable->what >= USE_TREASURE && usable->what < USE_TREASURE+22) {
-            if (mode == MODE_GRAB) {
+            /* A corpse's usable has no sprite of its own (its creature's entity is drawn): click_corpse; a heap's has one: click_loot_container. */
+            if (loot_opens(mode, usable->sprite >= 0)) {
                 df_u32 container;
                 container = loot_container(object_at(WORLD_ROOT)->place_key,(df_u32)usable->tag,
                                               usable->cx,usable->cy,usable->cz,usable->what-USE_TREASURE-1);
                 if (container) { return possessions_open(VIEW_INVENTORY,container); }
                 interact_say("There is no room for another container.");
-            } else if (mode == MODE_INFO) { interact_say("Treasure"); }
+            } else { interact_say(usable->label ? usable->label : "Treasure"); }
             return 1;
         }
     }

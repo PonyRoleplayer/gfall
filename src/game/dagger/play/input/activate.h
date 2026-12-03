@@ -26,6 +26,11 @@
  * The adapter supplies the original loot-table index in the low offset. */
 #define USE_TREASURE 0x4f4700
 
+/*
+ * Which interaction modes open loot (click.c): a treasure heap or a dropped pile (heap 1, click_loot_container 1054) opens in all four, Info too; a corpse (click_corpse 998) and a house's chest
+ * or cupboard (click_interior_model 953) in Grab, Steal and Talk, Info naming it instead. Until 2026-12-02 all of them opened in Grab mode alone (docs/fixed-bugs.md).
+ */
+int loot_opens(int mode, int heap);
 /* Classic pixel of the pick. at_centre ignores x and y. */
 void activate_pixel(int cursor_mode, int cursor_active, int at_centre,
                        int classic_x, int classic_y, int *px, int *py);

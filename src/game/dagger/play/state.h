@@ -73,6 +73,8 @@ enum {
 #define OBJECT_ID_FIRST 10000u
 #define OBJECT_ID_END 63000u
 #define OBJECT_ID_SPAN (OBJECT_ID_END - OBJECT_ID_FIRST)
+/* Where the high word begins in an id (object_new's high). */
+#define OBJECT_ID_HIGH_SHIFT 16
 /* init_player_records: the player's containers 0..PLAYER_CONTAINERS-1; number CONTAINER_WAGON exists only when a wagon is owned. */
 #define PLAYER_CONTAINERS 9
 #define CONTAINER_WAGON 4

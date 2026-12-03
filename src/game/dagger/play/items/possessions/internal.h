@@ -19,6 +19,8 @@ void possessions_trade_quote(void);
 void possessions_trade_answer(int accepted);
 void possessions_inventory_notice_closed(void);
 int possessions_drop_gold(int value);
+/* The stack prompt's keys and clicks (PROMPT_STACK): digits, Backspace, Up/Down or the wheel, Enter or Accept moves that many, Escape or Reject none. */
+void possessions_stack_frame(const PlayIn *in, int click);
 
 /* People and services. */
 void possessions_service_frame(const PlayIn *in, int click);

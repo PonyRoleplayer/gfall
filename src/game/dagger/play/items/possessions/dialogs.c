@@ -325,6 +325,7 @@ void possessions_prompt_frame(const PlayIn *in, int click)
             if (cb) { cb(row); }
         }
     }
+    else if (possessions_view.prompt == PROMPT_STACK) { possessions_stack_frame(in, click); }
     else if (in->ch == 27) { prompt_reject(); }
     else if (in->ch == 13 || (click && possessions_hit(in->cx,in->cy,84,116,151,134))) { prompt_accept(); }
     else if (click && possessions_hit(in->cx,in->cy,169,116,236,134)) { prompt_reject(); }
