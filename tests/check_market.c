@@ -18,6 +18,7 @@
 #include "game/dagger/play/magic/potion.h"
 #include "game/dagger/tables/shopdefs.h"
 #include "game/dagger/formats/cif.h"
+#include "game/dagger/play/ui/canvas.h"
 #include "game/dagger/play/ui/screen.h"
 
 static ShopState neutral(void)
@@ -368,6 +369,12 @@ void check_market(void)
 }
 
 /* The composed 320 x 200 screen, to look at (build/gfall-<name>.ppm). */
+/* Where the offer box's words lie on classic's screen (possessions.c, the PROMPT_OFFER box: lines from y 44, ten apart, centred on x 160). */
+#define OFFER_WORDS_X0 70
+#define OFFER_WORDS_X1 250
+#define OFFER_WORDS_Y0 40
+#define OFFER_WORDS_Y1 100
+
 static void shot(const char *name)
 {
     const df_u8 *pixels, *palette;
@@ -561,6 +568,23 @@ void check_market_screen(void)
     click(240, 140);
     shot("shop-offer");
     check_expect(view->prompt == PROMPT_OFFER && view->offer[0], "screen: Buy did not open the offer box with the shopkeeper's words");
+    /*
+     * The words on the parchment are in the paper boxes' ink and every letter has its shadow (FALL.EXE's texts all do; these had none and were hard to read, 2026-12-02): an ink pixel whose
+     * pixel one down and right is not ink has the shadow there.
+     */
+    {
+        const df_u8 *pixels = seam_screen(0);
+        int x, y, inked = 0, bare = 0;
+
+        for (y = OFFER_WORDS_Y0; pixels && y < OFFER_WORDS_Y1; y++) {
+            for (x = OFFER_WORDS_X0; x < OFFER_WORDS_X1; x++) {
+                if (pixels[y * 320 + x] != CANVAS_INK) { continue; }
+                inked++;
+                bare += pixels[(y + 1) * 320 + x + 1] != CANVAS_INK && pixels[(y + 1) * 320 + x + 1] != CANVAS_INK_SHADOW;
+            }
+        }
+        check_expect(inked > 0 && bare == 0, "screen: the shopkeeper's words on the parchment are not in the boxes' ink with a shadow");
+    }
     check_expect(!strstr(view->offer, "%a"), "screen: the price macro was left in the offer");
     click(203, 125);
     check_expect(view->prompt == 0 && character_state()->gold == gold, "screen: Reject paid or left the box up");

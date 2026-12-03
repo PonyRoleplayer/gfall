@@ -184,7 +184,8 @@ int gfall_screen_present_possessions(void)
             gfall_screen_lay_paper(61,34,9,5);
             gfall_screen_lay_button(3,112,117); gfall_screen_lay_button(4,176,117);
         } else { gfall_screen_fill_box(68,40,184,96,45); gfall_screen_outline(68,40,184,96,145); }
-        for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,44+k*10,wrapped[k],145); }
+        /* The shopkeeper's words on the parchment, in the paper boxes' ink (they were the paler 145, and hard to read). */
+        for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,44+k*10,wrapped[k],CANVAS_INK); }
         if (!gfall_screen_paper_ready()) {
             gfall_screen_centered_text(117,121,"Accept",145);
             gfall_screen_centered_text(203,121,"Reject",145);
@@ -207,9 +208,9 @@ int gfall_screen_present_possessions(void)
 
             rows = wrap_words(prompt,wrapped,3,170);
             top = (gfall_screen_paper_ready() ? 56 : 75) - (rows - 1) * 5;
-            for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,top + k * 10,wrapped[k],145); }
+            for (k = 0; k < rows; k++) { gfall_screen_centered_text(160,top + k * 10,wrapped[k],CANVAS_INK); }
         }
-        log_format(line,sizeof(line),"%s_",view->input); gfall_screen_centered_text(160,gfall_screen_paper_ready() ? 84 : 96,line,145);
+        log_format(line,sizeof(line),"%s_",view->input); gfall_screen_centered_text(160,gfall_screen_paper_ready() ? 84 : 96,line,CANVAS_INK);
         if (!gfall_screen_paper_ready()) { gfall_screen_centered_text(117,121,"Accept",145); gfall_screen_centered_text(203,121,"Reject",145); }
     }
     page_repaint_end();

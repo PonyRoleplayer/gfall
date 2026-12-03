@@ -205,7 +205,7 @@ void gfall_screen_paint_lines(char lines[][96], int n, int centered, int x0, int
         int x;
 
         x = centered ? 160 - smallfont_width(&scr_font, lines[i]) / 2 : x0 + 8;
-        smallfont_draw(&scr_font, scr_buf, CANVAS_W, CANVAS_H, x, y, ink, 156, lines[i]);
+        smallfont_draw(&scr_font, scr_buf, CANVAS_W, CANVAS_H, x, y, ink, CANVAS_INK_SHADOW, lines[i]);
         y += 7;
     }
 }
@@ -363,7 +363,7 @@ void gfall_screen_outline(int x, int y, int w, int h, int color)
 
 void gfall_screen_centered_text(int x, int y, const char *text, int ink)
 {
-    smallfont_draw(&scr_font, scr_buf, CANVAS_W, CANVAS_H, x - smallfont_width(&scr_font, text)/2, y, ink, -1, text);
+    smallfont_draw(&scr_font, scr_buf, CANVAS_W, CANVAS_H, x - smallfont_width(&scr_font, text)/2, y, ink, CANVAS_INK_SHADOW, text);
 }
 
 void seam_present(void)

@@ -22,6 +22,8 @@ void gfall_screen_number_at(int x, int y, int value, int centered, int sign);
 void gfall_screen_publish_surface(int kind, int cutout);
 void gfall_screen_fill_box(int x, int y, int w, int h, int color);
 void gfall_screen_outline(int x, int y, int w, int h, int color);
+/* Centred at x, in ink, with the shadow every text of FALL.EXE has (CANVAS_INK_SHADOW one pixel down and right: text_draw_coloured's 145/156); on parchment the ink is CANVAS_INK,
+ * the paper boxes' own. Until 2026-12-02 these were drawn with no shadow and lost on the parchment (docs/fixed-bugs.md). */
 void gfall_screen_centered_text(int x, int y, const char *text, int ink);
 
 void gfall_screen_clear_composition(void);
