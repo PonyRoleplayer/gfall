@@ -111,6 +111,12 @@ int wild_outside(double wx, double wz);
 #define WILD_TAG_BLOCK_SHIFT 8
 #define WILD_TAG_FIELD 0xff
 int wild_model_building(int model, int *block, int *record);
+/*
+ * The nearest temple of the stream's loaded town blocks to the world point wx, wz (stream_world's), within reach: its world point in
+ * *bx, *bz and 1; 0 when no loaded block within reach has one. The town's hours are rung from it (docs/game-additions.md 65). A walk of
+ * the stream's slots: asked once a game hour, never a frame.
+ */
+int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz);
 
 /*
  * What a town shows of its region's events (docs/game-events.md 7.1): the flags live in the game, the street and the blocks here, which may not include the game, so the game installs a hook

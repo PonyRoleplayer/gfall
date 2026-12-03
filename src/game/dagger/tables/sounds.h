@@ -57,7 +57,8 @@ const char *sounds_sneak(unsigned pick);
  * keep their songs. EVENT_SONG_NONE is the regular song. The plague's is the temple's dark song (GBAD, FBAD), a famine's and a war's the sneaking list (tense), the witches' the night
  * table's eerie piece (GEERIE, FEERIE). Never GCURSE: it is the death song.
  */
-enum { EVENT_SONG_NONE, EVENT_SONG_PLAGUE, EVENT_SONG_TENSE, EVENT_SONG_WITCHES };
+/* EVENT_SONG_HAUNTED (ours, docs/game-additions.md 79): the haunted nights' eerie piece, the one song set for a town's night, in any weather. */
+enum { EVENT_SONG_NONE, EVENT_SONG_PLAGUE, EVENT_SONG_TENSE, EVENT_SONG_WITCHES, EVENT_SONG_HAUNTED };
 void sounds_set_event_song(int song);
 int sounds_event_song(void);
 /* The town's fog is the event's own (witches burning, forced): it gives the event's song as a fair day does, whichever event's song that is. A natural fog keeps the overcast list. */

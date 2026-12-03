@@ -3,13 +3,18 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/character/curse.h"
+#include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/travel/worldstate.h"
+#include "game/dagger/play/travel/travel.h"
 #include "game/dagger/places/travel.h"
 #include "game/dagger/places/world.h"
+#include "game/dagger/places/wild.h"
+#include "game/dagger/formats/climate.h"
 #include "game/dagger/formats/worldmap.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "engine/scene/scene.h"
+#include "engine/scene/stream.h"
 #include "engine/core/df.h"
 #include "engine/core/mem.h"
 
@@ -17,20 +22,26 @@
 
 static const float g_every[NOISE_KINDS] = {
     NOISE_GRAVEYARD_EVERY, NOISE_GRAVEYARD_EVERY, NOISE_WATER_EVERY, NOISE_BUBBLES_EVERY, NOISE_BELLS_EVERY, NOISE_WHINNY_EVERY, NOISE_BEAST_EVERY,
-    NOISE_EVENT_BELLS_EVERY, NOISE_EVENT_CREEPY_CALL_EVERY, NOISE_EVENT_SPOOKY_EVERY, NOISE_EVENT_DRUMS_EVERY, NOISE_EVENT_FANFARE_EVERY, NOISE_EVENT_CROWS_EVERY
+    NOISE_EVENT_BELLS_EVERY, NOISE_EVENT_CREEPY_CALL_EVERY, NOISE_EVENT_SPOOKY_EVERY, NOISE_EVENT_DRUMS_EVERY, NOISE_EVENT_FANFARE_EVERY, NOISE_EVENT_CROWS_EVERY,
+    NOISE_WILD_HOWL_EVERY
 };
 static const int g_sound_of[NOISE_KINDS] = {
     NOISE_ID_CREEPY_BIRD, NOISE_ID_DISTANT_HOWL, NOISE_ID_WATER_GENTLE, NOISE_ID_WATER_BUBBLES, NOISE_ID_BELLS, NOISE_ID_HORSE_WHINNY, NOISE_ID_BEAST_MOVE,
-    NOISE_ID_BELLS, NOISE_ID_CREEPY_BIRD, NOISE_ID_SPOOKY_MID, NOISE_ID_DRUMS, NOISE_ID_FANFARE, NOISE_ID_CREEPY_LAUGHS
+    NOISE_ID_BELLS, NOISE_ID_CREEPY_BIRD, NOISE_ID_SPOOKY_MID, NOISE_ID_DRUMS, NOISE_ID_FANFARE, NOISE_ID_CREEPY_LAUGHS,
+    NOISE_ID_DISTANT_HOWL
 };
 static const float g_volume[NOISE_KINDS] = {
     SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL,
-    NOISE_EVENT_BELLS_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_FANFARE_VOLUME, NOISE_EVENT_CROWS_VOLUME
+    NOISE_EVENT_BELLS_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_FANFARE_VOLUME, NOISE_EVENT_CROWS_VOLUME,
+    NOISE_WILD_HOWL_VOLUME
 };
 
 /* Seconds until each kind is due, drawn when g_armed is clear. */
 static float g_wait[NOISE_KINDS];
 static int g_armed;
+/* The clock as the hours' bell last saw it (noise_hour_rung); g_bell_known clear until the first frame of a session. */
+static unsigned long g_bell_seen;
+static int g_bell_known;
 
 /* The noises' own draws (draw_private): not the game's stream, which the rules' rolls and the seeded places take from; a noise must not move what a blow or a shelf draws. */
 static df_u32 g_draw = 1u;
@@ -61,8 +72,19 @@ int noise_allowed(int kind, const NoisePlace *place)
     case NOISE_EVENT_DRUMS: return place->town.war;
     case NOISE_EVENT_FANFARE: return place->town.war_won;
     case NOISE_EVENT_CROWS: return place->town.witches;
+    case NOISE_WILD_HOWL: return place->wilds && place->night && noise_howl_climate(place->climate);
     default: return 0;
     }
+}
+
+int noise_howl_climate(int climate)
+{
+    return climate == CLIMATE_WOODLANDS || climate == CLIMATE_HAUNTED || climate == CLIMATE_MOUNTAIN || climate == CLIMATE_MOUNTAIN_WOODS;
+}
+
+int noise_hour_rung(unsigned long was, unsigned long now)
+{
+    return now > was && now - was < MINUTES_PER_HOUR && now / MINUTES_PER_HOUR != was / MINUTES_PER_HOUR;
 }
 
 int noise_sound(int kind) { return kind >= 0 && kind < NOISE_KINDS ? g_sound_of[kind] : 0; }
@@ -78,6 +100,7 @@ int noise_clop(int mount, float speed, float top)
 void noises_reset(void)
 {
     g_armed = 0;
+    g_bell_known = 0;
 }
 
 /* Gathered only when a noise is due. */
@@ -94,10 +117,19 @@ void noises_place(NoisePlace *place)
     place->mount = move_mounted();
     place->beast = curse_beast();
     place->head_under = move_water_depth() == WATER_HEAD;
-    if (where->kind == WHERE_WORLD && where->located) {
+    if (where->kind == WHERE_WORLD) {
+        int minute = (int)(game_state()->minutes % MINUTES_PER_DAY);
+
+        place->night = !IS_DAYTIME(minute);
         move_camera(&cam);
-        place->graveyard = travel_pixel(&cam, &px, &py) && worldmap_location_type(px, py) == WORLDMAP_GRAVEYARD;
-        if (events_on() && events_town_underfoot(&region, 0)) { events_town_ambience(region, &place->town); }
+        if (travel_pixel(&cam, &px, &py)) {
+            int lr, li;
+
+            place->climate = travel_climate(px, py);
+            place->wilds = !worldmap_location(px, py, &lr, &li);
+            place->graveyard = where->located && worldmap_location_type(px, py) == WORLDMAP_GRAVEYARD;
+        }
+        if (where->located && events_on() && events_town_underfoot(&region, 0)) { events_town_ambience(region, &place->town); }
     } else if (where->kind == WHERE_DUNGEON) {
         place->dungeon_water = world_block_water(travel_whole_world(), body->feet[0], body->feet[2], &place->water_y);
     } else if (where->kind == WHERE_INSIDE) {
@@ -121,10 +153,44 @@ static void sound_noise(int kind, const NoisePlace *place)
     sound_at_volume(id, body->feet[0] + far * df_sin(bearing), body->feet[1] + body->eye_now, body->feet[2] + far * df_cos(bearing), g_volume[kind]);
 }
 
+/*
+ * The hours rung (noises.h): at an hour the world's clock passes, outdoors in a town with no plague, one peal from the nearest temple of the
+ * town's loaded blocks, toward it and quieter with its distance. A slot walk once a game hour, at most.
+ */
+static void hour_bell(void)
+{
+    unsigned long now = game_state()->minutes;
+    const Body *body = move_body();
+    TownAmbience town;
+    double wx, wz, bx, bz, d;
+    float lx, lz, far, volume, dx, dz;
+    int region;
+
+    if (!g_bell_known) { g_bell_seen = now; g_bell_known = 1; return; }
+    if (!noise_hour_rung(g_bell_seen, now)) { g_bell_seen = now; return; }
+    g_bell_seen = now;
+    if (!events_town_underfoot(&region, 0)) { return; }
+    if (events_on()) {
+        events_town_ambience(region, &town);
+        if (town.plague) { return; }
+    }
+    stream_world(body->feet[0], body->feet[2], &wx, &wz);
+    if (!wild_bell_near(wx, wz, NOISE_HOUR_BELL_REACH, &bx, &bz)) { return; }
+    stream_local(bx, bz, &lx, &lz);
+    dx = lx - body->feet[0]; dz = lz - body->feet[2];
+    d = df_sqrt(dx * dx + dz * dz);
+    volume = NOISE_HOUR_BELL_VOLUME * (1.0f - (1.0f - NOISE_HOUR_BELL_FAINT) * (float)(d / NOISE_HOUR_BELL_REACH));
+    /* Toward the temple, never past the noises' far ring: the mixer's fall-off would take a far tower's peal away. */
+    far = d > (double)NOISE_FAR ? (float)NOISE_FAR / (float)d : 1.0f;
+    sound_at_volume(NOISE_ID_BELLS, body->feet[0] + dx * far, body->feet[1] + body->eye_now, body->feet[2] + dz * far, volume);
+}
+
 void noises_frame(float dt)
 {
     NoisePlace place;
     int kind, gathered = 0;
+
+    hour_bell();
 
     if (!g_armed) {
         for (kind = 0; kind < NOISE_KINDS; kind++) { g_wait[kind] = next_wait(kind); }

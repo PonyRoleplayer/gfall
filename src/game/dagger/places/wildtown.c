@@ -1,4 +1,5 @@
 #include "game/dagger/places/wild_internal.h"
+#include "game/dagger/tables/buildingtypes.h"
 
 /*
  * A town's block on a chunk (split from wild.c on 2026-11-29): the location's record and size, the block's bytes, its walking cells, the gates' meshes by the hour, and the block's
@@ -324,6 +325,16 @@ int wl_read_block(Chunk *c, int cx, int cz)
 
         for (i = 0; !c->temple_found && rmb_building_at(bytes, size, i, &type, &faction, &quality, &x, &z); i++) {
             if (faction == c->mood.temple_faction) { c->temple_found = 1; c->temple_x = x; c->temple_z = z; }
+        }
+    }
+    /* The block's first temple, whatever its god: the bell the town's hours are rung from (docs/game-additions.md 65). Read from the bytes the block was read from, under the stream's budget. */
+    c->bell_found = 0;
+    {
+        int type, faction, quality;
+        float x, z;
+
+        for (i = 0; !c->bell_found && rmb_building_at(bytes, size, i, &type, &faction, &quality, &x, &z); i++) {
+            if (type == BUILDING_TEMPLE) { c->bell_found = 1; c->bell_x = x; c->bell_z = z; }
         }
     }
     /* The ground's patches are the chunk's own: their faces' pictures in its heap. */

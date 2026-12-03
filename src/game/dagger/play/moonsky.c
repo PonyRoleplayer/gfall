@@ -7,6 +7,7 @@
 #include "engine/scene/weather.h"
 #include "engine/core/df.h"
 #include "engine/core/mem.h"
+#include "engine/core/log.h"
 
 /*
  * A moon's size on the screen: classic draws the CFA's own pixels on a
@@ -90,6 +91,65 @@ static float sky_visible(const Weather *w)
     return was+(now-was)*w->blend;
 }
 
+/* A moon's way through the sky at minutes, kept for the minute: yaw and pitch. */
+static void moon_at(int m, unsigned long minutes)
+{
+    float dir[3], flat;
+
+    if (g_at[m].known && g_at[m].minute == minutes) { return; }
+    moon_direction(m,minutes,dir);
+    flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
+    g_at[m].yaw = df_atan2(dir[0],dir[2]);
+    g_at[m].pitch = df_atan2(dir[1],flat);
+    g_at[m].minute = minutes; g_at[m].known = 1;
+}
+
+float moonsky_light(unsigned long minutes, float *masser)
+{
+    static const float weight[MOON_COUNT] = { MOON_LIGHT_SECUNDA, MOON_LIGHT_MASSER };
+    Weather w;
+    float lit[MOON_COUNT], sum = 0.0f, open;
+    unsigned long day = minutes/MINUTES_PER_DAY;
+    int m;
+
+    weather_state(&w);
+    open = sky_visible(&w);
+    for (m = 0; m < MOON_COUNT; m++) {
+        int phase = moon_phase(m,day), from_new = phase - MOON_PHASE_NEW;
+        /* The picture's own half height, as the sky places it: Secunda's art at its pixels, Masser at its ratio; without the art, the ridge alone. */
+        float half = 0.0f;
+
+        if (from_new < 0) { from_new = -from_new; }
+        if (g_state == 1) {
+            const CfaPicture *art = &g_moon[m].art;
+            float scale = m == MOON_MASSER ? MASSER_SIZE_RATIO*(float)g_moon[MOON_SECUNDA].art.width/(float)art->width : 1.0f;
+
+            half = (float)art->height*scale*MOON_ARC_PER_PIXEL*0.5f;
+        }
+        moon_at(m,minutes);
+        lit[m] = weight[m]*(float)from_new/(float)MOON_PHASE_NEW*(float)rise_alpha(g_at[m].pitch,half)/(float)MOON_FULL_ALPHA*open;
+        sum += lit[m];
+    }
+    if (masser) { *masser = sum > 0.0f ? lit[MOON_MASSER]/sum : 0.0f; }
+    return sum;
+}
+
+/* A phase's word on the Status box. */
+static const char *phase_word(int phase)
+{
+    if (phase == MOON_PHASE_FULL) { return "full"; }
+    if (phase == MOON_PHASE_NEW) { return "new"; }
+    return phase < MOON_PHASE_NEW ? "waning" : "waxing";
+}
+
+int moonsky_status(char *dst, int cap, unsigned long minutes)
+{
+    unsigned long day = minutes/MINUTES_PER_DAY;
+
+    if (cap <= 0) { return 0; }
+    return log_format(dst, cap, "Masser is %s, Secunda %s.", phase_word(moon_phase(MOON_MASSER, day)), phase_word(moon_phase(MOON_SECUNDA, day)));
+}
+
 void moonsky_place(int sky)
 {
     g_place = sky ? MOON_PLACE_SKY : MOON_PLACE_NO_SKY;
@@ -101,7 +161,7 @@ void moonsky_frame(unsigned long minutes)
 {
     Weather w;
     SkyBody body;
-    float dir[3], flat, open;
+    float open;
     unsigned long day;
     int m, frame, hour;
 
@@ -124,13 +184,7 @@ void moonsky_frame(unsigned long minutes)
             sky_body_picture(m,art->pixels+frame*art->width*art->height,art->width,art->height,g_rgb);
             g_moon[m].frame = frame;
         }
-        if (!g_at[m].known || g_at[m].minute != minutes) {
-            moon_direction(m,minutes,dir);
-            flat = df_sqrt(dir[0]*dir[0]+dir[2]*dir[2]);
-            g_at[m].yaw = df_atan2(dir[0],dir[2]);
-            g_at[m].pitch = df_atan2(dir[1],flat);
-            g_at[m].minute = minutes; g_at[m].known = 1;
-        }
+        moon_at(m,minutes);
         body.yaw = g_at[m].yaw;
         body.pitch = g_at[m].pitch;
         /* A pixel's angle, times how many pixels the moon is drawn across: Masser's width is a ratio of Secunda's art, its height keeps its picture's shape. */

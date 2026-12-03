@@ -150,6 +150,9 @@ typedef struct Chunk {
     TownMood mood;
     int temple_found;
     float temple_x, temple_z;
+    /* The block's first temple of any god, where the hours are rung from (docs/game-additions.md 65, wild_bell_near), as its outside is placed in the block. */
+    int bell_found;
+    float bell_x, bell_z;
 } Chunk;
 
 typedef struct DunEnt {

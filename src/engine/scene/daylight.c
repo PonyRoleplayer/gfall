@@ -297,6 +297,18 @@ void daylight_tint_none(DaylightTint *out)
     }
 }
 
+/* A layer's multiplier held to what it can show: the land up to DAYLIGHT_TINT_LAND_MOST (the faces' table clamps each entry), the sky and the fog to 1 (the card's constant colour, the horizon's bytes). */
+static float tint_limit(int layer, float v)
+{
+    if (layer != DAYLIGHT_LAND) {
+        return clamp01(v);
+    }
+    if (v < 0.0f) {
+        return 0.0f;
+    }
+    return v > DAYLIGHT_TINT_LAND_MOST ? DAYLIGHT_TINT_LAND_MOST : v;
+}
+
 void daylight_set_tint(const DaylightTint *tint, float ease, int unit)
 {
     int l;
@@ -311,8 +323,8 @@ void daylight_set_tint(const DaylightTint *tint, float ease, int unit)
     if (tint) {
         for (l = 0; l < DAYLIGHT_LAYERS; l++) {
             for (c = 0; c < 3; c++) {
-                g_tint_to.day[l][c] = clamp01(tint->day[l][c]);
-                g_tint_to.night[l][c] = clamp01(tint->night[l][c]);
+                g_tint_to.day[l][c] = tint_limit(l, tint->day[l][c]);
+                g_tint_to.night[l][c] = tint_limit(l, tint->night[l][c]);
             }
         }
         g_tint_to.own = tint->fog_own ? 1.0f : 0.0f;

@@ -64,6 +64,18 @@
 #define NOISE_EVENT_DISTANT_VOLUME 0.5f
 #define NOISE_EVENT_FANFARE_VOLUME 0.35f
 #define NOISE_EVENT_CROWS_VOLUME 0.25f
+/*
+ * Ours, the user's choices of 2026-12-03 (docs/game-additions.md):
+ *   - the hours rung (65): outdoors in a town, each game hour the clock passes while the world runs (not one a rest or a journey skips), one peal of the bells (376) from the
+ *     nearest temple a loaded block of the town has, within NOISE_HOUR_BELL_REACH units; not in a plague, whose bells already toll for the dead. Heard toward the temple, at most
+ *     NOISE_FAR off, its volume falling with the distance to NOISE_HOUR_BELL_FAINT of NOISE_HOUR_BELL_VOLUME at the reach's edge;
+ *   - howls in the wild (76): out of doors at night, on no location's pixel, in the woods and the mountains (noise_howl_climate), a distant howl (383) on a clock of its own.
+ */
+#define NOISE_HOUR_BELL_REACH 6144.0
+#define NOISE_HOUR_BELL_VOLUME 0.7f
+#define NOISE_HOUR_BELL_FAINT 0.3f
+#define NOISE_WILD_HOWL_EVERY 180.0f
+#define NOISE_WILD_HOWL_VOLUME 0.5f
 #define NOISE_WAIT_LEAST 50
 #define NOISE_WAIT_MOST 150
 #define NOISE_NEAR 400
@@ -74,6 +86,7 @@
 enum {
     NOISE_BIRD, NOISE_HOWL, NOISE_WATER, NOISE_BUBBLES, NOISE_BELLS, NOISE_WHINNY, NOISE_BEAST,
     NOISE_EVENT_BELLS, NOISE_EVENT_CREEPY_CALL, NOISE_EVENT_SPOOKY, NOISE_EVENT_DRUMS, NOISE_EVENT_FANFARE, NOISE_EVENT_CROWS,
+    NOISE_WILD_HOWL,
     NOISE_KINDS
 };
 
@@ -86,6 +99,8 @@ typedef struct NoisePlace {
     int head_under, mount, outdoors, beast;
     /* Outdoors in a town: its region's events (events_town_ambience); all clear elsewhere. */
     TownAmbience town;
+    /* Out of doors on no location's pixel (the wilds), at night, and the pixel's climate (climate.h; 0 when not out of doors). */
+    int wilds, night, climate;
 } NoisePlace;
 
 /* 1 when a kind of noise may sound in a place. */
@@ -95,6 +110,10 @@ int noise_sound(int kind);
 float noise_volume(int kind);
 /* The clop's sound for a mount (MOUNT_*) moving at speed out of top, 0 for none (on foot, or standing). */
 int noise_clop(int mount, float speed, float top);
+/* 1 for a climate whose wilds howl at night: the woodlands, the haunted woodlands, the mountains and their woods. */
+int noise_howl_climate(int climate);
+/* 1 when the clock's step from was to now rings the hour: an hour boundary crossed by less than an hour of minutes (the world running, not a rest, a journey or a load). */
+int noise_hour_rung(unsigned long was, unsigned long now);
 /* Where the player is now, as the rules ask it. */
 void noises_place(NoisePlace *place);
 /* One frame of play, after the walk, dt seconds: the noises that are due. */

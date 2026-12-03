@@ -345,6 +345,8 @@ int quest_pick(char letter, char letter2, char membership, int rank, char *name)
 int quest_pick_seeded(char letter, char letter2, char membership, int rank, unsigned seed, char *name);
 /* Whether a quest of that name is running (quest_is_active). */
 int quest_active(const char *name);
+/* The region and location index a running quest's place is bound to, by the quest's file name and the place's number: 1, or 0 when the quest does not run or the place is not bound. */
+int quest_place_of(const char *name, int place, int *region, int *index);
 /* What asks the player (a yes/no box) and says the quest's words, set by the game. */
 void quest_set_ask(int (*ask)(const char *words, void (*answer)(int yes)));
 /* The prince's scene a Daedra's quest (first letter T..Z, 1..9) is offered and answered in (quest_offer_prompt plays his FLC with messages 1000, then 1002 or 1001); with none, or when it

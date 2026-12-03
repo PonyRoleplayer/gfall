@@ -89,6 +89,10 @@ A screen of scrolling rain pictures is the usual cheap trick, but on a Voodoo 1 
 
 **Sound.** The place's soundscape hears the weather (`ambience_frame`, `docs/sound.md`): the rain loop follows the rain, a wind loop the snow, crickets the dark of a fair night, and each lightning stroke raises `dr_stroke` for one frame, so a thunder clip follows it 0.3 to 2.5 seconds later. The weather's kind and the night choose the song.
 
+## Fogs the game forces (GFALL, 2026-12-03)
+
+The app holds one forced fog (`apps/gfall/world/eventmood.c`), for the witches' burning (`docs/game-events-ambience.md` 6) or a morning's mist (`docs/game-additions.md` 66). The mist comes on a day the world seed's roll gives it (`outdoors_misty`: 25 in 100 of the spring and autumn mornings, 12 otherwise), from 05:00 to 08:00, in the woodlands, the haunted woodlands, the marshes, the rainforest and the mountain woods, when the odds had rolled a sunny or cloudy sky. While a fog is held, what held the weather before (`weather_forced`) and the kind the odds had rolled are kept; when its reason ends (eight o'clock, the burning's end, the player leaving the town or going in) a held kind is forced again, or else the weather turns back toward the rolled kind and the odds take over (`weather_force(kind)` then `weather_force(-1)`). The mist waits on anything else that holds the weather (a Daedra's storm, a quest's); the witches' fog takes it and gives it back. If something else takes the weather while the fog is held, nothing is given back. In the desert, an overcast or a fog is tinted to sand (`docs/daylight.md`, A game's tint).
+
 ## Switches
 
 | Console | Effect |

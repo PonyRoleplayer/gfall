@@ -3,6 +3,10 @@
 #include "check_events.h"
 #include "check_util.h"
 #include "game/dagger/play/people/events.h"
+#include "game/dagger/play/outdoors.h"
+#include "game/dagger/play/moonsky.h"
+#include "game/dagger/formats/climate.h"
+#include "engine/scene/clock.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/state.h"
@@ -488,6 +492,72 @@ static void check_share(void)
     check_expect(share >= EVENTS_TEST_SHARE_LEAST && share <= EVENTS_TEST_SHARE_MOST, "events: the share of towns with an event is not near the user's 1 in 10");
 }
 
+/*
+ * The outdoors beyond the hour (play/outdoors.h; docs/game-additions.md 3, 32, 54, 66): the rules as functions of the clock, the climate
+ * and the weather, and their tints multiplied together.
+ */
+static void check_outdoors(void)
+{
+    static const int eclipse_days[ECLIPSE_COUNT] = ECLIPSE_DAYS;
+    static const float plague[3] = TINT_PLAGUE;
+    static const df_u8 pyre_day[3] = FOG_PYRE_DAY, sand_day[3] = SAND_FOG_DAY;
+    unsigned long year = MINUTES_PER_YEAR * 10ul, day = year + (unsigned long)eclipse_days[0] * MINUTES_PER_DAY, other = day + MINUTES_PER_DAY;
+    OutdoorLook look;
+    DaylightTint t;
+    float rgb[3];
+    int misty = 0, days, c, ok;
+
+    /* An eclipse: dark at noon and for the minutes round it, fading out, none past the fade or on another day; a vampire unburnt while dark. */
+    check_expect(outdoors_eclipse(day + ECLIPSE_NOON) == 1.0f && outdoors_eclipse(day + ECLIPSE_NOON + ECLIPSE_DARK_MINUTES / 2) == 1.0f &&
+                 outdoors_eclipse(day + ECLIPSE_NOON - ECLIPSE_DARK_MINUTES / 2) == 1.0f, "outdoors: an eclipse is not dark at its noon");
+    check_expect(outdoors_eclipse(day + ECLIPSE_NOON + ECLIPSE_DARK_MINUTES / 2 + ECLIPSE_FADE_MINUTES / 2) > 0.0f &&
+                 outdoors_eclipse(day + ECLIPSE_NOON + ECLIPSE_DARK_MINUTES / 2 + ECLIPSE_FADE_MINUTES / 2) < 1.0f, "outdoors: an eclipse does not fade");
+    check_expect(outdoors_eclipse(day + ECLIPSE_NOON + ECLIPSE_DARK_MINUTES / 2 + ECLIPSE_FADE_MINUTES) == 0.0f && outdoors_eclipse(other + ECLIPSE_NOON) == 0.0f &&
+                 outdoors_eclipse(day + DAWN_MINUTE + 1) == 0.0f, "outdoors: an eclipse outlasts its fade, or darkens another day or the morning");
+    check_expect(outdoors_unburnt(day + ECLIPSE_NOON) && !outdoors_unburnt(other + ECLIPSE_NOON), "outdoors: an eclipse does not keep the sun off a vampire, or another day does");
+    /* The sand: the desert's overcast and fog, not its clear sky, not the woods' fog. */
+    check_expect(outdoors_sandy(CLIMATE_DESERT, WEATHER_FOG) && outdoors_sandy(CLIMATE_DESERT2, WEATHER_OVERCAST) && !outdoors_sandy(CLIMATE_DESERT, WEATHER_SUNNY) &&
+                 !outdoors_sandy(CLIMATE_WOODLANDS, WEATHER_FOG), "outdoors: the sand is not the desert's haze alone");
+    /* Moonlight: none by day; at night darkest unlit, brightest full and clear, Masser's share leaning red. */
+    check_expect(!outdoors_moonlight(year + ECLIPSE_NOON, 1.0f, 0.0f, rgb), "outdoors: moonlight by day");
+    check_expect(outdoors_moonlight(year, 0.0f, 0.0f, rgb) && check_near(rgb[0], MOONLIGHT_DARKEST, 0.001f) && check_near(rgb[2], MOONLIGHT_DARKEST, 0.001f),
+                 "outdoors: an unlit night is not the darkest");
+    check_expect(outdoors_moonlight(year, 1.0f, 0.0f, rgb) && check_near(rgb[0], MOONLIGHT_BRIGHTEST, 0.001f) && check_near(rgb[1], MOONLIGHT_BRIGHTEST, 0.001f),
+                 "outdoors: two full clear moons are not the brightest, or Secunda's light leans red");
+    check_expect(outdoors_moonlight(year, 1.0f, 1.0f, rgb) && rgb[1] < rgb[0] && rgb[2] < rgb[0], "outdoors: Masser's light does not lean red");
+    check_expect(moonsky_light(year + DUSK_MINUTE + MINUTES_PER_HOUR * 6ul, 0) >= 0.0f && moonsky_light(year, 0) <= MOON_LIGHT_MASSER + MOON_LIGHT_SECUNDA,
+                 "outdoors: the moons' light is out of its range");
+    /* The mist: some fair mornings in the woods in its hours, none out of them, under rain, or in the desert. */
+    for (days = 0; days < PERCENT; days++) {
+        unsigned long morning = year + (unsigned long)days * MINUTES_PER_DAY + MIST_FROM;
+
+        misty += outdoors_misty(morning, CLIMATE_WOODLANDS, CLOCK_SPRING, 1);
+        check_expect(!outdoors_misty(morning - 1u, CLIMATE_WOODLANDS, CLOCK_SPRING, 1) && !outdoors_misty(morning - MIST_FROM + MIST_UNTIL, CLIMATE_WOODLANDS, CLOCK_SPRING, 1) &&
+                     !outdoors_misty(morning, CLIMATE_WOODLANDS, CLOCK_SPRING, 0) && !outdoors_misty(morning, CLIMATE_DESERT, CLOCK_SPRING, 1), "outdoors: a mist out of its hours, its weather or its climate");
+        if (check_failed()) { break; }
+    }
+    printf("outdoors: %d misty spring mornings of %d in the woods\n", misty, PERCENT);
+    check_expect(misty > 0 && misty < PERCENT / 2, "outdoors: the woods' spring mornings are never or mostly misty");
+    /* Composed: a plague's land times the moon at night, the pyre's fog over the sand's, the sand's fog where no pyre. */
+    mem_zero(&look, sizeof(look));
+    check_expect(!outdoors_tint(&look, &t), "outdoors: nothing tints, yet a tint");
+    look.town.tint = TOWN_TINT_PLAGUE; look.town.tint_percent = TINT_STAGE_FULL;
+    look.moonlit = 1; look.moon[0] = look.moon[1] = look.moon[2] = MOONLIGHT_BRIGHTEST;
+    check_expect(outdoors_tint(&look, &t), "outdoors: a plague under the moon is not tinted");
+    for (c = 0, ok = 1; c < 3; c++) { ok &= check_near(t.night[DAYLIGHT_LAND][c], plague[c] * MOONLIGHT_BRIGHTEST, 0.001f) && check_near(t.day[DAYLIGHT_LAND][c], plague[c], 0.001f); }
+    check_expect(ok, "outdoors: the plague's land and the moon's are not multiplied, or the moon tints the day");
+    look.sandy = 1;
+    outdoors_tint(&look, &t);
+    check_expect(t.fog_own && t.fog_day[0] == sand_day[0], "outdoors: the sand's fog is not its own colour");
+    look.town.fog = 1;
+    outdoors_tint(&look, &t);
+    check_expect(t.fog_own && t.fog_day[0] == pyre_day[0], "outdoors: the sand's fog won over the pyre's");
+    look.town.fog = 0; look.sandy = 0; look.moonlit = 0; look.town.tint = 0;
+    look.eclipse = 1.0f;
+    outdoors_tint(&look, &t);
+    check_expect(t.day[DAYLIGHT_LAND][1] < 1.0f && t.night[DAYLIGHT_LAND][1] == 1.0f, "outdoors: an eclipse does not darken the day alone");
+}
+
 void check_events(void)
 {
     df_u32 minutes = game_state()->minutes, random = game_state()->random;
@@ -510,6 +580,7 @@ void check_events(void)
     check_gossip();
     check_songs(a, b);
     check_tints(a, b);
+    check_outdoors();
     check_share();
     /* What the checks left must not reach the game's: no event, the clock and the stream as they were. */
     standing_defaults(standing_state());

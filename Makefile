@@ -315,6 +315,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/play/character/kit.c \
 	src/game/dagger/play/config.c \
 	src/game/dagger/play/moonsky.c \
+	src/game/dagger/play/outdoors.c \
 	src/game/dagger/play/input/controls.c \
 	src/game/dagger/play/save/files.c \
 	src/game/dagger/play/ui/options.c \

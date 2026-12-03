@@ -557,6 +557,29 @@ int wild_outside(double wx, double wz)
     return c->outside[row * 16 + col];
 }
 
+int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz)
+{
+    double best = reach * reach;
+    int s, found = 0;
+
+    if (!g_open) { return 0; }
+    for (s = 0; s < stream_slots(); s++) {
+        const Chunk *c;
+        double x, z, dx, dz;
+        int cx, cz;
+
+        if (!stream_slot_chunk(s, &cx, &cz)) { continue; }
+        c = (const Chunk *)stream_chunk_data(cx, cz);
+        if (!c || !c->has_block || !c->bell_found) { continue; }
+        /* The block's frame to the chunk's, as its models are placed (wl_place_rest), then to the world's. */
+        x = (double)cx * (double)STREAM_CHUNK + (double)(c->bell_x + c->bx);
+        z = (double)cz * (double)STREAM_CHUNK + (double)(c->bell_z + c->bz);
+        dx = x - wx; dz = z - wz;
+        if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; *bx = x; *bz = z; found = 1; }
+    }
+    return found;
+}
+
 int wild_season_turned(void)
 {
     return g_open && clock_season() != g_season;

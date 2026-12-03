@@ -2,9 +2,26 @@
 
 Ideas only. Nothing here is approved, scheduled or built, and none of it is FALL.EXE's: these are things the original does not have that would make the game better to play on the machine it is built for. Written for fun, after the moons were tied to the night the same day. Every number below is a proposal to tune; built, each would be a named constant in the header of the module that owns the rule. A function or file named here was checked in the tree on 2026-11-29; what could not be checked says "unverified".
 
-Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. Entry 64, the same day, points to the user's design of talk in the street, `docs/game-street-talk.md`. Entries 40 and 64 were built that day, with their designs' integration (`docs/game-street-talk-events.md`); the rest remain ideas. An entry keeps its number for good; the table gives the rank.
+Entries 1 to 33 were the first pass. Entries 34 to 62 were added later the same day at the user's word ("go wild, keep it lore accurate, think in things that are actually achievable"), most of them from what FALL.EXE ships and never uses: holiday customs its texts describe and its world does not show, letters that promise what no code delivers, items with no use, crimes nothing charges. Entry 63 was added on 2026-11-30 at the user's word, from DOCUMENTER's account of a fight's sounds; what it names was checked that day. Entry 64, the same day, points to the user's design of talk in the street, `docs/game-street-talk.md`. Entries 40 and 64 were built that day, with their designs' integration (`docs/game-street-talk-events.md`); the rest remain ideas. Entries 65 to 80 were added on 2026-12-03 at the user's word, after the events' sky and music were built, and the whole list was ranked again by what it adds to the world and how easy it is. An entry keeps its number for good; the tables give the rank.
 
 The original's own missing pieces are not here: they are `docs/game-roadmap.md` and `docs/gaps-to-fix.md`. Those met on the way are at the end.
+
+## The user's choices (2026-12-03)
+
+The user went through the list on 2026-12-03 and chose. Build is being built now, in this order of work; each entry's section says how it was built once it is. Later stays an idea. No is dropped, and kept below only for its number.
+
+- **Build (16).** 3 Moonlight by phase; 4 Blob shadows; 15 The moons on the Status box; 20 Shelter from the rain; 21 Rain on the roof; 25 Water that moves; 32 Eclipse days; 41 Graveyards by night; 42 Bandages; 54 Sand in the Alik'r; 58 The hunter's share; 65 The hours rung; 66 Morning mist; 72 The crowd at the pyre; 76 Howls in the wild; 79 The haunted nights.
+- **Later (54).** 1, 2, 5, 7, 8, 11, 12, 13, 14, 17, 18, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53, 55, 56, 57, 59, 60, 61, 62, 63, 67, 68, 70, 71, 73, 74, 77, 78, 80.
+- **No (8).** 6 Bones; 9 Rumours overheard; 10 Greetings by standing; 16 Arrows recovered; 19 Another beginning; 46 The telescope; 69 An omen in the sky; 75 Seasons in the street.
+
+The user's notes, which change the entries they name:
+
+- **20.** The street does not empty in the rain: it falls to half its people.
+- **21.** Yes to the muffled rain indoors.
+- **42.** A bandage heals a little when used, by the Medical skill; using one trains Medical and spends the bandage.
+- **43** (Later). Holy water is a poison for the undead: it coats the weapon for a number of hits.
+- **65.** The bell rings every hour, not three times a day.
+- **79.** When the quests that lay the ghost are done, the haunting stops, and its tint and song with it.
 
 ## Ground rules
 
@@ -29,77 +46,103 @@ For the record, what the game has today that FALL.EXE does not:
 - The bank's turning ship.
 - A house that is a running quest's site lets the player in, the Thieves Guild's and the Dark Brotherhood's quests aside (807aa1f).
 - The deed of a bought house in the pack: FALL.EXE has the item and its text and never makes one (`play/people/bank.h`).
+- The region's events in its towns, their streets, props, sky, music and distant sounds (entry 40, `docs/game-events.md`, `docs/game-events-ambience.md`), and passers-by who stop and talk (entry 64, `docs/game-street-talk.md`).
+- The player's own cries when hurt (`PAIN_*`, `combat/combat.h`; FALL.EXE plays none).
+- E as the use key when no spell is readied, and part of a stack of arrows moved by "How many?" (9def2a4).
 
 ## The list, ranked
 
-Ranked by what the player gets for the work, with the user's own wishes weighed first. The first column is the rank; # is the entry's number, which never changes. S is an evening, M a few days, L a week or more. "Who" is the session that would build it.
+Re-ranked on 2026-12-03, at the user's word, by two things only: how much an entry adds to the world, and how easy it is. Two tables, because a comfort is not a world: the first is what makes the Iliac Bay feel more alive, the second is what makes the game kinder to play or the machine easier to measure. Within each, an entry that adds much and costs an evening comes first. Where two add the same, the easier is first. Where an entry must wait for another (the torch, the light hook, the new indoor map), it is ranked as if that work were part of it.
 
-| Rank | # | Addition | What you get | Size | Who | On the 233 |
-|---|---|---|---|---|---|---|
-| 1 | 1 | Journey events | The road can waylay you; cautious and reckless trade something | M | GAME, a land point from places/ | One opening of the stream, as an arrival |
-| 2 | 2 | Autosave | Three rotating saves at the moments that matter | S | GAME | Under a loading screen: a 50 to 70 ms snapshot and the write |
-| 3 | 3 | Moonlight by phase | Bright nights under full moons, dark ones under new | S and one hook | GAME, ENGINE | A light table changed at most once a game minute |
-| 4 | 35 | The night the dead walk | The dead in the streets on Tales and Tallows | S to M | GAME | The undead's pictures, read at arrival |
-| 5 | 34 | Festival streets | The street full on a feast, empty on a day of fear | S | GAME | None |
-| 6 | 4 | Blob shadows | People and creatures stand on the floor | M | ENGINE | Twelve small blended quads at most |
-| 7 | 5 | The carried torch | A light that moves with you | M | ENGINE | `docs/torch.md` has the numbers |
-| 8 | 40 | The news in the streets | War, plague, famine and crime seen, not only told (**built**, `docs/game-events.md`) | M | GAME | None |
-| 9 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams as it flees | S | GAME | One sound at a blow; the clips read when a place opens |
-| 10 | 64 | Talk in the street | Passers-by stop and talk; you read what they say (**built**, `docs/game-street-talk.md`) | M | GAME | A pair looked for twice a second; a few lines of text |
-| 11 | 6 | Bones | The grave of your last character, where it fell | S to M | GAME | One small file at a door |
-| 12 | 7 | Timedemo | The FPS table filled by the machine itself | S to M | GAME, ENGINE | It is the measurement |
-| 13 | 8 | Attract mode | A town at dusk on the screen of an idle machine | M | GAME | The stream's usual cost |
-| 14 | 53 | A word from the pacified | A calmed creature points the way | S to M | GAME | None |
-| 15 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | S | GAME | None |
-| 16 | 10 | Greetings by standing | Your reputation heard in the street | S | GAME | A roll each game half hour |
-| 17 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | S to M | GAME | One creature |
-| 18 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | M | GAME | None |
-| 19 | 12 | The thread | Your path and the exit on the indoor map | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
-| 20 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | M | GAME, formats/ | One walk of a table at a key press |
-| 21 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | M | GAME, ask DOCUMENTER | None |
-| 22 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | S | GAME | As 35 |
-| 23 | 58 | The hunter's share | A creature's own part in its corpse | S | GAME | None |
-| 24 | 41 | Graveyards by night | The dead above their crypt after dusk | S to M | GAME | As 35 |
-| 25 | 13 | Rest until dawn | One more line on the Rest screen | S | GAME | None |
-| 26 | 14 | Take all | One key empties a corpse or a chest | S | GAME | None |
-| 27 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | S | GAME | None |
-| 28 | 56 | The change at moonrise | The beast comes with the moon, not with the date | S | GAME | None |
-| 29 | 16 | Arrows recovered | Arrows taken back from walls and corpses | S | GAME | None |
-| 30 | 46 | The telescope | A magnified view | S | GAME | None; a narrower view draws less |
-| 31 | 42 | Bandages | A use for Medical outside a bed | S | GAME | None |
-| 32 | 17 | Campfire | A fire to rest by in the wilderness | S | GAME | One sprite |
-| 33 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | S | GAME | None |
-| 34 | 18 | The chronicle | A dated record of your deeds, written by the game | M | GAME | None; 4 KB in a save |
-| 35 | 19 | Another beginning | Start outside Privateer's Hold | S to M | GAME | None |
-| 36 | 59 | The library in the logbook | Books read, kept to read again | S to M | GAME | A file read when a book is opened |
-| 37 | 52 | Events at sea | Storms and boarders on a voyage | M | GAME | One opening of the ship |
-| 38 | 20 | Shelter from the rain | The street empties when the rain starts | S | GAME | None |
-| 39 | 21 | Rain on the roof | The storm heard from inside | S | ENGINE | One more voice of sixteen |
-| 40 | 43 | Holy water | A weapon against the undead, a quiet rest | S | GAME | One walk of the creatures at a use |
-| 41 | 44 | Offerings in kind | Religious things given at the temple | S | GAME | None |
-| 42 | 22 | A meal worth buying | Well fed until dawn | S | GAME | None |
-| 43 | 23 | The watcher's eye | Seen or unseen, on the crosshair | S | GAME | An OR at 20 a second |
-| 44 | 24 | How hurt is it | A creature's state in a word | S | GAME | None |
-| 45 | 57 | Wild harvest | Ingredients picked from the land | M | GAME, ENGINE | A ray at a use |
-| 46 | 49 | Keys | A door once picked stays yours | S to M | GAME | None |
-| 47 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | S | GAME | None |
-| 48 | 25 | Water that moves | The surface drifts | S | ENGINE | Two adds a vertex on a few quads |
-| 49 | 26 | Town lights from the hills | A town's glow across the dark land | M | ENGINE or places/ | A few additive quads a town in sight |
-| 50 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | S | GAME, ENGINE for colour | None |
-| 51 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | S to M | ENGINE | None |
-| 52 | 27 | Morale | The badly hurt may break and run | M | GAME | None |
-| 53 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | S and M | GAME | None |
-| 54 | 50 | Casing a house | Streetwise tells who is home | S | GAME | None |
-| 55 | 28 | Recent destinations | The last eight places under Find | S | GAME | None |
-| 56 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | S after the torch | GAME | The torch's |
-| 57 | 29 | Spell light | A cast lights the corridor for a moment | S after the torch | ENGINE | The torch's |
-| 58 | 60 | Books that teach | A first reading raises a skill | M | GAME | None |
-| 59 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | L | ENGINE | Less than today |
-| 60 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | S | GAME | One creature a year |
-| 61 | 39 | The Crimson Ship | A red ship off the coast for a day | M | ENGINE or places/ | One model in view |
-| 62 | 31 | Shooting stars | A streak across a clear night | S | GAME | One quad for half a second |
-| 63 | 32 | Eclipse days | Noon goes dark a few days a year | S after the light hook | GAME, ENGINE | None |
-| 64 | 33 | Sun glare | 1998's lens flare | M | ENGINE | Four additive quads, one ray at 10 Hz |
+Columns: the rank, then #, the entry's number, which never changes. **Adds** is what the world or the player gets: High, Med or Low. **Size**: S is an evening, M a few days, L a week or more. **Who** is the session that would build it. Entries 40 and 64 are built and ranked no more.
+
+### The world
+
+| Rank | # | Addition | What you get | Adds | Size | Who | On the 233 |
+|---|---|---|---|---|---|---|---|
+| 1 | 66 | Morning mist | A low fog on a woodland or marsh dawn, burnt off by eight | High | S | GAME | Cheaper: fog culls |
+| 2 | 65 | The hours rung | A town with a temple rings dawn, noon and dusk | High | S | GAME | One sound at an hour |
+| 3 | 79 | The haunted nights | Daggerfall's streets cold and eerie while its ghost walks | High | S | GAME | None: the events' path |
+| 4 | 34 | Festival streets | The street full on a feast, empty on a day of fear | High | S | GAME | None |
+| 5 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams | High | S | GAME | One sound at a blow |
+| 6 | 3 | Moonlight by phase | Bright nights under full moons, dark ones under new | High | S and one hook | GAME, ENGINE | A light table changed once a game minute at most |
+| 7 | 35 | The night the dead walk | The dead in the streets on Tales and Tallows | High | S to M | GAME | The undead's pictures, read at arrival |
+| 8 | 76 | Howls in the wild | Wolves far off on a wilderness night | Med | S | GAME | One sound every few minutes |
+| 9 | 73 | Overheard, written down | A rumour heard in the street lands in the notes | Med | S | GAME | None |
+| 10 | 69 | An omen in the sky | A comet over a region that has just gone to war or caught plague | Med | S | GAME | One sky body |
+| 11 | 75 | Seasons in the street | Winter's streets thin, summer's evenings late | Med | S | GAME | None |
+| 12 | 20 | Shelter from the rain | The street empties when the rain starts | Med | S | GAME | None |
+| 13 | 10 | Greetings by standing | Your reputation heard in the street | Med | S | GAME | A roll each game half hour |
+| 14 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | Med | S | GAME | None |
+| 15 | 21 | Rain on the roof | The storm heard from inside | Med | S | ENGINE | One more voice of sixteen |
+| 16 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | Med | S | GAME | None |
+| 17 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | Med | S | GAME | As 35 |
+| 18 | 71 | Lights in the northern sky | A green shimmer on a clear mountain night in winter | Med | S | GAME | None: a tint |
+| 19 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | Med | S | GAME | None: a tint |
+| 20 | 58 | The hunter's share | A creature's own part in its corpse | Med | S | GAME | None |
+| 21 | 56 | The change at moonrise | The beast comes with the moon, not with the date | Med | S | GAME | None |
+| 22 | 17 | Campfire | A fire to rest by in the wilderness | Med | S | GAME | One sprite |
+| 23 | 25 | Water that moves | The surface drifts | Med | S | ENGINE | Two adds a vertex on a few quads |
+| 24 | 32 | Eclipse days | Noon goes dark a few days a year | Med | S after the light hook | GAME, ENGINE | None |
+| 25 | 1 | Journey events | The road can waylay you; cautious and reckless trade something | High | M | GAME, a land point from places/ | One opening of the stream, as an arrival |
+| 26 | 72 | The crowd at the pyre | Townsfolk stop and watch a witch burn | High | M | GAME, places/ | A target point a walker |
+| 27 | 4 | Blob shadows | People and creatures stand on the floor | High | M | ENGINE | Twelve small blended quads at most |
+| 28 | 5 | The carried torch | A light that moves with you | High | M | ENGINE | `docs/torch.md` has the numbers |
+| 29 | 41 | Graveyards by night | The dead above their crypt after dusk | Med | S to M | GAME | As 35 |
+| 30 | 53 | A word from the pacified | A calmed creature points the way | Med | S to M | GAME | None |
+| 31 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | Med | S to M | GAME | One creature |
+| 32 | 67 | Lamps lit one by one | Dusk lights a town lamp by lamp, not all at once | Med | S to M | ENGINE | A compare a lamp |
+| 33 | 70 | A rainbow after rain | An arc opposite the sun when a shower ends | Med | S to M | GAME | One or two sky bodies |
+| 34 | 37 | Jester's Day and the Warriors Festival | Watched pockets; brawls in the street | Med | S and M | GAME | None |
+| 35 | 77 | Echoes under the earth | A dungeon's sounds come back off its walls | Med | M | ENGINE | A delay line in the mixer: measure |
+| 36 | 74 | A lighter purse | In a crime wave, a cutpurse tries you, and runs | Med | M | GAME | None |
+| 37 | 55 | A dungeon's own light | Each kind of dungeon lit its own way | Med | S, a floor until the torch | GAME, ENGINE for colour | None |
+| 38 | 45 | Lantern, torch, candle and oil | The light as a thing carried and spent | Med | S after the torch | GAME | The torch's |
+| 39 | 27 | Morale | The badly hurt may break and run | Med | M | GAME | None |
+| 40 | 57 | Wild harvest | Ingredients picked from the land | Med | M | GAME, ENGINE | A ray at a use |
+| 41 | 26 | Town lights from the hills | A town's glow across the dark land | Med | M | ENGINE or places/ | A few additive quads a town in sight |
+| 42 | 52 | Events at sea | Storms and boarders on a voyage | Med | M after 1 | GAME | One opening of the ship |
+| 43 | 47 | The Brotherhood keeps its word | Poison vials, as its letters promise | Med | M, ask DOCUMENTER | GAME | None |
+| 44 | 80 | Your name in the street | The town's talk turns to you once you are known | Med | M, ask DOCUMENTER | GAME | None |
+| 45 | 24 | How hurt is it | A creature's state in a word | Low | S | GAME | None |
+| 46 | 23 | The watcher's eye | Seen or unseen, on the crosshair | Low | S | GAME | An OR at 20 a second |
+| 47 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | Low | S | GAME | None |
+| 48 | 16 | Arrows recovered | Arrows taken back from walls and corpses | Low | S | GAME | None |
+| 49 | 46 | The telescope | A magnified view | Low | S | GAME | None; a narrower view draws less |
+| 50 | 42 | Bandages | A use for Medical outside a bed | Low | S | GAME | None |
+| 51 | 43 | Holy water | A weapon against the undead, a quiet rest | Low | S | GAME | One walk of the creatures at a use |
+| 52 | 44 | Offerings in kind | Religious things given at the temple | Low | S | GAME | None |
+| 53 | 22 | A meal worth buying | Well fed until dawn | Low | S | GAME | None |
+| 54 | 48 | A seller for the drugs | The four drugs bought, and Smuggling charged | Low | S | GAME | None |
+| 55 | 50 | Casing a house | Streetwise tells who is home | Low | S | GAME | None |
+| 56 | 31 | Shooting stars | A streak across a clear night | Low | S | GAME | One quad for half a second |
+| 57 | 38 | The dragon of the Day of Waiting | The legend comes for the wicked | Low | S | GAME | One creature a year |
+| 58 | 29 | Spell light | A cast lights the corridor for a moment | Low | S after the torch | ENGINE | The torch's |
+| 59 | 49 | Keys | A door once picked stays yours | Low | S to M | GAME | None |
+| 60 | 39 | The Crimson Ship | A red ship off the coast for a day | Low | M | ENGINE or places/ | One model in view |
+| 61 | 60 | Books that teach | A first reading raises a skill | Low | M | GAME | None |
+| 62 | 33 | Sun glare | 1998's lens flare | Low | M | ENGINE | Four additive quads, one ray at 10 Hz |
+| 63 | 30 | Compact dungeons | Smaller dungeons, less memory, shorter loads | Low | L | ENGINE | Less than today |
+
+### Comfort and the machine
+
+| Rank | # | Addition | What you get | Adds | Size | Who | On the 233 |
+|---|---|---|---|---|---|---|---|
+| 1 | 68 | Brightness | A gamma setting for the CRT in a lit room | High | S | ENGINE | None: the card's table |
+| 2 | 2 | Autosave | Three rotating saves at the moments that matter | High | S | GAME | Under a loading screen: a 50 to 70 ms snapshot and the write |
+| 3 | 78 | Days left | A running quest's time left beside it in the logbook | High | S | GAME | None |
+| 4 | 14 | Take all | One key empties a corpse or a chest | Med | S | GAME | None |
+| 5 | 13 | Rest until dawn | One more line on the Rest screen | Med | S | GAME | None |
+| 6 | 28 | Recent destinations | The last eight places under Find | Med | S | GAME | None |
+| 7 | 7 | Timedemo | The FPS table filled by the machine itself | High | S to M | GAME, ENGINE | It is the measurement |
+| 8 | 12 | The thread | Your path and the exit on the indoor map | High | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
+| 9 | 19 | Another beginning | Start outside Privateer's Hold | Med | S to M | GAME | None |
+| 10 | 59 | The library in the logbook | Books read, kept to read again | Med | S to M | GAME | A file read when a book is opened |
+| 11 | 6 | Bones | The grave of your last character, where it fell | Med | S to M | GAME | One small file at a door |
+| 12 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | High | M | GAME | None |
+| 13 | 18 | The chronicle | A dated record of your deeds, written by the game | Med | M | GAME | None; 4 KB in a save |
+| 14 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | Med | M, ask DOCUMENTER | GAME, formats/ | One walk of a table at a key press |
+| 15 | 8 | Attract mode | A town at dusk on the screen of an idle machine | Low | M | GAME | The stream's usual cost |
 
 ## The road
 
@@ -130,6 +173,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 
 ### 3. Moonlight by phase
 
+- **Built (2026-12-03).** `play/moonsky.c` `moonsky_light` and `play/outdoors.c` `outdoors_moonlight`: the night's land light 0.75 to 1.35 of the rows by the moons' lit share over the treeline, Masser leaning it red, through the engine's tint, whose land layer may now brighten (`DAYLIGHT_TINT_LAND_MOST`). `docs/daylight.md`, Moonlight by phase.
 - **What you see.** Nights differ. Both moons full and over the treeline: a bright night with Masser's red in it, light enough to cross the wilderness by. Both new, or behind an overcast sky: dark, the lamps and windows the only light. The light comes up as Masser clears the trees at about 18:20 and goes with Secunda before dawn.
 - **How.** A moon's lit share is its distance from new, `|16 - phase| / 16` of `moon_phase` (0 full, 16 new). `play/moonsky.c` already has each moon's opacity each frame, by the treeline and the weather. Their sum scales the night's ambient and key light (proposal: 0.75 to 1.35 of today's rows), and Masser's share leans the key to red. The night's rows are the engine's (`daylight.c`); the game needs one call to scale them, made when the value changes and at most once a game minute. That call is the one thing to ask ENGINE for, and eclipse days use it too.
 - **Cost.** Nothing in a frame. Whatever a change of the light's table costs (`daylight_table`), once a game minute at most: ENGINE to say.
@@ -137,6 +181,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 
 ### 15. The moons on the Status box
 
+- **Built (2026-12-03).** `moonsky_status` (`play/moonsky.c`) adds "Masser is full, Secunda waning." under TEXT.RSC 22 in the Status box (`seam_status_intro`, `apps/gfall/boot.c`).
 - **What you see.** The Status key's first box (TEXT.RSC 22: the town, the time, the date, the region, the law's opinion) gains a line: "Masser is full, Secunda waning."
 - **How.** `set_status_intro` (`play/play.h`) fills that box; `moon_phase` gives the word. A lycanthrope reads their night in it.
 - **Cost.** None. New words: full, waning, new, waxing.
@@ -157,6 +202,7 @@ Ranked by what the player gets for the work, with the user's own wishes weighed 
 
 ### 32. Eclipse days (a wild card)
 
+- **Built (2026-12-03).** `outdoors_eclipse` (`play/outdoors.c`): on days 44, 134, 224 and 314 of the year, dark for 20 minutes round noon and fading over 15 either side, the day's land and sky taken toward dusk's colours; the street runs as it begins (`people_scare`); a sun-hurt character is unburnt while it is half dark or more (`outdoors_unburnt`, `ench_daylight`).
 - **What you see.** A few days a year, at noon, the light fails: for twenty game minutes the day falls to dusk's colours and comes back. The street's people run for shelter. A vampire walks unburnt until it passes.
 - **How.** The decomp's `docs/moons.md` (section 3) cites the lore's solar eclipses, "several times a year"; FALL.EXE has none. The dates are a small table of our own (proposal: four). The light is moonlight's engine hook, scaling the day's rows this time. The people's run is `people_scare` over the whole street. The vampire's sun damage is gated where it is dealt.
 - **Cost.** None.
@@ -418,7 +464,7 @@ FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEX
 ### 41. Graveyards by night
 
 - **What you see.** A graveyard after dusk is not empty. The dead of its crypt walk among the stones until dawn; by day it is a quiet place.
-- **The lore.** Ours, in the spirit of the texts of entry 35. Graveyards are places of FALL.EXE's map with a crypt beneath. Daggerfall Unity gives them howls and birds, which `docs/sound.md` lists as not done; whether those are FALL.EXE's is not known.
+- **The lore.** Ours, in the spirit of the texts of entry 35. Graveyards are places of FALL.EXE's map with a crypt beneath. Their howl and creepy bird are FALL.EXE's noises and play today (`play/noises.c`).
 - **How.** The location's type at the player's pixel (`WORLDMAP_GRAVEYARD`, `formats/worldmap.h`), the night's outdoor roll with the cemetery's table, the creature placed near the graves (`encounter_place_at`) and not round the player.
 - **Cost.** As entry 35.
 - **Watch for.** Quests send players to graveyards by night, the Dark Brotherhood's letters among them (TEXT.RSC 6611). No dead walk at a graveyard that is a running quest's site (`quest_site_in_use`).
@@ -569,11 +615,12 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 
 ### 54. Sand in the Alik'r
 
+- **Built (2026-12-03).** `outdoors_sandy` (`play/outdoors.c`): the desert climates' overcast and fog take the sand's colour as the fog's own, and a little of it on the sky and the land; the witches' pyre smoke wins over it.
 - **What you see.** In the desert the weather's fog is a haze of sand: tawny, not grey.
 - **The lore.** The Alik'r Desert is a region of the game, and the book The Alik'r calls it "the tractless, formless, changeless and changeable land". That its fog is sand is ours.
 - **How.** A kind of weather's look is data (`WeatherLook`, `engine/scene/weather.h`; the odds by climate in `tables/forecast.c`): cloud, fog distance, rain, snow, storm, sky. It has no colour, because the fog takes the sky's horizon colour so that a far house meets the sky (`docs/weather.md`). A tint by climate needs a colour in the look and the sky's bottom rows to follow it. ENGINE's.
 - **Cost.** None in a frame.
-- **Watch for.** Tint the fog and the sky's foot together or a seam shows along the horizon. **Answered (2026-11-30, ENGINE `643bc6c`)**: `daylight_set_tint` tints the land, the sky and the fog together and keeps the horizon seamless; a tint by climate could use it.
+- **Watch for.** Tint the fog and the sky's foot together or a seam shows along the horizon. **Answered (2026-11-30, ENGINE `643bc6c`)**: `daylight_set_tint` tints the land, the sky and the fog together and keeps the horizon seamless; a tint by climate could use it, which makes this GAME's and an evening.
 
 ### 55. A dungeon's own light
 
@@ -616,6 +663,142 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 - **Cost.** None.
 - **Watch for.** Perhaps fifteen of the 91 teach. Uses toward a skill, never a level outright.
 
+## The second pass (2026-12-03)
+
+Entries 65 to 80, added at the user's word after the region events, the street's talk and their sky and music were built (`docs/game-events.md`, `docs/game-street-talk.md`, `docs/game-events-ambience.md`). Most lean on what those built: `events_town_underfoot`, `TownAmbience`, the witches' fog that keeps and gives back the held weather (`apps/gfall/world/eventmood.c`), the distant noises (`play/noises.c`), the engine's tint (`daylight_set_tint`) and the sky's bodies (`SKY_BODIES`, 4, the moons using two). What each names was checked in the tree that day; what could not be says "unverified".
+
+### 65. The hours rung
+
+- **Built (2026-12-03).** Every game hour, as the user asked, not three times a day: one peal from the nearest temple of the town's loaded blocks (`wild_bell_near`, `hour_bell` in `play/noises.c`), none in a plague, none for hours a rest skips.
+- **What you hear.** In a town with a temple, by day, a bell rings out at dawn, at noon and at dusk, somewhere about. The day has a shape you can hear from the street.
+- **The lore.** Ours. Every town of the Bay has its temples (`places/town.c` reads them from its blocks), and the clip is FALL.EXE's own bells.
+- **How.** The bells are a clip `play/noises.c` already plays (`NOISE_ID_BELLS`, 376, a bookseller's and a plague's). At the minute the clock passes 06:00, 12:00 or 18:00, outdoors in a town (`events_town_underfoot`) whose buildings hold a temple, one stroke placed somewhere about, as the noises place theirs. Whether the town has a temple is asked once at arrival, never at the hour.
+- **Cost.** One sound three times a day.
+- **Watch for.** In a plague the bells already toll for the dead: the hour is not rung then, or the two mean nothing. Not at night, not indoors, not in a hamlet with no temple. One stroke, not twelve: the clip is a peal, and the mixer has sixteen voices.
+
+### 66. Morning mist
+
+- **Built (2026-12-03).** `outdoors_misty` (`play/outdoors.c`), held by the app's one forced fog beside the witches' (`apps/gfall/world/eventmood.c`); `docs/weather.md`, Fogs the game forces.
+- **What you see.** Some mornings in the woods, the marshes and the rainforest, the land wakes under a low fog that thins and is gone by eight. A town seen through it at dawn is the Bay at its most Breton.
+- **The lore.** Ours.
+- **How.** The witches' fog already forces the weather and gives the held one back (`follow_fog`, `eventmood.c`). The same, on a morning roll by climate and season (proposal: one dawn in four in woodland, marsh and rainforest, autumn and spring; one in eight otherwise; never in the desert), from 05:00 to 08:00, `weather_force(WEATHER_FOG)`, the weather the day rolled given back after. Only on a day whose weather is fair: a rainy morning keeps its rain.
+- **Cost.** None, and a little less: the fog brings the far clip in and the cull draws less.
+- **Watch for.** One keeper of the forced weather, not two: the witches' fog, the Daedra's storm and a quest's weather win over the mist, and the mist must give back what was held before it, not what it found. The mist and the witches' fog should share `eventmood.c`'s keeper.
+
+### 67. Lamps lit one by one
+
+- **What you see.** At dusk the street lamps come on one at a time across a quarter of an hour, not all at once at the same minute; at dawn they go out the same way.
+- **The lore.** Ours.
+- **How.** The lamps' strength is `daylight.c`'s value for the hour, one for every lamp. Each lamp would take a minute of its own in the spread, by a hash of its position, and light when the clock passes it. The street lamps are lights of `TEXTURE.210` flats (`places/worldlights.c`), cut per chunk in a stream (`lightstream.c`); whether one lamp's light can differ from its neighbour's without cutting the chunk again is ENGINE's to say. The windows are a picture's glow, one for all, and stay as they are.
+- **Cost.** A compare for each lamp when the hour's value moves, if a lamp can be lit alone.
+- **Watch for.** A chunk's lights recut each minute would be a cost on the 233 every dusk: no recut, or no entry.
+
+### 68. Brightness
+
+- **What you see.** A Brightness line on the options: the whole picture lifted or lowered, the darks first, for a CRT in a lit room.
+- **The original.** FALL.EXE has a brightness setting of its own for its software palette; ours has none.
+- **How.** Glide 2's `grGammaCorrectionValue` (`third_party/glide2/include/glide.h`, 1115) sets the card's gamma table: the frame costs nothing more. It is loaded by name as every Glide call is; whether the Voodoo 1's driver of the period exports it is unverified, and if it does not the line is not shown. Saved in `settings.cfg`. ENGINE's.
+- **Cost.** None in a frame.
+- **Watch for.** The gamma is the card's, and the desktop's on Alt-Tab is Windows'; it must be set again when the monitor comes back (`win_focus_hook`, `docs/glide.md`). It is also moonlight's (3) and the dark dungeons' (55) safety net: a night too dark on a CRT is fixed here, not in the light tables.
+
+### 69. An omen in the sky
+
+- **What you see.** When a region goes to war or a plague breaks out in it, a comet stands in its night sky for the event's first days, low over the horizon, a little higher each night.
+- **The lore.** Ours. A portent in the sky is old in every Tamrielic tale, and the region's events are FALL.EXE's.
+- **How.** A third sky body beside the moons in `play/moonsky.c`, its 64 x 64 cutout drawn once by code (rule 2): a bright head and a tail along the picture's diagonal. Shown while `events_town_ambience` gives the plague or the war in its first stage, outdoors in the region, on a clear night.
+- **Cost.** One sky body; nothing while it is not shown.
+- **Watch for.** A body has no turn, so the tail's slant is in the picture. Shooting stars (31) need the fourth body: the two fit together, and no more.
+
+### 70. A rainbow after rain
+
+- **What you see.** When a shower ends by day and the sun is low behind you, an arc stands on the sky opposite it for some minutes and fades.
+- **The lore.** Ours.
+- **How.** The weather's change from rain to a fair kind (`weather.c`) shows one or two sky bodies drawn by code, additive, faint, placed opposite the day's key light (`daylight.c`), faded over ten game minutes. In `play/moonsky.c`, after the omen and the stars are placed.
+- **Cost.** One or two sky bodies.
+- **Watch for.** A 64 x 64 room makes a coarse arc across a quarter of the sky: two bodies side by side, or the arc kept small. Only before ten and after four, when the sun is low; never at noon. It takes a body the omen or the stars may want.
+
+### 71. Lights in the northern sky (later canon)
+
+- **What you see.** On a clear winter night in the mountains, the dark sky drifts slowly green and violet for an hour, and goes.
+- **The lore.** Later canon: the aurora is Skyrim's. Nothing in Daggerfall contradicts it, and the Wrothgarian Mountains are the Bay's north.
+- **How.** `daylight_set_tint` on the sky alone (`DAYLIGHT_SKY`), eased over game minutes (`DAYLIGHT_EASE_MINUTES`), a colour of our own between two, on a roll each clear winter night in the mountain climate. The land and the fog are not touched.
+- **Cost.** None: the tint is the card's constant colour.
+- **Watch for.** One tint at a time: a town's event tint wins, and the aurora is outside the towns anyway. The night sky is a painted picture: tinted green it must still read as night, which only the VM can say.
+
+### 72. The crowd at the pyre
+
+- **What you see.** While a witch burns in a town, some of the passers-by turn off their way, stand facing the pyre a while, and walk on.
+- **The lore.** The witch burnings are FALL.EXE's region events, and their pyre is ARENA2's art (`docs/game-events.md`, 7.3). The watching crowd is ours.
+- **How.** The pyre's place is known where its props are placed (`places/props.c`). A walker that comes within some steps of it may stop and face it, the walk pose held as the street's talk holds it (`places/peopletalk.c`), for a time, then go on. In `places/people.c`'s motor, beside the talk's own stop.
+- **Cost.** A target point for a few walkers; no ray.
+- **Watch for.** A crowd that never leaves blocks the street: a limit to how many stand, and each stands once. A talk and a watch must not take the same walker.
+
+### 73. Overheard, written down
+
+- **What you see.** A rumour two passers-by say about a quest or a faction is written into the logbook's notes, dated, once. The street's talk becomes something to use, not only to read.
+- **The lore.** The lines are FALL.EXE's own (`docs/game-street-talk.md`).
+- **How.** The talk knows which of its lines is a quest's or a faction's rumour. The notes take a copied line already (`notes_copy`, `play/quests/quest.h`). Once for each rumour: the talk's own record of what it said.
+- **Cost.** None.
+- **Watch for.** As with entry 9: overhearing must not spend the rumour an asking would give. The notes grow in the save: a limit, the oldest overheard line dropped first. A switch, since the notes are the player's.
+
+### 74. A lighter purse
+
+- **What you see.** In a region in a crime wave, now and then in a busy street by day, someone brushes past: "Your purse feels lighter." A passer-by runs. Catch and strike them and the gold is back.
+- **The lore.** The crime wave is FALL.EXE's region event, told in its rumours. The cutpurse is ours.
+- **How.** A roll in a crowded street (`people_count`, `places/people.h`), against the player's Streetwise: lose a small share of the gold carried (proposal: a tenth, at most a hundred). The thief is the nearest walker, set running as a blow sets the street running (`people_scare`). Struck before it leaves the view, it drops the gold.
+- **Cost.** None.
+- **Watch for.** Striking a walker is assault in FALL.EXE's law: striking the thief must not be. A rule, so a switch. One new line.
+
+### 75. Seasons in the street
+
+- **What you see.** A winter street is thin and empties early; a summer evening keeps its people out an hour later.
+- **The lore.** Ours.
+- **How.** A town's street is set by its mood, the hook the region events built (`wild_set_mood`, `places/wild.h`: how many walk, how many are armed), and festival streets (34) would use the same. Whether the mood also moves the minute the street empties at night is unverified. The season is the clock's (`clock.c`). A factor for each season (proposal: winter three quarters, summer the hour later).
+- **Cost.** None.
+- **Watch for.** It multiplies with the events and the holidays: a floor, so a winter plague's street is not empty by accident.
+
+### 76. Howls in the wild
+
+- **Built (2026-12-03).** `NOISE_WILD_HOWL` in `play/noises.c`: the woods and the mountains at night, on no location's pixel.
+- **What you hear.** On a wilderness night in the woods or the mountains, a wolf howls far off, now and then.
+- **The lore.** Ours; the wolves are in the game's tables.
+- **How.** `play/noises.c` plays a distant howl at a graveyard already (`NOISE_ID_DISTANT_HOWL`, 383). The same, outdoors outside a settlement at night in the woodland and mountain climates, on a clock of its own (proposal: some three minutes).
+- **Cost.** One sound every few minutes.
+- **Watch for.** Never in a town, the desert or by day. The noise means nothing: no wolf comes of it, so it stays rare.
+
+### 77. Echoes under the earth
+
+- **What you hear.** In a dungeon a blow, a door and a cry come back faintly off the walls.
+- **The lore.** Ours.
+- **How.** One delayed copy of the effects' mix, quieter (proposal: 120 ms, a quarter), added in the mixer (`mixer.c`) while the place is a dungeon; the C path and the MMX path bit for bit the same, as the mixer's test holds them. The music is the card's synthesizer and is not touched. ENGINE's.
+- **Cost.** A delay line of a few KB and an add for each sample: to be measured on the 233 before anything else.
+- **Watch for.** A cave and a crypt sound alike: one delay for all, or a delay by the dungeon's kind from a small table. Off outdoors and in buildings.
+
+### 78. Days left
+
+- **What you see.** In the logbook, beside a running quest, "about 6 days left" when the quest has a deadline.
+- **The original.** FALL.EXE tells the deadline in the quest's text and then never again. Its timers are the quest's own (`quests` in the console shows them).
+- **How.** The quest's timers are known to `play/quests/`. The deadline is the timer the quest's text names in days; the logbook's view adds the line when it is drawn (`apps/gfall/screen/bookpages.c`).
+- **Cost.** None.
+- **Watch for.** Which timer is the deadline is the hard part: a quest has several, some secret (a letter's delay, an ambush). Show only the one the offer named, or the line lies. New words: one pattern.
+
+### 79. The haunted nights
+
+- **Built (2026-12-03).** `outdoors_haunted` (`play/outdoors.c`): while `S0000977` runs, in its place, at its night; a cold cast at night and the eerie song in any weather (`EVENT_SONG_HAUNTED`). Lysandus avenged ends the quest, and the cast and the song end with it, as its ghosts stop coming.
+- **What you see.** In Daggerfall, on the nights its dead king walks, the streets are cold: a blue cast on the light and the fog, the eerie song in place of the night's, until he is laid to rest.
+- **The lore.** TEXT.RSC 8367: King Lysandus' spectre "began its haunting on the Day of the Dead, 3E 404". The haunting is the original's quest (`S0000977`, 19:01 to 04:59, outdoors in the town; `docs/game-ghost.md`).
+- **How.** The events' ambience path is built for this: `TownAmbience` takes a haunting as it takes a plague, while the quest runs and the player is outdoors in Daggerfall (`events_town_underfoot`). A tint of our own, cold, at night only (`daylight_set_tint`), and the eerie song (`g_eerie`, `tables/sounds.c`) on the night's song. When `S0000015` ends the haunting, the nights are ordinary.
+- **Cost.** None: the path already runs each world frame.
+- **Watch for.** We only read whether the quest runs; we change nothing in it. A region event in Daggerfall's region (a plague) and the haunting at once: the plague's tint wins by day, the haunting's by night.
+
+### 80. Your name in the street
+
+- **What you see.** Once the town knows you, a hero or a villain, now and then two passers-by talk about you.
+- **The lore.** FALL.EXE's talk has lines bound to the player's name and standing (the talk window says them to the player). Whether TEXT.RSC has a line about the player said to a third party is unverified: a question for DOCUMENTER, and without such lines there is no entry (rule 4).
+- **How.** The street's talk draws its rumour from sources (`docs/game-street-talk.md`); the player's standing with the town (`play/people/standing.c`) past a mark adds one more.
+- **Cost.** None.
+- **Watch for.** It must be rare to mean anything. A wanted player's name in the street is the watch's business: it must not call the watch.
+
 ## Considered and dropped
 
 - **Combat music.** `music.c` turns a whole song into stream buffers when the song starts: a hitch at the first blow, the worst frame for one. And the song tables (`tables/sounds.c`) mark no song for battle.
@@ -642,10 +825,14 @@ These are not additions. They are candidates for `docs/game-roadmap.md`.
 
 ## A possible order
 
-- **An evening of small ones.** Autosave, rest until dawn, take all, the moons on the Status box, arrows recovered, rumours overheard, the telescope, the hunter's share, bandages.
-- **The calendar, in one piece of work.** Festival streets and the news in the streets share one hook, a mood the app hands the street. The night the dead walk, the Witches' Festival, graveyards by night and regional menaces share another, a table of kinds chosen by the occasion. Built in that order they are a week, and they are the most lore for the least machine.
+The tables above are the order by worth and ease. Grouped by the hook they share, the work falls into these pieces:
+
+- **An evening of sound and air.** The hours rung, howls in the wild, morning mist, the haunted nights: all four on hooks the events built (`play/noises.c`, `eventmood.c`'s kept weather, `TownAmbience`). Then the omen and the northern lights on the sky bodies and the tint.
+- **An evening of small ones.** Brightness (ENGINE), autosave, days left, take all, rest until dawn, the moons on the Status box, arrows recovered, overheard written down, the hunter's share.
+- **The street's mood, in one piece of work.** Festival streets, seasons in the street and shelter from the rain all go through `wild_set_mood`. Then the crowd at the pyre and the cutpurse on the street's motor.
+- **The calendar's creatures.** The night the dead walk, the Witches' Festival, graveyards by night and regional menaces share a table of kinds chosen by the occasion.
 - **A week.** Journey events with the campfire and the events at sea, quick slots, the chronicle with the library.
-- **What FALL.EXE left unsaid.** Voices in a fight, the bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, and the nearest of its kind.
-- **With ENGINE.** The light hook for moonlight and eclipses, blob shadows, the torch and with it the lantern's oil and a dungeon's own light, water that moves, rain on the roof, sand in the Alik'r, the ray for the wild harvest.
+- **What FALL.EXE left unsaid.** Voices in a fight, the bounty hunter and the sister bank, keys, a word from the pacified, the change at moonrise. Then, after DOCUMENTER's answers, the Brotherhood's poisons with the drugs, the nearest of its kind, and your name in the street.
+- **With ENGINE.** Brightness, the light hook for moonlight and eclipses, blob shadows, the torch and with it the lantern's oil and a dungeon's own light, water that moves, rain on the roof, lamps lit one by one, echoes under the earth, the ray for the wild harvest.
 - **For the shelf.** The timedemo first, since everything after it can then be measured; attract mode on its camera; bones.
-- **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42). ENGINE: whether the sky can take a tint (32, 54; answered yes, `643bc6c`), whether a placed model can (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55).
+- **Questions to ask before building.** DOCUMENTER: what a poison does to a creature (47), the layout of MAPTABLE's service byte (61), whether a carried bandage is spent by a sleep (42), whether TEXT.RSC has lines about the player for a third party (80). ENGINE: whether a placed model can take a tint (39), whether the use ray can reach a plant (57), whether a game may set the ambient's colour (55), whether one street lamp can be lit apart from its chunk (67), what an echo costs the mixer on the 233 (77), whether the period's Voodoo 1 driver exports `grGammaCorrectionValue` (68).

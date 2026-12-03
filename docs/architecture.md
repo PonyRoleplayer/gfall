@@ -105,6 +105,7 @@ global configuration and console cheats. Each folder owns a gameplay responsibil
 - `save/` owns the save codec (streamed through a 64 KiB window, no row limits: `docs/game.md`, Saves, streamed) and slot selection.
 - `objects.c` allocates stable pages for the live object store and save staging, and keeps the store's id index (a row by its id without a walk). `state.c` owns live record identity and ownership, and `object_serial`, which tells a caller the rows may have changed.
 - `state.c` (the play root) also owns the place state: the world seed, the seeds a place's piles, creatures and shops derive from, the place rows of dungeons and the one sweep every three days (`docs/game.md`, Place state).
+- `moonsky.c` and `outdoors.c` (the play root) own the outdoors beyond the hour: the moons on the sky and the light they give, and the one tint the outdoors take, composed from a town's events, the haunted nights, the desert's sand, an eclipse and the moonlight, with the morning mist's rule (`docs/game-additions.md`, `docs/daylight.md`). `noises.c` (the root) owns the noises now and then, the hours rung and the wild's howls among them.
 - `travel/` owns passage actions, travel, journeys, map controllers and world state kept in saves.
 - `ui/` owns shared presentation primitives, notifications, HUD, options, text macros and the movie player (`movie.c`: a ring of frames decoded ahead so the sound leads, `docs/video.md`).
 

@@ -22,4 +22,20 @@ void moonsky_frame(unsigned long minutes);
  */
 void moonsky_place(int sky);
 
+/*
+ * How lit the night is by the moons (docs/game-additions.md 3, ours): each moon's lit share of its disc (1 full, 0 new, by its distance from
+ * new), times how far it has cleared the painted treeline and the weather lets it show, as the sky draws it, weighted MOON_LIGHT_MASSER and
+ * MOON_LIGHT_SECUNDA by their size. 0..1, at minutes, whatever the place: a house or a dungeon has the night outside it. *masser is
+ * Masser's part of it, 0..1.
+ */
+#define MOON_LIGHT_MASSER 0.6f
+#define MOON_LIGHT_SECUNDA 0.4f
+float moonsky_light(unsigned long minutes, float *masser);
+
+/*
+ * The Status box's line of the moons (docs/game-additions.md 15, ours): "Masser is full, Secunda waning." into dst, the phase of each on the
+ * day of minutes, said as full, new, waning or waxing (moon_phase: 0 full, 16 new, between them waning, past 16 waxing). Its length.
+ */
+int moonsky_status(char *dst, int cap, unsigned long minutes);
+
 #endif

@@ -168,3 +168,5 @@ While the console is open `draw_frame` runs none of the world: the clock, the we
 ## Game commands added 2026-11-27
 
 `gold <amount>` adds that much gold to the player (a negative amount takes it, to 0; the total stops at 100,000,000, what a save accepts). Registered with the other cheats (`tgm`) in `play/cheats.c`.
+
+`wait hh:mm [day month]` passes the game's time to the next such hour, or that hour of a day of the year (day 1..30, month 1..12; this year or the next), as a rest passes it (`state_pass_minutes`: the quests, the weather, the region's days). At most a year; the clock never goes back. The engine's `time` and `date` set the engine's clock, which GFALL drives from its own minutes, so they do not move the game. For the playtest's mornings, haunted nights and eclipse days (`docs/game-additions.md`), in `play/cheats.c`.

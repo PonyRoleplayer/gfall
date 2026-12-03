@@ -5348,6 +5348,25 @@ static void check_daylight_tint(void)
     check_expect(check_near(dl.ar, plain.ar * g_tint_land_night[0], 0.0001f)
                      && check_near(dl.kb, plain.kb * g_tint_land_night[2], 0.0001f),
                  "the land's tint at night is not the night's");
+    /* The land may brighten (a moonlit night) up to DAYLIGHT_TINT_LAND_MOST; the sky stays at most white. */
+    {
+        DaylightTint bright;
+        int c;
+
+        daylight_tint_none(&bright);
+        for (c = 0; c < 3; c++) {
+            bright.night[DAYLIGHT_LAND][c] = DAYLIGHT_TINT_LAND_MOST + 1.0f;
+            bright.night[DAYLIGHT_SKY][c] = DAYLIGHT_TINT_LAND_MOST;
+        }
+        bright.night[DAYLIGHT_LAND][0] = DAYLIGHT_TINT_LAND_MOST * 0.5f + 0.5f;
+        daylight_set_tint(&bright, 0.0f, DAYLIGHT_EASE_SECONDS);
+        dl = plain;
+        daylight_tint_light(&dl);
+        check_expect(check_near(dl.ar, plain.ar * (DAYLIGHT_TINT_LAND_MOST * 0.5f + 0.5f), 0.0001f) && check_near(dl.ag, plain.ag * DAYLIGHT_TINT_LAND_MOST, 0.0001f)
+                         && daylight_tint_sky(1.0f) == 0xffffffu,
+                     "the land's tint cannot brighten, passes its limit, or the sky passes white");
+        daylight_set_tint(&t, 0.0f, DAYLIGHT_EASE_SECONDS);
+    }
     check_expect(daylight_tint_sky(0.0f) == ((df_u32)df_iround(g_tint_sky_day[0] * 255.0f) << 16 | 0xffffu)
                      && daylight_tint_sky(1.0f) != daylight_tint_sky(0.0f),
                  "the sky's constant colour is not its tint, by day or night");

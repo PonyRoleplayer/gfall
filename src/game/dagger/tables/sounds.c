@@ -250,6 +250,8 @@ static int event_list(const Soundscape *sc, int weather, int night, Playlist *p)
 {
     int fm = music_kind() == MUSIC_FM;
 
+    /* The haunted nights' song is the night's, whatever the weather; the events' are a fair day's. */
+    if (sc->kind == SCAPE_TOWN && night && g_event_song == EVENT_SONG_HAUNTED) { p->n = COUNT(g_eerie); p->names = fm ? g_eerie_fm : g_eerie; return 1; }
     if (sc->kind != SCAPE_TOWN || night || g_event_song == EVENT_SONG_NONE) { return 0; }
     if (!(weather == WEATHER_SUNNY || weather == WEATHER_CLOUDY || (weather == WEATHER_FOG && g_event_fog))) { return 0; }
     switch (g_event_song) {

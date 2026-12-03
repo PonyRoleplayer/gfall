@@ -65,6 +65,10 @@
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/play/moonsky.h"
+#include "game/dagger/play/outdoors.h"
+#include "game/dagger/tables/moons.h"
+#include "game/dagger/formats/climate.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/formats/sndfile.h"
 #include "game/dagger/play/combat/dungeon_internal.h"
@@ -1906,6 +1910,31 @@ static void check_haunting(int indoors)
         if (q->qbn.op[i].opcode == 9) { q->qbn.op[i].arg[3].value = -1; }
     }
     check_expect(sound != 0, "haunting: the shipped quest lacks its timed sound");
+    if (!indoors) {
+        /*
+         * The haunted nights (docs/game-additions.md 79, ours): while the quest runs, in its town at its night, the eerie song and the cold cast; not by day, not with Lysandus
+         * avenged (global 0), not in another town.
+         */
+        df_u8 *global = (df_u8 *)quest_globals();
+        int r, k, was = global[HAUNT_LAID_GLOBAL];
+        unsigned long night = minutes - minutes % MINUTES_PER_DAY + HAUNT_DAY_LAST + 1u, noon = minutes - minutes % MINUTES_PER_DAY + ECLIPSE_NOON;
+
+        check_expect(events_town_underfoot(&r, &k), "haunted nights: the test does not stand in a town");
+        check_expect(outdoors_haunted(r, k, night) && outdoors_haunted(r, k, night - (HAUNT_DAY_LAST + 1u) + HAUNT_DAY_FIRST - 1u),
+                     "haunted nights: Daggerfall's streets at the haunting's hours are not haunted");
+        check_expect(!outdoors_haunted(r, k, noon) && !outdoors_haunted(r, k, night - 1u) && !outdoors_haunted(r, k + 1, night),
+                     "haunted nights: the day, the haunting's last day minute or another town is haunted");
+        global[HAUNT_LAID_GLOBAL] = 1;
+        check_expect(!outdoors_haunted(r, k, night), "haunted nights: the haunting outlives Lysandus avenged");
+        global[HAUNT_LAID_GLOBAL] = (df_u8)was;
+        state->minutes = night;
+        seam_world_step(&g_camera, 0.0f);
+        check_expect(sounds_event_song() == EVENT_SONG_HAUNTED && daylight_tinted(), "haunted nights: the haunted night has not the eerie song and a tint");
+        state->minutes = noon;
+        seam_world_step(&g_camera, 0.0f);
+        check_expect(sounds_event_song() != EVENT_SONG_HAUNTED, "haunted nights: the eerie song kept by day");
+        state->minutes = minutes;
+    }
     if (sound) {
         /* Force its chance roll so the location and clocks are the only variables. */
         sound->arg[3].value = 100;
@@ -3823,6 +3852,41 @@ static void check_noise_rules(void)
         check_expect(clips, "noises: an event's clip is not in DAGGER.SND, or it plays full");
         check_expect(noise_volume(NOISE_EVENT_CROWS) < noise_volume(NOISE_EVENT_FANFARE) && noise_volume(NOISE_EVENT_FANFARE) < noise_volume(NOISE_EVENT_DRUMS) &&
                      noise_volume(NOISE_BIRD) == SOUND_VOLUME_FULL, "noises: the crows are not the quietest, the fanfare dimmed, the others full");
+    }
+    /* Ours (docs/game-additions.md 76): the wilds howl at night in the woods and the mountains, never by day, in a location, or in the desert; the clip in DAGGER.SND, quieter than full. */
+    mem_zero(&place, sizeof(place));
+    place.outdoors = place.wilds = place.night = 1; place.climate = CLIMATE_WOODLANDS;
+    check_expect(noise_allowed(NOISE_WILD_HOWL, &place), "noises: the woods at night do not howl");
+    place.climate = CLIMATE_MOUNTAIN;
+    check_expect(noise_allowed(NOISE_WILD_HOWL, &place), "noises: the mountains at night do not howl");
+    place.climate = CLIMATE_DESERT;
+    check_expect(!noise_allowed(NOISE_WILD_HOWL, &place), "noises: the desert howls");
+    place.climate = CLIMATE_WOODLANDS; place.night = 0;
+    check_expect(!noise_allowed(NOISE_WILD_HOWL, &place), "noises: the woods howl by day");
+    place.night = 1; place.wilds = 0;
+    check_expect(!noise_allowed(NOISE_WILD_HOWL, &place), "noises: a location's pixel howls as the wilds do");
+    check_expect(sndfile_by_id((df_u32)noise_sound(NOISE_WILD_HOWL)) >= 0 && noise_volume(NOISE_WILD_HOWL) < SOUND_VOLUME_FULL, "noises: the wild howl's clip is missing or plays full");
+    /* The hours rung (65): an hour crossed while the world runs rings it; a minute within the hour, a rest's or a journey's skip of hours, and a clock gone back do not. */
+    check_expect(noise_hour_rung(10ul * MINUTES_PER_HOUR - 1ul, 10ul * MINUTES_PER_HOUR) && noise_hour_rung(10ul * MINUTES_PER_HOUR - 3ul, 10ul * MINUTES_PER_HOUR + 2ul),
+                 "noises: the hour passed while walking is not rung");
+    check_expect(!noise_hour_rung(10ul * MINUTES_PER_HOUR + 1ul, 10ul * MINUTES_PER_HOUR + 2ul) && !noise_hour_rung(10ul * MINUTES_PER_HOUR - 1ul, 13ul * MINUTES_PER_HOUR) &&
+                 !noise_hour_rung(10ul * MINUTES_PER_HOUR, 10ul * MINUTES_PER_HOUR - 1ul), "noises: an hour is rung within the hour, after a rest, or with the clock gone back");
+    /* The moons on the Status box (15): each phase's word, full and new on their own days. */
+    {
+        char line[64];
+        unsigned long day;
+        int full = 0, fresh = 0, waning = 0, waxing = 0;
+
+        for (day = 0; day < MOON_FRAMES; day++) {
+            int phase = moon_phase(MOON_MASSER, day);
+
+            moonsky_status(line, sizeof(line), day * MINUTES_PER_DAY);
+            if (phase == MOON_PHASE_FULL) { full |= (strstr(line, "Masser is full") != 0); }
+            else if (phase == MOON_PHASE_NEW) { fresh |= (strstr(line, "Masser is new") != 0); }
+            else if (phase < MOON_PHASE_NEW) { waning |= (strstr(line, "Masser is waning") != 0); }
+            else { waxing |= (strstr(line, "Masser is waxing") != 0); }
+        }
+        check_expect(full && fresh && waning && waxing && (strstr(line, ", Secunda ") != 0), "moons: the Status box's line does not name each phase");
     }
     /* The clop: none on foot or standing; the walk, the faster gait past three quarters of the mount's speed; the cart's own at any speed. */
     check_expect(noise_clop(MOUNT_FOOT, 100.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 0.0f, 400.0f) == 0 && noise_clop(MOUNT_HORSE, 300.0f, 400.0f) == NOISE_ID_HORSE_CLOP &&

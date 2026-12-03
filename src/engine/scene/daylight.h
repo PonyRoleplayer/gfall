@@ -58,6 +58,14 @@ df_u32 daylight_sprite(const Daylight *dl, float fx, float fz);
  * light, lightning and the HUD. Only lit outdoor frames take it.
  */
 enum { DAYLIGHT_LAND, DAYLIGHT_SKY, DAYLIGHT_FOG, DAYLIGHT_LAYERS };
+/*
+ * The land's multiplier may brighten as well as darken, up to this (a
+ * moonlit night, docs/daylight.md); the face table and the sprites'
+ * colour clamp each channel as ever. The sky's and the fog's stay at
+ * most 1: the card's constant colour and the horizon's bytes cannot
+ * pass white.
+ */
+#define DAYLIGHT_TINT_LAND_MOST 2.0f
 typedef struct DaylightTint {
     float day[DAYLIGHT_LAYERS][3];
     float night[DAYLIGHT_LAYERS][3];

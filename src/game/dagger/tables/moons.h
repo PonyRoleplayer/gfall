@@ -30,6 +30,9 @@ const char *moon_file(int moon);
  * four days ahead (FALL.EXE sky_update_moons; the UESP calendar agrees).
  */
 int moon_phase(int moon, unsigned long day);
+/* The phases with names of their own (FALL.EXE sky_update_moons' count): the full disc and the dark one, half the cycle apart. */
+#define MOON_PHASE_FULL 0
+#define MOON_PHASE_NEW (MOON_FRAMES / 2)
 /* The frame of the picture that shows a phase: the art's full disc is frame 8. */
 int moon_frame(int phase);
 
