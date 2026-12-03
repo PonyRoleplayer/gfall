@@ -3491,6 +3491,37 @@ static void svc_join(const char *where, int hall, int person)
     svc_clear();
 }
 
+/* A hall's texts: a temple's thanks for a donation (%god, %gdd), its offer to join (%fon) and an order's welcome (%fon, %reg), each said SVC_TEXT_TRIES times for their variants. */
+#define SVC_TEXT_DONATED 703
+#define SVC_TEXT_TEMPLE_JOIN 740
+#define SVC_TEXT_ORDER_JOINED 5291
+#define SVC_TEXT_TRIES 12
+/* The words of the hall the player stands in name what they say: until 2026-12-03 the hall's texts filled the town alone, and a temple thanked " " for a donation. */
+static void svc_hall_words(const char *where, const TownBuilding *b)
+{
+    const Faction *order = faction_find(b->faction), *province = faction_province_of(travel_region());
+    /* A temple order's god is its parent; a temple whose faction has none (Daggerfall's, faction 35, Kynareth) is its own. */
+    const Faction *god = order && order->parent ? faction_find(order->parent) : order;
+    char line[600];
+    int i, named = order && province, godly = 1, offered = 1;
+
+    for (i = 0; i < SVC_TEXT_TRIES; i++) {
+        gfall_person_say_text(SVC_TEXT_ORDER_JOINED, 0, line, (int)sizeof(line));
+        named &= order && province && strstr(line, order->name) && strstr(line, province->name);
+        if (b->type != BUILDING_TEMPLE) { continue; }
+        /* %god in a temple is its order's god; %gdd the god of the player's temple, which is that one or the temple joined. */
+        gfall_person_say_text(SVC_TEXT_DONATED, 0, line, (int)sizeof(line));
+        godly &= god && (strstr(line, god->name) || (gfall_temple_god()[0] && strstr(line, gfall_temple_god())));
+        gfall_person_say_text(SVC_TEXT_TEMPLE_JOIN, 0, line, (int)sizeof(line));
+        offered &= order && strstr(line, order->name);
+    }
+    svc_report(where, "the hall's words", named, "an order's welcome (5291) does not name the hall's faction or the region");
+    if (b->type == BUILDING_TEMPLE) {
+        svc_report(where, "the donation's thanks", godly, "a temple's thanks for a donation (703) names no god");
+        svc_report(where, "the offer to join", offered, "a temple's offer to join (740) does not name the order");
+    }
+}
+
 static void check_every_service(void)
 {
     static int done[KIND_GUILD_MASK + 1 + TEMPLES * 2][SVC_NONE + 1];
@@ -3528,6 +3559,7 @@ static void check_every_service(void)
             int kind = guild_kind_of_faction(b->faction), slot;
 
             if (kind < 0) { svc_report(where, "a hall", 0, "its faction is no guild's"); continue; }
+            svc_hall_words(where, b);
             slot = kind >= TEMPLE_AKATOSH ? KIND_GUILD_MASK + 1 + (kind - TEMPLE_AKATOSH) : (kind & KIND_GUILD_MASK);
             halls++;
             /* Every person faction the hall's table gives a service to, as a member of the top rank and as a stranger. */

@@ -164,14 +164,36 @@ static void put_back_sold(df_u32 place, df_u32 box)
     if (!inventory_rows(ledger, -1, 0, 0)) { object_delete(ledger); }
 }
 
+/*
+ * What a shop's or a hall's texts say of the building the player stands in: the town, the region (%reg), the sign's name (%cpn: macro_cpn_shop_name; outside a building
+ * the stand-in given), its faction (%fon: macro_fon_building_faction), the local god (%god) and the player's temple's (%gdd). Until 2026-12-03 these texts filled the town
+ * alone, so a temple's donation thanked " " for it (TEXT.RSC 703), an order's offer to join said " will embrace you" (740, 752, 5291) and a shop "This shop prides itself".
+ * The sign is named before the caller's words_use: gfall_building_name expands with its own words.
+ */
+static char g_here_name[65];
+
+static void words_here(Words *w, const char *outside)
+{
+    const Faction *province, *faction;
+    int id;
+
+    w->city = town_name();
+    province = faction_province_of(travel_region());
+    w->region = province ? province->name : "";
+    w->place = gfall_building_here(g_here_name, (int)sizeof(g_here_name), &id) && g_here_name[0] ? g_here_name : outside;
+    faction = id ? faction_find(id) : 0;
+    w->faction = faction ? faction->name : "";
+    w->god = gfall_local_god();
+    w->temple_god = gfall_temple_god();
+}
+
 int gfall_offer_say(int text, int price, char *out, int cap)
 {
     Words w;
 
     mem_zero(&w, sizeof(w));
     w.amount = price;
-    w.city = town_name();
-    w.place = "This shop";
+    words_here(&w, "This shop");
     words_use(&w);
     return words_say(text, out, cap);
 }
@@ -184,8 +206,7 @@ int gfall_daedra_say(int text, int price, int prince, char *out, int cap)
 
     mem_zero(&w, sizeof(w));
     w.amount = price;
-    w.city = town_name();
-    w.place = "This shop";
+    words_here(&w, "This shop");
     daedra = faction_find(prince);
     w.daedra = daedra ? daedra->name : "";
     date_text(game_state()->minutes, date, sizeof(date));
@@ -454,9 +475,8 @@ void gfall_person_say_text(int text, const char *guild_rank, char *out, int cap)
     Words w;
 
     mem_zero(&w, sizeof(w));
-    w.city = town_name();
     w.tone = 1;
-    w.place = "This place";
+    words_here(&w, "This place");
     w.guild_rank = guild_rank;
     words_use(&w);
     if (words_say(text, out, cap) < 0) {

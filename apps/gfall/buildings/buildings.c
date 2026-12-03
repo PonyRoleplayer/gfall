@@ -35,6 +35,7 @@
 #include "game/dagger/play/people/entry.h"
 #include "game/dagger/play/people/hours.h"
 #include "game/dagger/play/people/guild.h"
+#include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/people/lodging.h"
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/tables/sounds.h"
@@ -123,6 +124,60 @@ void gfall_building_name(const TownBuilding *t, int region, int index, char *out
         b.resident = surname;
     }
     building_name(&b, out, cap);
+}
+
+int gfall_building_here(char *name, int cap, int *faction)
+{
+    const PlaceWhere *where = &world_where()->where;
+    const TownBuilding *t;
+    df_u32 seed;
+
+    name[0] = 0;
+    *faction = 0;
+    if (where->kind != WHERE_INSIDE || !(t = town_building(where->region, where->index, where->block, where->record))) { return 0; }
+    *faction = t->faction;
+    /* The sign's name rolls the game's dice (a shop owner's name): the dice are put back, as gfall_building_announce does. */
+    seed = game_state()->random;
+    gfall_building_name(t, where->region, where->index, name, cap);
+    random_seed(seed);
+    return 1;
+}
+
+/* A temple order's god: the order's parent, else the order itself. */
+static const char *temple_god(const Faction *temple)
+{
+    const Faction *god = temple && temple->parent ? faction_find(temple->parent) : 0;
+
+    return god ? god->name : temple ? temple->name : "";
+}
+
+/* macro_god_local_god (parse.c 694): in a temple its god (the order's parent, else the order); elsewhere the god of the region's temple order (politics_region_temple: Daggerfall's is
+ * Kynareth's, ours). Ours too, until the user decides: a region with none, where FALL.EXE says BLANK, names the god of the player's own temple, else nothing. */
+const char *gfall_local_god(void)
+{
+    const Faction *temple = 0;
+    Membership *m;
+    int type, faction, quality;
+    unsigned key;
+
+    if (world_where()->where.kind == WHERE_INSIDE && travel_building(&type, &faction, &quality, &key) && type == BUILDING_TEMPLE) { temple = faction_find(faction); }
+    if (!temple) { temple = faction_find(politics_region_temple(travel_region())); }
+    if (!temple && (m = guild_find_bits(KIND_TEMPLE)) != 0) { temple = faction_find(m->faction); }
+    return temple ? temple_god(temple) : "";
+}
+
+/* macro_gdd_temple_god (parse.c 688): the god of the player's membership related to the hall talked in (faction_player_related), FALL.EXE's BLANK without one.
+ * Ours: the player's temple membership of the building, else of any temple, else the local god, so a donation at a temple the player has not joined (TEXT.RSC 703) names its god. */
+const char *gfall_temple_god(void)
+{
+    Membership *m = 0;
+    int type, faction, quality;
+    unsigned key;
+
+    if (world_where()->where.kind == WHERE_INSIDE && travel_building(&type, &faction, &quality, &key)) { m = guild_find_faction(faction); }
+    if (!m || !(m->kind & KIND_TEMPLE)) { m = guild_find_bits(KIND_TEMPLE); }
+    if (m) { return temple_god(faction_find(m->faction)); }
+    return gfall_local_god();
 }
 
 /* Place zero is reserved here for game-only notes, outside the keyed place

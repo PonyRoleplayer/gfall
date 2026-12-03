@@ -272,6 +272,32 @@ static void ruler_name(int f, int old, char *out, int cap)
 /* The general gossip (1450..1456) names no faction, which the original's test for "player related" refuses, so it never wrote any: here it is written at the end of a round (a deliberate addition). */
 static int g_free_gossip;
 
+/* Whether a region has a name to say (%reg): its province faction's. The eighteen with none are the map's unused regions (Glenpoint Foothills, Bantha, the coasts). */
+static int region_named(int region)
+{
+    const Faction *province = faction_province_of(region);
+
+    return province && province->name[0];
+}
+
+/*
+ * rumor_add_faction's region for a rumour that names none, nor any faction with one: FALL.EXE rolls any of the 62 (rand_range(0, 61)) and says it from its own list of region
+ * names, the unused regions' placeholders among them. Ours says a region by its province, so the roll is among the regions that have one, in one draw as before. Only the general
+ * gossip, our addition, comes here; until 2026-12-03 it rolled any of the 62, and some three rumours in ten read "in , the".
+ */
+static int rumour_region(void)
+{
+    int region, named = 0, k;
+
+    for (region = 0; region < REGIONS; region++) { named += region_named(region); }
+    if (!named) { return rolled(0, REGIONS - 1); }
+    k = rolled(0, named - 1);
+    for (region = 0; region < REGIONS; region++) {
+        if (region_named(region) && k-- == 0) { return region; }
+    }
+    return 0;
+}
+
 static void rumour_add(int f1, int f2, int kind, int region, int text)
 {
     NewsRumour *r;
@@ -284,7 +310,7 @@ static void rumour_add(int f1, int f2, int kind, int region, int text)
     if ((kind == NEWS_GOSSIP || kind == NEWS_RULER_GOSSIP) && !g_free_gossip && !player_related(f1) && !player_related(f2)) { return; }
     if (region < 0 && f1 >= 0) { region = region_of(f1); }
     if (region < 0 && f2 >= 0) { region = region_of(f2); }
-    if (region < 0) { region = rolled(0, REGIONS - 1); }
+    if (region < 0) { region = rumour_region(); }
     mem_zero(&w, sizeof(w));
     w.faction1 = name_of(f1); w.faction2 = name_of(f2);
     province = faction_province_of(region);

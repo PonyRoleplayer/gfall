@@ -7,6 +7,11 @@
 
 unsigned gfall_building_id(const TownBuilding *building);
 void gfall_building_name(const TownBuilding *building, int region, int index, char *out, int cap);
+/* The town building the player stands in: its sign's name in name (%cpn) and its faction (%fon, macro_fon_building_faction). 0, name empty and faction 0, outside one. */
+int gfall_building_here(char *name, int cap, int *faction);
+/* The local god (%god) and the god of the player's temple (%gdd), for the TEXT.RSC macros of talk, halls and quests. "" when there is none. */
+const char *gfall_local_god(void);
+const char *gfall_temple_god(void);
 void gfall_building_visit(const PlaceWhere *where);
 /* A click on a wall of a town's building (activate_set_wall): its name on the HUD and on the town map, and, for a shop shut for the hour, when it opens (click_show_building_info). */
 void gfall_building_wall(float x, float y, float z, int model);

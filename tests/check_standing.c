@@ -6,6 +6,7 @@
 #include "game/dagger/play/state.h"
 #include "engine/core/mem.h"
 #include "game/dagger/play/people/politics.h"
+#include "game/dagger/formats/factionfile.h"
 #include "game/dagger/play/config.h"
 
 /*
@@ -161,10 +162,21 @@ static void check_politics(void)
     }
     check_expect(ok, "politics: a rumour's flags, text or end are not by its kind");
     {
-        int gossip = 0;
+        int gossip = 0, unnamed = 0;
 
-        for (i = 0; i < RUMOURS_MOST; i++) { gossip += po->rumour[i].used && po->rumour[i].kind == NEWS_GOSSIP && !po->rumour[i].faction1 && !po->rumour[i].faction2; }
+        for (i = 0; i < RUMOURS_MOST; i++) {
+            const NewsRumour *r = &po->rumour[i];
+
+            if (r->used && r->kind == NEWS_GOSSIP && !r->faction1 && !r->faction2) {
+                const Faction *province = faction_province_of(r->region);
+
+                gossip++;
+                unnamed += !province || !province->name[0];
+            }
+        }
         check_expect(gossip >= 3, "politics: a writing round left the general gossip (1450..1456) unwritten");
+        /* The gossip's %reg is its region's province: one of the map's unused regions has none, and the rumour read "in , the" (until 2026-12-03). */
+        check_expect(!unnamed, "politics: the general gossip fell in a region with no name to say");
     }
     for (i = 0; i < RUMOURS_MOST; i++) { po->rumour[i].used = 0; }
     po->rumour[0].used = 1; po->rumour[0].flags = NEWSFLAG_REGIONAL; po->rumour[0].region = 5; po->rumour[0].expires = now + 10u; df_copy(po->rumour[0].text, "Plague.", RUMOUR_TEXT);

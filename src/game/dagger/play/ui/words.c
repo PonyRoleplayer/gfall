@@ -188,6 +188,8 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         text = w->pronoun;
     } else if (df_eq(macro, "god")) {
         text = w->god;
+    } else if (df_eq(macro, "gdd")) {
+        text = w->temple_god;
     } else if (df_eq(macro, "vam")) {
         text = w->clan;
     } else if (df_eq(macro, "kno")) {
@@ -274,7 +276,7 @@ static int macro_known(const char *macro)
 {
     static const char *const known[] = {
         "pcn", "pc", "pcf", "pcnf", "ra", "lev", "hnr", "pct", "t", "oth", "1com", "2com", "n", "key", "loc",
-        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3"
+        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "gdd", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3"
     };
     int i;
 

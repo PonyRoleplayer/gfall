@@ -72,6 +72,8 @@ typedef struct Words {
     const char *ruler_old, *fate, *title, *pronoun;
     /* The local god (%god), the player's vampire clan (%vam) and knightly order (%kno): parse.c's macro_god_local_god, macro_vam_vampire_clan and macro_kno_knightly_order. */
     const char *god, *clan, *order;
+    /* The god of the player's temple (%gdd, macro_gdd_temple_god: the god of the player's membership related to the hall talked in). */
+    const char *temple_god;
     /* A faction greeting's factions (talk_relation): the player's (%fpc), the shared parent (%fpa), a shared enemy (%fe), a shared ally (%fa), the player's ally that is the
      * person's enemy's (%fae) and the reverse (%fea). The person's own (%fnpc) is faction. */
     const char *faction_player, *faction_parent, *faction_enemy, *faction_ally, *faction_ally_enemy, *faction_enemy_ally;
