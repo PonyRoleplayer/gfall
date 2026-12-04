@@ -573,34 +573,39 @@ static void drop_corpse(df_u32 container)
     for (i = 0; container && i < object_span(); i++) { if (object_row(i)->id && object_row(i)->parent == container) { object_delete(object_row(i)->id); } }
     if (container) { object_delete(container); }
 }
-static int share_kill(df_u32 thing, int quest)
+static int share_kill(int kind, df_u32 thing, int quest)
 {
-    static const int rats[2] = {ENEMY_RAT, ENEMY_RAT};
+    const int kinds[2] = {kind, kind};
     int group, index, n;
 
     arena(0); g_entity[0].key.thing = thing;
-    dungeon_open(&g_scene,rats,g_passive,g_rate); dungeon_loaded(0);
+    dungeon_open(&g_scene,kinds,g_passive,g_rate); dungeon_loaded(0);
     if (quest) { dungeon_set_quest(0, QUEST_FOE_THING(SHARE_QUEST_FOE, 0)); }
     dg_hit_foe(&g_scene,0,SHARE_KILL,0.0f);
     (void)dungeon_container(0);
-    template_place(foe_share(ENEMY_RAT),&group,&index);
+    template_place(foe_share(kind),&group,&index);
     n = share_count(loot_container_find(g_entity[0].key.place,thing),group,index);
     drop_corpse(loot_container_find(g_entity[0].key.place,thing));
     return n;
 }
+/* A rat (no loot table, its corpse made when it dies or is opened) and an orc (its corpse made with its gear as it comes, before the death). */
 static void hunter_share_once(void)
 {
+    static const int kinds[2] = {ENEMY_RAT, ENEMY_ORC};
     df_u32 scratch, thing;
-    int quest, plain;
+    int quest, plain, k;
 
-    /* A rat whose roll gives its tooth: tried on a corpse of the test's own. */
-    scratch = loot_container(g_entity[0].key.place, SHARE_THING_FIRST - 1u, 0.0f, 0.0f, 0.0f, -1);
-    for (thing = SHARE_THING_FIRST; thing < SHARE_THING_FIRST + SHARE_THING_TRIES && !foe_share_to(ENEMY_RAT, g_entity[0].key.place, thing, scratch); thing++) { }
-    drop_corpse(scratch);
-    check_expect(thing < SHARE_THING_FIRST + SHARE_THING_TRIES, "hunter's share: no rat of the tries carried its tooth");
-    plain = share_kill(thing, 0);
-    quest = share_kill(thing, 1);
-    check_expect(plain >= 1 && quest == plain, "hunter's share: a quest's creature carried its part twice, or a rat whose roll gives it had none");
+    for (k = 0; k < 2; k++) {
+        /* One whose roll gives its part: tried on a corpse of the test's own. */
+        scratch = loot_container(g_entity[0].key.place, SHARE_THING_FIRST - 1u, 0.0f, 0.0f, 0.0f, -1);
+        for (thing = SHARE_THING_FIRST; thing < SHARE_THING_FIRST + SHARE_THING_TRIES && !foe_share_to(kinds[k], g_entity[0].key.place, thing, scratch); thing++) { }
+        drop_corpse(scratch);
+        check_expect(thing < SHARE_THING_FIRST + SHARE_THING_TRIES, "hunter's share: no creature of the tries carried its part");
+        plain = share_kill(kinds[k], thing, 0);
+        quest = share_kill(kinds[k], thing, 1);
+        printf("hunter's share: kind %d, %d parts, %d as a quest's\n", kinds[k], plain, quest);
+        check_expect(plain >= 1 && quest == plain, "hunter's share: a quest's creature carried its part twice, or one whose roll gives it had none");
+    }
     dungeon_close();
 }
 
