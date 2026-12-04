@@ -1363,6 +1363,14 @@ void check_quest(void)
         check_expect(strstr(said, "in 0 days") != 0 && !strchr(said, '_') && !strchr(said, '='), "quest: =1stparton_ was not its days, or a symbol was left in the text");
         quest_expand(s2, "a_nosuch_b and =x", said, sizeof(said), 0, 0);
         check_expect(!strcmp(said, "ab and =x"), "quest: a symbol that names nothing was not blank, or an unfinished one was changed");
+        /* %qdat is %qdt (macro_qdt_quest_date takes both; D0B00Y00's log uses %qdat). */
+        {
+            char dated[256];
+
+            quest_expand(s2, "%qdt: done", dated, sizeof(dated), 0, 0);
+            quest_expand(s2, "%qdat: done", said, sizeof(said), 0, 0);
+            check_expect(!strstr(said, "%q") && dated[0] != ':' && !strcmp(said, dated), "quest: %qdat is not the log's date as %qdt is");
+        }
         /*
          * The pronouns (quest.h): %g, %g2 and %g3 by the sex of the quest person named last before them, in the same pass as the symbols; kept into the next text; %g2self and
          * %g1 are no codes of the table and are left for the macros (where they vanish, as in FALL.EXE). M0B00Y00's person 0 is _questgiver_.

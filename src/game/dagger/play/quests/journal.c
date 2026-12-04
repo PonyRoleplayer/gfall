@@ -150,6 +150,19 @@ unsigned quest_blank_symbols(const char **last)
     return g_blank_count;
 }
 
+/* The length of code when text starts with it as a whole code (not the head of a longer run of letters and digits, as parse_expand reads one), else 0. */
+static int code_length(const char *text, const char *code)
+{
+    int n;
+    char next;
+
+    for (n = 0; code[n]; n++) {
+        if (text[n] != code[n]) { return 0; }
+    }
+    next = text[n];
+    return (next >= 'a' && next <= 'z') || (next >= '0' && next <= '9') ? 0 : n;
+}
+
 int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, const char *place)
 {
     static char stage[QUEST_DIALOG_CAP];
@@ -194,16 +207,21 @@ int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, c
         stage[at++] = *in++;
     }
     stage[at] = 0;
-    /* %qdt: the date a log entry was written; %cn: its place, when it has one. */
+    /*
+     * %qdt and %qdat: the date a log entry was written (FALL.EXE's table sends both to macro_qdt_quest_date; %qdat's one use is D0B00Y00's log, whose
+     * date was missing until 2026-12-03); %cn: its place, when it has one.
+     */
     {
         static char second[QUEST_DIALOG_CAP];
-        int s, d;
+        int s, d, date_code;
         char date[64];
 
         s = 0;
         for (d = 0; stage[d] && s < (int)sizeof(second) - 1; ) {
-            if (stage[d] == '%' && stage[d + 1] == 'q' && stage[d + 2] == 'd' && stage[d + 3] == 't') {
-                date_text(minutes, date, sizeof(date)); s = put(second, sizeof(second), s, date); d += 4;
+            date_code = code_length(stage + d, "%qdat");
+            if (!date_code) { date_code = code_length(stage + d, "%qdt"); }
+            if (date_code) {
+                date_text(minutes, date, sizeof(date)); s = put(second, sizeof(second), s, date); d += date_code;
             } else if (place && stage[d] == '%' && stage[d + 1] == 'c' && stage[d + 2] == 'n') {
                 s = put(second, sizeof(second), s, place); d += 3;
             } else { second[s++] = stage[d++]; }

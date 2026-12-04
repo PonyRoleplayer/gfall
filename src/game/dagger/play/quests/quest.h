@@ -159,7 +159,7 @@ void quest_set_names(const QuestNames *names);
 void quest_set_macros(int (*fill)(const char *in, char *out, int cap));
 /* The current place's name, kept with a logbook entry and said by its %cn. */
 void quest_set_place(const char *(*current)(void));
-/* parse_expand: the symbols in a quest's text (`_name_`, `___name_`, `=name_`, `_a`b_`) said by what they name, then %qdt (the date of minutes) and %cn (place when given), then the
+/* parse_expand: the symbols in a quest's text (`_name_`, `___name_`, `=name_`, `_a`b_`) said by what they name, then %qdt and %qdat (the date of minutes) and %cn (place when given), then the
  * game's macros. Items, places, persons, foes and timers are looked up in that order, the first hash that matches (7.2). Returns the length. */
 int quest_expand(int slot, const char *in, char *out, int cap, df_u32 minutes, const char *place);
 /*
