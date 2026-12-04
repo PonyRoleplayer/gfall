@@ -507,6 +507,33 @@ void scene_set_occlude(int on);
 int scene_occlude(void);
 /* Faces drawn into the cells, and models plus sprites they hid, last frame. */
 void scene_occ_stats(int *faces, int *hidden);
+/*
+ * Occlusion that does not pay rests (docs/culling.md, When occlusion does
+ * not pay). Built frames in a row that hid fewer faces than they wrote
+ * before the cells rest: under a second at 20 frames a second, so a
+ * glance at a wall does not stop them.
+ */
+#define OCC_IDLE_FRAMES 16
+/* While resting, the cells are built one frame in this many, to see whether they pay again. */
+#define OCC_PROBE 8
+/* Faces hidden for each face written into the cells, for a frame to pay. */
+#define OCC_PAY_RATIO 1.0f
+/*
+ * 1, the default, rests the cells while they do not pay: built frames in
+ * a row that hid fewer faces than they wrote, then the cells only one
+ * frame in a few until they pay again (docs/culling.md, When occlusion
+ * does not pay). 0 builds them every frame.
+ */
+void scene_set_occlude_rest(int on);
+int scene_occlude_rest(void);
+/*
+ * The cells build every frame again, until OCC_IDLE_FRAMES built frames
+ * in a row show they do not pay: a new place (gfx_prepare), and each
+ * frame the automap marks, which must see exactly what they hide.
+ */
+void scene_occlude_wake(void);
+/* Faces the cells hid last frame (a model's faces, 1 a sprite), and 1 while they rest. */
+void scene_occ_pay(int *hidden_faces, int *resting);
 
 /*
  * Draw the covered cells of the last frame. Default off. A count call

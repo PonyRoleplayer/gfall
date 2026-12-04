@@ -904,6 +904,10 @@ void draw_frame(const Camera *cam, const Level *level)
     dr_corners_asked = 0;
     dr_corners_made = 0;
     prof_begin(PROF_CULL);
+    /* The automap marks what a frame draws: while it does, the cells may not rest (docs/culling.md). */
+    if (automap_place() && !g_pause) {
+        scene_occlude_wake();
+    }
     norder = scene_visible_models(&level->scene, cam, order, VIS_MAX);
     /* What this frame shows goes on the automap, while the game names a place (docs/automap.md). */
     if (automap_place() && !g_pause) {

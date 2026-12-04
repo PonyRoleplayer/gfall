@@ -62,6 +62,7 @@ A variable prints its value when typed alone, and takes a new one as an argument
 | `fog` | on/off | Distance fog. |
 | `cull` | on/off | Off lists every model and sprite. |
 | `occlude` | on/off | Off keeps the frustum and skips the occlusion step, to compare a frame. Default on. See `docs/culling.md`. |
+| `occrest` | on/off | On, the occlusion cells are built only one frame in 8 once 16 built frames in a row hid fewer faces than were written into them, and every frame again when one pays; never while the automap marks what is seen. Off builds them every frame. Default on. See `docs/culling.md`, When occlusion does not pay. |
 | `covers` | on/off | Washes the occlusion cells of the last frame green. A model or sprite whose box lands only on green, and is behind it, was not drawn. Default off. |
 | `faces` | on/off | Off draws ARCH3D faces the normal would drop. |
 | `vertcache` | on/off | On (default) turns each corner of a model to the view once, however many faces share it; off works every face's corners out again, the same picture (`docs/glide.md`, Corners once a model). |

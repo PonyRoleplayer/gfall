@@ -82,6 +82,19 @@ typedef struct Plane {
 #define OCC_H ((DF_VIEW_MAX_H + OCC_CELL - 1) / OCC_CELL)
 #define OCC_FACES 128
 /*
+ * Faces written per frame while what the frustum reaches (the far clip,
+ * or the fog's solid edge if nearer) is no farther than OCC_FAR_NEAR,
+ * twice the engine's default far: the game's own views. There, over 48
+ * standpoints each in the hold and in Daggerfall's castle, 64 faces hid
+ * within a polygon of what 128 did, for 14% less of the frame; at
+ * LEVELFALL's 8192 the full OCC_FACES still hid 17 polygons more
+ * (docs/culling.md, What counts as a candidate).
+ */
+#define OCC_FACES_NEAR 64
+#define OCC_FAR_NEAR (2.0f * DF_FAR)
+/* This frame's budget of faces: OCC_FACES_NEAR or OCC_FACES, set by scene_visible_models. */
+extern int sc_occ_budget;
+/*
  * A cell is tested grown by this much on every side. Outlines are
  * snapped to the 1/16 pixel the card draws at, but a corner the clip
  * made can land one step away from the one drawmodel.c sends, so an edge
@@ -181,6 +194,9 @@ extern Plane sc_last_planes[6];
 extern View sc_last_view;
 extern int sc_last_ok;
 void occ_reset(void);
+extern int sc_occ_hidden_faces;
+void occ_judge(void);
+int occ_due(void);
 void sc_view_build(View *v, const Camera *cam);
 /* The view's roll (scene_set_roll), and the camera's basis rolled by it. */
 extern float sc_roll;

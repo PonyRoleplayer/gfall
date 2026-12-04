@@ -255,6 +255,8 @@ int gfx_prepare(const Level *level)
     g_load_card = 0;
     g_load_lights = 0;
     g_load_prime = 0;
+    /* A new place: its occlusion cells build every frame until they show they do not pay (docs/culling.md). */
+    scene_occlude_wake();
     if (level && level->streamed) {
         Weather w;
 

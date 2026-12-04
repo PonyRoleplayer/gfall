@@ -1291,6 +1291,83 @@ static void check_sky_bodies(void)
  * Occlusion. Each case is a shape the old wall rectangles got wrong:
  * the model that has a pixel on the glass has to stay.
  */
+/* Builds of the occlusion cells over frames: a frame built them when it wrote a face into them. */
+static int occ_builds(const Scene *scene, const Camera *cam, int frames)
+{
+    int order[4];
+    int builds;
+    int faces;
+    int f;
+
+    builds = 0;
+    for (f = 0; f < frames; f++) {
+        (void)scene_visible_models(scene, cam, order, 4);
+        scene_occ_stats(&faces, 0);
+        builds += faces > 0;
+    }
+    return builds;
+}
+
+/*
+ * The cells rest while they do not pay (docs/culling.md, When occlusion
+ * does not pay): a wall with only a model in front of it writes its face
+ * every frame and hides nothing, so after OCC_IDLE_FRAMES built frames they
+ * are built one frame in OCC_PROBE; a model behind the wall makes the
+ * next probe pay, and they build every frame again. A wake, or the
+ * switch off, builds them at once.
+ */
+static void check_occlusion_rest(void)
+{
+    static const float wx[4] = {-100.0f, 100.0f, 100.0f, -100.0f};
+    static const float wy[4] = {-50.0f, -50.0f, 50.0f, 50.0f};
+    static const float wz[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    Mesh *wall;
+    Mesh *dot;
+    Instance models[2];
+    Scene scene;
+    Camera cam;
+    int resting;
+    int builds;
+
+    wall = fan_mesh(wx, wy, wz, 4, 0.0f, 0.0f, -1.0f);
+    dot = tri_mesh(-1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 0.0f, 1.0f, 1.0f);
+    check_expect(wall && dot, "occlusion rest meshes were not allocated");
+    if (!wall || !dot) {
+        return;
+    }
+    mem_zero(&scene, sizeof(scene));
+    scene.models = models;
+    scene_set_limits(DF_FAR, 1);
+    camera_set(&cam, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    place_at(&models[0], wall, 0.0f, 0.0f, 100.0f);
+    place_at(&models[1], dot, 0.0f, 0.0f, 50.0f);
+    scene.nmodels = 2;
+    scene_occlude_wake();
+    /* A frame is judged as the next one starts: the one after the last of them rests. */
+    builds = occ_builds(&scene, &cam, OCC_IDLE_FRAMES + 1);
+    scene_occ_pay(0, &resting);
+    check_expect(builds == OCC_IDLE_FRAMES && resting, "cells that hid nothing did not rest");
+    builds = occ_builds(&scene, &cam, 2 * OCC_PROBE);
+    check_expect(builds == 2, "resting cells were not built one frame in a probe's");
+    /* Behind the wall now: a triangle hidden for the one face written, which pays. */
+    place_at(&models[1], dot, 0.0f, 0.0f, 300.0f);
+    (void)occ_builds(&scene, &cam, OCC_PROBE);
+    builds = occ_builds(&scene, &cam, OCC_IDLE_FRAMES);
+    scene_occ_pay(0, &resting);
+    check_expect(builds == OCC_IDLE_FRAMES && !resting, "cells that paid again did not build every frame");
+    /* In front again: they rest, and a wake builds them at once. */
+    place_at(&models[1], dot, 0.0f, 0.0f, 50.0f);
+    (void)occ_builds(&scene, &cam, OCC_IDLE_FRAMES + 1);
+    scene_occlude_wake();
+    builds = occ_builds(&scene, &cam, OCC_PROBE - 1);
+    check_expect(builds == OCC_PROBE - 1, "a wake did not build the cells every frame");
+    scene_set_occlude_rest(0);
+    builds = occ_builds(&scene, &cam, OCC_IDLE_FRAMES + OCC_PROBE);
+    check_expect(builds == OCC_IDLE_FRAMES + OCC_PROBE, "occrest 0 still rested the cells");
+    scene_set_occlude_rest(1);
+    scene_occlude_wake();
+}
+
 static void check_occlusion(void)
 {
     Mesh *dot;
@@ -8224,6 +8301,7 @@ void check_engine(void)
     check_extras();
     check_sky_bodies();
     check_occlusion();
+    check_occlusion_rest();
     check_loader();
     check_vfs();
     check_beside();

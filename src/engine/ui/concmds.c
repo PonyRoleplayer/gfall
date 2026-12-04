@@ -533,6 +533,8 @@ void con_commands(void)
     cmd_var("cull", scene_cull, scene_set_cull, 0, 1, "drop models and sprites out of view");
     cmd_var("occlude", scene_occlude, scene_set_occlude, 0, 1,
             "drop models and sprites hidden behind nearer walls");
+    cmd_var("occrest", scene_occlude_rest, scene_set_occlude_rest, 0, 1,
+            "build the occlusion cells only now and then while they hide fewer faces than they take; 0, every frame");
     cmd_var("covers", scene_cover_draw, scene_set_cover_draw, 0, 1,
             "wash the occlusion cells of the last frame green");
     cmd_var("faces", draw_faces, draw_set_faces, 0, 1, "drop ARCH3D faces that point away");

@@ -1,0 +1,48 @@
+#!/bin/sh
+# The engine's frame timed in the target's own code under wine
+# (tools/drawbench/drawbench.c). Not built by make. Writes build/drawbench/:
+#   drawbench.exe        the bench, LEVELFALL's sources with drawbench.c as main
+#   drawbench-prof.exe   the same with frame pointers and lines, for the sampler
+#   glide2x.dll          a Voodoo 1 that draws nothing (stubglide.c)
+#   ARENA2               a link to the game's data
+# Run, from build/drawbench (WINEPREFIX kept there; no window is opened):
+#   sh tools/drawbench/build run                 the stages, a frame's mean and worst
+#   BENCH_OCC=0 sh tools/drawbench/build run     the same with occlusion off
+#   sh tools/drawbench/build prof                samples, named by names.py
+set -e
+cd "$(dirname "$0")/../.."
+ROOT=$(pwd)
+OUT=$ROOT/build/drawbench
+mkdir -p "$OUT"
+CC=i686-w64-mingw32-gcc
+FLAGS="-std=gnu90 -O2 -march=pentium-mmx -mfpmath=387 -mno-sse \
+  -fno-stack-protector -fno-asynchronous-unwind-tables -mno-stack-arg-probe \
+  -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -D__WIN32__ -DBUILD_STAMP=\"bench\" \
+  -Isrc -Ithird_party/glide2/include"
+LINK="-nostdlib -Wl,--subsystem,console:4.0 -Wl,--disable-stdcall-fixup -Wl,-e,_WinMainCRTStartup"
+# LEVELFALL's sources without its main: the Makefile's own list.
+SRCS=$(make -s -n build/LEVELFALL.EXE 2>/dev/null | tr ' ' '\n' | grep '\.c$' | grep -v '^apps/levelfall/main.c$' | sort -u | tr '\n' ' ')
+run() {
+    cd "$OUT"
+    export WINEPREFIX="$OUT/prefix" WINEDEBUG=-all
+    unset DISPLAY WAYLAND_DISPLAY
+    wine "$@"
+}
+case "$1" in
+run)
+    run drawbench.exe
+    exit 0
+    ;;
+prof)
+    BENCH_SAMPLE=1 BENCH_REPEAT=${BENCH_REPEAT:-20} run drawbench-prof.exe
+    python3 "$ROOT/tools/drawbench/names.py" "$OUT/drawbench-prof.exe" "$OUT/samples.txt"
+    exit 0
+    ;;
+esac
+$CC -O2 -shared -std=gnu90 -D__WIN32__ -Ithird_party/glide2/include tools/drawbench/stubglide.c -o "$OUT/glide2x.dll"
+# shellcheck disable=SC2086
+$CC $FLAGS $LINK -o "$OUT/drawbench.exe" tools/drawbench/drawbench.c $SRCS -luser32 -lkernel32 -lgcc
+# shellcheck disable=SC2086
+$CC $FLAGS -fno-omit-frame-pointer -g $LINK -o "$OUT/drawbench-prof.exe" tools/drawbench/drawbench.c $SRCS -luser32 -lkernel32 -lgcc
+ln -sfn "$ROOT/daggerfall/DAGGER/ARENA2" "$OUT/ARENA2"
+echo "built $OUT/drawbench.exe, drawbench-prof.exe and glide2x.dll"

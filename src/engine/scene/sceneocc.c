@@ -54,6 +54,18 @@ int sc_occ_on = 1;
 static int g_occ_faces;
 int sc_occ_hidden;
 static int g_cover_draw;
+/*
+ * Whether the cells pay (docs/culling.md, When occlusion does not pay):
+ * the faces they hid this frame, a hidden model's faces and 1 a hidden
+ * sprite; whether this frame built them; built frames in a row that did
+ * not pay; and frames since the last probe while they rest.
+ */
+int sc_occ_hidden_faces;
+static int g_occ_built;
+static int g_occ_idle;
+static int g_occ_rest_count;
+static int g_occ_rest_on = 1;
+int sc_occ_budget = OCC_FACES;
 
 void scene_set_occlude(int on)
 {
@@ -75,6 +87,72 @@ void scene_occ_stats(int *faces, int *hidden)
     }
 }
 
+void scene_set_occlude_rest(int on)
+{
+    g_occ_rest_on = on ? 1 : 0;
+    g_occ_idle = 0;
+    g_occ_rest_count = 0;
+}
+
+int scene_occlude_rest(void)
+{
+    return g_occ_rest_on;
+}
+
+void scene_occlude_wake(void)
+{
+    g_occ_idle = 0;
+    g_occ_rest_count = 0;
+}
+
+void scene_occ_pay(int *hidden_faces, int *resting)
+{
+    if (hidden_faces) {
+        *hidden_faces = sc_occ_hidden_faces;
+    }
+    if (resting) {
+        *resting = g_occ_rest_on && g_occ_idle >= OCC_IDLE_FRAMES;
+    }
+}
+
+/*
+ * Last frame's cells judged, once its sprites have been through them too:
+ * they paid when they hid at least OCC_PAY_RATIO faces for each face
+ * written into them. A frame that wrote none paid nothing.
+ */
+void occ_judge(void)
+{
+    if (!g_occ_built) {
+        return;
+    }
+    g_occ_built = 0;
+    if (sc_occ_hidden_faces > 0 && (float)sc_occ_hidden_faces >= OCC_PAY_RATIO * (float)g_occ_faces) {
+        g_occ_idle = 0;
+    } else if (g_occ_idle < OCC_IDLE_FRAMES) {
+        g_occ_idle++;
+    }
+}
+
+/*
+ * 1 when this frame builds the cells: always while they pay, and while
+ * they rest one frame in OCC_PROBE, to see whether they pay again.
+ */
+int occ_due(void)
+{
+    int due;
+
+    due = 1;
+    if (g_occ_rest_on && g_occ_idle >= OCC_IDLE_FRAMES) {
+        g_occ_rest_count++;
+        due = g_occ_rest_count >= OCC_PROBE;
+        if (due) {
+            g_occ_rest_count = 0;
+        }
+    }
+    g_occ_built = due;
+    return due;
+}
+
 /* Clears last frame's cells. Only the rectangle that was written. */
 void occ_reset(void)
 {
@@ -91,6 +169,7 @@ void occ_reset(void)
     sc_occ_x1 = -1;
     sc_occ_y1 = -1;
     g_occ_faces = 0;
+    sc_occ_hidden_faces = 0;
     sc_occ_seams = 0;
     g_occ_lazy = 0;
     sc_part_x0 = OCC_W;
@@ -292,7 +371,7 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
     }
     hx = (df_view_cx() + OCC_MARGIN) / v->focal;
     hy = (df_view_cy() + OCC_MARGIN) / v->focal;
-    for (i = 0; i < nc && g_occ_faces < OCC_FACES; i++) {
+    for (i = 0; i < nc && g_occ_faces < sc_occ_budget; i++) {
         const Instance *in;
         float cx, cy, czz, ex, ey, ez;
         Xf xf;
@@ -310,7 +389,7 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
         }
         in = &scene->models[cand[i]];
         xf_build(&xf, in, v);
-        for (f = 0; f < in->mesh->nfaces && g_occ_faces < OCC_FACES; f++) {
+        for (f = 0; f < in->mesh->nfaces && g_occ_faces < sc_occ_budget; f++) {
             if (occ_face(in->mesh, &in->mesh->faces[f], &xf, hx, hy, v->focal,
                          g_occ_faces)) {
                 g_occ_faces++;
@@ -373,6 +452,27 @@ int occ_hides(const View *v, float cx, float cy, float cz,
     return 1;
 }
 
+/*
+ * What a hidden entry would have cost to draw, for occ_judge: a model's
+ * faces, or its triangles when it has no face list, and 1 a sprite.
+ */
+static int hidden_worth(const Scene *scene, int index, int sprites)
+{
+    const Mesh *mesh;
+
+    if (sprites) {
+        return 1;
+    }
+    mesh = scene->models[index].mesh;
+    if (!mesh) {
+        return 1;
+    }
+    if (mesh->nfaces > 0) {
+        return mesh->nfaces;
+    }
+    return mesh->ntris > 0 ? mesh->ntris : 1;
+}
+
 /* Drops the hidden entries from idx, in place. Storage order is kept. */
 int occ_filter(const Scene *scene, const View *v, int *idx, int n, int sprites)
 {
@@ -391,6 +491,7 @@ int occ_filter(const Scene *scene, const View *v, int *idx, int n, int sprites)
         }
         if (ok && occ_hides(v, cx, cy, cz, ex, ey, ez)) {
             sc_occ_hidden++;
+            sc_occ_hidden_faces += hidden_worth(scene, idx[i], sprites);
             continue;
         }
         idx[w++] = idx[i];

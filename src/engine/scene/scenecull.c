@@ -378,9 +378,12 @@ int scene_visible_models(const Scene *scene, const Camera *cam, int *out, int ca
 {
     Plane planes[6];
     View view;
+    float far;
     int n;
     int s;
 
+    /* Last frame's cells judged before they go (occ_judge). */
+    occ_judge();
     /* The sprite pass reads these cells, so a skipped frame leaves none. */
     occ_reset();
     sc_occ_hidden = 0;
@@ -391,7 +394,10 @@ int scene_visible_models(const Scene *scene, const Camera *cam, int *out, int ca
     if (!cam || !g_cull) {
         return fill_order(scene->nmodels, out, cap);
     }
-    frustum_planes(cam, visible_far(), planes);
+    far = visible_far();
+    frustum_planes(cam, far, planes);
+    /* The game's own views need fewer faces in the cells than LEVELFALL's long ones (OCC_FACES_NEAR). */
+    sc_occ_budget = far > OCC_FAR_NEAR ? OCC_FACES : OCC_FACES_NEAR;
     /* Kept for scene_box_visible: the light pass asks after this call. */
     for (s = 0; s < 6; s++) {
         sc_last_planes[s] = planes[s];
@@ -421,7 +427,7 @@ int scene_visible_models(const Scene *scene, const Camera *cam, int *out, int ca
     } else {
         n = take_visible(scene, planes, PLANES_ALL, 0, scene->nmodels, out, cap, 0);
     }
-    if (!sc_occ_on || n < 1) {
+    if (!sc_occ_on || n < 1 || !occ_due()) {
         return n;
     }
     sc_view_build(&view, cam);

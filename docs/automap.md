@@ -15,7 +15,7 @@ The game names the place it is in with `automap_set_place(key)`; 0 is none (outd
 
 Each world frame, a model is seen when:
 
-- the frame drew it (it passed the cull and the occlusion cells) and its box is within `AUTOMAP_SEEN_RANGE` (1024) of the eye; or
+- the frame drew it (it passed the cull and the occlusion cells) and its box is within `AUTOMAP_SEEN_RANGE` (1024) of the eye (while a place is named, `draw_frame` wakes the cells each frame, `scene_occlude_wake`, so they never rest under the automap and nothing behind a wall they would have closed counts as drawn: `docs/culling.md`, When occlusion does not pay); or
 - its box is within `AUTOMAP_NEAR_RANGE` (320) of the eye, drawn or not: the room round the player, behind them, round a corner. Height counts twice over for this, so the floor above or below is not taken for the room the player stands in.
 
 The near test walks the scene's spans first and reads only the models of a span whose box is near; a scene with no spans reads every model.
