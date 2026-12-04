@@ -38,6 +38,7 @@
 #include "engine/gfx/viewvert.h"
 #include "engine/gfx/flatview.h"
 #include "engine/gfx/skybody.h"
+#include "engine/gfx/shadowplane.h"
 #include "engine/gfx/mip.h"
 #include "engine/gfx/pace.h"
 #include "engine/scene/light.h"
@@ -6686,6 +6687,45 @@ static void check_water_shadow_pictures(void)
 }
 
 /*
+ * A blob shadow's plane (shadowplane.h, docs/sprites.md): along an axis the halves that found a floor and are no steeper than
+ * SHADOW_SLOPE_MOST tilt the disc, their mean when both count, the one alone when one does, level when neither; a side with no floor (a
+ * wall), a drop (a ledge) or a riser either way (a stair's middle) never leaves the disc out, and the tilt never passes SHADOW_SLOPE_MOST.
+ */
+static void check_shadow_plane(void)
+{
+    const float y = 40.0f, r = 10.0f, ramp = SHADOW_SLOPE_MOST * 0.5f, cliff = SHADOW_SLOPE_MOST * 4.0f;
+    int lo_ok, hi_ok, lo, hi, over = 0;
+
+    check_expect(shadow_rise(y, 1, y, 1, y, r) == 0.0f, "a level floor tilts the shadow");
+    check_expect(check_near(shadow_rise(y, 1, y - ramp * r, 1, y + ramp * r, r), ramp, 0.0001f),
+                 "a shadow on an even ramp is not tilted to the ramp");
+    check_expect(shadow_rise(y, 0, 0.0f, 1, y, r) == 0.0f && shadow_rise(y, 1, y, 0, 0.0f, r) == 0.0f,
+                 "a shadow beside a wall on a level floor is tilted");
+    check_expect(check_near(shadow_rise(y, 0, 0.0f, 1, y + ramp * r, r), ramp, 0.0001f),
+                 "a shadow beside a wall on a ramp does not take the open half's rise");
+    check_expect(shadow_rise(y, 1, y - cliff * r, 1, y, r) == 0.0f,
+                 "a shadow at a ledge is tilted down the drop, not level with the floor it stands on");
+    check_expect(check_near(shadow_rise(y, 1, y - cliff * r, 1, y + ramp * r, r), ramp, 0.0001f),
+                 "a shadow at a ledge on a ramp does not take the ramp's half alone");
+    check_expect(shadow_rise(y, 1, y - cliff * r, 1, y + cliff * r, r) == 0.0f && shadow_rise(y, 0, 0.0f, 0, 0.0f, r) == 0.0f,
+                 "a shadow mid-stair, or with no floor either side, is not level");
+    check_expect(check_near(shadow_rise(y, 0, 0.0f, 1, y + SHADOW_SLOPE_MOST * r * 0.99f, r), SHADOW_SLOPE_MOST * 0.99f, 0.0001f)
+                 && shadow_rise(y, 0, 0.0f, 1, y + SHADOW_SLOPE_MOST * r * 1.01f, r) == 0.0f,
+                 "a half just under SHADOW_SLOPE_MOST does not count, or one just past it does");
+    /* Every pair of sides, found or not, a riser's height either way: the tilt within SHADOW_SLOPE_MOST. */
+    for (lo_ok = 0; lo_ok < 2; lo_ok++) {
+        for (hi_ok = 0; hi_ok < 2; hi_ok++) {
+            for (lo = -40; lo <= 40; lo += 4) {
+                for (hi = -40; hi <= 40; hi += 4) {
+                    if (df_absf(shadow_rise(y, lo_ok, y + (float)lo, hi_ok, y + (float)hi, r)) > SHADOW_SLOPE_MOST + 0.0001f) { over++; }
+                }
+            }
+        }
+    }
+    check_expect(over == 0, "a shadow tilted past SHADOW_SLOPE_MOST");
+}
+
+/*
  * Rain on the roof (docs/sound.md, Soundscape.roof): indoors under a roof the rain loop eases to SOUND_MUFFLE in a hundred of the weather's
  * rain; with no roof (a dungeon) none; outdoors the whole.
  */
@@ -8159,6 +8199,7 @@ void check_engine(void)
     check_sound_walls();
     check_sound_roof();
     check_water_shadow_pictures();
+    check_shadow_plane();
     check_mem_keep();
     check_mem_release();
     check_prof();

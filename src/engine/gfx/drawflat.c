@@ -6,6 +6,7 @@
  */
 
 #include "engine/gfx/draw_internal.h"
+#include "engine/gfx/shadowplane.h"
 #include "engine/scene/collide.h"
 #include "engine/scene/ent.h"
 #include "engine/core/mem.h"
@@ -383,9 +384,9 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
  * not see-through and not glowing; each a square SHADOW_SPAN times its radius across (at least SHADOW_SIZE_LEAST), on the floor under its
  * feet (collide_floor_at within SHADOW_DROP_MOST below them), lifted SHADOW_LIFT off it. The floor is asked again every SHADOW_FLOOR_SECONDS
  * of real time or when the entity has moved SHADOW_FLOOR_MOVE, held in a cache of the entities shaded: at the feet and a disc's radius
- * either way along x and along z, the disc tilted to the plane those give (a stair, a hillside), none where it rises more than
- * SHADOW_SLOPE_MOST a unit (a cliff) or where a sample has no floor. A shadow far above its floor is smaller and fainter, to nothing at
- * SHADOW_DROP_MOST (a bat, a ghost high up).
+ * either way along x and along z, the disc tilted to the plane the halves that are no cliff give (shadowplane.h: a ramp, a hillside; level
+ * where neither half of an axis counts), none only where the feet have no floor. A shadow far above its floor is smaller and fainter, to
+ * nothing at SHADOW_DROP_MOST (a bat, a ghost high up).
  */
 #define SHADOW_REACH 1024.0f
 #define SHADOW_SPAN 2.4f
@@ -395,8 +396,6 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
 #define SHADOW_LIFT 0.75f
 #define SHADOW_FLOOR_SECONDS 0.25f
 #define SHADOW_FLOOR_MOVE 24.0f
-/* The floor's rise a unit across, past which a disc would lie on a cliff, not a slope: none there (about 35 degrees). Below it the disc is tilted to the floor's plane. */
-#define SHADOW_SLOPE_MOST 0.7f
 typedef struct ShadowFloor {
     const Entity *e;
     float x, z, y, age;
@@ -434,8 +433,8 @@ int draw_shadow_upload(void)
 }
 
 /*
- * The floor under an entity, from the cache or asked anew: 1, its height at the feet and its rise a unit along x and z, when every sample
- * found a floor within reach and the plane is no cliff.
+ * The floor under an entity, from the cache or asked anew: 1, its height at the feet and its rise a unit along x and z (shadow_rise), when
+ * the feet have a floor within reach. A side sample with none (a wall, the next step up, a drop) only leaves its half out of the tilt.
  */
 static int shadow_floor(const Level *level, const Entity *e, float r, float secs, float *y, float *gx, float *gz)
 {
@@ -455,7 +454,8 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
     }
     if (slot) { slot->age += secs; }
     if (!slot || slot->age > SHADOW_FLOOR_SECONDS || df_absf(slot->x - e->x) > SHADOW_FLOOR_MOVE || df_absf(slot->z - e->z) > SHADOW_FLOOR_MOVE) {
-        float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, west, east, south, north;
+        float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, west = 0.0f, east = 0.0f, south = 0.0f, north = 0.0f;
+        int has_west, has_east, has_south, has_north;
 
         /*
          * A slot newly given starts part way through its quarter second, by its place in the cache: twelve entities seen in one frame then ask
@@ -468,14 +468,16 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
             slot->age = 0.0f;
         }
         slot->e = e; slot->x = e->x; slot->z = e->z;
-        slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y)
-                   && collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &west) && collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &east)
-                   && collide_floor_at(&level->scene, e->x, e->z - r, top, bottom, &south) && collide_floor_at(&level->scene, e->x, e->z + r, top, bottom, &north);
+        slot->gx = slot->gz = 0.0f;
+        slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y);
         if (slot->ok) {
-            /* The plane through the samples, each axis its own; a cliff along either has none. */
-            slot->gx = (east - west) / (2.0f * r);
-            slot->gz = (north - south) / (2.0f * r);
-            if (df_absf(slot->gx) > SHADOW_SLOPE_MOST || df_absf(slot->gz) > SHADOW_SLOPE_MOST) { slot->ok = 0; }
+            /* The sides, each axis its own: a half with no floor or too steep is left out of the tilt, never the disc (shadowplane.h). */
+            has_west = collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &west);
+            has_east = collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &east);
+            has_south = collide_floor_at(&level->scene, e->x, e->z - r, top, bottom, &south);
+            has_north = collide_floor_at(&level->scene, e->x, e->z + r, top, bottom, &north);
+            slot->gx = shadow_rise(slot->y, has_west, west, has_east, east, r);
+            slot->gz = shadow_rise(slot->y, has_south, south, has_north, north, r);
         }
     }
     slot->seen = g_shadow_frame;
