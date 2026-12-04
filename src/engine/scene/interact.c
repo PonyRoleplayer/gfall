@@ -868,19 +868,47 @@ float mover_rise(void)
 
 void mover_step(const Scene *scene, float secs)
 {
+    int s;
     int i;
+    int end;
 
     g_rise = 0.0f;
     if (!scene || !scene->movers) {
         return;
     }
-    for (i = 0; i < scene->nmovers; i++) {
+    /*
+     * A stream's movers by its done slots' ranges (Span.mfirst, mcount),
+     * not its whole array: a dungeon's holds 30,976, a few of them doors.
+     * An empty slot's are at rest (stream.c), so the same ones step.
+     */
+    s = 0;
+    i = 0;
+    end = scene->nmovers;
+    if (scene->sprite_spans && scene->spans) {
+        end = 0;
+    }
+    for (;;) {
         Mover *m;
         float step;
         float was;
         float rose;
 
-        m = &scene->movers[i];
+        if (i >= end) {
+            if (!scene->sprite_spans || !scene->spans) {
+                break;
+            }
+            while (s < scene->nspans && scene->spans[s].mcount < 1) {
+                s++;
+            }
+            if (s >= scene->nspans) {
+                break;
+            }
+            i = scene->spans[s].mfirst;
+            end = i + scene->spans[s].mcount;
+            s++;
+            continue;
+        }
+        m = &scene->movers[i++];
         if (m->state != MOVER_FORWARD && m->state != MOVER_BACK) {
             continue;
         }

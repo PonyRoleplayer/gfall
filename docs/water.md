@@ -8,7 +8,7 @@ The engine draws water and says where it is and how deep a body stands in it. Wh
 
 `Scene.water` is a list of `Water` rectangles: a floor-plan rectangle `x0..x1` by `z0..z1`, flooded to `y`, in a colour (`0xRRGGBB`). Rectangles may meet and overlap; where they do, the highest level counts.
 
-- `scene_water_at(scene, x, z, &y, &color)`: the highest surface over a point, 0 for none.
+- `scene_water_at(scene, x, z, &y, &color)`: the highest surface over a point, 0 for none. It and the water pass walk the rectangles through `scene_water_first` and `scene_water_next`: every one of a place loaded whole, a stream's done slots' only (`Span.wfirst`, `wcount`), not its 7,744 in a dungeon, whose empty ones are inverted and hold nothing. Same rectangles, same order, so the same surface (`check_stream_walks`).
 - `scene_water_body(scene, x, eye_y, z)`: how deep a body stands, by its eye, with the walker's heights (feet `WALK_EYE` under the eye, the waist half `WALK_HEIGHT` over the feet): `WATER_DRY`, `WATER_FEET`, `WATER_WAIST`, `WATER_HEAD` (the eye under). The game asks it of the player for its own rules: the waist is where Daggerfall Unity's player swims, the head where it starts to drown.
 
 ### Drawing

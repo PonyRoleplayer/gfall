@@ -278,6 +278,15 @@ typedef struct Span {
      */
     int lfirst;
     int lcount;
+    /*
+     * And its movers and its water (Scene.sprite_spans 1): the movers'
+     * step and the water's queries and pass walk these, not a dungeon's
+     * 30,976 mover records and 7,744 water rectangles a frame.
+     */
+    int mfirst;
+    int mcount;
+    int wfirst;
+    int wcount;
 } Span;
 
 typedef struct Scene {
@@ -359,6 +368,19 @@ enum {
     WATER_HEAD
 };
 
+/*
+ * The scene's water rectangles a frame walks, in index order:
+ *     for (i = scene_water_first(scene, &w); i >= 0; i = scene_water_next(scene, &w, i))
+ * Every one of a place loaded whole; a stream's done slots' own
+ * (Span.wfirst, wcount), not its empty ones, which are inverted and
+ * hold nothing.
+ */
+typedef struct SceneWalk {
+    int span;
+    int end;
+} SceneWalk;
+int scene_water_first(const Scene *scene, SceneWalk *w);
+int scene_water_next(const Scene *scene, SceneWalk *w, int i);
 /* The highest water surface over x, z: 1, its level and colour (either may be 0); 0 for none. */
 int scene_water_at(const Scene *scene, float x, float z, float *y, df_u32 *color);
 /*

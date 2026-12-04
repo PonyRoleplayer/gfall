@@ -278,12 +278,14 @@ static float wrap01(float t)
  */
 void draw_water_pass(const Camera *cam, const Basis *basis, const Scene *scene)
 {
+    SceneWalk walk;
     int i;
 
     if (!dr_water || !scene->water || scene->nwater < 1) {
         return;
     }
-    for (i = 0; i < scene->nwater; i++) {
+    /* A stream's water by its done slots only (scene_water_first). */
+    for (i = scene_water_first(scene, &walk); i >= 0; i = scene_water_next(scene, &walk, i)) {
         const Water *w;
         Vtx v[4];
         float cx, cz, ex, ez, dx, dz;

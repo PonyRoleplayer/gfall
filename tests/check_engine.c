@@ -1369,6 +1369,74 @@ static void check_light_walk(void)
     light_build(0);
 }
 
+/*
+ * A stream's water and movers by its done slots (Span.wfirst, wcount,
+ * mfirst, mcount): six rectangles, the empty ones inverted as a stream's
+ * are, and a door swinging in a slot's range. The water walk visits the
+ * two that hold water, in order; the highest surface over a point is the
+ * whole array's; the door steps.
+ */
+static void check_stream_walks(void)
+{
+    enum { RECTS = 6, SPANS = 4, MOVERS = 6 };
+    Water water[RECTS];
+    Mover movers[MOVERS];
+    Span spans[SPANS];
+    Scene scene;
+    SceneWalk w;
+    float by_spans;
+    float whole;
+    int seen[RECTS];
+    int n;
+    int i;
+
+    mem_zero(water, sizeof(water));
+    mem_zero(movers, sizeof(movers));
+    mem_zero(spans, sizeof(spans));
+    mem_zero(&scene, sizeof(scene));
+    for (i = 0; i < RECTS; i++) {
+        water[i].x0 = 1.0f;
+        water[i].z0 = 1.0f;
+    }
+    water[2].x0 = 0.0f;
+    water[2].x1 = 100.0f;
+    water[2].z0 = 0.0f;
+    water[2].z1 = 100.0f;
+    water[2].y = 5.0f;
+    water[4] = water[2];
+    water[4].x0 = 50.0f;
+    water[4].x1 = 150.0f;
+    water[4].y = 8.0f;
+    spans[1].wfirst = 2;
+    spans[1].wcount = 1;
+    spans[3].wfirst = 4;
+    spans[3].wcount = 1;
+    movers[3].state = MOVER_FORWARD;
+    movers[3].secs = 1.0f;
+    spans[2].mfirst = 3;
+    spans[2].mcount = 1;
+    scene.water = water;
+    scene.nwater = RECTS;
+    scene.movers = movers;
+    scene.nmovers = MOVERS;
+    scene.spans = spans;
+    scene.nspans = SPANS;
+    scene.sprite_spans = 1;
+    n = 0;
+    for (i = scene_water_first(&scene, &w); i >= 0 && n < RECTS; i = scene_water_next(&scene, &w, i)) {
+        seen[n++] = i;
+    }
+    by_spans = 0.0f;
+    whole = 0.0f;
+    (void)scene_water_at(&scene, 60.0f, 50.0f, &by_spans, 0);
+    mover_step(&scene, 0.5f);
+    check_expect(movers[3].t > 0.4f && movers[3].t < 0.6f, "a door swinging in a stream's slot did not step");
+    scene.sprite_spans = 0;
+    (void)scene_water_at(&scene, 60.0f, 50.0f, &whole, 0);
+    check_expect(n == 2 && seen[0] == 2 && seen[1] == 4, "a stream's water walk did not visit its done slots' water in order");
+    check_expect(by_spans == whole && whole == water[4].y, "the water over a point by a stream's slots is not the whole array's");
+}
+
 /* Builds of the occlusion cells over frames: a frame built them when it wrote a face into them. */
 static int occ_builds(const Scene *scene, const Camera *cam, int frames)
 {
@@ -8441,6 +8509,7 @@ void check_engine(void)
     check_occlusion();
     check_occlusion_rest();
     check_light_walk();
+    check_stream_walks();
     check_loader();
     check_vfs();
     check_beside();

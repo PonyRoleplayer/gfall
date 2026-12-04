@@ -156,6 +156,14 @@ static void empty_slot(int s)
     g_spans[2 * s].lcount = 0;
     g_spans[2 * s + 1].lfirst = s * g_cap.lights;
     g_spans[2 * s + 1].lcount = 0;
+    g_spans[2 * s].mfirst = 0;
+    g_spans[2 * s].mcount = 0;
+    g_spans[2 * s + 1].mfirst = s * g_cap.movers;
+    g_spans[2 * s + 1].mcount = 0;
+    g_spans[2 * s].wfirst = 0;
+    g_spans[2 * s].wcount = 0;
+    g_spans[2 * s + 1].wfirst = s * g_cap.water;
+    g_spans[2 * s + 1].wcount = 0;
     g_slot[s].used = 0;
     g_slot[s].done = 0;
     g_slot[s].data = 0;
@@ -925,6 +933,10 @@ static void finish(int s)
     rest->ecount = sl->emitters;
     rest->lfirst = s * g_cap.lights;
     rest->lcount = sl->lights;
+    rest->mfirst = s * g_cap.movers;
+    rest->mcount = sl->movers;
+    rest->wfirst = s * g_cap.water;
+    rest->wcount = sl->water;
     update_rest_box(s);
     sl->done = 1;
     choose_ground(s, g_ccx, g_ccz);

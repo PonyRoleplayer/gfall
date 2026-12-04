@@ -668,13 +668,54 @@ int scene_solid_models(const Scene *scene)
 
 /* ---- Water (docs/water.md) ---------------------------------------- */
 
+static int water_from(const Scene *scene, SceneWalk *w, int span)
+{
+    for (; span < scene->nspans; span++) {
+        const Span *sp;
+
+        sp = &scene->spans[span];
+        if (sp->wcount > 0) {
+            w->span = span;
+            w->end = sp->wfirst + sp->wcount;
+            return sp->wfirst;
+        }
+    }
+    return -1;
+}
+
+int scene_water_first(const Scene *scene, SceneWalk *w)
+{
+    w->span = 0;
+    w->end = 0;
+    if (!scene || !scene->water || scene->nwater < 1) {
+        return -1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return water_from(scene, w, 0);
+    }
+    w->end = scene->nwater;
+    return 0;
+}
+
+int scene_water_next(const Scene *scene, SceneWalk *w, int i)
+{
+    if (i + 1 < w->end) {
+        return i + 1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return water_from(scene, w, w->span + 1);
+    }
+    return -1;
+}
+
 int scene_water_at(const Scene *scene, float x, float z, float *y, df_u32 *color)
 {
     const struct Water *best;
+    SceneWalk walk;
     int i;
 
     best = 0;
-    for (i = 0; scene && scene->water && i < scene->nwater; i++) {
+    for (i = scene_water_first(scene, &walk); i >= 0; i = scene_water_next(scene, &walk, i)) {
         const struct Water *w;
 
         w = &scene->water[i];
