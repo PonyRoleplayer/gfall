@@ -61,6 +61,8 @@ const Config *game_config(void)
     return &g_config;
 }
 
+int additions_on(void) { return !(g_config.flags & CONFIG_FLAG_NO_ADDITIONS); }
+
 int config_bow_draw(void)
 {
     return g_config.bow_style == BOW_STYLE_DRAW ||
@@ -286,6 +288,12 @@ static int set_named(Config *config, const char *name, char *value)
         config->flags = (config->flags & ~CONFIG_FLAG_NO_CROSSHAIR) | (v ? 0 : CONFIG_FLAG_NO_CROSSHAIR);
         return 1;
     }
+    if (df_eq(name, "additions")) {
+        /* On is the absence of the flag. */
+        if (!boolean(value, &v)) { return 0; }
+        config->flags = (config->flags & ~CONFIG_FLAG_NO_ADDITIONS) | (v ? 0 : CONFIG_FLAG_NO_ADDITIONS);
+        return 1;
+    }
     if (df_eq(name, "region_events")) {
         /* On is the absence of the flag. */
         if (!boolean(value, &v)) { return 0; }
@@ -414,6 +422,8 @@ int config_format(const Config *config, char *text, int capacity)
     PUT(config->flags & CONFIG_FLAG_NO_CROSSHAIR ? "crosshair=off\r\n" : "crosshair=on\r\n");
     PUT("# region_events: war, plague, famine and the rest last days and show in the towns (ours; off is the original's politics).\r\n");
     PUT(config->flags & CONFIG_FLAG_NO_REGION_EVENTS ? "region_events=off\r\n" : "region_events=on\r\n");
+    PUT("# additions: bandages heal, corpses hold their own part, graveyards' dead walk at night (ours; off: the original's).\r\n");
+    PUT(config->flags & CONFIG_FLAG_NO_ADDITIONS ? "additions=off\r\n" : "additions=on\r\n");
     PUT("\r\n# Audio volumes are percentages. Detail is stored only (0..127).\r\n");
 #define NUMBER(name, value) do { log_format(line, sizeof(line), name "=%d\r\n", value); PUT(line); } while (0)
     NUMBER("sound_volume", config->sound_volume);
@@ -446,7 +456,7 @@ int config_read(void)
 {
     FsFile *file;
     Config candidate;
-    char text[4096];
+    char text[CONFIG_TEXT_MOST];
     df_u32 size;
     const char *path;
 
@@ -486,8 +496,8 @@ int config_read(void)
 
 int config_write(void)
 {
-    static char text[4096];
-    static char verify[4096];
+    static char text[CONFIG_TEXT_MOST];
+    static char verify[CONFIG_TEXT_MOST];
     Config candidate;
     FsFile *file;
     int size, good;

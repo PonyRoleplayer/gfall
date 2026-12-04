@@ -33,6 +33,18 @@ int item_kinds(int group)
     return n;
 }
 
+int template_place(int template_id, int *group, int *index)
+{
+    int g, k;
+
+    for (g = 0; g < 29; g++) {
+        for (k = 0; g_groups[g][k] != 65535; k++) {
+            if ((int)g_groups[g][k] == template_id) { *group = g; *index = k; return 1; }
+        }
+    }
+    return 0;
+}
+
 int item_slot(int group, int index)
 {
     static const int armor[] = {18,20,23,15,13,12,26,21,21,21,21};

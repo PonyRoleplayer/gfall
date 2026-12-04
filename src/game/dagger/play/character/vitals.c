@@ -99,3 +99,8 @@ int fatigue_add(int fatigue, int amount, int strength, int endurance)
     }
     return fatigue;
 }
+
+int bandage_heal(int medical)
+{
+    return BANDAGE_HEAL_BASE + (medical > 0 ? medical / BANDAGE_HEAL_SKILL_SHARE : 0);
+}

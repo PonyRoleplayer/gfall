@@ -308,7 +308,7 @@ static void check_suit_head(void)
 static void check_preferences(void)
 {
     Config config, parsed;
-    char text[4096];
+    char text[CONFIG_TEXT_MOST];
     int size, vk;
     FILE *example;
 

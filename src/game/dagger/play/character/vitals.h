@@ -53,5 +53,15 @@ int fall_damage(int v);
 
 /* A jump spends 11. Clamped at 0; the collapse into rest is not slice 1. */
 int fatigue_add(int fatigue, int amount, int strength, int endurance);
+/*
+ * A bandage used (ours, docs/game-additions.md 42, the user's design): it heals BANDAGE_HEAL_BASE and a BANDAGE_HEAL_SKILL_SHARE-th of the
+ * Medical skill at once (5 to 25 over a skill of 0 to 100), never past the most health; it counts BANDAGE_MEDICAL_USES uses of Medical toward
+ * the skill's rise, and is spent. FALL.EXE's bandage (item 249) has no use: its Medical works in a bed alone (TEXT.RSC 1384).
+ */
+#define BANDAGE_HEAL_BASE 5
+#define BANDAGE_HEAL_SKILL_SHARE 5
+#define BANDAGE_MEDICAL_USES 1
+/* How much a bandage heals by a Medical skill. */
+int bandage_heal(int medical);
 
 #endif

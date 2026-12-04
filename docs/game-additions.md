@@ -27,7 +27,7 @@ The user's notes, which change the entries they name:
 
 Every idea below obeys these six.
 
-1. **Classic stays whole.** An addition that changes a rule gets a switch on one "Additions" page of the options, and off is FALL.EXE's behaviour. An addition that changes only a look or a comfort needs none, unless it costs disk or frames.
+1. **Classic stays whole.** An addition that changes a rule gets a switch on one "Additions" page of the options, and off is FALL.EXE's behaviour. Built as one line of the settings file, `additions` (`CONFIG_FLAG_NO_ADDITIONS`, 2026-12-03), as `region_events` is; no page of the options yet. An addition that changes only a look or a comfort needs none, unless it costs disk or frames.
 2. **Only ARENA2's art and sound.** Where an idea needs a picture ARENA2 does not have, the picture is drawn by code at startup, as the built-in 8 x 8 face is, and the entry says so. An idea that needs art code cannot draw is under Considered and dropped.
 3. **The 233's budget.** Nothing reads a file or walks the world in a frame (`docs/game-performance-audit.md`). Each entry states what it costs and when.
 4. **No new prose.** Text comes from TEXT.RSC and the talk code. New words are short labels and notices, counted in the entry.
@@ -464,6 +464,7 @@ FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEX
 
 ### 41. Graveyards by night
 
+- **Built (2026-12-03).** In `encounter_minute` (`play/combat/encounter.c`): at night on a graveyard's pixel no running quest names, three times the night's roll from the crypt's table, the undead alone, placed unseen round the player rather than at the graves (where the stones stand is not known to the encounters). Under the `additions` switch.
 - **What you see.** A graveyard after dusk is not empty. The dead of its crypt walk among the stones until dawn; by day it is a quiet place.
 - **The lore.** Ours, in the spirit of the texts of entry 35. Graveyards are places of FALL.EXE's map with a crypt beneath. Their howl and creepy bird are FALL.EXE's noises and play today (`play/noises.c`).
 - **How.** The location's type at the player's pixel (`WORLDMAP_GRAVEYARD`, `formats/worldmap.h`), the night's outdoor roll with the cemetery's table, the creature placed near the graves (`encounter_place_at`) and not round the player.
@@ -484,6 +485,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 
 ### 42. Bandages
 
+- **Built (2026-12-03).** In `possessions_use` (`play/items/possessions/inventory.c`): 5 and a fifth of the Medical skill at once, a use of Medical counted, the bandage spent, as the user designed it; kept at full health; under the `additions` switch.
 - **What you see.** A bandage used binds your wounds: health returns over the next game hour, more for a better Medical skill (proposal: 5 points and a fifth of the skill), one bandage at a time. The bandage is spent.
 - **The original.** Item 249, worth 2 gold. "Medical skill is automatically checked whenever one rests" (TEXT.RSC 1384): in FALL.EXE the skill works in a bed and nowhere else.
 - **How.** The use path (`item_use`, `magic/enchant.h`) by the item's template, and a timed gain in the minutes that pass. One timer in the save: a new schema.
@@ -641,6 +643,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 
 ### 58. The hunter's share
 
+- **Built (2026-12-03).** `foe_share` and `foe_share_to` (`play/combat/foegear.c`): a quarter of the time, from the corpse's own seed, put in as its container is first made (`loot_set_made`); bears and sabretooths a big tooth and rats a small one beside the entry's twelve. Under the `additions` switch.
 - **What you see.** A slain creature may carry its own part: a spider its venom, a giant scorpion its stinger, a werewolf its blood, a wraith its essence, a ghost its ectoplasm, a mummy its wrappings, a lich its dust, an orc its blood, a giant its blood, a nymph her hair, a dragonling its scales, a daedra its heart.
 - **The original.** All are FALL.EXE's ingredients (items 33 to 61), named for these very creatures. Its loot draws ingredients by a table and never by the kind that died (`docs/drugs-group0.md`, section 2).
 - **How.** At the corpse's fill (`play/items/inventory.c`), a chance (proposal: one in four) of the kind's own part, from a table of kind and item that the names write by themselves.

@@ -28,6 +28,15 @@ int hold_outdoor_site(const Camera *camera, int *settlement)
     return worldmap_climate(px,py);
 }
 
+/* Graveyards by night (encounter.h): the camera's pixel is a graveyard's, its region and index. */
+int hold_outdoor_graveyard(const Camera *camera, int *region, int *index)
+{
+    int px, py;
+
+    wild_here(camera,&px,&py);
+    return worldmap_location_type(px,py) == WORLDMAP_GRAVEYARD && worldmap_location(px,py,region,index);
+}
+
 static int ench_spawn_at(int kind, int team, const float *at)
 {
     Camera cam;

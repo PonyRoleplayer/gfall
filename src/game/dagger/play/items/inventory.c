@@ -606,6 +606,9 @@ df_u32 loot_container_find(df_u32 place, df_u32 thing)
     return 0;
 }
 
+static void (*g_loot_made)(df_u32 place, df_u32 thing, df_u32 container);
+void loot_set_made(void (*made)(df_u32 place, df_u32 thing, df_u32 container)) { g_loot_made = made; }
+
 df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int table)
 {
     ObjectInfo *container;
@@ -627,6 +630,7 @@ df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int
         seed_stream_begin(thing_seed(place, thing));
         for (i = 0; i < LOOT_FILL_TRIES && !inventory_rows(id,-1,0,0); i++) { roll_loot(id, table); }
         seed_stream_end();
+        if (g_loot_made) { g_loot_made(place, thing, id); }
     }
     return id;
 }

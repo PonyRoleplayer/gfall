@@ -559,7 +559,7 @@ static void magic_lighting(int enabled)
 static int seam_world_art(void)
 {
     static const EncounterOutdoors outdoors = { hold_outdoor_site, hold_streamed_foe_art, hold_streamed_foe_release,
-                                                hold_streamed_foe_art_parts, hold_streamed_foe_art_parts_end };
+                                                hold_streamed_foe_art_parts, hold_streamed_foe_art_parts_end, hold_outdoor_graveyard };
     int element, frame, slots[5][2], slot;
     const Image *image;
     for (element = 0; element < 5; element++) {

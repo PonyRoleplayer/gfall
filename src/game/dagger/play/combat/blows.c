@@ -7,6 +7,7 @@
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/play/cheats.h"
+#include "game/dagger/play/config.h"
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/ui/msg.h"
@@ -138,6 +139,13 @@ int dg_hit_foe_from(const Scene *scene, int i, int damage, float yaw, int source
         /* Event 2 of the quests: a creature a quest placed died. */
         /* What it carried for the quest goes into its corpse; one with no key of its own (made under the open sky) has no corpse container, and the item is set down. */
         if (dungeon_quest(i)) { quest_foe_killed_in(QUEST_FOE_NUMBER(dungeon_quest(i)), e->key.place || e->key.thing ? dungeon_container(i) : 0); }
+        /*
+         * The hunter's share (ours, docs/game-additions.md 58): a corpse's container is made when it is first opened, and the share is put in then (dg_share_made). One already
+         * made for the creature's gear (an orc's, a class enemy's: dungeon_loaded) has it put in now.
+         */
+        if (additions_on() && (e->key.place || e->key.thing) && foe_share(f->kind) >= 0 && loot_container_find(e->key.place, e->key.thing)) {
+            (void)foe_share_to(f->kind, e->key.place, e->key.thing, loot_container_find(e->key.place, e->key.thing));
+        }
         if (dg_street_died) { dg_street_died(f->kind,e); }
         /* damage_creature_death: a watchman killed is counted by the Brotherhood (guild_count_crime(6, 1)). */
         if (source == TARGET_PLAYER && f->kind == ENEMY_CITY_WATCH) { guild_count_crime(GUILD_COUNT_KILL, GUILD_KILL_WATCH, game_state()->minutes); }

@@ -63,5 +63,6 @@ void hold_arrows_close(void);
 
 /* summon.c: the climate under the camera for an outdoor encounter, and whether it stands in a settlement. */
 int hold_outdoor_site(const Camera *camera, int *settlement);
+int hold_outdoor_graveyard(const Camera *camera, int *region, int *index);
 
 #endif

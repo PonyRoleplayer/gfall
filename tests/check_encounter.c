@@ -8,6 +8,10 @@
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/formats/climate.h"
+#include "game/dagger/play/config.h"
+#include "game/dagger/tables/combatdefs.h"
+#include "game/dagger/tables/enemies.h"
+#include <stdio.h>
 #include "engine/core/mem.h"
 #include "engine/scene/spawn.h"
 #include "engine/scene/walker.h"
@@ -69,10 +73,77 @@ static void outdoor_release(const Entity *entity)
     g_released++;
 }
 
+static int g_graveyard;
+static int g_spawned_kind;
+static int outdoor_graveyard(const Camera *camera, int *region, int *index)
+{
+    (void)camera;
+    *region = *index = 0;
+    return g_graveyard;
+}
+static int outdoor_art_kind(int kind, int archive, Entity *entity, int *rate)
+{
+    g_spawned_kind = kind;
+    return outdoor_art(kind,archive,entity,rate);
+}
+
+/*
+ * Graveyards by night (docs/game-additions.md 41, ours): at night on a graveyard's pixel the crypt's undead come, about three times as often as the wilds' night roll; by day and
+ * with the switch off it is the wilds' roll; elsewhere none of the crypt's.
+ */
+#define GRAVE_TEST_MINUTES 3000
+/* A minute of the day's noon that is also a roll's minute (a multiple of ENC_ROLL_MINUTES). */
+#define ECLIPSE_NOON_TEST (60 * ENC_ROLL_MINUTES)
+static void check_graveyard_encounters(void)
+{
+    static const EncounterOutdoors world = {outdoor_site,outdoor_art_kind,outdoor_release,0,0,outdoor_graveyard};
+    Camera camera, far;
+    Config was = *game_config(), off = *game_config();
+    int i, night_graves = 0, night_wilds = 0, undead = 1, by_day = 0;
+
+    dungeon_open_street(&g_scene);
+    encounter_open_outdoors(&g_scene,&world);
+    camera_set(&camera,0,WALK_EYE,0,0,0);
+    camera_set(&far,4000,WALK_EYE,0,0,0);
+    move_place(0,WALK_EYE,0,0);
+    g_climate = CLIMATE_WOODLANDS; g_settlement = 0;
+    random_seed(1);
+    for (i = 0; i < GRAVE_TEST_MINUTES; i++) {
+        g_graveyard = 1;
+        if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) {
+            night_graves++;
+            if (foe_category(g_spawned_kind) != FOE_UNDEAD || ENEMY_IS_CLASS(g_spawned_kind)) { undead = 0; }
+            encounter_update(&g_scene,&far);
+        }
+        g_graveyard = 0;
+        if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) { night_wilds++; encounter_update(&g_scene,&far); }
+    }
+    printf("graveyards: %d of the crypt's dead at night against %d of the wilds' in %d rolls\n", night_graves, night_wilds, GRAVE_TEST_MINUTES);
+    check_expect(night_graves > night_wilds * 2 && undead, "graveyards: the dead do not walk a graveyard by night more often than the wilds' roll, or a living thing came");
+    /* The switch off: a graveyard rolls as the wilds do, draw for draw; and so does a graveyard by day. */
+    {
+        int off_rolls = 0, wild_rolls = 0, day_rolls = 0;
+
+        off.flags |= CONFIG_FLAG_NO_ADDITIONS; config_set(&off);
+        g_graveyard = 1; random_seed(5);
+        for (i = 0; i < GRAVE_TEST_MINUTES; i++) { if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) { off_rolls++; encounter_update(&g_scene,&far); } }
+        config_set(&was);
+        g_graveyard = 0; random_seed(5);
+        for (i = 0; i < GRAVE_TEST_MINUTES; i++) { if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) { wild_rolls++; encounter_update(&g_scene,&far); } }
+        g_graveyard = 1; random_seed(7);
+        for (i = 0; i < GRAVE_TEST_MINUTES; i++) { if (encounter_minute(&g_scene,&camera,(df_u32)(ECLIPSE_NOON_TEST),ENCOUNTER_REST)) { day_rolls++; encounter_update(&g_scene,&far); } }
+        g_graveyard = 0; random_seed(7);
+        for (i = 0; i < GRAVE_TEST_MINUTES; i++) { if (encounter_minute(&g_scene,&camera,(df_u32)(ECLIPSE_NOON_TEST),ENCOUNTER_REST)) { by_day++; encounter_update(&g_scene,&far); } }
+        check_expect(off_rolls == wild_rolls && day_rolls == by_day, "graveyards: with the switch off, or by day, a graveyard does not roll as the wilds do");
+    }
+    g_graveyard = 0;
+    encounter_close();
+}
+
 static void check_outdoor_encounters(void)
 {
     /* No art in parts: this place's walking encounters are made at once, as a rest's are. */
-    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release,0,0};
+    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release,0,0,0};
     Camera camera, far;
     Entity *actor;
     int i;
@@ -209,6 +280,7 @@ void check_encounter(void)
     }
     encounter_close(); dungeon_close(); spawn_clear();
     check_outdoor_encounters();
+    check_graveyard_encounters();
     dungeon_close(); spawn_clear();
     check_restore(&g_before); state_restore_world(); move_restore(&motion);
 }

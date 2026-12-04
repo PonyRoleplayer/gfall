@@ -31,6 +31,7 @@
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/moonsky.h"
 #include "game/dagger/play/outdoors.h"
+#include "game/dagger/play/config.h"
 #include "game/dagger/play/ui/words.h"
 #include "game/dagger/tables/tables.h"
 
@@ -141,7 +142,7 @@ static int ench_daylight(void)
 
     minute = (int)(game_state()->minutes % MINUTES_PER_DAY);
     /* An eclipse's darkness keeps the sun off (docs/game-additions.md 32, ours). */
-    return world_where()->where.kind == WHERE_WORLD && minute >= DAWN_MINUTE && minute < DUSK_MINUTE && !outdoors_unburnt(game_state()->minutes);
+    return world_where()->where.kind == WHERE_WORLD && minute >= DAWN_MINUTE && minute < DUSK_MINUTE && !(additions_on() && outdoors_unburnt(game_state()->minutes));
 }
 
 static int ench_temple(void)

@@ -20,7 +20,7 @@
 /* The lines a talk says at most (nine steps), with room. */
 #define STEPS_TEST_MOST 16
 /* A settings text's room, and a street_talks a file might hold past the cap. */
-#define CONFIG_TEST_TEXT 4096
+#define CONFIG_TEST_TEXT CONFIG_TEXT_MOST
 #define CONFIG_TEST_PAST_CAP "9"
 /* Talks drawn to try the words over many. */
 #define CHATTER_TEST_TALKS 200

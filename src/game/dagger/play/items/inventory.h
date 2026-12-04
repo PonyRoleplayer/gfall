@@ -83,5 +83,7 @@ df_u32 loot_container_find(df_u32 place, df_u32 thing);
  * are neither seen nor taken; 0 shows everything again. */
 void inventory_hide_enchanted(df_u32 container);
 df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int table);
+/* Told each time loot_container makes a container afresh and rolls its loot (a table's, not a dropped pile): the game adds what a slain creature carries of its own (the hunter's share, combat/foegear.h). */
+void loot_set_made(void (*made)(df_u32 place, df_u32 thing, df_u32 container));
 int inventory_valid(const GameState *state, const ObjectStore *objects);
 #endif

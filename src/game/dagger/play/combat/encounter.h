@@ -6,6 +6,7 @@
 #include "engine/scene/spawn.h"
 #include "engine/scene/entity.h"
 #include "engine/gfx/camera.h"
+#include "game/dagger/formats/dungeon.h"
 #define ENCOUNTERS 8
 /*
  * encounter_pick_monster (mplace.c): the level band of a pick: ENC_BAND_NEAR_CHANCE percent level +- ENC_BAND_NEAR, ENC_BAND_LOW_CHANCE percent up to level + ENC_BAND_LOW_HIGH, else up to the
@@ -34,6 +35,14 @@
 #define ENC_CRIME_KINDS 3
 /* The k-th of the crime wave's thieves (0..ENC_CRIME_KINDS - 1): the Thief, the Burglar, the Rogue. */
 int encounter_crime_kind(int k);
+/*
+ * Graveyards by night (ours, docs/game-additions.md 41): under the switch (additions_on), at night out of doors on a graveyard's pixel that no
+ * running quest names (quest_location_in_use), the roll is ENC_GRAVEYARD_TIMES as likely as the night's and draws from the crypt's table
+ * (ENC_TABLE_GRAVEYARD, the dead of the crypt beneath), the undead alone (rerolled up to ENC_DAY_REROLLS times), put unseen among the stones as
+ * a settlement's are (ENC_HIDDEN_INNER..ENC_HIDDEN_OUTER). By day the graveyard is a quiet place, its roll the wilderness's as before.
+ */
+#define ENC_GRAVEYARD_TIMES 3
+#define ENC_TABLE_GRAVEYARD DUN_TYPE_CRYPT
 /* The wilderness tables by climate (FALL.EXE's climate_categories): where each climate's three (day, night, and the base) begin. The swamp has no day or night table. */
 #define ENC_TABLE_DESERT 20
 #define ENC_TABLE_MOUNTAIN 23
@@ -129,6 +138,8 @@ typedef struct EncounterOutdoors {
      */
     int (*art_parts)(int kind, int archive);
     void (*art_parts_end)(void);
+    /* Optional (graveyards by night, ours): 1 when the camera stands on a graveyard's pixel, its region and index; 0 elsewhere. */
+    int (*graveyard)(const Camera *camera, int *region, int *index);
 } EncounterOutdoors;
 void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world);
 /* A session's start (state.c, session_fresh): the open sky's creatures of the game played before are let go at the place's close without a word to the quests, which by then are the

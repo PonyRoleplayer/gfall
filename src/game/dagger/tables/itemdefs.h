@@ -47,6 +47,8 @@ enum {
 enum { MISC_SPELLBOOK = 0, MISC_SOUL_TRAP = 1, MISC_LETTER_OF_CREDIT = 2, MISC_HOUSE_DEED = 6 };
 /* The curios' letter (group 9, index 5): a quest's letter, read from the quest that holds it. */
 #define CURIO_LETTER 5
+/* The curios' bandage (group 9, index 2: template 249), used to bind wounds (ours, docs/game-additions.md 42). */
+#define CURIO_BANDAGE 2
 enum { WEAPON_SHORT_BOW = 16, WEAPON_LONG_BOW = 17, WEAPON_ARROW = 18 };
 enum { MENS_KHAJIIT_SUIT = 15, WOMENS_KHAJIIT_SUIT = 11 };
 
@@ -107,6 +109,8 @@ int item_capacity(int group, int index);
 /* The template (FALL.EXE's 288) an item of this group and index is made from, -1 for none. */
 int template_index(int group, int index);
 int item_kinds(int group);
+/* Where a template (an index of FALL.EXE's item templates) is listed: its group and its index in the group; 0 when no group lists it. */
+int template_place(int template_id, int *group, int *index);
 int item_slot(int group, int index);
 int body_shape(int race);
 int start_spell(int klass, int index);

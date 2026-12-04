@@ -128,3 +128,33 @@ void weapon_poison_set(df_u32 weapon, int poison)
     item->flags &= ~((df_u32)WEAPON_POISON_MASK << WEAPON_POISON_SHIFT);
     item->flags |= WEAPON_POISONED | ((df_u32)(poison - POISON_FIRST) << WEAPON_POISON_SHIFT);
 }
+
+/* The kinds with a part of their own and the item template of the part (tables/itemdata.h: 33 Werewolf's blood .. 61 Orc's blood). */
+static const struct { short kind, part; } g_share[] = {
+    { ENEMY_SPIDER, 41 }, { ENEMY_GIANT_SCORPION, 47 }, { ENEMY_WEREWOLF, 33 }, { ENEMY_WEREBOAR, 34 }, { ENEMY_WRAITH, 38 }, { ENEMY_GHOST, 39 },
+    { ENEMY_MUMMY, 49 }, { ENEMY_LICH, 45 }, { ENEMY_ANCIENT_LICH, 45 }, { ENEMY_ORC, 61 }, { ENEMY_ORC_SERGEANT, 61 }, { ENEMY_ORC_SHAMAN, 61 },
+    { ENEMY_ORC_WARLORD, 61 }, { ENEMY_GIANT, 50 }, { ENEMY_NYMPH, 36 }, { ENEMY_DRAGONLING, 46 }, { ENEMY_DRAGONLING_QUEST, 46 },
+    { ENEMY_FROST_DAEDRA, 53 }, { ENEMY_FIRE_DAEDRA, 53 }, { ENEMY_DAEDROTH, 53 }, { ENEMY_DAEDRA_SEDUCER, 53 }, { ENEMY_DAEDRA_LORD, 53 },
+    { ENEMY_GRIZZLY_BEAR, 56 }, { ENEMY_SABERTOOTH_TIGER, 56 }, { ENEMY_RAT, 58 }
+};
+
+int foe_share(int kind)
+{
+    int k;
+
+    for (k = 0; k < (int)(sizeof(g_share) / sizeof(g_share[0])); k++) { if (g_share[k].kind == kind) { return g_share[k].part; } }
+    return -1;
+}
+
+int foe_share_to(int kind, df_u32 place, df_u32 thing, df_u32 container)
+{
+    int part = foe_share(kind), group, index, roll;
+
+    if (part < 0 || !container || !template_place(part, &group, &index)) { return 0; }
+    /* The corpse's own seed, salted: the same creature's death gives the same share however often it is replayed. */
+    seed_stream_begin(seed_mix(thing_seed(place, thing), HUNTER_SHARE_SALT));
+    roll = random_range(1, PERCENT);
+    seed_stream_end();
+    if (roll > HUNTER_SHARE_PERCENT) { return 0; }
+    return item_create(container, group, index, 0) != 0;
+}

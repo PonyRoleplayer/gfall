@@ -132,6 +132,18 @@ int enemy_group(int kind);
 #define ENEMY_DREUGH 41
 #define ENEMY_LAMIA 42
 #define ENEMY_DAEDROTH 27
+/* More of FALL.EXE's kinds by number (classic_enemies.c), named for the hunter's share (play/combat/foegear.c); the second Dragonling (40) is the quests' own record. */
+#define ENEMY_GRIZZLY_BEAR 4
+#define ENEMY_SABERTOOTH_TIGER 5
+#define ENEMY_GIANT 16
+#define ENEMY_FROST_DAEDRA 25
+#define ENEMY_FIRE_DAEDRA 26
+#define ENEMY_DAEDRA_SEDUCER 29
+#define ENEMY_DAEDRA_LORD 31
+#define ENEMY_LICH 32
+#define ENEMY_ANCIENT_LICH 33
+#define ENEMY_DRAGONLING 34
+#define ENEMY_DRAGONLING_QUEST 40
 #define ENEMY_FIRST_CLASS 128
 /* City Watch: archive 399, bark DAGGER.SND 456 (Halt). */
 /* The kinds the Wabbajack turns a creature into (wabbajack_creatures, FALL.EXE). */

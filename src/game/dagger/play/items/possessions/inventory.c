@@ -12,6 +12,9 @@
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/play/items/ground.h"
+#include "game/dagger/play/character/vitals.h"
+#include "game/dagger/play/config.h"
+#include "game/dagger/tables/careers.h"
 #include "game/dagger/play/input/move.h"
 
 static df_u8 g_owner[110 * 184];
@@ -301,6 +304,18 @@ int possessions_use(df_u32 id)
         /* inven.c: a bottle with a recipe is drunk and gone. */
         potion_drink(id);
         possessions_view.revision++;
+        return 1;
+    }
+    if (item->group == ITEM_GROUP_CURIO && item->index == CURIO_BANDAGE && item->parent == game_state()->inventory_id && additions_on()) {
+        /* A bandage binds wounds (ours, docs/game-additions.md 42): healed by the Medical skill, Medical trained, the bandage spent; kept when there is nothing to bind. */
+        CharacterState *c = character_state();
+
+        if (c->health >= c->max_health) { df_copy(possessions_view.notice, "You are not hurt.", sizeof(possessions_view.notice)); possessions_view.revision++; return 1; }
+        c->health += bandage_heal(c->skill[SKILL_MEDICAL]);
+        if (c->health > c->max_health) { c->health = c->max_health; }
+        skill_add_uses(SKILL_MEDICAL, BANDAGE_MEDICAL_USES);
+        if (item->count > 1) { object_edit(id)->count--; } else { object_delete(id); }
+        df_copy(possessions_view.notice, "You bind your wounds.", sizeof(possessions_view.notice)); possessions_view.revision++;
         return 1;
     }
     if (item->group == ITEM_GROUP_MISC && item->index == MISC_SPELLBOOK) {

@@ -8,6 +8,14 @@
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/save/save.h"
+#include "game/dagger/play/character/vitals.h"
+#include "game/dagger/play/config.h"
+#include "game/dagger/play/items/inventory.h"
+#include "game/dagger/play/items/possessions.h"
+#include "game/dagger/play/combat/foegear.h"
+#include "game/dagger/play/combat/combat.h"
+#include "game/dagger/tables/itemdefs.h"
+#include "game/dagger/tables/enemies.h"
 #include "engine/core/mem.h"
 #include "engine/scene/walker.h"
 
@@ -207,10 +215,58 @@ static void fatigue(void)
                  "exhaustion without enemies passes an hour and applies original rest recovery");
 }
 
+/*
+ * Bandages (docs/game-additions.md 42, the user's design): one heals by the Medical skill, counts a use of Medical, and is spent; at full health it is kept; with the switch off it
+ * is FALL.EXE's, of no use. And the hunter's share's table (58): a part for the kinds that have one, none for a class enemy, the part an ingredient of the item tables.
+ */
+/* The share's roll over many corpses of one place: their count, and how far from the quarter the share may fall. */
+#define SHARE_TEST_PLACE 0x5EED0001u
+#define SHARE_TEST_CORPSES 400
+#define SHARE_TEST_SLACK 7
+static void bandages(void)
+{
+    CharacterState *c = character_state();
+    Config was = *game_config(), off = *game_config();
+    df_u32 id, uses;
+    int health, group, index;
+
+    check_expect(bandage_heal(0) == BANDAGE_HEAL_BASE && bandage_heal(100) == BANDAGE_HEAL_BASE + 100 / BANDAGE_HEAL_SKILL_SHARE, "bandages: the heal is not the base and a share of Medical");
+    id = item_create(game_state()->inventory_id, ITEM_GROUP_CURIO, CURIO_BANDAGE, 0);
+    check_expect(id != 0, "bandages: none could be made in the pack");
+    c->health = c->max_health;
+    check_expect(possessions_use(id) && object_at(id), "bandages: a bandage was spent with nothing to bind");
+    c->health = c->max_health > 2 * bandage_heal(c->skill[SKILL_MEDICAL]) ? c->max_health - 2 * bandage_heal(c->skill[SKILL_MEDICAL]) : 1;
+    health = c->health; uses = game_state()->skill_uses[SKILL_MEDICAL];
+    off.flags |= CONFIG_FLAG_NO_ADDITIONS; config_set(&off);
+    check_expect(!possessions_use(id) && object_at(id) && c->health == health, "bandages: with the switch off a bandage was used");
+    config_set(&was);
+    check_expect(possessions_use(id) && !object_at(id) && c->health == health + bandage_heal(c->skill[SKILL_MEDICAL]) &&
+                 game_state()->skill_uses[SKILL_MEDICAL] == uses + BANDAGE_MEDICAL_USES, "bandages: a bandage did not heal by Medical, train it, and go");
+    c->health = c->max_health;
+    check_expect(foe_share(ENEMY_SPIDER) >= 0 && foe_share(ENEMY_DAEDRA_LORD) >= 0 && foe_share(ENEMY_FIRST_CLASS) < 0 && foe_share(ENEMY_IMP) < 0 &&
+                 template_place(foe_share(ENEMY_WEREWOLF), &group, &index) && group >= ITEM_GROUP_INGREDIENT_FIRST && group <= ITEM_GROUP_INGREDIENT_LAST,
+                 "hunter's share: the kinds' parts are not as the table names them, or not an ingredient");
+    /* The roll: about a quarter of the corpses, the same for the same keys, nothing for a kind with no part. */
+    {
+        df_u32 box = loot_container(SHARE_TEST_PLACE, SHARE_TEST_PLACE, 0.0f, 0.0f, 0.0f, -1);
+        df_u32 thing;
+        int got = 0, same = 1;
+
+        for (thing = 1; thing <= SHARE_TEST_CORPSES; thing++) {
+            int a = foe_share_to(ENEMY_SPIDER, SHARE_TEST_PLACE, thing, box);
+
+            got += a;
+            if (a != foe_share_to(ENEMY_SPIDER, SHARE_TEST_PLACE, thing, box)) { same = 0; }
+        }
+        check_expect(same && got * PERCENT >= SHARE_TEST_CORPSES * (HUNTER_SHARE_PERCENT - SHARE_TEST_SLACK) && got * PERCENT <= SHARE_TEST_CORPSES * (HUNTER_SHARE_PERCENT + SHARE_TEST_SLACK) &&
+                     !foe_share_to(ENEMY_IMP, SHARE_TEST_PLACE, 1, box), "hunter's share: the roll is not about a quarter, not the same for the same corpse, or an imp has a part");
+    }
+}
+
 void check_survival(void)
 {
     MotionState before;
     check_capture(&g_before); move_capture(&before);
-    fixture(); movement(); breath(); fatigue();
+    fixture(); movement(); breath(); fatigue(); bandages();
     god_set(0); check_restore(&g_before); state_restore_world(); move_restore(&before);
 }

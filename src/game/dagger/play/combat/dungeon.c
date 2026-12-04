@@ -1,3 +1,4 @@
+#include "game/dagger/play/config.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/play/character/vitals.h"
 #include "game/dagger/tables/careers.h"
@@ -319,10 +320,24 @@ int dungeon_add(Entity *entity, int kind, int passive, int rate)
     return index;
 }
 
+/* The hunter's share for a corpse's container made as it is first opened (loot_set_made): the dead creature whose keys it carries, when it has a part of its own. */
+static void dg_share_made(df_u32 place, df_u32 thing, df_u32 container)
+{
+    int i;
+
+    if (!additions_on()) { return; }
+    for (i = 0; i < dg_count; i++) {
+        const Entity *e = dg_foe[i].entity;
+
+        if (e && e->dead && e->key.place == place && e->key.thing == thing) { (void)foe_share_to(dg_foe[i].kind, place, thing, container); return; }
+    }
+}
+
 void dungeon_open(const Scene *scene, const int *kinds, const int *passive, const int *rates)
 {
     int i;
     dungeon_close(); weapon_reset(); combat_reset();
+    loot_set_made(dg_share_made);
     magic_open(scene);
     dg_scene = scene;
     mem_zero(dg_foe,sizeof(dg_foe));
@@ -335,6 +350,7 @@ void dungeon_open(const Scene *scene, const int *kinds, const int *passive, cons
 void dungeon_open_street(const Scene *scene)
 {
     dungeon_close();
+    loot_set_made(dg_share_made);
     magic_open(scene);
     dg_scene = scene;
     mem_zero(dg_foe,sizeof(dg_foe));

@@ -1,4 +1,5 @@
 #include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/config.h"
 #include "engine/core/log.h"
 #include "engine/scene/collide.h"
 #include "game/dagger/play/input/move.h"
@@ -607,6 +608,20 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     minute %= MINUTES_PER_DAY;
     night = minute < DAWN_MINUTE || minute > DUSK_MINUTE;
     if (climate == CLIMATE_OCEAN || (settlement && !night)) { return 0; }
+    /* Graveyards by night (encounter.h, ours): the crypt's dead among the stones, three times as often. */
+    if (!settlement && night && g_outdoors->graveyard && additions_on()) {
+        int region, index;
+
+        if (g_outdoors->graveyard(camera,&region,&index) && !quest_location_in_use(region,index)) {
+            if (random_range(0,(ENC_CHANCE_NIGHT + 1) / ENC_GRAVEYARD_TIMES - 1) != 0) { return 0; }
+            for (tries = 0; tries < ENC_DAY_REROLLS; tries++) {
+                kind = encounter_pick(ENC_TABLE_GRAVEYARD,character_state()->level);
+                /* Placed as a settlement's are: unseen, round the player, on the ground's own level. */
+                if (!ENEMY_IS_CLASS(kind) && foe_category(kind) == FOE_UNDEAD) { return outdoor_come(camera,kind,1,activity); }
+            }
+            return 0;
+        }
+    }
     /* A crime wave holds in the region: the night's settlement draws thieves, twice as often (docs/game-events.md 8.3). */
     if (settlement && night && events_crime_wave(game_state()->region)) {
         if (random_range(0,(ENC_CHANCE_NIGHT + 1) / ENC_CRIME_TIMES - 1) != 0) { return 0; }

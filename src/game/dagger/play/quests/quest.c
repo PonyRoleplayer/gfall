@@ -157,6 +157,21 @@ int quest_place_of(const char *name, int place, int *region, int *index)
     return 0;
 }
 
+int quest_location_in_use(int region, int index)
+{
+    int i, k;
+
+    for (i = 0; i < QUESTS; i++) {
+        const QuestState *q = &quest_runtime.slots[i];
+
+        if (!q->used || q->ended) { continue; }
+        for (k = 0; k < QBN_PLACES; k++) {
+            if (q->place[k].bound && q->place[k].region == region && q->place[k].index == index) { return 1; }
+        }
+    }
+    return 0;
+}
+
 /* A Daedra prince's quest (quest_offer_prompt's strchr in prince_quest_codes: T..Z and 1..9, either case). */
 static int prince_code(char c)
 {
