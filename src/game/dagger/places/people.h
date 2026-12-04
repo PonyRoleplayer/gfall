@@ -141,6 +141,28 @@ int people_hold_guard(int index);
  * people_fleeing says whether one still runs.
  */
 int people_scare(float x, float z, float radius, float seconds);
+/* 1 for a weather (engine/scene/weather.h) the street shelters from: rain, a storm or snow halve its count (ours, docs/game-additions.md 20). */
+int people_sheltering(int weather);
+/*
+ * The crowd at the pyre (ours, docs/game-additions.md 72): while a loaded block's witches' stake burns within PYRE_FIND of the camera
+ * (wild_pyre_near, asked every PYRE_LOOK_SECONDS), a walker of the street who comes within PYRE_DRAW_FAR of it chooses, once, whether to
+ * go and watch: PYRE_WATCH_PERCENT in a hundred (PYRE_WATCH_IN) turn off their way, each step to the walkable cell nearest the stake, and
+ * within PYRE_DRAW stop, turned to it, their walk pose held as a talk holds it (TALK_FRAME), for PYRE_WATCH_SECONDS, then walk on. Never
+ * within PYRE_STAND_LEAST of the fire, at most PYRE_WATCHERS_MOST at a time (one who comes to a full crowd walks on). The watch, riders,
+ * the hostile and anyone running do not go; whatever ends a talk ends a watch.
+ */
+#define PYRE_FIND 6144.0
+#define PYRE_LOOK_SECONDS 1.0f
+#define PYRE_DRAW_FAR 3072.0
+#define PYRE_DRAW 640.0f
+#define PYRE_STAND_LEAST 160.0f
+#define PYRE_WATCH_SECONDS 30.0f
+#define PYRE_WATCH_PERCENT 60
+#define PYRE_WATCH_IN 100
+#define PYRE_WATCHERS_MOST 6
+/* How many of the street watch the pyre now; and whether slot i does. */
+int people_watching(void);
+int people_watches(int i);
 int people_fleeing(const Entity *e);
 int people_is_folk(const Entity *e);
 int people_folk_class(const Entity *e);

@@ -270,6 +270,7 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 
 ### 20. Shelter from the rain
 
+- **Built (2026-12-03).** `people_sheltering` and `PEOPLE_SHELTER_PERCENT` (`places/people.c`): rain, a storm or snow fill the street to half, the user's choice; nobody vanishes, fewer come. `docs/entities.md`, Townspeople.
 - **What you see.** When rain, thunder or snow begins, the street's people run for it, and the street stays thin until it clears. The watch stays at its post.
 - **How.** The weather's change of kind (`weather.c`) sets the street running once (`people_scare`, the motor that already flees a blow), and the street's count (`people_slots` in `places/wildtown.c`) is cut while it lasts (proposal: to a quarter in rain and thunder, to a half in snow).
 - **Cost.** None.
@@ -727,6 +728,7 @@ Entries 65 to 80, added at the user's word after the region events, the street's
 
 ### 72. The crowd at the pyre
 
+- **Built (2026-12-03).** The `WATCH` state of the street's motor (`places/people.c`): walkers near the burning stake choose once to go and watch, step toward it, and stand turned to it for half a minute, six at most. `docs/entities.md`, Townspeople.
 - **What you see.** While a witch burns in a town, some of the passers-by turn off their way, stand facing the pyre a while, and walk on.
 - **The lore.** The witch burnings are FALL.EXE's region events, and their pyre is ARENA2's art (`docs/game-events.md`, 7.3). The watching crowd is ours.
 - **How.** The pyre's place is known where its props are placed (`places/props.c`). A walker that comes within some steps of it may stop and face it, the walk pose held as the street's talk holds it (`places/peopletalk.c`), for a time, then go on. In `places/people.c`'s motor, beside the talk's own stop.

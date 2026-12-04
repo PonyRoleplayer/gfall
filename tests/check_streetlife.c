@@ -130,6 +130,50 @@ static void street_mood_check(void)
     seed_stream_end();
 }
 
+/* The street's walkers in a fresh fill under a weather: the town's own count, nobody left from before. */
+static int street_fill_count(int weather)
+{
+    int i, n = 0;
+
+    weather_set(weather);
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+
+        if (e && (people_is_citizen(e) || people_is_guard(e)) && dungeon_index(e) < 0) { e->live = 0; }
+    }
+    people_fill(&g_camera);
+    for (i = 0; i < PEOPLE_MAX; i++) {
+        Entity *e = people_at(i);
+
+        if (e && dungeon_index(e) < 0 && (people_is_citizen(e) || people_is_guard(e))) { n++; }
+    }
+    return n;
+}
+/*
+ * Shelter from the rain (docs/game-additions.md 20, ours): rain, a storm and snow fill the street to about half (the user's note: not
+ * empty); a fair sky and an overcast fill it whole. The weather is put back as it was, a held kind held again.
+ */
+static void street_shelter_check(void)
+{
+    Weather was;
+    int held = weather_forced(), fair, rain, snow, cloud;
+
+    weather_state(&was);
+    seed_stream_begin(game_state()->random);
+    fair = street_fill_count(WEATHER_SUNNY);
+    rain = street_fill_count(WEATHER_RAIN);
+    snow = street_fill_count(WEATHER_SNOW);
+    cloud = street_fill_count(WEATHER_OVERCAST);
+    printf("street shelter: %d walkers in the sun, %d in the rain, %d in the snow, %d overcast\n", fair, rain, snow, cloud);
+    check_expect(people_sheltering(WEATHER_RAIN) && people_sheltering(WEATHER_THUNDER) && people_sheltering(WEATHER_SNOW) && !people_sheltering(WEATHER_SUNNY) &&
+                 !people_sheltering(WEATHER_FOG), "street shelter: the street shelters from the wrong weathers");
+    check_expect(fair > 1 && rain > 0 && rain * 2 <= fair + 1 && rain * 2 >= fair - 2 && snow == rain && cloud == fair,
+                 "street shelter: the rain or the snow does not halve the street, or empties it, or the overcast thins it");
+    weather_set(was.kind);
+    weather_force(held);
+    seed_stream_end();
+}
+
 /* The props' test: a seed, and room for the flats of the prop pictures a rebuilt Daggerfall stands. */
 #define PROPS_TEST_SEED 12345u
 #define PROPS_TEST_MOST 4096
@@ -190,6 +234,10 @@ static int seen_in(const PropSeen *list, int n, const PropSeen *one)
     }
     return 0;
 }
+/* The pyre's test: a simulated minute and a half of the street in tenths of a second, and how near a watcher's facing must be to the stake's bearing. */
+#define PYRE_TEST_STEP 0.1f
+#define PYRE_TEST_FRAMES 900
+#define PYRE_TEST_YAW 0.05f
 static void street_props_check(void)
 {
     static PropSeen before[PROPS_TEST_MOST], first[PROPS_TEST_MOST], again[PROPS_TEST_MOST];
@@ -241,6 +289,42 @@ static void street_props_check(void)
             }
         }
         check_expect(stocks > 0 && stake, "street props: the middle block's square has no stake with its fire beside it, or no stocks");
+        /*
+         * The crowd at the pyre (docs/game-additions.md 72, ours): the stream knows where the stake burns; walkers passing it stop, turned to it, never more than the crowd's most,
+         * and walk on when their time is up or the fire is gone.
+         */
+        {
+            double px, pz;
+            float lpx, lpz;
+            int frame, most_seen = 0, facing = 1, k;
+
+            stream_world(g_camera.x, g_camera.z, &wx, &wz);
+            check_expect(wild_pyre_near(wx, wz, PYRE_FIND, &px, &pz), "pyre crowd: the stream does not know where the stake burns");
+            stream_local(px, pz, &lpx, &lpz);
+            people_fill(&g_camera);
+            for (frame = 0; frame < PYRE_TEST_FRAMES; frame++) {
+                int n;
+
+                people_update(&g_camera, PYRE_TEST_STEP);
+                n = people_watching();
+                if (n > most_seen) { most_seen = n; }
+                for (k = 0; k < PEOPLE_MAX; k++) {
+                    const Entity *e = people_at(k);
+                    float want;
+
+                    if (!people_watches(k)) { continue; }
+                    want = df_atan2(lpx - e->x, lpz - e->z);
+                    if (df_absf(e->yaw - want) > PYRE_TEST_YAW && df_absf(df_absf(e->yaw - want) - DF_TAU) > PYRE_TEST_YAW) { facing = 0; }
+                }
+            }
+            printf("pyre crowd: at most %d watching the stake\n", most_seen);
+            check_expect(most_seen > 0 && most_seen <= PYRE_WATCHERS_MOST && facing, "pyre crowd: nobody stopped to watch the stake, too many did, or one looked away");
+            wild_set_mood(events_town_mood);
+            wild_restart(&g_camera);
+            for (frame = 0; frame * PYRE_TEST_STEP <= PYRE_LOOK_SECONDS + PYRE_TEST_STEP; frame++) { people_update(&g_camera, PYRE_TEST_STEP); }
+            check_expect(people_watching() == 0, "pyre crowd: the crowd kept watching a stake no longer there");
+            wild_set_mood(props_mood);
+        }
     }
     wild_set_mood(events_town_mood);
     wild_restart(&g_camera);
@@ -638,6 +722,7 @@ static void street_talk_check(void)
 void check_street_life(void)
 {
     street_mood_check();
+    street_shelter_check();
     street_props_check();
     street_plague_check();
     street_arrival_check();

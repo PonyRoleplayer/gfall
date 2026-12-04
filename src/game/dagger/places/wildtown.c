@@ -329,6 +329,7 @@ int wl_read_block(Chunk *c, int cx, int cz)
     }
     /* The block's first temple, whatever its god: the bell the town's hours are rung from (docs/game-additions.md 65). Read from the bytes the block was read from, under the stream's budget. */
     c->bell_found = 0;
+    c->pyre_found = 0;
     {
         int type, faction, quality;
         float x, z;

@@ -30,7 +30,7 @@ static int may_talk(int i)
 {
     const Person *p = &pp_per[i];
 
-    return pp_living(i) && !p->held && !p->hostile && !p->corpse && !p->effect && p->flee <= 0.0f && !p->talk && !pp_rider(pp_set[p->set].archive);
+    return pp_living(i) && !p->held && !p->hostile && !p->corpse && !p->effect && p->flee <= 0.0f && !p->talk && p->state != WATCH && !pp_rider(pp_set[p->set].archive);
 }
 
 /* Back to walking, as leaving IDLE does: to the cell it was making for, or a new one. */
@@ -51,6 +51,7 @@ void pp_talk_end(int i)
 {
     int other;
 
+    pp_watch_end(i);
     if (i < 0 || i >= PEOPLE_MAX || !pp_per[i].talk) { return; }
     other = pp_per[i].talk - 1;
     talk_release(i);

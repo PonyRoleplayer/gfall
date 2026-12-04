@@ -17,7 +17,9 @@ enum {
     MOVE,
     IDLE,
     /* Talking to another walker (docs/game-street-talk.md 4.2): standing, turned to the other, a walking picture held. */
-    TALK
+    TALK,
+    /* Watching the witches burn (ours, docs/game-additions.md 72): standing, turned to the stake, a walking picture held, as a talk stands. */
+    WATCH
 };
 /* The street talk's distances and its held frame: people.h. */
 
@@ -51,6 +53,10 @@ typedef struct Person {
     double flee_z;
     /* The one it talks to (docs/game-street-talk.md 4.2), plus one; 0 for none. */
     int talk;
+    /* Seconds it still watches the pyre, and whether it has (each watches once); whether it chose to go and watch (1), chose not to (-1), or has not come near (0). */
+    float watch;
+    int watched;
+    int drawn;
 } Person;
 
 typedef struct Set {
@@ -82,5 +88,7 @@ int pp_town_near(const Camera *cam, double *x0, double *z0, int *most, int *clim
 /* A person's number (what their name is made from) and the end of a slot's talk, both partners walking on (peopletalk.c). */
 unsigned pp_who(int i);
 void pp_talk_end(int i);
+/* A watcher of the pyre back to walking, as a talk's end lets it (people.c); nothing for one that does not watch. pp_talk_end calls it, so whatever ends a talk ends a watch. */
+void pp_watch_end(int i);
 
 #endif

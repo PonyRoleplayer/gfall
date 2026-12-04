@@ -557,7 +557,8 @@ int wild_outside(double wx, double wz)
     return c->outside[row * 16 + col];
 }
 
-int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz)
+/* The nearest of the loaded blocks' temples (pyre 0) or burning stakes (pyre 1) to wx, wz within reach, its world point; 0 when none. */
+static int block_point_near(int pyre, double wx, double wz, double reach, double *bx, double *bz)
 {
     double best = reach * reach;
     int s, found = 0;
@@ -566,19 +567,25 @@ int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz)
     for (s = 0; s < stream_slots(); s++) {
         const Chunk *c;
         double x, z, dx, dz;
+        float px, pz;
         int cx, cz;
 
         if (!stream_slot_chunk(s, &cx, &cz)) { continue; }
         c = (const Chunk *)stream_chunk_data(cx, cz);
-        if (!c || !c->has_block || !c->bell_found) { continue; }
+        if (!c || !c->has_block || !(pyre ? c->pyre_found : c->bell_found)) { continue; }
+        px = pyre ? c->pyre_x : c->bell_x;
+        pz = pyre ? c->pyre_z : c->bell_z;
         /* The block's frame to the chunk's, as its models are placed (wl_place_rest), then to the world's. */
-        x = (double)cx * (double)STREAM_CHUNK + (double)(c->bell_x + c->bx);
-        z = (double)cz * (double)STREAM_CHUNK + (double)(c->bell_z + c->bz);
+        x = (double)cx * (double)STREAM_CHUNK + (double)(px + c->bx);
+        z = (double)cz * (double)STREAM_CHUNK + (double)(pz + c->bz);
         dx = x - wx; dz = z - wz;
         if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; *bx = x; *bz = z; found = 1; }
     }
     return found;
 }
+
+int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz) { return block_point_near(0, wx, wz, reach, bx, bz); }
+int wild_pyre_near(double wx, double wz, double reach, double *bx, double *bz) { return block_point_near(1, wx, wz, reach, bx, bz); }
 
 int wild_season_turned(void)
 {

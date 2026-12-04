@@ -153,6 +153,9 @@ typedef struct Chunk {
     /* The block's first temple of any god, where the hours are rung from (docs/game-additions.md 65, wild_bell_near), as its outside is placed in the block. */
     int bell_found;
     float bell_x, bell_z;
+    /* The witches' burning stake this block placed (props.c), where the street gathers to watch it (docs/game-additions.md 72, wild_pyre_near). */
+    int pyre_found;
+    float pyre_x, pyre_z;
 } Chunk;
 
 typedef struct DunEnt {

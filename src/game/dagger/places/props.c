@@ -426,6 +426,8 @@ static void square_sets(Placer *p)
         cell_point(row, col, &x, &z);
         if (p->c->mood.props[PROPS_STAKE]) {
             put(p, PROPS_STAKE, STAKE_CROSS, x, 0.0f, z, 0);
+            /* Where the street stops to watch the burning (wild_pyre_near). */
+            p->c->pyre_found = 1; p->c->pyre_x = x; p->c->pyre_z = z;
             /* The woodpile on one side, the fire on the other. */
             fx = x; fz = z;
             beside(p, &fx, &fz, PROPS_BESIDE);

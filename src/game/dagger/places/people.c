@@ -11,9 +11,15 @@
 #include "engine/scene/clock.h"
 #include "engine/scene/collide.h"
 #include "engine/scene/stream.h"
+#include "engine/scene/weather.h"
 #include "engine/scene/interact.h"
 
 /* See people.h and docs/entities.md. */
+
+/* The burning stake the street watches (docs/game-additions.md 72): its world point, whether there is one, and the seconds to the next ask. */
+static double g_pyre_wx, g_pyre_wz;
+static int g_pyre_on;
+static float g_pyre_look;
 
 /* A walking cell: 64 world units, 64 to a block's side. */
 #define CELL 64.0
@@ -21,6 +27,12 @@
 #define PER_16_BLOCKS 24
 /* A town mood's people_percent of the usual count (docs/game-events.md 7.2): the whole. */
 #define PEOPLE_PERCENT_USUAL 100
+/*
+ * Shelter from the rain (ours, docs/game-additions.md 20, the user's note: "not disappear, but reduce to a half"): while it rains, storms or
+ * snows (the weather's kind arrived or arriving), the street's count is this share of what it would be; walkers leave as they always do,
+ * out of sight, and fewer come.
+ */
+#define PEOPLE_SHELTER_PERCENT 50
 #define TICK 0.1f
 /* No one appears for a camera farther than this outside a town's rectangle. */
 #define TOWN_REACH 2500.0
@@ -97,6 +109,8 @@ void people_begin(struct Scene *scene)
     g_pictures = 0;
     g_tick = 0.0f;
     g_have_last = 0;
+    g_pyre_on = 0;
+    g_pyre_look = 0.0f;
     /* The town's draw and mood are read again: a load or another game may stand in the same town under other events. */
     town_forget();
     g_scene = scene;
@@ -587,6 +601,23 @@ static void seek(int i)
         if (best >= 0) { set_target(i, best); }
         return;
     }
+    if (g_pyre_on && p->drawn == 1 && !p->watched) {
+        /* Going to watch the burning (docs/game-additions.md 72): the walkable cell nearest the stake, or on as ever when none is nearer. */
+        double nearest = (p->cx - g_pyre_wx) * (p->cx - g_pyre_wx) + (p->cz - g_pyre_wz) * (p->cz - g_pyre_wz);
+        int best = -1;
+
+        for (d = 0; d < 4; d++) {
+            double nx, nz, to;
+
+            if (w[d] <= 0) { continue; }
+            nx = p->cx + (double)g_step_x[d] * CELL - g_pyre_wx;
+            nz = p->cz + (double)g_step_z[d] * CELL - g_pyre_wz;
+            to = nx * nx + nz * nz;
+            if (to < nearest) { nearest = to; best = d; }
+        }
+        if (best >= 0) { set_target(i, best); return; }
+        p->drawn = -1;
+    }
     here = wild_nav(p->cx, p->cz);
     ahead = w[p->dir];
     if (rnd() < TURN_CHANCE) {
@@ -808,8 +839,19 @@ int pp_town_near(const Camera *cam, double *x0, double *z0, int *most, int *clim
 
         *most = *most * percent / PEOPLE_PERCENT_USUAL;
     }
+    {
+        Weather w;
+
+        weather_state(&w);
+        if (people_sheltering(w.kind)) { *most = *most * PEOPLE_SHELTER_PERCENT / PEOPLE_PERCENT_USUAL; }
+    }
     *most = *most > PEOPLE_MAX ? PEOPLE_MAX : *most;
     return 1;
+}
+
+int people_sheltering(int weather)
+{
+    return weather == WEATHER_RAIN || weather == WEATHER_THUNDER || weather == WEATHER_SNOW;
 }
 
 void people_fill(const Camera *cam)
@@ -839,6 +881,55 @@ void people_fill(const Camera *cam)
     }
 }
 
+void pp_watch_end(int i)
+{
+    Person *p;
+
+    if (i < 0 || i >= PEOPLE_MAX || pp_per[i].state != WATCH) { return; }
+    p = &pp_per[i];
+    p->watch = 0.0f;
+    pp_ent[i].hold = 0;
+    p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK;
+    pp_ent[i].moving = 1;
+    pp_ent[i].yaw = pp_dir_yaw[p->dir];
+}
+
+int people_watches(int i) { return pp_on && i >= 0 && i < PEOPLE_MAX && pp_living(i) && pp_per[i].state == WATCH; }
+
+int people_watching(void)
+{
+    int i, n = 0;
+
+    for (i = 0; i < PEOPLE_MAX; i++) { n += people_watches(i); }
+    return n;
+}
+
+/*
+ * A walker near the stake: whether it goes to watch is chosen once as it comes within PYRE_DRAW_FAR (seek then leads it there); within PYRE_DRAW
+ * it stops, not too close, while there is room in the crowd. 1 when it stopped.
+ */
+static int watch_pyre(int i, float px, float pz, int *watchers)
+{
+    Person *p = &pp_per[i];
+    Entity *e = &pp_ent[i];
+    double wdx = p->cx - g_pyre_wx, wdz = p->cz - g_pyre_wz;
+    float dx = px - e->x, dz = pz - e->z, d2 = dx * dx + dz * dz;
+
+    if (p->watched || p->talk || p->hostile || p->corpse || p->flee > 0.0f || pp_rider(pp_set[p->set].archive) || pp_set[p->set].archive == GUARD_ARCHIVE) { return 0; }
+    if (!p->drawn && wdx * wdx + wdz * wdz < PYRE_DRAW_FAR * PYRE_DRAW_FAR) { p->drawn = pick(PYRE_WATCH_IN) < PYRE_WATCH_PERCENT ? 1 : -1; }
+    if (p->drawn != 1 || d2 >= PYRE_DRAW * PYRE_DRAW) { return 0; }
+    p->watched = 1;
+    if (d2 <= PYRE_STAND_LEAST * PYRE_STAND_LEAST || *watchers >= PYRE_WATCHERS_MOST) { return 0; }
+    p->state = WATCH;
+    p->watch = PYRE_WATCH_SECONDS;
+    e->yaw = df_atan2(dx, dz);
+    e->moving = 1;
+    e->hold = 1;
+    e->frame = TALK_FRAME;
+    (*watchers)++;
+    return 1;
+}
+
 void people_update(const Camera *cam, float secs)
 {
     double x0, z0;
@@ -848,11 +939,26 @@ void people_update(const Camera *cam, float secs)
     int day;
     int still;
     int i;
+    int watchers = 0;
+    float pyre_x = 0.0f, pyre_z = 0.0f;
 
     if (!pp_on || !cam) {
         return;
     }
     in_town = pp_town_near(cam, &x0, &z0, &most, &climate, &day);
+    /* The burning stake near the camera, asked of the stream now and then; its place in the scene's frame every update, which the origin's moves shift. */
+    g_pyre_look -= secs;
+    if (g_pyre_look <= 0.0f) {
+        double cwx, cwz;
+
+        g_pyre_look = PYRE_LOOK_SECONDS;
+        stream_world(cam->x, cam->z, &cwx, &cwz);
+        g_pyre_on = in_town && wild_pyre_near(cwx, cwz, PYRE_FIND, &g_pyre_wx, &g_pyre_wz);
+    }
+    if (g_pyre_on) {
+        stream_local(g_pyre_wx, g_pyre_wz, &pyre_x, &pyre_z);
+        watchers = people_watching();
+    }
     /* Still: the camera has hardly moved since the last frame. */
     still = 0;
     if (g_have_last && secs > 0.0f) {
@@ -936,6 +1042,12 @@ void people_update(const Camera *cam, float secs)
         if (p->held) {
             continue;
         }
+        /* Watching the pyre: turned to it until the time is up, the fire out, or a scare. */
+        if (p->state == WATCH) {
+            p->watch -= secs;
+            if (!g_pyre_on || p->flee > 0.0f || p->watch <= 0.0f) { pp_watch_end(i); }
+            else { e->yaw = df_atan2(pyre_x - e->x, pyre_z - e->z); continue; }
+        }
         /* Talking: standing where they met, turned to each other, the walk frame held; the close camera does not stop them. The camera far off ends it unseen, as does a partner gone. */
         if (p->state == TALK) {
             if (d2 > TALK_DROP_RANGE * TALK_DROP_RANGE || people_talking(p->talk - 1) != i) { pp_talk_end(i); }
@@ -956,6 +1068,9 @@ void people_update(const Camera *cam, float secs)
             p->state = p->tx != p->cx || p->tz != p->cz ? MOVE : SEEK;
             e->moving = 1;
             e->yaw = pp_dir_yaw[p->dir];
+        }
+        if (g_pyre_on && (p->state == SEEK || p->state == MOVE) && watch_pyre(i, pyre_x, pyre_z, &watchers)) {
+            continue;
         }
         if (p->state == SEEK) {
             seek(i);

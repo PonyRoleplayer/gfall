@@ -117,6 +117,8 @@ int wild_model_building(int model, int *block, int *record);
  * the stream's slots: asked once a game hour, never a frame.
  */
 int wild_bell_near(double wx, double wz, double reach, double *bx, double *bz);
+/* The same for the witches' burning stake a loaded block placed (props.c), which the street stops to watch (docs/game-additions.md 72). */
+int wild_pyre_near(double wx, double wz, double reach, double *bx, double *bz);
 
 /*
  * What a town shows of its region's events (docs/game-events.md 7.1): the flags live in the game, the street and the blocks here, which may not include the game, so the game installs a hook
