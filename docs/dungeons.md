@@ -81,6 +81,12 @@ A dungeon lies under an outside, and `dungeon_outside(region, exterior_id)` find
 
 Anything new the game asks every frame must not read a file. Ask once when the place opens, and keep the answer.
 
+## What a read keeps
+
+Every ask of the location index in `dungeon.c` reads a whole record of `MAPS.BSA` (a region's `MAPDITEM`, `MAPNAMES` and `MAPPITEM`, or `MAPTABLE`) or `CLIMATE.PAK`, and gives it back to the heap once it has copied what it needs: `climate_pixel`, `climate_of_index`, `find_exterior`, `dungeon_load`, `each_record` (the dungeon list, a dungeon's load, its sites, `dungeon_under`) and `each_exterior` (an outside's load, its sites, a port, `dungeon_outside`, `exterior_find_number`, the outdoor list). The visits copy titles, blocks, rows and sites by value; no pointer into a record outlives its walk, and a new ask must not keep one. The one exception is the stream's keep (`dungeon_keep_region`): there `each_exterior` reads into a heap of its own and keeps the last region's two lists until another region is asked.
+
+Before 2026-12-04 they were kept in the heap in use, which a place's own heap holds until the place closes and the stream's main heap for good: each dungeon's load kept 2 MB of Daggerfall's region (`find_exterior`, from `apply_climate`), a bank's ship or house 2 MB a click (`exterior_is_port`, `exterior_load_town`), a quest's search through every region (`exterior_find_number`) every region's lists, each town chunk of the stream 22 KB of `MAPTABLE`, and a new vampire's crypt search (`curse_haunt`), which loads each of the region's 268 dungeons, 577 MB. `check_ports` in `tests/check_dagger.c` asks a dungeon's load, its outside, the dungeon list, a town's load and a port, and expects neither heap to grow.
+
 ## What will not open
 
 A missing block name, a texture the climate file does not contain (except a cave record, which stays on the archive the face named), fails the open. The image table is `TEXCACHE_PICTURES`, 1024; a place with more still opens, the pictures past it unbound (`docs/memory.md`). Wayrest is 273 and used to die on the old table of 256; GFALL's castles, with their creatures' sheets, carry 600 to 700. The viewer shows `world_error()` or `gfx_error()` and returns to the list. House interiors are not part of the outdoor load. A city whose full-size pictures are larger than the 2MB texture card still opens: far faces stay at 16 by 16. See `docs/memory.md`.

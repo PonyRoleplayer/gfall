@@ -4395,6 +4395,27 @@ static void check_ports(void)
         mem_stats(&m2, &t2);
         check_expect(rows > 0 && m2 - m1 == m1 - m0 && t2 - t1 == t1 - t0, "ports: a region's map table read for its services was kept, not given back");
     }
+    /*
+     * The location index's other asks keep nothing either (docs/dungeons.md, What a read keeps): each read its region's whole lists, Daggerfall's 2 MB of MAPPITEM, and
+     * kept them in the heap in use, which a place keeps until it closes (a new vampire's crypt search asked 577 MB in one go). Asked here once each, after a first ask
+     * that warms anything the process keeps for good.
+     */
+    {
+        static Dungeon dun;
+        df_u32 m0, t0, m1, t1;
+        int ok, outside, dungeons, k;
+
+        for (k = 0; k < 2; k++) {
+            mem_stats(&m0, &t0);
+            ok = dungeon_load_at(region, 0, &dun);
+            outside = ok ? dungeon_outside(region, dun.exterior_id) : -1;
+            dungeons = dungeon_list(0, 0);
+            ok = ok && exterior_load_town(region, index, &dun, 0) && exterior_is_port(region, index);
+            mem_stats(&m1, &t1);
+        }
+        printf("index asks: a dungeon of region %d, its outside %d, %d dungeons, Daggerfall's town; main +%d temp +%d\n", region, outside, dungeons, (int)(m1 - m0), (int)(t1 - t0));
+        check_expect(ok && outside >= 0 && dungeons > 0 && m1 == m0 && t1 == t0, "ports: the location index kept a region's lists after a dungeon's load, its outside, the dungeon list or a town's");
+    }
 }
 
 static void check_vid(void)

@@ -553,7 +553,15 @@ int play_frame(const PlayIn *in, Camera *cam, const Scene *scene)
         if (!maps_up()) { g_wait_buttons = (in->mouse_held & 3) != 0; }
         return FRAME_MENU;
     }
-    if (play_travel_asked()) { return FRAME_TRAVEL; }
+    /*
+     * A journey ends a rest (ours): a court opened over the rest screen (a poison's tick or a vampire's sun under it with the watch about, damage_player's offer to surrender)
+     * releases the player to the street or serves the days in prison, and the rest went on in the next place, its hours counted on after the sentence. Its own mode is the top
+     * one here, the court's page closed before its journey (court_finish); with a page still up the rest is left alone, so its close never pops the page's mode.
+     */
+    if (play_travel_asked()) {
+        if (rest_state()->open && !possessions_state()->page) { rest_close(); }
+        return FRAME_TRAVEL;
+    }
     if (possessions_state()->page) {
         possessions_frame(in);
         g_mouse_prev = in->mouse_held;

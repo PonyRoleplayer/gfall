@@ -1455,6 +1455,26 @@ static void poisoned_weapons(void)
 }
 
 /* A creature an artifact summoned, left alone, vanishes (ai_update_creatures, flag 2). */
+/* The stream's origin moves the creatures' bodies whole (dungeon_shift): the last clear point with the feet, not left in the old frame. */
+#define SHIFT_CHECK_X 2048.0f
+#define SHIFT_CHECK_Z -4096.0f
+static void origin_shift_body(void)
+{
+    float feet[3];
+    int i;
+
+    character_state()->health = character_state()->max_health;
+    arena(0);
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(0);
+    /* A body that last stood clear where it stands (a sleeper's never stepped). */
+    for (i = 0; i < 3; i++) { dg_foe[0].body.safe[i] = feet[i] = dg_foe[0].body.feet[i]; }
+    dg_foe[0].body.have_safe = 1;
+    dungeon_shift(SHIFT_CHECK_X, SHIFT_CHECK_Z);
+    check_expect(dg_foe[0].body.feet[0] == feet[0] - SHIFT_CHECK_X && dg_foe[0].body.feet[2] == feet[2] - SHIFT_CHECK_Z
+                 && dg_foe[0].body.safe[0] == dg_foe[0].body.feet[0] && dg_foe[0].body.safe[1] == feet[1] && dg_foe[0].body.safe[2] == dg_foe[0].body.feet[2],
+                 "the stream's origin moved a creature's feet and left its last clear point in the old frame");
+}
+
 static void summoned_alone(void)
 {
     character_state()->health = character_state()->max_health;
@@ -1485,7 +1505,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); hunter_share_once(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

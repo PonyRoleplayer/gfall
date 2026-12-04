@@ -248,21 +248,15 @@ static int take_hold(const df_u8 *rec, df_u32 size, Dungeon *out, Bsa *maps)
     return 1;
 }
 
-/* One row of CLIMATE.PAK. Runs are a uint16 count and one climate byte. */
-static int climate_pixel(int x, int y)
+/* One row of CLIMATE.PAK's bytes. Runs are a uint16 count and one climate byte. */
+static int climate_in(const df_u8 *file, df_u32 size, int x, int y)
 {
-    df_u8 *file;
-    df_u32 size;
     df_u32 row;
     df_u32 next;
     df_u32 p;
     int cx;
 
-    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) {
-        return -1;
-    }
-    file = vfs_read(CLIMATE_NAME, &size);
-    if (!file || size < (df_u32)MAP_H * 4u) {
+    if (size < (df_u32)MAP_H * 4u) {
         return -1;
     }
     row = df_ru32(file + (df_u32)y * 4u);
@@ -295,6 +289,28 @@ static int climate_pixel(int x, int y)
 }
 
 /*
+ * A map pixel's climate: CLIMATE.PAK read, its row walked, the file given back (docs/dungeons.md, What a read keeps). Every whole record this file reads is
+ * given back once it is used: they went to the heap in use, which a place's own heap keeps until the place closes, and the stream's main heap for good.
+ */
+static int climate_pixel(int x, int y)
+{
+    df_u8 *file;
+    df_u32 size;
+    int climate;
+
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) {
+        return -1;
+    }
+    file = vfs_read(CLIMATE_NAME, &size);
+    if (!file) {
+        return -1;
+    }
+    climate = climate_in(file, size, x, y);
+    mem_release(file, size);
+    return climate;
+}
+
+/*
  * MAPTABLE is one 17-byte record per MAPNAMES entry, same index as
  * MAPPITEM. Longitude is bits 8..24 of the first bitfield, latitude
  * bits 8..23 of the next word. A pixel is those values divided by 128.
@@ -321,6 +337,7 @@ static int climate_of_index(Bsa *maps, int region, int index, int *type)
         return -1;
     }
     if ((df_u32)index * TABLE_BYTES + TABLE_BYTES > rec->size) {
+        mem_release(table, rec->size);
         return -1;
     }
     /*
@@ -333,6 +350,8 @@ static int climate_of_index(Bsa *maps, int region, int index, int *type)
     }
     bitfield = df_ru32(table + (df_u32)index * TABLE_BYTES + 4u);
     latword = df_ru32(table + (df_u32)index * TABLE_BYTES + 8u);
+    /* The table is given back (climate_pixel says why): a town chunk of the stream asked it for every town it loaded, 22 KB of Daggerfall's region each. */
+    mem_release(table, rec->size);
     longitude = (int)((bitfield & 0x1ffffffu) >> 8);
     latitude = (int)((latword & 0xffffffu) >> 8);
     x = longitude / MAP_DIV;
@@ -340,17 +359,63 @@ static int climate_of_index(Bsa *maps, int region, int index, int *type)
     return climate_pixel(x, y);
 }
 
-/* Index of the exterior whose LocationNum is `which`, or -1. */
+/* Index of the exterior whose LocationNum is `which` in its region's two lists' bytes, or -1. */
+static int exterior_numbered(const df_u8 *name_bytes, df_u32 name_size, const df_u8 *item_bytes, df_u32 item_size, int which)
+{
+    df_u32 count;
+    df_u32 base;
+    df_u32 i;
+
+    if (name_size < 4) {
+        return -1;
+    }
+    count = df_ru32(name_bytes);
+    base = count * 4u;
+    if (count < 1 || count > 4096 || item_size < base) {
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        df_u32 rel;
+        df_u32 pos;
+        df_u32 doors;
+        df_u32 at;
+
+        rel = df_ru32(item_bytes + i * 4u);
+        if (rel > item_size - base) {
+            continue;
+        }
+        pos = base + rel;
+        if (pos + 4u > item_size) {
+            continue;
+        }
+        doors = df_ru32(item_bytes + pos);
+        if (doors > 4096) {
+            continue;
+        }
+        at = pos + 4u + doors * 6u;
+        if (at + LOC_ID + 2u > item_size) {
+            continue;
+        }
+        if ((int)df_ru16(item_bytes + at + LOC_ID) == which) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/*
+ * Index of the exterior whose LocationNum is `which`, or -1. The two lists are read and given back (climate_pixel says why): every dungeon's load asked it,
+ * once or twice, and kept Daggerfall's region's 2 MB of MAPPITEM each time; a new vampire's crypt search (curse_haunt) loaded every dungeon of the region,
+ * 268 of them in Daggerfall's, and asked for 577 MB.
+ */
 static int find_exterior(Bsa *maps, int region, int which)
 {
     const BsaRec *names;
     const BsaRec *items;
     df_u8 *name_bytes;
     df_u8 *item_bytes;
-    df_u32 count;
-    df_u32 base;
-    df_u32 i;
     char name[16];
+    int index;
 
     map_file(name, "MAPNAMES.", region);
     names = bsa_find_name(maps, name);
@@ -361,41 +426,14 @@ static int find_exterior(Bsa *maps, int region, int which)
     }
     name_bytes = bsa_read(maps, names);
     item_bytes = bsa_read(maps, items);
-    if (!name_bytes || names->size < 4 || !item_bytes) {
-        return -1;
+    index = name_bytes && item_bytes ? exterior_numbered(name_bytes, names->size, item_bytes, items->size, which) : -1;
+    if (item_bytes) {
+        mem_release(item_bytes, items->size);
     }
-    count = df_ru32(name_bytes);
-    base = count * 4u;
-    if (count < 1 || count > 4096 || items->size < base) {
-        return -1;
+    if (name_bytes) {
+        mem_release(name_bytes, names->size);
     }
-    for (i = 0; i < count; i++) {
-        df_u32 rel;
-        df_u32 pos;
-        df_u32 doors;
-        df_u32 at;
-
-        rel = df_ru32(item_bytes + i * 4u);
-        if (rel > items->size - base) {
-            continue;
-        }
-        pos = base + rel;
-        if (pos + 4u > items->size) {
-            continue;
-        }
-        doors = df_ru32(item_bytes + pos);
-        if (doors > 4096) {
-            continue;
-        }
-        at = pos + 4u + doors * 6u;
-        if (at + LOC_ID + 2u > items->size) {
-            continue;
-        }
-        if ((int)df_ru16(item_bytes + at + LOC_ID) == which) {
-            return (int)i;
-        }
-    }
-    return -1;
+    return index;
 }
 
 static int read_climate(Bsa *maps, int region, int parent, int self_id, int *type)
@@ -447,6 +485,9 @@ int dungeon_load(Dungeon *out)
     }
     bytes = bsa_read(maps, rec);
     if (!bytes || rec->size < 12) {
+        if (bytes) {
+            mem_release(bytes, rec->size);
+        }
         bsa_close(maps);
         why(REGION_NAME);
         return 0;
@@ -454,6 +495,7 @@ int dungeon_load(Dungeon *out)
     count = df_ru32(bytes);
     if (count < 1 || count > 4096 || rec->size < 4u + count * 8u) {
         why(REGION_NAME);
+        mem_release(bytes, rec->size);
         bsa_close(maps);
         return 0;
     }
@@ -470,20 +512,24 @@ int dungeon_load(Dungeon *out)
         {
             int got;
 
+            /* take_hold copies what it takes (the title, the blocks): the record is given back below (climate_pixel says why). */
             got = take_hold(bytes + pos, rec->size - pos, out, maps);
             if (got < 0) {
+                mem_release(bytes, rec->size);
                 bsa_close(maps);
                 return 0;
             }
             if (got > 0) {
                 out->region = 17;
                 out->index = (int)i;
+                mem_release(bytes, rec->size);
                 bsa_close(maps);
                 why("");
                 return 1;
             }
         }
     }
+    mem_release(bytes, rec->size);
     bsa_close(maps);
     why(HOLD_NAME);
     return 0;
@@ -521,9 +567,11 @@ static int each_record(Bsa *maps, int region,
     }
     count = df_ru32(bytes);
     if (count < 1 || count > 4096 || file->size < 4u + count * 8u) {
+        mem_release(bytes, file->size);
         return 1;
     }
     base = 4u + count * 8u;
+    /* The visits copy what they take (a title, the blocks, a row of the list): the record is given back after them (climate_pixel says why). */
     for (i = 0; i < count; i++) {
         df_u32 rel;
         df_u32 pos;
@@ -534,9 +582,10 @@ static int each_record(Bsa *maps, int region,
         }
         pos = base + rel;
         if (!visit(bytes + pos, file->size - pos, (int)i, user)) {
-            return 1;
+            break;
         }
     }
+    mem_release(bytes, file->size);
     return 1;
 }
 
@@ -941,6 +990,13 @@ static int region_bytes(Bsa *maps, int region, df_u8 **names, df_u32 *nsize,
         mem_heap_use(was);
     }
     if (!*names || !*items) {
+        /* Outside the keep, the one read is given back (each_exterior gives back both after its walk); the keep's heap goes with the next region. */
+        if (!g_keep && *names) {
+            mem_release(*names, names_rec->size);
+        }
+        if (!g_keep && *items) {
+            mem_release(*items, items_rec->size);
+        }
         why(name);
         return 0;
     }
@@ -975,27 +1031,34 @@ static int each_exterior(Bsa *maps, int region, ExtNames *src,
     }
     count = df_ru32(names);
     base = count * 4u;
-    if (count < 1 || count > 4096 || isize < base) {
-        return 1;
-    }
-    if (4u + count * 32u > nsize) {
-        return 1;
-    }
-    src->names = names;
-    src->name_bytes = nsize;
-    src->region = region;
-    for (i = 0; i < count; i++) {
-        df_u32 rel;
-        df_u32 pos;
+    if (count >= 1 && count <= 4096 && isize >= base && 4u + count * 32u <= nsize) {
+        src->names = names;
+        src->name_bytes = nsize;
+        src->region = region;
+        for (i = 0; i < count; i++) {
+            df_u32 rel;
+            df_u32 pos;
 
-        rel = df_ru32(items + i * 4u);
-        if (rel > isize - base) {
-            continue;
+            rel = df_ru32(items + i * 4u);
+            if (rel > isize - base) {
+                continue;
+            }
+            pos = base + rel;
+            if (!visit(items + pos, isize - pos, (int)i, user)) {
+                break;
+            }
         }
-        pos = base + rel;
-        if (!visit(items + pos, isize - pos, (int)i, user)) {
-            return 1;
-        }
+    }
+    /*
+     * Outside the stream's keep (dungeon_keep_region), the region's two lists are given back after the walk (climate_pixel says why): a bank's ship or house
+     * (exterior_is_port, exterior_load_town), a quest's search through every region (exterior_find_number) and a dungeon's outside (dungeon_outside) each
+     * kept Daggerfall's 2 MB of MAPPITEM. The visits copy what they take; src->names is theirs only during the walk.
+     */
+    if (!g_keep) {
+        src->names = 0;
+        src->name_bytes = 0;
+        mem_release(items, isize);
+        mem_release(names, nsize);
     }
     return 1;
 }

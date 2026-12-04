@@ -140,9 +140,14 @@ void dungeon_shift(float dx, float dz)
     for (i = 0; i < ARROWS; i++) {
         if (dg_arrow[i].live) { dg_arrow[i].at[0] -= dx; dg_arrow[i].at[2] -= dz; }
     }
-    /* A creature of a town (the watch) keeps its own body, which moves with the stream's origin as the entity does. */
+    /*
+     * A creature of a town (the watch) keeps its own body, which moves with the stream's origin as the entity does: its feet and its last clear point
+     * together (move_shift does the same for the player's). The point left behind was a chunk away in the new frame, where body_step's unstick and
+     * recover and a flyer's overlap check put the body back (docs/fixed-bugs.md).
+     */
     for (i = 0; i < dg_count; i++) {
         dg_foe[i].body.feet[0] -= dx; dg_foe[i].body.feet[2] -= dz;
+        dg_foe[i].body.safe[0] -= dx; dg_foe[i].body.safe[2] -= dz;
     }
 }
 void dungeon_variant(int i, int type)

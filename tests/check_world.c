@@ -1324,9 +1324,22 @@ static void street_release_check(void)
     check_expect(town_release_marker(place.region, place.index, 0, &mx, &mz) &&
                  mx == 2 * STREAM_CHUNK + 1653 && mz == STREAM_CHUNK - 1190,
                  "court release: Daggerfall should have an editor marker at its south gate");
-    seed_stream_begin(0);
-    gfall_court_release(RELEASE_STREET);
-    seed_stream_end();
+    /* A rest screen open under the court (a tick of poison or sun with the watch about opens it there): the journey its release asks ends the rest, its mode with it. */
+    {
+        PlayIn input = {0};
+        int open, asked;
+
+        input.dt = 0.05f;
+        /* Standing (rest_open refuses a fall or a jump without a word), as the soak's rest is opened. */
+        move_body()->grounded = 1;
+        open = rest_open(&seam_level()->scene, &g_camera);
+        seed_stream_begin(0);
+        gfall_court_release(RELEASE_STREET);
+        seed_stream_end();
+        asked = play_frame(&input, &g_camera, &seam_level()->scene);
+        check_expect(open && asked == FRAME_TRAVEL && !rest_state()->open && game_state()->mode == GAME_WORLD && !game_state()->depth,
+                     "court release: the rest open under the court went on in the next place, or its close left a mode on");
+    }
     if (!play_travel_asked() || !change()) {
         check_expect(0, "court release: an outdoor banishment should move the player");
         return;

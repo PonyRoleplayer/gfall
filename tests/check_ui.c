@@ -1723,7 +1723,7 @@ static void check_feed(void)
 }
 
 /*
- * The soak (GFALL_MONKEY=frames in the environment; not part of a plain run): random keys, clicks and screens opened for that many frames in the Hold, and after each one the
+ * The soak (GFALL_MONKEY=frames in the environment, GFALL_MONKEY_SEED=n for another stream; not part of a plain run): random keys, clicks, the wheel and screens opened for that many frames in the Hold, and after each one the
  * rule the frame relies on: with no screen up the mode is the world's with nothing under it, and a page that is up has a mode pushed for it. A screen left with a mode and no page
  * stops the game's clock (state_mode_settle). The options and the maps are closed as soon as they open (their Load and travel hand the frame to the app), and the dead are raised.
  */
@@ -1749,6 +1749,9 @@ static int g_soak_journeys;
 #define MONKEY_SCREEN_W 320
 #define MONKEY_SCREEN_H 200
 #define MONKEY_SERVICES (SERVICE_COVEN - SERVICE_REPAIR + 1)
+/* The wheel rolled one frame in MONKEY_WHEEL_ODDS, up to MONKEY_WHEEL_MOST notches either way (every list scrolls by it since 2026-12-04, docs/game-additions.md 81). */
+#define MONKEY_WHEEL_ODDS 4
+#define MONKEY_WHEEL_MOST 3
 static df_u32 g_monkey = MONKEY_SEED;
 static int monkey_draw(int n) { g_monkey = g_monkey * MONKEY_MUL + MONKEY_ADD; return (int)((g_monkey >> 8) % (df_u32)n); }
 static void monkey_answer(int yes) { (void)yes; }
@@ -1794,6 +1797,7 @@ static void monkey(int frames)
         if (monkey_draw(3) == 0) { in.pressed[monkey_draw(ACTS)] = 1; }
         if (monkey_draw(8) == 0) { in.pressed[monkey_draw(ACTS)] = 1; }
         if (monkey_draw(4) == 0) { in.held[monkey_draw(ACTS)] = 1; }
+        if (monkey_draw(MONKEY_WHEEL_ODDS) == 0) { in.wheel = monkey_draw(2 * MONKEY_WHEEL_MOST + 1) - MONKEY_WHEEL_MOST; }
         /* The screens the Hold has no door to, opened as their callers open them. */
         if (!view->page && monkey_draw(12) == 0) {
             switch (monkey_draw(10)) {
@@ -2148,6 +2152,8 @@ void check_ui(const char *root)
             state_pass_minutes((df_u32)((atoi(getenv("GFALL_MONKEY_TOWN")) * 60 + MINUTES_PER_DAY - (int)(game_state()->minutes % MINUTES_PER_DAY)) % MINUTES_PER_DAY));
         } else if (seam_land(&g_camera, 0, 0)) { seam_creatures(&g_camera); seam_prime(&g_camera); }
         move_camera(&g_camera);
+        /* GFALL_MONKEY_SEED=n: another stream of keys than the soak's own (MONKEY_SEED), for many soaks side by side. */
+        if (getenv("GFALL_MONKEY_SEED")) { g_monkey = (df_u32)atol(getenv("GFALL_MONKEY_SEED")); }
         monkey(atoi(getenv("GFALL_MONKEY")));
         fflush(0);
         _exit(check_failed() ? 1 : 0);
