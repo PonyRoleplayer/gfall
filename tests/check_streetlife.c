@@ -31,6 +31,7 @@
 #include "engine/core/mem.h"
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/outdoors.h"
+#include "game/dagger/play/magic/enchant.h"
 #include "game/dagger/play/travel/travel.h"
 
 /* check_world.c's camera and place change (check_world_camera, check_world_change). */
@@ -608,6 +609,40 @@ static void street_mist_check(void)
     seam_world_step(&g_camera, 0.0f);
 }
 
+/*
+ * An eclipse in Daggerfall's streets (docs/game-additions.md 32): as the light starts to fail the street runs for shelter (people_scare from the event mood), and at its darkest the
+ * sun keeps off a vampire (the enchantments' daylight, under the additions switch). The first eclipse day ahead in the year is gone to and the clock put back after.
+ */
+static void street_eclipse_check(void)
+{
+    static const int days[ECLIPSE_COUNT] = ECLIPSE_DAYS;
+    GameState *state = (GameState *)game_state();
+    unsigned long minutes = state->minutes, year = minutes - minutes % (DAYS_PER_YEAR * MINUTES_PER_DAY), start;
+    int i, k, before = 0, after = 0, lit_before, lit_dark;
+
+    cmd_run("goto Daggerfall"); check_world_change();
+    people_fill(&g_camera);
+    for (k = 0; k < ECLIPSE_COUNT && year + (unsigned long)days[k] * MINUTES_PER_DAY <= minutes; k++) { }
+    if (k == ECLIPSE_COUNT) { k = 0; year += DAYS_PER_YEAR * MINUTES_PER_DAY; }
+    /* The fade's first minute: none yet the minute before it. */
+    start = year + (unsigned long)days[k] * MINUTES_PER_DAY + ECLIPSE_NOON - ECLIPSE_DARK_MINUTES / 2 - ECLIPSE_FADE_MINUTES + 1u;
+    state->minutes = start - 1u;
+    seam_world_step(&g_camera, 0.0f);
+    lit_before = enchant_daylight();
+    for (i = 0; i < PEOPLE_MAX; i++) { before += people_fleeing(people_at(i)); }
+    state->minutes = start;
+    seam_world_step(&g_camera, 0.0f);
+    for (i = 0; i < PEOPLE_MAX; i++) { after += people_fleeing(people_at(i)); }
+    state->minutes = year + (unsigned long)days[k] * MINUTES_PER_DAY + ECLIPSE_NOON;
+    seam_world_step(&g_camera, 0.0f);
+    lit_dark = enchant_daylight();
+    printf("eclipse: %d running before it, %d as it begins; sun %d before, %d at its darkest\n", before, after, lit_before, lit_dark);
+    check_expect(outdoors_eclipse(start) > 0.0f && after > before, "eclipse: the street did not run as the light began to fail");
+    check_expect(lit_before && !lit_dark, "eclipse: the sun was off before it, or still on a vampire at its darkest");
+    state->minutes = minutes;
+    seam_world_step(&g_camera, 0.0f);
+}
+
 /* A struck guard's assault does not lower a charge the watch already pursues (docs/game-events.md 8.4). */
 static void street_charge_check(void)
 {
@@ -830,6 +865,7 @@ void check_street_life(void)
     street_night_watch_check();
     street_talk_check();
     street_mist_check();
+    street_eclipse_check();
     /* Last: it loads a save, and the street the checks above set up is the loaded game's after it. */
     street_fog_save_check();
 }

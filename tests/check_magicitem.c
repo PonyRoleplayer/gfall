@@ -167,12 +167,14 @@ static void itemmaker_checks(void)
 
         check_expect(item_enchanted(ring),"the bound item retains its powers");
         if (item_enchanted(ring)) {
+            const EnchantWorld *was_world = enchant_world();
+
             g_released = -1;
             enchant_set_world(&world);
             object_edit(ring)->condition = 1;
             item_wear(ring,10);
             check_expect(!object_at(ring) && g_released == 31,"combat wear destroys a broken enchanted item and releases its bound soul");
-            enchant_set_world(0);
+            enchant_set_world(was_world);
         }
     }
     /* Slice 1 of the enchantments in play: a held spell lasting while the ring is worn, Enhances skill's +15 and Absorbs spells' condition. */
@@ -437,13 +439,15 @@ void check_magicitem(void)
             int before, ok = 0, k;
 
             if (staff) {
+                const EnchantWorld *was_world = enchant_world();
+
                 enchant_set_world(&wab);
                 before = object_at(staff)->condition;
                 g_transforms = 0;
                 enchant_strike_for(staff,-1,0,10,7);
                 for (k = 0; k < 17; k++) { ok |= g_transform_kind == g_wabbajack_kinds[k]; }
                 check_expect(object_at(staff) && g_transforms == 1 && ok && object_at(staff)->condition == before - 5, "magicitem: a Wabbajack blow did not change the creature into one of its kinds and wear by the change");
-                enchant_set_world(0);
+                enchant_set_world(was_world);
                 object_delete(staff);
             }
         }

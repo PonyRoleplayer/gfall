@@ -197,6 +197,7 @@ static void vampirism(void)
 {
     CharacterState *who;
     EnchantWorld world;
+    const EnchantWorld *was_world;
     int health;
 
     start();
@@ -219,6 +220,8 @@ static void vampirism(void)
     check_expect(curse_hungry(), "curse: a vampire 961 minutes from the last kill is not hungry");
     /* Sunlight: 12 a four-minute step, outdoors by day. */
     memset(&world, 0, sizeof(world)); world.daylight = daylight;
+    /* The game's world put back after, not none: the world suites after this one play in it (its daylight, its temples). */
+    was_world = enchant_world();
     enchant_set_world(&world);
     health = who->health; g_day = 1;
     enchant_minutes();
@@ -227,7 +230,7 @@ static void vampirism(void)
     g_day = 0; health = who->health;
     state_pass_minutes(8);
     check_expect(who->health == health, "curse: a vampire was hurt away from daylight");
-    enchant_set_world(0);
+    enchant_set_world(was_world);
     curse_cure_vampirism();
     check_expect(!curse_is_vampire() && curse_form() == 0 && who->attribute[ATTR_STR] == 50 && who->skill[3] == 40 && marked_spells() == 0 &&
                  !(game_state()->career.flags & 0x30) && !(game_state()->career.immunity & 0x41) && guild_find_kind(142), "curse: the cure did not restore a vampire");

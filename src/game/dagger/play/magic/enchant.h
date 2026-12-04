@@ -98,6 +98,8 @@ typedef struct EnchantWorld {
     int (*transform)(int victim, int kind);
 } EnchantWorld;
 void enchant_set_world(const EnchantWorld *world);
+/* The world set now, 0 for none: a test that sets its own puts this one back after, not none (the suites after it play in the game's world). */
+const EnchantWorld *enchant_world(void);
 
 /* item_damage (equip.c 731): the item's condition goes down by n; one with no more than that breaks (item_break: "%s is broken.", worn effects removed, a soul-bound
  * item says its soul is released, and an enchanted one is gone). */
