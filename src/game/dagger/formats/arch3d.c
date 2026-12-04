@@ -567,33 +567,101 @@ static void corners_add(const Pt *pts, int n, int face)
  * second on the 233, when a streamed town met it (docs/streaming.md).
  */
 static int g_byx[WELD_POINTS];
+/*
+ * And in order of y and of z: a face scans the run of whichever axis
+ * its box holds the fewest corners along (a long wall down x is narrow
+ * in z). The corners found are the same on any axis.
+ */
+static int g_byy[WELD_POINTS];
+static int g_byz[WELD_POINTS];
+
+/* A radix digit: 8 bits, four passes over a 32-bit key. */
+#define SORT_DIGIT_BITS 8
+#define SORT_DIGITS (1 << SORT_DIGIT_BITS)
+#define SORT_PASSES (32 / SORT_DIGIT_BITS)
+/* Flips a signed key's sign bit, so its bits sort as the number does. */
+#define SORT_SIGN 0x80000000u
+static int g_sort_tmp[WELD_POINTS];
+
+/*
+ * The corners' numbers in order of key[], ties by number: a radix sort,
+ * least digit first, each pass stable, so a tie keeps the order of the
+ * numbers and the order is the table's, as the shell sort before it
+ * gave, in four passes, not some hundred thousand comparisons.
+ */
+static void corners_by(const int *key, int *by)
+{
+    int count[SORT_DIGITS];
+    int pass;
+    int i;
+    int *from;
+    int *to;
+
+    for (i = 0; i < g_corners; i++) {
+        by[i] = i;
+    }
+    from = by;
+    to = g_sort_tmp;
+    for (pass = 0; pass < SORT_PASSES; pass++) {
+        int shift;
+        int sum;
+
+        shift = pass * SORT_DIGIT_BITS;
+        for (i = 0; i < SORT_DIGITS; i++) {
+            count[i] = 0;
+        }
+        for (i = 0; i < g_corners; i++) {
+            count[(((df_u32)key[from[i]] ^ SORT_SIGN) >> shift) & (SORT_DIGITS - 1)]++;
+        }
+        sum = 0;
+        for (i = 0; i < SORT_DIGITS; i++) {
+            int c;
+
+            c = count[i];
+            count[i] = sum;
+            sum += c;
+        }
+        for (i = 0; i < g_corners; i++) {
+            int v;
+
+            v = from[i];
+            to[count[(((df_u32)key[v] ^ SORT_SIGN) >> shift) & (SORT_DIGITS - 1)]++] = v;
+        }
+        from = to;
+        to = from == by ? g_sort_tmp : by;
+    }
+    /* An even number of passes ends back in by. */
+}
 
 static void corners_sort(void)
 {
-    int gap;
-    int i;
-
     if (g_corners < 1) {
         return;
     }
-    for (i = 0; i < g_corners; i++) {
-        g_byx[i] = i;
-    }
-    /* Shell sort: a few thousand, once a model. Ties by index, so the order is the table's. */
-    for (gap = g_corners / 2; gap > 0; gap /= 2) {
-        for (i = gap; i < g_corners; i++) {
-            int v;
-            int j;
+    corners_by(g_cx, g_byx);
+    corners_by(g_cy, g_byy);
+    corners_by(g_cz, g_byz);
+}
 
-            v = g_byx[i];
-            for (j = i; j >= gap && (g_cx[g_byx[j - gap]] > g_cx[v]
-                                      || (g_cx[g_byx[j - gap]] == g_cx[v] && g_byx[j - gap] > v));
-                 j -= gap) {
-                g_byx[j] = g_byx[j - gap];
-            }
-            g_byx[j] = v;
+/* The first of the corners sorted by[] on key[] at or past v: a binary search. */
+static int corners_from(const int *key, const int *by, int v)
+{
+    int lo;
+    int hi;
+
+    lo = 0;
+    hi = g_corners;
+    while (lo < hi) {
+        int mid;
+
+        mid = (lo + hi) / 2;
+        if (key[by[mid]] < v) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
         }
     }
+    return lo;
 }
 
 static int g_cand[WELD_POINTS];
@@ -685,33 +753,48 @@ static int weld(int face, Pt *pts, int n, int *uv_u, int *uv_v)
         by1 += WELD_MARGIN;
         bz0 -= WELD_MARGIN;
         bz1 += WELD_MARGIN;
-        lo = 0;
-        hi = g_corners;
-        while (lo < hi) {
-            int mid;
+        /* Each axis's run of corners inside the box, and the shortest of the three scanned. */
+        {
+            int run;
+            int from;
+            int end;
+            const int *by;
 
-            mid = (lo + hi) / 2;
-            if (g_cx[g_byx[mid]] < bx0) {
-                lo = mid + 1;
-            } else {
-                hi = mid;
+            lo = corners_from(g_cx, g_byx, bx0);
+            hi = corners_from(g_cx, g_byx, bx1 + 1);
+            by = g_byx;
+            run = hi - lo;
+            from = corners_from(g_cy, g_byy, by0);
+            end = corners_from(g_cy, g_byy, by1 + 1);
+            if (end - from < run) {
+                lo = from;
+                hi = end;
+                by = g_byy;
+                run = end - from;
             }
-        }
-        g_ncand = 0;
-        for (i = lo; i < g_corners && g_cx[g_byx[i]] <= bx1; i++) {
-            k = g_byx[i];
-            if (g_cy[k] < by0 || g_cy[k] > by1 || g_cz[k] < bz0 || g_cz[k] > bz1) {
-                continue;
+            from = corners_from(g_cz, g_byz, bz0);
+            end = corners_from(g_cz, g_byz, bz1 + 1);
+            if (end - from < run) {
+                lo = from;
+                hi = end;
+                by = g_byz;
             }
-            /* In the table's order: an insertion, the run is short. */
-            {
-                int j;
-
-                for (j = g_ncand; j > 0 && g_cand[j - 1] > k; j--) {
-                    g_cand[j] = g_cand[j - 1];
+            g_ncand = 0;
+            for (i = lo; i < hi; i++) {
+                k = by[i];
+                if (g_cx[k] < bx0 || g_cx[k] > bx1 || g_cy[k] < by0 || g_cy[k] > by1 || g_cz[k] < bz0 || g_cz[k] > bz1) {
+                    continue;
                 }
-                g_cand[j] = k;
-                g_ncand++;
+                /* In the table's order: an insertion, the run is short. */
+                {
+                    int j;
+
+                    for (j = g_ncand; j > 0 && g_cand[j - 1] > k; j--) {
+                        g_cand[j] = g_cand[j - 1];
+                    }
+                    g_cand[j] = k;
+                    g_ncand++;
+                }
             }
         }
     }
