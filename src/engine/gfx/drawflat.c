@@ -446,8 +446,17 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
     if (!slot || slot->age > SHADOW_FLOOR_SECONDS || df_absf(slot->x - e->x) > SHADOW_FLOOR_MOVE || df_absf(slot->z - e->z) > SHADOW_FLOOR_MOVE) {
         float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, west, east, south, north;
 
-        if (!slot) { slot = oldest; }
-        slot->e = e; slot->x = e->x; slot->z = e->z; slot->age = 0.0f;
+        /*
+         * A slot newly given starts part way through its quarter second, by its place in the cache: twelve entities seen in one frame then ask
+         * again in twelve frames, not all in one (sixty gathers at once). A refresh starts from 0 as before.
+         */
+        if (!slot) {
+            slot = oldest;
+            slot->age = (float)(slot - g_shadow_floor) * (SHADOW_FLOOR_SECONDS / (float)DRAW_SHADOWS_MOST);
+        } else {
+            slot->age = 0.0f;
+        }
+        slot->e = e; slot->x = e->x; slot->z = e->z;
         slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y)
                    && collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &west) && collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &east)
                    && collide_floor_at(&level->scene, e->x, e->z - r, top, bottom, &south) && collide_floor_at(&level->scene, e->x, e->z + r, top, bottom, &north);
