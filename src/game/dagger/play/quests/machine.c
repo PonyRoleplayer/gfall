@@ -674,7 +674,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         }
         break;
     case QOP_CURE_DISEASES:
-        if (quest_arg_state(q, op, 0) && !(op->flags & 1)) { ailments_cure(0, 0); quest_op_done(q, op); }
+        /* qcom.c 421: spfx_cure_disease(player_entity, ...): the player's diseases and a pending infection, not the place's first creature's (index 0), as it was. */
+        if (quest_arg_state(q, op, 0) && !(op->flags & 1)) { ailments_cure(TARGET_PLAYER, 0); quest_op_done(q, op); }
         break;
     case QOP_CHANGE_REPUTATION:
         if (quest_arg_state(q, op, 0) && !(op->flags & 1)) {
@@ -710,7 +711,8 @@ static void run_op(int slot, QuestState *q, QbnOp *op)
         }
         break;
     case QOP_INFECT:
-        if (quest_arg_state(q, op, 0) && !(op->flags & 1)) { disease_infect(0, op->arg[1].value, 1); quest_op_done(q, op); }
+        /* qcom.c 623: disease_infect(player_entity, ...): the player, not the place's first creature (index 0), as it was. */
+        if (quest_arg_state(q, op, 0) && !(op->flags & 1)) { disease_infect(TARGET_PLAYER, op->arg[1].value, 1); quest_op_done(q, op); }
         break;
     case QOP_FACTION_REPUTATION:
         /* Once a game minute while the state is clear: set when the faction's reputation (as it stands) is at least the value. */

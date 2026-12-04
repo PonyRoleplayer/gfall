@@ -21,6 +21,9 @@ for now. Each line names where to look.
 - **The Mages' identify seller (801) dereferences a null membership for a stranger** in the original; we say "reserved for members only".
 - **The unknown brew's spell keeps whatever the spell maker's record held before** (fields the brew does not set); we use zeros (`brew_record`).
 - **Daedra: the fourth day entry is a sentinel**, not a day (`daedra_offer`).
+- **Wizard Fever's row of the disease table carries Chrondiasis's id (15)**, in FALL.EXE's own data (`disease_table[16]`, read whole by `disease_infect`): a player who catches it holds a record of id 15, which runs Wizard Fever's course (Intelligence and magicka, 2 to 4 a day, 3 to 18 days) but which the status names by record 115 (Chrondiasis), as the original does (`tables/magicdata.h`, `ailments.c`; found 2026-12-04).
+- **A poison run out turns into disease 0, recovering** (`poison_tick` sets the id to 0 and the days to 254 once an attribute poison has done its work): while the attributes come back, the status says Witches' Pox's record and a temple's cure counts it as a disease (`ailments.c`, `magic_status`; found 2026-12-04).
+- **A lycanthrope's hunger compounds** (`disease_lycanthrope_tick` scales the current maximum health, not the true one, so it falls toward 4 within a day of the second fortnight; `docs/curses.md` 12.3), and **the moon days force the beast at every clock call** (12.7). `curse.c`.
 
 ## Deviations we took (to be made faithful)
 

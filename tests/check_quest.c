@@ -554,9 +554,53 @@ static void check_cures(void)
     check_cure_vampire();
 }
 
+/*
+ * Op 72 makes the player ill (qcom.c 623: disease_infect(player_entity, ..., 1)): a quest made in memory with op 72 always on and a disease's number gives the player that
+ * disease. It infected the place's first creature (target 0), or nobody; op 49's cure had the same target.
+ */
+#define INFECT_OP 72
+#define CURE_OP 49
+#define INFECT_DISEASE 3
+#define INFECT_LEVEL 10
+static void check_infect_op(void)
+{
+    static df_u8 file[1024];
+    int infect[5] = {-1, 0, -2, -2, -2}, end[5] = {-1, -2, -2, -2, -2};
+    int slot, level = character_state()->level, size = 0x80 + 2 * 87 + 8;
+
+    memset(file, 0, sizeof(file));
+    put16(file + 0x10 + 8 * 2, 2); put16(file + 0x10 + 9 * 2, 1);
+    put16(file + 0x24 + 8 * 2, 0x80); put16(file + 0x24 + 9 * 2, 0x80 + 2 * 87);
+    put16(file + 0x80 + 2 * 87, 0); put32(file + 0x80 + 2 * 87 + 4, 100u);
+    put_op(file + 0x80, INFECT_OP, -1, infect, 0); put_lit(file + 0x80 + 6 + 15, INFECT_DISEASE);
+    put_op(file + 0x80 + 87, 6, -1, end, 0);
+    character_state()->level = INFECT_LEVEL;
+    ailments_cure(-1, 0);
+    quest_reset();
+    slot = quest_start_bytes("TEST0072", file, size, 0);
+    quest_run();
+    check_expect(slot == 0 && ailments_has(-1, INFECT_DISEASE), "quest: op 72 did not make the player ill");
+    /* Op 49 cures the player's diseases (qcom.c 421: spfx_cure_disease(player_entity, ...)), a pending infection with them; it cured the place's first creature. */
+    quest_reset();
+    memset(file, 0, sizeof(file));
+    put16(file + 0x10 + 8 * 2, 2); put16(file + 0x10 + 9 * 2, 1);
+    put16(file + 0x24 + 8 * 2, 0x80); put16(file + 0x24 + 9 * 2, 0x80 + 2 * 87);
+    put16(file + 0x80 + 2 * 87, 0); put32(file + 0x80 + 2 * 87 + 4, 100u);
+    put_op(file + 0x80, CURE_OP, -1, end, 0);
+    put_op(file + 0x80 + 87, 6, -1, end, 0);
+    curse_infect_vampirism();
+    slot = quest_start_bytes("TEST0049", file, size, 0);
+    quest_run();
+    check_expect(slot == 0 && !ailments_has(-1, INFECT_DISEASE) && !curse_infected(), "quest: op 49 did not cure the player's disease and pending infection");
+    ailments_cure(-1, 0);
+    quest_reset();
+    character_state()->level = level;
+}
+
 void check_quest(void)
 {
     check_notes();
+    check_infect_op();
     static Qbn q;
     static df_u8 file[4096];
     DIR *dir;
