@@ -16,7 +16,11 @@
 #define BEDS 3
 /* A bed fades this much of its volume a second. */
 #define BED_FADE 0.5f
-/* Under a roof in a storm (Soundscape.roof): a muffled thunder every ROOF_THUNDER_LEAST to ROOF_THUNDER_MOST seconds, the longer the milder the storm. */
+/* A thunderclap's volume, THUNDER_VOLUME_LEAST and THUNDER_VOLUME_STORM more by the storm's strength (0..1), and its pan, random across THUNDER_PAN_SPREAD centred on the middle: outdoors after a stroke, and muffled under a roof. */
+#define THUNDER_VOLUME_LEAST 0.6f
+#define THUNDER_VOLUME_STORM 0.4f
+#define THUNDER_PAN_SPREAD 1.6f
+/* Under a roof in a storm (Soundscape.roof): a muffled thunder every ROOF_THUNDER_LEAST to ROOF_THUNDER_MOST seconds and up to ROOF_THUNDER_LEAST more, the longer the milder the storm. */
 #define ROOF_THUNDER_LEAST 6.0f
 #define ROOF_THUNDER_MOST 30.0f
 /* A noise "somewhere round": this far off, heard full within ROUND_INNER. */
@@ -407,8 +411,8 @@ void ambience_frame(const Level *level, const Camera *cam, const Weather *w,
         if (g_thunder >= 0.0f) {
             g_thunder -= secs;
             if (g_thunder < 0.0f) {
-                sound_play(sc->thunder[pick(sc->nthunder)], 0.6f + 0.4f * g_storm,
-                           (rnd() - 0.5f) * 1.6f, 0);
+                sound_play(sc->thunder[pick(sc->nthunder)], THUNDER_VOLUME_LEAST + THUNDER_VOLUME_STORM * g_storm,
+                           (rnd() - 0.5f) * THUNDER_PAN_SPREAD, 0);
             }
         }
         /* A storm heard from under a roof: no stroke is seen, so the thunder comes on its own clock, muffled. */
@@ -418,7 +422,8 @@ void ambience_frame(const Level *level, const Camera *cam, const Weather *w,
             }
             g_roof_thunder -= secs;
             if (g_roof_thunder < 0.0f) {
-                sound_play(sc->thunder[pick(sc->nthunder)], (0.6f + 0.4f * w->storm) * (float)SOUND_MUFFLE / (float)SOUND_MUFFLE_WHOLE, (rnd() - 0.5f) * 1.6f, 0);
+                sound_play(sc->thunder[pick(sc->nthunder)], (THUNDER_VOLUME_LEAST + THUNDER_VOLUME_STORM * w->storm) * (float)SOUND_MUFFLE / (float)SOUND_MUFFLE_WHOLE,
+                           (rnd() - 0.5f) * THUNDER_PAN_SPREAD, 0);
                 g_roof_thunder = -1.0f;
             }
         } else {
