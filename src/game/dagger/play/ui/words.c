@@ -1,5 +1,6 @@
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/play/ui/words.h"
+#include "game/dagger/play/people/names.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/tables/tables.h"
 #include "engine/core/df.h"
@@ -18,6 +19,14 @@
 #define RECORD_JOKE 200
 /* A race's oaths: its own record, in the order of g_oath_of_race. */
 #define RECORD_OATHS 201
+
+/* %fn, %fn2, %mn, %mn2 (macro_fn_female_name and its kin): a random name from the expansion's one seed (parse_name_seed, taken when an expansion starts) plus the code's own
+ * offset, its bank the stream's first draw masked by NAME_ROLL_BANKS. */
+#define NAME_SEED_FN 0u
+#define NAME_SEED_FN2 123u
+#define NAME_SEED_MN 3457u
+#define NAME_SEED_MN2 9543u
+#define NAME_ROLL_BANKS 7u
 
 /* Which of the oath records each race (RACE_*) swears by. */
 static const signed char g_oath_of_race[9] = { 3, 3, 2, 0, 7, 6, 5, 1, 4 };
@@ -54,6 +63,19 @@ void words_use(const Words *w)
 
 static int (*g_roll)(int n);
 static df_u32 g_dice = 12345u;
+/* parse_name_seed: taken once at the start of each expansion, so one name code said twice in a text is the same name. */
+static df_u32 g_name_seed;
+
+static void name_seed_take(void) { g_name_seed = watcom_next(&g_dice); }
+
+/* A random name for %fn and its kin: the bank drawn first on the code's stream, then the name on the stream after it. */
+static void random_name(df_u32 offset, int female, char *out, int cap)
+{
+    df_u32 seed = g_name_seed + offset;
+    int bank = (int)(watcom_next(&seed) & NAME_ROLL_BANKS);
+
+    name_seeded(bank, female, seed, out, cap);
+}
 
 void words_set_roll(int (*roll)(int n)) { g_roll = roll; }
 
@@ -213,6 +235,10 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         text = w->faction_ally_enemy;
     } else if (df_eq(macro, "fea")) {
         text = w->faction_enemy_ally;
+    } else if (df_eq(macro, "fn") || df_eq(macro, "fn2") || df_eq(macro, "mn") || df_eq(macro, "mn2")) {
+        /* Until 2026-12-03 these said nothing: a talk's "Does %key have anythin' ta do with %fn?" (TEXT.RSC 7269) lost its name. */
+        random_name(df_eq(macro, "fn") ? NAME_SEED_FN : df_eq(macro, "fn2") ? NAME_SEED_FN2 : df_eq(macro, "mn") ? NAME_SEED_MN : NAME_SEED_MN2, macro[0] == 'f', out, cap);
+        return;
     } else if (df_eq(macro, "fcn")) {
         text = w->far_town ? w->far_town : "";
     } else if (macro[0] == 'f') {
@@ -270,6 +296,7 @@ static void expand(const char *src, char *out, int cap, int depth)
 
 void words_expand(const char *src, char *out, int cap)
 {
+    name_seed_take();
     expand(src, out, cap, 0);
 }
 
@@ -278,7 +305,7 @@ static int macro_known(const char *macro)
 {
     static const char *const known[] = {
         "pcn", "pc", "pcf", "pcnf", "ra", "lev", "hnr", "pct", "t", "oth", "1com", "2com", "n", "key", "loc",
-        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "gdd", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3"
+        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "gdd", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3", "fn", "fn2", "mn", "mn2"
     };
     int i;
 
@@ -319,6 +346,7 @@ int words_say_plain(int record, char *out, int cap)
             s--;
         }
     }
+    name_seed_take();
     expand(line, out, cap, 0);
     return text_length(out);
 }
@@ -329,6 +357,7 @@ int words_say(int record, char *out, int cap)
         out[0] = 0;
         return -1;
     }
+    name_seed_take();
     say_into(record, out, cap, 0);
     return text_length(out);
 }

@@ -2784,6 +2784,15 @@ static void check_court_talk(void)
         quest_expand(-1, "the %t and %pct", said, (int)sizeof(said), 0, 0);
         check_expect(title[0] && strstr(said, title) && strstr(said, character_state()->name) && !strstr(said, " Sir") && !strstr(said, " Lady"),
                      "court: a quest's %t is not the region's ruler's title, or its %pct not the player's name");
+        /* %fn and %mn are random names (macro_fn_female_name, macro_mn_male_name): each said something, the same name twice in one text. */
+        quest_expand(-1, "[%fn][%mn][%fn]", said, (int)sizeof(said), 0, 0);
+        {
+            const char *second = strchr(said + 1, '[');
+            const char *third = second ? strchr(second + 1, '[') : 0;
+
+            check_expect(said[1] != ']' && second && second[1] != ']' && third && !strncmp(said, third, (size_t)(second - said)),
+                         "court: %fn or %mn said no name, or %fn twice in one text was not the same name");
+        }
     }
 }
 
