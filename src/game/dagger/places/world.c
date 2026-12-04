@@ -1,4 +1,6 @@
 #include "game/dagger/places/world_internal.h"
+#include "game/dagger/tables/traveldefs.h"
+#include "game/dagger/tables/buildingtypes.h"
 
 /*
  * Privateer's Hold. MAPDITEM.017 places S0000999.RDB on the origin
@@ -231,6 +233,9 @@ static World *assemble(const Dungeon *hold, int require_start, int inside_block,
                               &world->building, &world->faction)) {
                 world->building = -1;
                 world->faction = 0;
+            } else if (!world->faction && world->building != BUILDING_PALACE) {
+                /* rmb_set_building_factions: a building of no faction is its region's, as town.c gives the town's list. */
+                world->faction = region_building_faction(hold->region);
             }
         } else if (hold->outdoor) {
             /* With the block's own trees and rocks, of the climate's nature archive in the season: plain flats, drawn at any distance (no flora here to match). */

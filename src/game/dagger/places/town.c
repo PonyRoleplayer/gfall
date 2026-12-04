@@ -2,6 +2,8 @@
 #include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/rmb.h"
+#include "game/dagger/tables/traveldefs.h"
+#include "game/dagger/tables/buildingtypes.h"
 #include "engine/core/mem.h"
 #include "engine/core/log.h"
 
@@ -85,7 +87,8 @@ const TownBuilding *town_buildings(int region, int index, int *count)
                 }
                 object_id += (df_u32)counts[r].outside;
             }
-            t->faction = faction;
+            /* rmb_set_building_factions: a building of no faction is its region's (traveldefs.h); world.c fills the building entered the same way. */
+            t->faction = faction || type == BUILDING_PALACE ? faction : region_building_faction(region);
             t->x = (float)g_town.block[b].x * BLOCK_SIDE + x;
             t->z = (float)g_town.block[b].z * BLOCK_SIDE + z;
         }

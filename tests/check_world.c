@@ -30,6 +30,7 @@
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/items/describe.h"
+#include "game/dagger/tables/traveldefs.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/play/travel/maps.h"
 #include "game/dagger/play/travel/townmap.h"
@@ -3576,6 +3577,38 @@ static void check_every_spell_help(void)
     check_expect(said > 0 && !empty && !left, "spells: a standard spell's help is empty or shows a % code");
 }
 
+/*
+ * rmb_set_building_factions: a building whose faction is 0 in MAPS.BSA takes its region's (region_building_faction), every one but the palace. Dwynnen's ten temples
+ * have 0 there: until 2026-12-03 they had no name and no faction; FALL.EXE signs them for their region's people, as here.
+ */
+#define DWYNNEN_REGION 5
+#define DWYNNEN_PLACES_MOST 1024
+static void check_unfactioned_buildings(void)
+{
+    static DunRef refs[DWYNNEN_PLACES_MOST];
+    const Faction *people = faction_find(region_building_faction(DWYNNEN_REGION));
+    int n, k, i, count, region, index, block, record, zero = 0, temples = 0, signed_for = 0;
+    float x, z;
+    char name[96];
+
+    n = exterior_list_region(DWYNNEN_REGION, refs, DWYNNEN_PLACES_MOST);
+    for (k = 0; people && k < n; k++) {
+        const TownBuilding *rows = town_buildings(DWYNNEN_REGION, refs[k].index, &count);
+
+        for (i = 0; rows && i < count; i++) {
+            if (rows[i].type == BUILDING_PALACE) { continue; }
+            zero += !rows[i].faction;
+            if (rows[i].type != BUILDING_TEMPLE || rows[i].faction != people->id) { continue; }
+            temples++;
+            gfall_building_name(&rows[i], DWYNNEN_REGION, refs[k].index, name, (int)sizeof(name));
+            signed_for += df_eq(name, people->name);
+        }
+    }
+    /* The town list is one town's at a time: the town the player stands in is read again. */
+    if (travel_town_here(&g_camera, &region, &index, &x, &z, &block, &record)) { town_buildings(region, index, &count); }
+    check_expect(people && n > 0 && !zero && temples > 0 && signed_for == temples, "towns: a building of no faction kept none, or a temple of its region's people has not their name");
+}
+
 static void check_every_service(void)
 {
     static int done[KIND_GUILD_MASK + 1 + TEMPLES * 2][SVC_NONE + 1];
@@ -4597,6 +4630,7 @@ void check_world(const char *root)
     check_every_quest();
     check_every_service();
     check_every_spell_help();
+    check_unfactioned_buildings();
 restore:
     seam_close_hold(); check_restore(&g_before); state_restore_world(); world_restore();
     fs_delete("gfall\\saves\\S0006.SAV"); fs_remove_dir("gfall\\saves"); fs_remove_dir("gfall");

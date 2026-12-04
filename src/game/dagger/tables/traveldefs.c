@@ -11,3 +11,7 @@ int travel_terrain(int climate)
     category = climate_category(climate);
     return category < 6 ? g_travel_terrain[category] : 0;
 }
+int region_building_faction(int region)
+{
+    return region >= 0 && region < (int)(sizeof(g_region_building_faction) / sizeof(g_region_building_faction[0])) ? g_region_building_faction[region] : 0;
+}

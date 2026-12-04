@@ -177,6 +177,7 @@ TABLES_SRC := \
 	src/game/dagger/tables/enemies.c \
 	src/game/dagger/tables/combatdefs.c \
 	src/game/dagger/tables/forecast.c \
+	src/game/dagger/tables/traveldefs.c \
 	src/game/dagger/tables/sounds.c
 
 # A place built from the files: a Level the engine draws.
@@ -229,7 +230,6 @@ GFALL_GAME_SRC := \
 	src/game/dagger/tables/doordefs.c \
 	src/game/dagger/tables/progressdefs.c \
 	src/game/dagger/tables/magicdefs.c \
-	src/game/dagger/tables/traveldefs.c \
 	src/game/dagger/places/place.c \
 	src/game/dagger/play/state.c \
 	src/game/dagger/play/objects.c \
