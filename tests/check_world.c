@@ -3848,6 +3848,7 @@ static void check_every_service(void)
  * Where a rest in the open is vagrancy (rest_allowed, lodging.h): the app says what kind of location the player stands in (gfall_rest_site). A graveyard's ground is no town, and a
  * rest there is allowed; a city's street is. The kind was never filled in, so every location was a city.
  */
+#define GRAVE_NIGHT_ROLLS 600
 static void check_rest_outdoors(void)
 {
     static const int kinds[2] = { WORLDMAP_GRAVEYARD, WORLDMAP_TOWN_CITY };
@@ -3864,6 +3865,19 @@ static void check_rest_outdoors(void)
         gfall_people_set_camera(&g_camera);
         check_expect(gfall_rest_site(&site) && site.kind == SITE_TOWN && site.location_kind == kinds[k], "rest outdoors: the site does not say what kind of location the player stands in");
         check_expect(rest_allowed(&site, game_state()->minutes, &to_room) == allowed[k], "rest outdoors: a graveyard's ground is vagrancy, or a city's street is not");
+        if (kinds[k] == WORLDMAP_GRAVEYARD) {
+            /*
+             * Graveyards by night (docs/game-additions.md 41) through the app's own site and graveyard hooks: where a journey sets the player down, inside the graveyard's
+             * blocks, the site says settlement, and the night's creatures were the settlement's (orcs, rats, thieves), never the crypt's dead (docs/fixed-bugs.md). The first
+             * to come at night is undead. GRAVE_NIGHT_ROLLS rolls at most.
+             */
+            int n, came = -1;
+
+            for (n = 0; n < GRAVE_NIGHT_ROLLS && came < 0; n++) {
+                if (encounter_minute(&seam_level()->scene, &g_camera, (df_u32)ENC_ROLL_MINUTES, ENCOUNTER_REST)) { came = dungeon_kind(dungeon_count() - 1); }
+            }
+            check_expect(came >= 0 && foe_category(came) == FOE_UNDEAD && !ENEMY_IS_CLASS(came), "rest outdoors: the first creature to come by night among a graveyard's stones is not undead");
+        }
     }
     cmd_run("goto Daggerfall"); change();
     random_seed(stream);
