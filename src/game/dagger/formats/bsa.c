@@ -11,30 +11,15 @@ struct Bsa {
     int cap;
     BsaRec *recs;
     /*
-     * The heap the archive was opened on, as heap_now saw it: bsa_close
-     * frees the records and this struct only under the same one
+     * The heap the archive was opened on (mem_where): bsa_close frees the
+     * records and this struct only while mem_where_same holds
      * (docs/memory.md, What a place gives back).
      */
-    MemHeap *heap;
-    df_u32 epoch;
+    MemWhere where;
 };
 
 /* Archives closed under another heap than they were opened on, kept: bsa_kept. */
 static int g_kept;
-
-/*
- * The heap mem_alloc takes from now, as far as this file can tell: the
- * heap set with mem_heap_use (read by setting it straight back, nothing
- * allocated between), and mem_epoch, which moves whenever a temp heap
- * begins or ends. With no heap set and the epoch unchanged, the temp or
- * main heap is the same one.
- */
-static void heap_now(MemHeap **heap, df_u32 *epoch)
-{
-    *heap = mem_heap_use(0);
-    mem_heap_use(*heap);
-    *epoch = mem_epoch();
-}
 
 static void rec_swap(BsaRec *a, BsaRec *b)
 {
@@ -119,7 +104,7 @@ Bsa *bsa_open(const char *rel)
     if (!bsa) {
         return 0;
     }
-    heap_now(&bsa->heap, &bsa->epoch);
+    mem_where(&bsa->where);
     bsa->file = vfs_open(rel);
     if (!bsa->file) {
         bsa_close(bsa);
@@ -222,17 +207,12 @@ Bsa *bsa_open(const char *rel)
  */
 void bsa_close(Bsa *bsa)
 {
-    MemHeap *heap;
-    df_u32 epoch;
-
     if (!bsa) {
         return;
     }
     vfs_close(bsa->file);
     bsa->file = 0;
-    heap_now(&heap, &epoch);
-    /* A heap set with mem_heap_use is one heap whatever temp heaps came and went; the temp or main heap is the same one only while the epoch stands. */
-    if (heap != bsa->heap || (!heap && epoch != bsa->epoch)) {
+    if (!mem_where_same(&bsa->where)) {
         g_kept++;
         log_print(LOG_DEBUG, "bsa: an archive closed under another heap than it was opened on: %d records kept",
                   bsa->cap);
