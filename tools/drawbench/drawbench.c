@@ -728,7 +728,15 @@ static int bench_main(void *instance)
         fs_set_root(root);
         out(root); out("\n");
     }
-    if (!maindat_start()) { out("maindat failed\n"); }
+    /* The tables' start (docs/data.md): cooked on the first run, read after; timed by the performance counter, the profile's clock not yet calibrated. */
+    {
+        LARGE_INTEGER f, t0, t1;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&t0);
+        if (!maindat_start()) { out("maindat failed\n"); }
+        QueryPerformanceCounter(&t1);
+        outf("maindat_start: %d us\n", (int)((t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart), 0, 0, 0);
+    }
     if (!gfx_startup(0)) { out("gfx_startup: "); out(gfx_error()); out("\n"); return 1; }
     stub = GetModuleHandleA("glide2x.dll");
     g_counts = stub ? (counts_fn)(void *)GetProcAddress(stub, "stub_counts") : 0;
