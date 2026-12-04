@@ -270,6 +270,14 @@ typedef struct Span {
      */
     int efirst;
     int ecount;
+    /*
+     * And its lights (Scene.sprite_spans 1): the frame's walks over the
+     * lights (the eye's light, the decals) take these ranges, in order,
+     * not the whole array: a dungeon's stream holds 128 a slot, 15,488,
+     * of which a few dozen are lit (light_first, light_next).
+     */
+    int lfirst;
+    int lcount;
 } Span;
 
 typedef struct Scene {

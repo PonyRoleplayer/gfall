@@ -64,6 +64,18 @@ int light_shadow(void);
 /* Lights of the built scene; 0 outdoors. */
 int light_count(void);
 /*
+ * The built scene's lights a frame walks, in index order:
+ *     for (i = light_first(&w); i >= 0; i = light_next(&w, i))
+ * Every one of a place loaded whole; a stream's done slots' own
+ * (Span.lfirst, lcount), not its empty slots, which light nothing.
+ */
+typedef struct LightWalk {
+    int span;
+    int end;
+} LightWalk;
+int light_first(LightWalk *w);
+int light_next(LightWalk *w, int i);
+/*
  * How bright light i burns at seconds, 0..LIGHT_FLICKER_FULL: full for a
  * steady light; a flame (Light.flicker) wavers between LIGHT_FLICKER_LOW and
  * full, on its own course, about LIGHT_FLICKER_RATE times a second.

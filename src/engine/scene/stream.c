@@ -152,6 +152,10 @@ static void empty_slot(int s)
     g_spans[2 * s].ecount = 0;
     g_spans[2 * s + 1].efirst = s * g_cap.emitters;
     g_spans[2 * s + 1].ecount = 0;
+    g_spans[2 * s].lfirst = 0;
+    g_spans[2 * s].lcount = 0;
+    g_spans[2 * s + 1].lfirst = s * g_cap.lights;
+    g_spans[2 * s + 1].lcount = 0;
     g_slot[s].used = 0;
     g_slot[s].done = 0;
     g_slot[s].data = 0;
@@ -919,6 +923,8 @@ static void finish(int s)
     rest->scount = sl->sprites;
     rest->efirst = s * g_cap.emitters;
     rest->ecount = sl->emitters;
+    rest->lfirst = s * g_cap.lights;
+    rest->lcount = sl->lights;
     update_rest_box(s);
     sl->done = 1;
     choose_ground(s, g_ccx, g_ccz);

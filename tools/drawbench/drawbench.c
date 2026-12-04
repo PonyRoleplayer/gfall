@@ -39,8 +39,10 @@
 #include "game/dagger/places/wild.h"
 #include "game/dagger/places/travel.h"
 #include "game/dagger/places/terrain.h"
+#include "game/dagger/places/dunstream.h"
 #include "game/dagger/formats/bsa.h"
 #include "engine/sound/mixer.h"
+#include "engine/gfx/mip.h"
 #include "game/dagger/formats/arch3d.h"
 #include "game/dagger/tables/maindat.h"
 
@@ -236,6 +238,12 @@ typedef void (*step_fn)(Camera *cam);
 static void stream_step(Camera *cam)
 {
     wild_update(cam, gfx_stream_budget(STREAM_FALLBACK_MS));
+}
+
+/* A dungeon streamed by block, as GFALL opens one (travel.c, dunstream.c). */
+static void dungeon_step(Camera *cam)
+{
+    dunstream_update(cam, gfx_stream_budget(STREAM_FALLBACK_MS));
 }
 
 static void spin(const char *label, Camera *cam, const Level *level, World *world, step_fn step)
@@ -556,6 +564,45 @@ static void mix_check(void)
     mix_set_mmx(1);
 }
 
+/*
+ * A 256 sprite's sharp copy made as the residency makes it in the frame
+ * (mip_build's cutout top, docs/streaming.md): an oval of colours on
+ * clear ground, the way a creature's frame is padded, microseconds a
+ * copy. BENCH_SPRITE=1 runs it on its own, sampled (a scene of its own).
+ */
+#define SPRITE_SIDE 256
+#define SPRITE_RUNS 400
+static void sprite_check(void)
+{
+    static df_u8 pic[SPRITE_SIDE * SPRITE_SIDE];
+    static df_u8 outbuf[SPRITE_SIDE * SPRITE_SIDE * 2];
+    static df_u8 pal[3][256];
+    df_u32 t0, sum = 0;
+    int x, y, k;
+    char line[120];
+
+    for (k = 0; k < 256; k++) { pal[0][k] = (df_u8)k; pal[1][k] = (df_u8)(255 - k); pal[2][k] = (df_u8)(k * 3); }
+    for (y = 0; y < SPRITE_SIDE; y++) {
+        for (x = 0; x < SPRITE_SIDE; x++) {
+            int dx = x - SPRITE_SIDE / 2, dy = y - SPRITE_SIDE / 2;
+            /* An oval a third of the square wide and four fifths tall. */
+            int in = dx * dx * 9 + dy * dy * 25 / 16 < (SPRITE_SIDE / 2) * (SPRITE_SIDE / 2);
+            pic[y * SPRITE_SIDE + x] = in ? (df_u8)(1 + ((x * 7 + y * 13) % 255)) : 0;
+        }
+    }
+    g_sampling = 1;
+    t0 = prof_now();
+    for (k = 0; k < SPRITE_RUNS * g_repeat; k++) {
+        sum += mip_build(pic, SPRITE_SIDE, 1, 0, 0, pal[0], pal[1], pal[2], outbuf);
+    }
+    g_sampling = 0;
+    g_scene++;
+    log_format(line, (int)sizeof(line), "sprite's sharp copy (256, cutout): %d us (bytes %d)\n",
+               (int)((double)(prof_now() - t0) * 1000.0 / prof_per_ms() / (SPRITE_RUNS * g_repeat)),
+               (int)(sum / (df_u32)(SPRITE_RUNS * g_repeat)), 0, 0);
+    out(line);
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -634,9 +681,23 @@ static int bench_main(void *instance)
         mem_temp_end();
     }
 
+    /* The hold again, streamed by block as the game opens a dungeon. */
+    if (mem_temp_begin()) {
+        if (dungeon_load(&dun) && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
+            camera_set(&cam, x, y, z, yaw, 0.0f);
+            dunstream_fill(&cam);
+            gfx_prime(&level, &cam);
+            spin("hold, streamed", &cam, &level, 0, dungeon_step);
+        } else { out("hold, streamed, failed\n"); }
+        dunstream_close();
+        texture_cache_clear();
+        mem_temp_end();
+    }
     /* After the hold: the profile's clock has calibrated. */
     land_check();
     mix_check();
+    sprite_check();
+    if (env_int("BENCH_SPRITE", 0)) { g_quit = 1; samples_write(); return 0; }
     if (env_int("BENCH_MESHES", 0)) { mesh_check(); }
     rows = (DunRef *)mem_alloc((df_u32)MAX_ROWS * (df_u32)sizeof(DunRef));
     nin = 0; nout = 0;

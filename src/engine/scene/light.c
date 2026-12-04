@@ -320,9 +320,68 @@ df_u32 light_tint(int i)
     return ((df_u32)df_iround(r * 255.0f) << 16) | ((df_u32)df_iround(g * 255.0f) << 8) | (df_u32)df_iround(b * 255.0f);
 }
 
+/*
+ * The walk over a scene's lights, in index order: every one of a place
+ * loaded whole; of a stream (Scene.sprite_spans), each done slot's own
+ * (Span.lfirst, lcount), not the whole array's empty slots. An empty
+ * slot's lights have radius 0 and reach nothing, so the walk finds what
+ * the whole array did, in the same order. The walker keeps the span the
+ * walk is in (LightWalk), so walks may nest.
+ */
+static int walk_from(const Scene *scene, LightWalk *w, int span)
+{
+    for (; span < scene->nspans; span++) {
+        const Span *sp;
+
+        sp = &scene->spans[span];
+        if (sp->lcount > 0) {
+            w->span = span;
+            w->end = sp->lfirst + sp->lcount;
+            return sp->lfirst;
+        }
+    }
+    return -1;
+}
+
+static int scene_light_first(const Scene *scene, LightWalk *w)
+{
+    w->span = 0;
+    w->end = 0;
+    if (!scene || scene->nlights < 1) {
+        return -1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return walk_from(scene, w, 0);
+    }
+    w->end = scene->nlights;
+    return 0;
+}
+
+static int scene_light_next(const Scene *scene, LightWalk *w, int i)
+{
+    if (i + 1 < w->end) {
+        return i + 1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return walk_from(scene, w, w->span + 1);
+    }
+    return -1;
+}
+
+int light_first(LightWalk *w)
+{
+    return scene_light_first(lt_scene, w);
+}
+
+int light_next(LightWalk *w, int i)
+{
+    return lt_scene ? scene_light_next(lt_scene, w, i) : -1;
+}
+
 /* The lights' sum at a point, per channel, 0..255 meaning 0..1. */
 static void light_point(const Scene *scene, float x, float y, float z, df_u8 *out)
 {
+    LightWalk w;
     float r;
     float g;
     float b;
@@ -331,7 +390,7 @@ static void light_point(const Scene *scene, float x, float y, float z, df_u8 *ou
     r = 0.0f;
     g = 0.0f;
     b = 0.0f;
-    for (i = 0; i < scene->nlights; i++) {
+    for (i = scene_light_first(scene, &w); i >= 0; i = scene_light_next(scene, &w, i)) {
         const Light *li;
         float reach, dx, dy, dz, d2, l;
 

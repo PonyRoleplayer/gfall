@@ -103,6 +103,7 @@ void draw_lights(const Camera *cam, const Basis *basis)
 {
     /* World to view, pulled DECAL_PULL toward the eye: the camera's rows, scaled. */
     float pull[9];
+    LightWalk walk;
     df_u32 lamp;
     int outdoor;
     int i;
@@ -120,7 +121,8 @@ void draw_lights(const Camera *cam, const Basis *basis)
         pull[r] *= DECAL_PULL;
     }
     glide_decal(1);
-    for (i = 0; i < light_count(); i++) {
+    /* A stream's lights by its done slots only, not its thousands of empty ones (light_first). */
+    for (i = light_first(&walk); i >= 0; i = light_next(&walk, i)) {
         const Decal *d;
         const float *corners;
         float cx, cy, cz, ex, ey, ez;
@@ -128,7 +130,7 @@ void draw_lights(const Camera *cam, const Basis *basis)
         int k;
         df_u32 flame;
 
-        /* A light with no decals: a streamed scene's empty slots, most of them. */
+        /* A light with no decals: a place's light whose pools are not cut yet, or cut away. */
         if (!light_box(i, &cx, &cy, &cz, &ex, &ey, &ez)) {
             continue;
         }

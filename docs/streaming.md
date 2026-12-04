@@ -119,7 +119,7 @@ What a picture costs to bring in was mostly waste in three places, all exact, th
 
 ### The slots
 
-121 slots, each of 192 models, 144 flats, 16 lights, 80 emitters, 128 usables and 8 movers (a chunk holds at most its land's near and far meshes, a block's 64 ground patches and 103 buildings, and its far quad: 170; 74 flats and 64 flora). Two spans a slot: its ground, near or far, and the rest. Sprites (`Span.sfirst`, `scount`) and emitters (`efirst`, `ecount`) are by span too when `Scene.sprite_spans` is 1: the sprite cull skips a span whose box is out of view, and the ambience walks the spans' emitters, not ten thousand records a frame. The rebase moves everything a slot holds, its boxes and spans, and the light decals (the source's `shift`).
+121 slots, each of 192 models, 144 flats, 16 lights, 80 emitters, 128 usables and 8 movers (a chunk holds at most its land's near and far meshes, a block's 64 ground patches and 103 buildings, and its far quad: 170; 74 flats and 64 flora). Two spans a slot: its ground, near or far, and the rest. Sprites (`Span.sfirst`, `scount`), emitters (`efirst`, `ecount`) and lights (`lfirst`, `lcount`) are by span too when `Scene.sprite_spans` is 1: the sprite cull skips a span whose box is out of view, the ambience walks the spans' emitters, and the eye's light and the decals the spans' lights (`docs/lighting.md`, A streamed world), not ten thousand records a frame. The rebase moves everything a slot holds, its boxes and spans, and the light decals (the source's `shift`).
 
 ### A chunk's contents
 

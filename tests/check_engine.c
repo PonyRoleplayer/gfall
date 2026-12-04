@@ -1318,6 +1318,57 @@ static void check_sky_bodies(void)
  * Occlusion. Each case is a shape the old wall rectangles got wrong:
  * the model that has a pixel on the glass has to stay.
  */
+/*
+ * A stream's lights walked by its done slots (light_first, light_next;
+ * Span.lfirst, lcount): six lights, two lit in two slots' ranges and the
+ * rest dark as a stream's empty slots are. The walk visits the two in
+ * order, and the light at a point is the whole array's to the bit.
+ */
+static void check_light_walk(void)
+{
+    enum { LIGHTS = 6, SPANS = 4 };
+    Light lights[LIGHTS];
+    Span spans[SPANS];
+    Scene scene;
+    LightWalk w;
+    df_u32 by_spans;
+    df_u32 whole;
+    int seen[LIGHTS];
+    int n;
+    int i;
+
+    mem_zero(lights, sizeof(lights));
+    mem_zero(spans, sizeof(spans));
+    mem_zero(&scene, sizeof(scene));
+    lights[2].x = 0.0f;
+    lights[2].radius = 100.0f;
+    lights[2].rgb = 0xffc878u;
+    lights[4] = lights[2];
+    lights[4].x = 60.0f;
+    spans[1].lfirst = 2;
+    spans[1].lcount = 1;
+    spans[3].lfirst = 4;
+    spans[3].lcount = 1;
+    scene.lights = lights;
+    scene.nlights = LIGHTS;
+    scene.spans = spans;
+    scene.nspans = SPANS;
+    scene.sprite_spans = 1;
+    light_build(&scene);
+    n = 0;
+    for (i = light_first(&w); i >= 0 && n < LIGHTS; i = light_next(&w, i)) {
+        seen[n++] = i;
+    }
+    by_spans = light_point_rgb(20.0f, 0.0f, 0.0f);
+    scene.sprite_spans = 0;
+    light_build(&scene);
+    whole = light_point_rgb(20.0f, 0.0f, 0.0f);
+    check_expect(n == 2 && seen[0] == 2 && seen[1] == 4, "a stream's light walk did not visit its done slots' lights in order");
+    check_expect(by_spans == whole && whole != light_ambient_rgb(),
+                 "the light at a point by a stream's slots is not the whole array's");
+    light_build(0);
+}
+
 /* Builds of the occlusion cells over frames: a frame built them when it wrote a face into them. */
 static int occ_builds(const Scene *scene, const Camera *cam, int frames)
 {
@@ -8389,6 +8440,7 @@ void check_engine(void)
     check_sky_bodies();
     check_occlusion();
     check_occlusion_rest();
+    check_light_walk();
     check_loader();
     check_vfs();
     check_beside();
