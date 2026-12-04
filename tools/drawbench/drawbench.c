@@ -8,8 +8,8 @@
  * GFALL opens a dungeon; Daggerfall's castle (its start and its flats);
  * Daggerfall loaded whole and the streamed world at Daggerfall (their
  * start, then a grid of standpoints round it, the eye clear of every
- * model's box); and the stream walked east 22 chunks, its longest step a
- * frame by name. Each frame-profile stage (docs/profile.md) is summed,
+ * model's box); the stream walked east 22 chunks and the castle streamed
+ * by block walked across, each with its longest step a frame by name. Each frame-profile stage (docs/profile.md) is summed,
  * with what the card was sent and the occlusion cells' counts. Beside
  * them: df_ifloord on the x87 at both precisions, the land's sampler,
  * the mixer, a 256 sprite's sharp copy, and every ARCH3D model parsed.
@@ -609,6 +609,78 @@ static void sprite_check(void)
     out(line);
 }
 
+/*
+ * A dungeon streamed by block, walked: the castle opened as GFALL opens
+ * a dungeon, the camera across its blocks in a line at a walk (through
+ * its walls: only the loading is asked), each frame's dunstream_update
+ * timed and the stream's longest step a frame kept by its step's name
+ * (dunstream.c's steps).
+ */
+#define DUNGEON_WALK_FRAMES 1500
+#define STUTTER_MS 5.0f
+#define DUNGEON_WALK_PACE 12.0f
+static const char *g_dun_step_name[WALK_STEPS] = {
+    "start", "block", "models", "hold", "pictures", "flats", "doors", "foes", "water",
+    "?", "?", "?", "?", "?", "?", "?"
+};
+static void dungeon_walk(const char *label, Camera *cam, const Level *level)
+{
+    double upd_sum = 0.0, upd_peak = 0.0, step_peak[WALK_STEPS];
+    int step_over[WALK_STEPS], step_seen[WALK_STEPS];
+    float x = cam->x, y = cam->y, z = cam->z;
+    int f, k;
+    char line[160];
+
+    for (k = 0; k < WALK_STEPS; k++) { step_peak[k] = 0.0; step_over[k] = 0; step_seen[k] = 0; }
+    stage_reset();
+    g_sampling = 1;
+    for (f = 0; f < DUNGEON_WALK_FRAMES * g_repeat; f++) {
+        float worst;
+        int step;
+        df_u32 t0;
+        double us;
+
+        /* Out along x, then back along z: across the castle's blocks. */
+        if ((f / DUNGEON_WALK_FRAMES) % 2 == 0) { x += DUNGEON_WALK_PACE; } else { z += DUNGEON_WALK_PACE; }
+        camera_set(cam, x, y, z, 0.0f, 0.0f);
+        t0 = prof_now();
+        dunstream_update(cam, gfx_stream_budget(STREAM_FALLBACK_MS));
+        us = (double)(prof_now() - t0) * 1000.0 / prof_per_ms();
+        upd_sum += us;
+        if (us > upd_peak) { upd_peak = us; }
+        stream_worst(&worst, &step);
+        if (step >= 0 && step < WALK_STEPS && worst > 0.0f) {
+            step_seen[step]++;
+            if (worst * 1000.0f > step_peak[step]) { step_peak[step] = worst * 1000.0f; }
+            if (worst * 1000.0f > (float)WALK_OVER_US) { step_over[step]++; }
+        }
+        x = cam->x;
+        z = cam->z;
+        gfx_frame(cam, level);
+        stage_take();
+        /* A frame past STUTTER_MS of stream named, with what the stream was doing. */
+        if (prof_last_ms(PROF_STREAM) > STUTTER_MS) {
+            log_format(line, (int)sizeof(line), "  frame %d: stream %d us (update %d us, step %d)\n", f,
+                       (int)(prof_last_ms(PROF_STREAM) * 1000.0f), (int)us, step);
+            out(line);
+        }
+    }
+    g_sampling = 0;
+    g_scene++;
+    stage_print_us(label, DUNGEON_WALK_FRAMES * g_repeat);
+    log_format(line, (int)sizeof(line), "  dunstream_update: mean %d us, peak %d us\n",
+               (int)(upd_sum / (DUNGEON_WALK_FRAMES * g_repeat)), (int)upd_peak, 0, 0);
+    out(line);
+    for (k = 0; k < WALK_STEPS; k++) {
+        if (!step_seen[k]) { continue; }
+        out("  step ");
+        out(g_dun_step_name[k]);
+        log_format(line, (int)sizeof(line), ": worst of %d frames, peak %d us, %d over %d us\n",
+                   step_seen[k], (int)step_peak[k], step_over[k], WALK_OVER_US);
+        out(line);
+    }
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -736,6 +808,19 @@ static int bench_main(void *instance)
                     flats("castle, standpoints", &cam, &level, world);
                 }
             } else { out("castle failed\n"); }
+            texture_cache_clear();
+            mem_temp_end();
+        }
+        /* The castle again, streamed by block and walked across. */
+        if (castle >= 0 && mem_temp_begin()) {
+            if (dungeon_load_at(rows[castle].region, rows[castle].index, &dun)
+                && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
+                camera_set(&cam, x, y, z, yaw, 0.0f);
+                dunstream_fill(&cam);
+                gfx_prime(&level, &cam);
+                dungeon_walk("castle, streamed, walked", &cam, &level);
+            } else { out("castle, streamed, failed\n"); }
+            dunstream_close();
             texture_cache_clear();
             mem_temp_end();
         }
