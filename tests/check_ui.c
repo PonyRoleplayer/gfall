@@ -1347,9 +1347,10 @@ static void wheel(int notches, int x, int y)
     frame(&input);
 }
 
-static int g_wheel_picked, g_wheel_answered;
+static int g_wheel_picked, g_wheel_answered, g_wheel_bought;
 static void wheel_pick(int row) { g_wheel_picked = row; }
 static void wheel_answer(int yes) { g_wheel_answered = yes; }
+static void wheel_buy(int id) { g_wheel_bought = id; }
 
 /* The test's lists: WHEEL_ROWS rows in the popup, WHEEL_ITEMS long bows on each side of the inventory, the spellbook held to WHEEL_SPELLS spells or more, and WHEEL_LINES lines
  * of a notice and of a question, each longer than its page. */
@@ -1366,6 +1367,7 @@ static void check_wheel_lists(void)
 {
     static char names[LIST_MOST][LIST_NAME];
     static char words[NOTICE_MAX];
+    int offered[WHEEL_SPELLS];
     df_u32 pile, book, made[WHEEL_ITEMS * 2 + WHEEL_SPELLS], rows[SPELLBOOK_MOST];
     int i, n, top, other, pack, made_count, selected, at;
     unsigned revision;
@@ -1442,6 +1444,32 @@ static void check_wheel_lists(void)
     check_expect(possessions_state()->scroll[0] == 0 && possessions_state()->selected == selected, "and at its first, the spell selected the same");
     possessions_close();
     for (i = made_count - 1; i >= 0; i--) { if (made[i] && object_at(made[i])) { object_delete(made[i]); } }
+
+    /* The spell shop: the wheel scrolls and keeps the spell selected; Up and Down move it and bring it back into sight however far the wheel took the view. */
+    for (i = 0; i < WHEEL_SPELLS; i++) { offered[i] = i + 1; }
+    g_wheel_bought = -1;
+    check_expect(possessions_spellshop(offered, WHEEL_SPELLS, wheel_buy), "a spell shop longer than its list opens");
+    wheel(-WHEEL_SPELLS, 90, 80);
+    check_expect(possessions_state()->scroll[0] == WHEEL_SPELLS - SPELL_ROWS && possessions_state()->selected == 0, "the wheel takes the shop's list to its end and the first spell stays selected, out of sight");
+    key(0,KEY_DOWN);
+    check_expect(possessions_state()->selected == 1 && possessions_state()->scroll[0] == 1, "Down selects the second spell and brings the view back up to it, its top row");
+    key(0,KEY_UP);
+    check_expect(possessions_state()->selected == 0 && possessions_state()->scroll[0] == 0, "Up selects the first again and nudges the view a row with it");
+    for (i = 1; i < SPELL_ROWS; i++) { key(0,KEY_DOWN); }
+    check_expect(possessions_state()->selected == SPELL_ROWS - 1 && possessions_state()->scroll[0] == 0, "Down to the last row shown keeps the view");
+    key(0,KEY_DOWN);
+    check_expect(possessions_state()->selected == SPELL_ROWS && possessions_state()->scroll[0] == 1, "one more nudges the view a row, as FALL.EXE's list did");
+    wheel(WHEEL_SPELLS, 90, 80);
+    key(0,KEY_UP);
+    check_expect(possessions_state()->selected == SPELL_ROWS - 1 && possessions_state()->scroll[0] == 0, "Up after the wheel took the view to the top selects the row above, in sight with the view unmoved");
+    wheel(-WHEEL_SPELLS, 90, 80);
+    for (i = 0; i < WHEEL_SPELLS; i++) { key(0,KEY_DOWN); }
+    check_expect(possessions_state()->selected == WHEEL_SPELLS - 1 && possessions_state()->scroll[0] == WHEEL_SPELLS - SPELL_ROWS, "Down stops at the last spell, in sight");
+    wheel(WHEEL_SPELLS, 90, 80);
+    key(0,KEY_DOWN);
+    check_expect(possessions_state()->selected == WHEEL_SPELLS - 1 && possessions_state()->scroll[0] == WHEEL_SPELLS - SPELL_ROWS, "Down on the last spell, scrolled out of sight, still brings the view back to it");
+    check_expect(g_wheel_bought == -1, "neither the wheel nor the keys bought a spell");
+    possessions_close();
 
     /* A notice longer than its page: the wheel turns the pages both ways and never takes it away; a long question the same, never answered. */
     at = 0;

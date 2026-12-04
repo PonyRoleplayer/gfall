@@ -137,6 +137,17 @@ void possessions_spellbook_name(void)
     if (possessions_view.selected < count) { spell_rename(rows[possessions_view.selected], possessions_view.input); }
 }
 
+/*
+ * Up and Down move the selection a row, and the view with it when the selection would leave it: FALL.EXE's list nudged the view a row.
+ * Ours: the view is brought to the selection however far the wheel or the scroll arrows left it, so the spell the key moved to is always in
+ * sight. With the selection already in view, as FALL.EXE's always was, this is the same one-row nudge.
+ */
+static void spellshop_show_selected(void)
+{
+    if (possessions_view.selected < possessions_view.scroll[0]) { possessions_view.scroll[0] = possessions_view.selected; }
+    if (possessions_view.selected >= possessions_view.scroll[0]+SPELL_ROWS) { possessions_view.scroll[0] = possessions_view.selected-(SPELL_ROWS-1); }
+}
+
 void possessions_spellshop_frame(const PlayIn *in, int click)
 {
     if (in->ch == 13) {
@@ -148,8 +159,11 @@ void possessions_spellshop_frame(const PlayIn *in, int click)
         possessions_close();
         if (buy) { buy(id); }
     }
-    else if (in->key == KEY_DOWN) { if (possessions_view.selected+1 < possessions_view.shop_count) { possessions_view.selected++; if (possessions_view.selected >= possessions_view.scroll[0]+SPELL_ROWS) { possessions_view.scroll[0]++; } } }
-    else if (in->key == KEY_UP) { if (possessions_view.selected) { possessions_view.selected--; if (possessions_view.selected < possessions_view.scroll[0]) { possessions_view.scroll[0]--; } } }
+    else if (in->key == KEY_DOWN || in->key == KEY_UP) {
+        if (in->key == KEY_DOWN && possessions_view.selected+1 < possessions_view.shop_count) { possessions_view.selected++; }
+        if (in->key == KEY_UP && possessions_view.selected) { possessions_view.selected--; }
+        spellshop_show_selected();
+    }
     else if (click) { spellshop_click(in->cx,in->cy); }
     /* The wheel (ours) scrolls the list, a row a notch; the spell selected (and its price) stays, as Up and Down are what move it. */
     else if (in->wheel) { ui_wheel_top(&possessions_view.scroll[0], in->wheel, UI_WHEEL_ROWS, possessions_view.shop_count, SPELL_ROWS); }
