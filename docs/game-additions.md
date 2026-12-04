@@ -8,7 +8,7 @@ The original's own missing pieces are not here: they are `docs/game-roadmap.md` 
 
 ## The user's choices (2026-12-03)
 
-The user went through the list on 2026-12-03 and chose. Build is being built now, in this order of work; each entry's section says how it was built once it is. Later stays an idea. No is dropped, and kept below only for its number.
+The user went through the list on 2026-12-03 and chose. Build was built the same day, all sixteen; each entry's section says how. Later stays an idea. No is dropped, and kept below only for its number.
 
 - **Build (16).** 3 Moonlight by phase; 4 Blob shadows; 15 The moons on the Status box; 20 Shelter from the rain; 21 Rain on the roof; 25 Water that moves; 32 Eclipse days; 41 Graveyards by night; 42 Bandages; 54 Sand in the Alik'r; 58 The hunter's share; 65 The hours rung; 66 Morning mist; 72 The crowd at the pyre; 76 Howls in the wild; 79 The haunted nights.
 - **Later (54).** 1, 2, 5, 7, 8, 11, 12, 13, 14, 17, 18, 22, 23, 24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53, 55, 56, 57, 59, 60, 61, 62, 63, 67, 68, 70, 71, 73, 74, 77, 78, 80.
@@ -54,41 +54,41 @@ For the record, what the game has today that FALL.EXE does not:
 
 Re-ranked on 2026-12-03, at the user's word, by two things only: how much an entry adds to the world, and how easy it is. Two tables, because a comfort is not a world: the first is what makes the Iliac Bay feel more alive, the second is what makes the game kinder to play or the machine easier to measure. Within each, an entry that adds much and costs an evening comes first. Where two add the same, the easier is first. Where an entry must wait for another (the torch, the light hook, the new indoor map), it is ranked as if that work were part of it.
 
-Columns: the rank, then #, the entry's number, which never changes. **Adds** is what the world or the player gets: High, Med or Low. **Size**: S is an evening, M a few days, L a week or more. **Who** is the session that would build it. Entries 40 and 64 are built and ranked no more.
+Columns: the rank, then #, the entry's number, which never changes. The sixteen the user chose on 2026-12-03 are marked built and the eight the user said no to are marked dropped; the rest wait as Later (The user's choices, above). **Adds** is what the world or the player gets: High, Med or Low. **Size**: S is an evening, M a few days, L a week or more. **Who** is the session that would build it. Entries 40 and 64 are built and ranked no more.
 
 ### The world
 
 | Rank | # | Addition | What you get | Adds | Size | Who | On the 233 |
 |---|---|---|---|---|---|---|---|
-| 1 | 66 | Morning mist | A low fog on a woodland or marsh dawn, burnt off by eight | High | S | GAME | Cheaper: fog culls |
-| 2 | 65 | The hours rung | A town with a temple rings dawn, noon and dusk | High | S | GAME | One sound at an hour |
-| 3 | 79 | The haunted nights | Daggerfall's streets cold and eerie while its ghost walks | High | S | GAME | None: the events' path |
+| 1 | 66 | Morning mist | A low fog on a woodland or marsh dawn, burnt off by eight (**built**) | High | S | GAME | Cheaper: fog culls |
+| 2 | 65 | The hours rung | A town with a temple rings dawn, noon and dusk (**built**) | High | S | GAME | One sound at an hour |
+| 3 | 79 | The haunted nights | Daggerfall's streets cold and eerie while its ghost walks (**built**) | High | S | GAME | None: the events' path |
 | 4 | 34 | Festival streets | The street full on a feast, empty on a day of fear | High | S | GAME | None |
 | 5 | 63 | Voices in a fight | A cry when a foe is near death; the street gasps and screams | High | S | GAME | One sound at a blow |
-| 6 | 3 | Moonlight by phase | Bright nights under full moons, dark ones under new | High | S and one hook | GAME, ENGINE | A light table changed once a game minute at most |
+| 6 | 3 | Moonlight by phase | Bright nights under full moons, dark ones under new (**built**) | High | S and one hook | GAME, ENGINE | A light table changed once a game minute at most |
 | 7 | 35 | The night the dead walk | The dead in the streets on Tales and Tallows | High | S to M | GAME | The undead's pictures, read at arrival |
-| 8 | 76 | Howls in the wild | Wolves far off on a wilderness night | Med | S | GAME | One sound every few minutes |
+| 8 | 76 | Howls in the wild | Wolves far off on a wilderness night (**built**) | Med | S | GAME | One sound every few minutes |
 | 9 | 73 | Overheard, written down | A rumour heard in the street lands in the notes | Med | S | GAME | None |
-| 10 | 69 | An omen in the sky | A comet over a region that has just gone to war or caught plague | Med | S | GAME | One sky body |
-| 11 | 75 | Seasons in the street | Winter's streets thin, summer's evenings late | Med | S | GAME | None |
-| 12 | 20 | Shelter from the rain | The street empties when the rain starts | Med | S | GAME | None |
-| 13 | 10 | Greetings by standing | Your reputation heard in the street | Med | S | GAME | A roll each game half hour |
-| 14 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering | Med | S | GAME | None |
-| 15 | 21 | Rain on the roof | The storm heard from inside | Med | S | ENGINE | One more voice of sixteen |
+| 10 | 69 | An omen in the sky | A comet over a region that has just gone to war or caught plague (dropped) | Med | S | GAME | One sky body |
+| 11 | 75 | Seasons in the street | Winter's streets thin, summer's evenings late (dropped) | Med | S | GAME | None |
+| 12 | 20 | Shelter from the rain | The street empties when the rain starts (**built**) | Med | S | GAME | None |
+| 13 | 10 | Greetings by standing | Your reputation heard in the street (dropped) | Med | S | GAME | A roll each game half hour |
+| 14 | 9 | Rumours overheard | A tavern's talk, for an hour's loitering (dropped) | Med | S | GAME | None |
+| 15 | 21 | Rain on the roof | The storm heard from inside (**built**) | Med | S | ENGINE | One more voice of sixteen |
 | 16 | 62 | Regional menaces | Harpies round Lainlyn, the dead in Dwynnen | Med | S | GAME | None |
 | 17 | 36 | The Witches' Festival in the wilds | Sorcerers and what they summon, abroad for a night | Med | S | GAME | As 35 |
 | 18 | 71 | Lights in the northern sky | A green shimmer on a clear mountain night in winter | Med | S | GAME | None: a tint |
-| 19 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog | Med | S | GAME | None: a tint |
-| 20 | 58 | The hunter's share | A creature's own part in its corpse | Med | S | GAME | None |
+| 19 | 54 | Sand in the Alik'r | A tawny haze for the desert's fog (**built**) | Med | S | GAME | None: a tint |
+| 20 | 58 | The hunter's share | A creature's own part in its corpse (**built**) | Med | S | GAME | None |
 | 21 | 56 | The change at moonrise | The beast comes with the moon, not with the date | Med | S | GAME | None |
 | 22 | 17 | Campfire | A fire to rest by in the wilderness | Med | S | GAME | One sprite |
-| 23 | 25 | Water that moves | The surface drifts | Med | S | ENGINE | Two adds a vertex on a few quads |
-| 24 | 32 | Eclipse days | Noon goes dark a few days a year | Med | S after the light hook | GAME, ENGINE | None |
+| 23 | 25 | Water that moves | The surface drifts (**built**) | Med | S | ENGINE | Two adds a vertex on a few quads |
+| 24 | 32 | Eclipse days | Noon goes dark a few days a year (**built**) | Med | S after the light hook | GAME, ENGINE | None |
 | 25 | 1 | Journey events | The road can waylay you; cautious and reckless trade something | High | M | GAME, a land point from places/ | One opening of the stream, as an arrival |
-| 26 | 72 | The crowd at the pyre | Townsfolk stop and watch a witch burn | High | M | GAME, places/ | A target point a walker |
-| 27 | 4 | Blob shadows | People and creatures stand on the floor | High | M | ENGINE | Twelve small blended quads at most |
+| 26 | 72 | The crowd at the pyre | Townsfolk stop and watch a witch burn (**built**) | High | M | GAME, places/ | A target point a walker |
+| 27 | 4 | Blob shadows | People and creatures stand on the floor (**built**) | High | M | ENGINE | Twelve small blended quads at most |
 | 28 | 5 | The carried torch | A light that moves with you | High | M | ENGINE | `docs/torch.md` has the numbers |
-| 29 | 41 | Graveyards by night | The dead above their crypt after dusk | Med | S to M | GAME | As 35 |
+| 29 | 41 | Graveyards by night | The dead above their crypt after dusk (**built**) | Med | S to M | GAME | As 35 |
 | 30 | 53 | A word from the pacified | A calmed creature points the way | Med | S to M | GAME | None |
 | 31 | 51 | The bounty hunter and the sister bank | Two bank lines FALL.EXE never says, said | Med | S to M | GAME | One creature |
 | 32 | 67 | Lamps lit one by one | Dusk lights a town lamp by lamp, not all at once | Med | S to M | ENGINE | A compare a lamp |
@@ -106,10 +106,10 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 | 44 | 80 | Your name in the street | The town's talk turns to you once you are known | Med | M, ask DOCUMENTER | GAME | None |
 | 45 | 24 | How hurt is it | A creature's state in a word | Low | S | GAME | None |
 | 46 | 23 | The watcher's eye | Seen or unseen, on the crosshair | Low | S | GAME | An OR at 20 a second |
-| 47 | 15 | The moons on the Status box | "Masser is full, Secunda waning" | Low | S | GAME | None |
-| 48 | 16 | Arrows recovered | Arrows taken back from walls and corpses | Low | S | GAME | None |
-| 49 | 46 | The telescope | A magnified view | Low | S | GAME | None; a narrower view draws less |
-| 50 | 42 | Bandages | A use for Medical outside a bed | Low | S | GAME | None |
+| 47 | 15 | The moons on the Status box | "Masser is full, Secunda waning" (**built**) | Low | S | GAME | None |
+| 48 | 16 | Arrows recovered | Arrows taken back from walls and corpses (dropped) | Low | S | GAME | None |
+| 49 | 46 | The telescope | A magnified view (dropped) | Low | S | GAME | None; a narrower view draws less |
+| 50 | 42 | Bandages | A use for Medical outside a bed (**built**) | Low | S | GAME | None |
 | 51 | 43 | Holy water | A weapon against the undead, a quiet rest | Low | S | GAME | One walk of the creatures at a use |
 | 52 | 44 | Offerings in kind | Religious things given at the temple | Low | S | GAME | None |
 | 53 | 22 | A meal worth buying | Well fed until dawn | Low | S | GAME | None |
@@ -136,9 +136,9 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 | 6 | 28 | Recent destinations | The last eight places under Find | Med | S | GAME | None |
 | 7 | 7 | Timedemo | The FPS table filled by the machine itself | High | S to M | GAME, ENGINE | It is the measurement |
 | 8 | 12 | The thread | Your path and the exit on the indoor map | High | S on top of the new map | GAME, ENGINE | 512 points; a line while the map is up |
-| 9 | 19 | Another beginning | Start outside Privateer's Hold | Med | S to M | GAME | None |
+| 9 | 19 | Another beginning | Start outside Privateer's Hold (dropped) | Med | S to M | GAME | None |
 | 10 | 59 | The library in the logbook | Books read, kept to read again | Med | S to M | GAME | A file read when a book is opened |
-| 11 | 6 | Bones | The grave of your last character, where it fell | Med | S to M | GAME | One small file at a door |
+| 11 | 6 | Bones | The grave of your last character, where it fell (dropped) | Med | S to M | GAME | One small file at a door |
 | 12 | 11 | Quick slots | Keys 1 to 9 for a weapon, a potion, a spell | High | M | GAME | None |
 | 13 | 18 | The chronicle | A dated record of your deeds, written by the game | Med | M | GAME | None; 4 KB in a save |
 | 14 | 61 | The nearest of its kind | Find the nearest bank, temple or guild | Med | M, ask DOCUMENTER | GAME, formats/ | One walk of a table at a key press |
