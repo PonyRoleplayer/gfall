@@ -4296,7 +4296,9 @@ static void check_dungeon_automap(void)
 static df_u32 g_vid_audio, g_vid_audio_chunks;
 static void vid_sound(void *ctx, const df_u8 *data, int bytes, int rate) { (void)ctx; (void)data; (void)rate; g_vid_audio += (df_u32)bytes; g_vid_audio_chunks++; }
 
-/* Ports: Daggerfall is one (the byte at 0x2F of its exterior data is 16), a hold's outside is not. */
+/* Ports: Daggerfall is one (the byte at 0x2F of its exterior data is 16), a hold's outside is not. PORT_TABLE_ROWS is room for a region's map table. */
+#define PORT_TABLE_ROWS 2048
+#define PORT_MAPS_FILE "MAPS.BSA"
 static void check_ports(void)
 {
     int region, index, hold_region, hold_index, spx, spy, k;
@@ -4306,6 +4308,22 @@ static void check_ports(void)
     for (k = 1; k <= 2; k++) { check_expect(worldmap_pixel_of(31, k, &spx, &spy), "ports: a ship's location of region 31 has no map pixel"); }
     check_expect(worldmap_location(207, 213, &region, &index) && exterior_is_port(region, index), "ports: Daggerfall is not a port");
     check_expect(worldmap_location(109, 158, &hold_region, &hold_index) && !exterior_is_port(hold_region, hold_index), "ports: Privateer's Hold's outside is a port");
+    /*
+     * A region's map table read for its services (the talk's regional search, a quest's binding) is given back: asked again and again, it kept a region's table each time. An ask
+     * keeps no more than opening and closing MAPS.BSA does (the archive's records, kept with it until the heap's end).
+     */
+    {
+        static df_u32 services[PORT_TABLE_ROWS];
+        df_u32 m0, t0, m1, t1, m2, t2;
+        int rows = 0;
+
+        mem_stats(&m0, &t0);
+        bsa_close(bsa_open(PORT_MAPS_FILE));
+        mem_stats(&m1, &t1);
+        rows = exterior_table(region, 0, services, PORT_TABLE_ROWS);
+        mem_stats(&m2, &t2);
+        check_expect(rows > 0 && m2 - m1 == m1 - m0 && t2 - t1 == t1 - t0, "ports: a region's map table read for its services was kept, not given back");
+    }
 }
 
 static void check_vid(void)

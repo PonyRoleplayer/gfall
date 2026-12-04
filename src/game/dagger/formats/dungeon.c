@@ -1344,6 +1344,8 @@ int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, i
             if (dungeon_types) { dungeon_types[i] = row[TABLE_DUNGEON_TYPE]; }
             if (services) { services[i] = df_ru32(row + TABLE_SERVICES); }
         }
+        /* Given back at once, as exterior_services gives its own: every talk's regional search and quest binding asked again, and a streamed world's heap kept each copy to the session's end. */
+        mem_release(table, rec->size);
     }
     bsa_close(maps);
     return count;

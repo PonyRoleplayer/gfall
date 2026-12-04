@@ -155,6 +155,8 @@ Bsa *bsa_open(const char *rel)
         bsa_close(bsa);
         return 0;
     }
+    /* The directory as read is the records' source alone: given back now (each open kept it, MAPS.BSA's some 4 KB, to the heap's end). The records stay with the archive. */
+    mem_release(dir, dir_bytes);
     bsa->count = (int)count;
     if (!bsa->named) {
         int w;
