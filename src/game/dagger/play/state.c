@@ -613,8 +613,12 @@ void state_event(int kind, df_u32 subject, df_u32 other, int value)
     e.value = value;
     g_state.last_event = e;
     g_state.event_serial++;
-    /* A kill by the player starts Health leech's clock again. */
-    if (kind == EVENT_KILL && other && other == g_state.entity_id) { g_state.last_kill = g_state.minutes; }
+    /*
+     * Any creature's death starts the clock of the last kill again (damage_creature_death, func_0002ECBE.c 91: whoever killed it), a vampire's hunger and Health leech's
+     * read it; the player's own death (EVENT_KILL of the player) does not, nor a townsperson's (theirs is no creature's death). It counted the player's kills alone, so a
+     * summoned ally's kill left a vampire hungry (docs/fixed-bugs.md).
+     */
+    if (kind == EVENT_KILL && subject != g_state.entity_id) { g_state.last_kill = g_state.minutes; }
     quest_event(kind, subject, other);
     if (g_observer) {
         g_observer(&e);

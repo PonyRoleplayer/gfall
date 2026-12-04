@@ -218,6 +218,12 @@ static void vampirism(void)
     check_expect(!curse_hungry(), "curse: a vampire who has just killed is hungry");
     state_pass_minutes(961);
     check_expect(curse_hungry(), "curse: a vampire 961 minutes from the last kill is not hungry");
+    /* Any creature's death feeds it (damage_creature_death), a summoned ally's kill too (no killer named); the player's own death does not. */
+    state_event(EVENT_KILL, 2, 0, 1);
+    check_expect(!curse_hungry(), "curse: an ally's kill did not feed a vampire");
+    state_pass_minutes(961);
+    state_event(EVENT_KILL, game_state()->entity_id, 0, 1);
+    check_expect(curse_hungry(), "curse: the player's own death fed a vampire");
     /* Sunlight: 12 a four-minute step, outdoors by day. */
     memset(&world, 0, sizeof(world)); world.daylight = daylight;
     /* The game's world put back after, not none: the world suites after this one play in it (its daylight, its temples). */
