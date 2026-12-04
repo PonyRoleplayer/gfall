@@ -10,8 +10,9 @@
  * start, then a grid of standpoints round it, the eye clear of every
  * model's box); the stream walked east 22 chunks and the castle streamed
  * by block walked across, each with its longest step a frame by name;
- * the streamed town again at 23:00, its lamps lit; and each stream's
- * first view primed (gfx_prime), timed as load. Each frame-profile stage (docs/profile.md) is summed,
+ * the streamed town again at 23:00, its lamps lit; each stream's first
+ * view primed (gfx_prime), and the castle's and the town's loads by the
+ * world's stages (world_load_times), timed as load. Each frame-profile stage (docs/profile.md) is summed,
  * with what the card was sent and the occlusion cells' counts. Beside
  * them: df_ifloord on the x87 at both precisions, the land's sampler,
  * the mixer, a 256 sprite's sharp copy, and every ARCH3D model parsed.
@@ -698,6 +699,24 @@ static void prime_timed(const char *label, const Level *level, const Camera *cam
     out(line);
 }
 
+/* A place's load by the world's stages (world_load_times, cycles), in microseconds: behind the loading screen, but the 233 waits it out. */
+static void load_times(const char *label, df_u32 whole)
+{
+    WorldLoadTimes w;
+    char line[200];
+    double k;
+
+    if (!prof_per_ms()) { return; }
+    k = 1000.0 / (double)prof_per_ms();
+    world_load_times(&w);
+    log_format(line, (int)sizeof(line), "%s load: %d us; blocks %d, pictures %d", label,
+               (int)(whole * k), (int)(w.blocks * k), (int)(w.pictures * k));
+    out(line);
+    log_format(line, (int)sizeof(line), ", creatures %d, water %d, doors %d, rest %d\n",
+               (int)(w.creatures * k), (int)(w.water * k), (int)(w.doors * k), (int)(w.rest * k));
+    out(line);
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -822,7 +841,9 @@ static int bench_main(void *instance)
             if (rows[i].location_id == CASTLE_DAGGERFALL_LOCATION) { castle = i; }
         }
         if (castle >= 0 && mem_temp_begin()) {
+            df_u32 t_load = prof_now();
             if (dungeon_load_at(rows[castle].region, rows[castle].index, &dun) && (world = world_load_dungeon(&dun)) != 0) {
+                load_times("castle", prof_now() - t_load);
                 world_as_level(world, &level);
                 if (gfx_prepare(&level)) {
                     world_start(world, &x, &y, &z, &yaw, &pitch);
@@ -853,7 +874,9 @@ static int bench_main(void *instance)
 
     /* Daggerfall loaded whole. */
     if (row >= 0 && mem_temp_begin()) {
+        df_u32 t_load = prof_now();
         if (exterior_load_at(rows[row].region, rows[row].index, &dun) && (world = world_load_dungeon(&dun)) != 0) {
+            load_times("Daggerfall whole", prof_now() - t_load);
             world_as_level(world, &level);
             if (gfx_prepare(&level)) {
                 world_start(world, &x, &y, &z, &yaw, &pitch);
