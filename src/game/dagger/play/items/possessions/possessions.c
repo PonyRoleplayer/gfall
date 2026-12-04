@@ -143,5 +143,6 @@ void possessions_frame(const PlayIn *in)
     else if (possessions_view.skill_group >= 0) { possessions_skill_frame(in, click); }
     else if (page_frame(in, click)) { return; }
     possessions_message_frame();
-    if (click || in->ch || in->key) { possessions_view.revision++; }
+    /* The wheel too (ours): the pages scroll by it, and the talk page repaints only on this revision. */
+    if (click || in->ch || in->key || in->wheel) { possessions_view.revision++; }
 }

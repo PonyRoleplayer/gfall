@@ -9,6 +9,7 @@
 #include "game/dagger/tables/tables.h"
 
 #include "engine/core/mem.h"
+#include "game/dagger/play/ui/ui.h"
 
 /*
  * Title hits are point_in_rect, which is inclusive. The keys are the
@@ -700,6 +701,25 @@ void chargen_scroll_thumb(int top, int count, int *y, int *height)
     }
 }
 
+/* The pick00i0 list on screen (the class list, or a picker of the custom class): its first row shown, and in *count how many rows it has. 0 when no such list is up. */
+static int *list_on_screen(int *count)
+{
+    if (g_mode == UI_CLASS_LIST) {
+        *count = LIST_N;
+        return &g_list_top;
+    }
+    if (g_mode == UI_MAKER && (g_maker_page == 1 || g_maker_page == 4 || g_maker_page == 5)) {
+        *count = g_maker_page == 4 ? 11 : (g_maker_page == 5 ? special_state(g_maker_list, g_maker_kind)->count : 0);
+        if (g_maker_page == 1) {
+            while (chargen_maker_skill(*count) >= 0) {
+                (*count)++;
+            }
+        }
+        return &g_maker_top;
+    }
+    return 0;
+}
+
 static int scroll_list(int x, int y)
 {
     int *top;
@@ -707,18 +727,8 @@ static int scroll_list(int x, int y)
     int next;
     int step;
 
-    if (g_mode == UI_CLASS_LIST) {
-        top = &g_list_top;
-        count = LIST_N;
-    } else if (g_mode == UI_MAKER && (g_maker_page == 1 || g_maker_page == 4 || g_maker_page == 5)) {
-        top = &g_maker_top;
-        count = g_maker_page == 4 ? 11 : (g_maker_page == 5 ? special_state(g_maker_list, g_maker_kind)->count : 0);
-        if (g_maker_page == 1) {
-            while (chargen_maker_skill(count) >= 0) {
-                count++;
-            }
-        }
-    } else {
+    top = list_on_screen(&count);
+    if (!top) {
         return 0;
     }
     if (x < 239 || x > 247) {
@@ -763,6 +773,25 @@ static int scroll_list(int x, int y)
         g_list_sel = count - 1;
     }
     return 1;
+}
+
+void chargen_wheel(int notches)
+{
+    int *top;
+    int count;
+    int moved;
+
+    moved = 0;
+    top = list_on_screen(&count);
+    if (top) {
+        /* The view only: the class highlighted (Enter's) stays, as a click picks. */
+        moved = ui_wheel_top(top, notches, UI_WHEEL_ROWS, count, LIST_VIS);
+    } else if (g_mode == UI_QUESTIONS) {
+        moved = ui_wheel_top(&g_scroll, notches, UI_WHEEL_ROWS * QUESTION_LINE_H, QUESTION_SCROLL_MOST, 0);
+    }
+    if (moved) {
+        g_revision++;
+    }
 }
 
 void chargen_scroll_frame(int x, int y, int held, int pressed, float dt)
@@ -1030,14 +1059,14 @@ void chargen_click(int x, int y, int pixel)
         int answer;
         text = question_text(chargen_question_number());
         if (y > 120 && y < 135) { if (g_scroll > 0) { g_scroll--; } return; }
-        if (y > 183 && y < 200) { if (g_scroll < 100) { g_scroll++; } return; }
+        if (y > 183 && y < 200) { if (g_scroll < QUESTION_SCROLL_MOST) { g_scroll++; } return; }
         row = 0;
         answer = -1;
         while (*text) {
             if (text[0] == ' ' && text[1] >= 'a' && text[1] <= 'c' && text[2] == ')') { answer = text[1] - 'a'; }
             n = 0;
             while (text[n] && text[n] != '\n') { n++; }
-            if (answer >= 0 && y >= 135 + row * 7 - g_scroll && y < 142 + row * 7 - g_scroll && y >= 135 && y < 183) {
+            if (answer >= 0 && y >= 135 + row * QUESTION_LINE_H - g_scroll && y < 135 + (row + 1) * QUESTION_LINE_H - g_scroll && y >= 135 && y < 183) {
                 question_answer(answer); return;
             }
             text += n;
@@ -1298,7 +1327,7 @@ void chargen_key(int ch)
         else if (ch >= 'a' && ch <= 'c') { question_answer(ch - 'a'); }
         else if (ch >= 'A' && ch <= 'C') { question_answer(ch - 'A'); }
         else if (ch == 1001 && g_scroll > 0) { g_scroll--; }
-        else if (ch == 1002 && g_scroll < 100) { g_scroll++; }
+        else if (ch == 1002 && g_scroll < QUESTION_SCROLL_MOST) { g_scroll++; }
         return;
     }
     if (g_mode == UI_MAKER) {

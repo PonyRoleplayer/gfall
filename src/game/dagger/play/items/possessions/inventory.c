@@ -474,6 +474,12 @@ int possessions_inventory_rows(int remote, int first, df_u32 *ids, int capacity)
     return inventory_list_where(pack, remote ? -1 : possessions_view.tab, first, ids, capacity, remote ? 0 : market_buys);
 }
 
+/* Which of the two lists' columns x is in: 0 the pack's, 1 the other side's, -1 neither. */
+static int inventory_side_at(int x)
+{
+    return x >= INVENTORY_OTHER_X ? 1 : x >= INVENTORY_PACK_X0 && x < INVENTORY_PACK_X1 ? 0 : -1;
+}
+
 static void inventory_click(int x, int y)
 {
     static const int button_y[4] = {36,58,80,103};
@@ -510,13 +516,13 @@ static void inventory_click(int x, int y)
         }
         return;
     }
-    side = x >= 261 ? 1 : x >= 163 && x < 222 ? 0 : -1;
+    side = inventory_side_at(x);
     if (side < 0 || y < 48) { return; }
     if (x < (side ? 270 : 172)) {
         count = possessions_inventory_rows(side, 0, 0, 0);
         if (y < 64) { possessions_view.scroll[side]--; }
         else if (y > 183) { possessions_view.scroll[side]++; }
-        if (possessions_view.scroll[side] > count-4) { possessions_view.scroll[side] = count-4; }
+        if (possessions_view.scroll[side] > count-INVENTORY_ROWS) { possessions_view.scroll[side] = count-INVENTORY_ROWS; }
         if (possessions_view.scroll[side] < 0) { possessions_view.scroll[side] = 0; }
         return;
     }
@@ -524,7 +530,19 @@ static void inventory_click(int x, int y)
     count = possessions_inventory_rows(side, at, &id, 1);
     if (at < count) { select_item(id, side); }
     count = possessions_inventory_rows(side, 0, 0, 0);
-    if (possessions_view.scroll[side] > count-4) { possessions_view.scroll[side] = count > 4 ? count-4 : 0; }
+    if (possessions_view.scroll[side] > count-INVENTORY_ROWS) { possessions_view.scroll[side] = count > INVENTORY_ROWS ? count-INVENTORY_ROWS : 0; }
+}
+
+/*
+ * The wheel over the inventory (ours): the column under the pointer scrolls, the other side's (a pile, a chest, a shop) from INVENTORY_OTHER_X, and the pack's anywhere else, the
+ * page's own list. A row a notch, as the arrows; nothing is picked.
+ */
+static void inventory_wheel(const PlayIn *in)
+{
+    int side;
+
+    side = in->on_picture && inventory_side_at(in->cx) == 1 ? 1 : 0;
+    ui_wheel_top(&possessions_view.scroll[side], in->wheel, UI_WHEEL_ROWS, possessions_inventory_rows(side, 0, 0, 0), INVENTORY_ROWS);
 }
 
 void possessions_trade_answer(int accepted)
@@ -580,4 +598,5 @@ void possessions_inventory_frame(const PlayIn *in, int click)
     if (in->pressed[INVENTORY] || (!possessions_view.trade && (in->pressed[ACTIVATE] || in->pressed[ABORT]))) { possessions_close(); }
     else if (in->pressed[SHEET]) { possessions_close(); possessions_open(VIEW_SHEET,0); }
     else if (click) { inventory_click(in->cx,in->cy); }
+    else if (in->wheel) { inventory_wheel(in); }
 }

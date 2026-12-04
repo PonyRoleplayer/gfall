@@ -39,6 +39,8 @@
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/ui/screen.h"
+#include "game/dagger/play/ui/ui.h"
+#include "game/dagger/play/magic/spellbook.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/character/progress.h"
@@ -1334,6 +1336,138 @@ static void check_stack_part(void)
     possessions_close();
 }
 
+/* A frame of the mouse wheel: notches as PlayIn.wheel (above 0 rolled away from the player), the pointer at classic x, y. */
+static void wheel(int notches, int x, int y)
+{
+    PlayIn input;
+
+    mem_zero(&input, sizeof(input));
+    input.cx = x; input.cy = y; input.on_picture = 1;
+    input.wheel = notches;
+    frame(&input);
+}
+
+static int g_wheel_picked, g_wheel_answered;
+static void wheel_pick(int row) { g_wheel_picked = row; }
+static void wheel_answer(int yes) { g_wheel_answered = yes; }
+
+/* The test's lists: WHEEL_ROWS rows in the popup, WHEEL_ITEMS long bows on each side of the inventory, the spellbook held to WHEEL_SPELLS spells or more, and WHEEL_LINES lines
+ * of a notice and of a question, each longer than its page. */
+#define WHEEL_ROWS 20
+#define WHEEL_ITEMS 7
+#define WHEEL_SPELLS (SPELL_ROWS + 4)
+#define WHEEL_LINES 40
+
+/*
+ * The mouse wheel in the lists (ours: docs/game-additions.md, The wheel in lists): the helper, the list popup every service's list shares, the inventory's two columns by the
+ * pointer, the spellbook, and a long notice and a long question, which it pages and never closes or answers.
+ */
+static void check_wheel_lists(void)
+{
+    static char names[LIST_MOST][LIST_NAME];
+    static char words[NOTICE_MAX];
+    df_u32 pile, book, made[WHEEL_ITEMS * 2 + WHEEL_SPELLS], rows[SPELLBOOK_MOST];
+    int i, n, top, other, pack, made_count, selected, at;
+    unsigned revision;
+
+    /* The helper: above 0 toward the top, held to 0..count-shown, 1 only when it moved. */
+    top = 5;
+    check_expect(ui_wheel_top(&top, -2, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == 7, "the wheel rolled toward the player shows the rows below");
+    check_expect(ui_wheel_top(&top, 3, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == 4, "the wheel rolled away shows the rows above");
+    check_expect(ui_wheel_top(&top, -WHEEL_ROWS, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == WHEEL_ROWS - LIST_SHOWN, "the wheel stops at the list's last rows");
+    check_expect(!ui_wheel_top(&top, -1, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == WHEEL_ROWS - LIST_SHOWN, "a notch past the end moves nothing and says so");
+    check_expect(ui_wheel_top(&top, 1, INGREDIENT_COLS, WHEEL_ROWS, LIST_SHOWN) && top == WHEEL_ROWS - LIST_SHOWN - INGREDIENT_COLS, "a notch moves the step it is given");
+    check_expect(ui_wheel_top(&top, WHEEL_ROWS, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == 0, "the wheel stops at the first row");
+    top = 0;
+    check_expect(!ui_wheel_top(&top, -1, UI_WHEEL_ROWS, LIST_SHOWN - 1, LIST_SHOWN) && top == 0, "a list that fits does not scroll");
+    top = 2;
+    check_expect(!ui_wheel_top(&top, 0, UI_WHEEL_ROWS, WHEEL_ROWS, LIST_SHOWN) && top == 2, "no notch, no move");
+
+    /* The list popup (a tavern's food and drink, a guild's training, the identify lists, a library's shelf, ...): a row a notch, nothing picked. */
+    options_close(); possessions_reset();
+    for (i = 0; i < WHEEL_ROWS; i++) { snprintf(names[i], LIST_NAME, "Row %d", i); }
+    g_wheel_picked = -2;
+    check_expect(possessions_list((const char (*)[LIST_NAME])names, WHEEL_ROWS, wheel_pick), "a list popup of twenty rows opens over the world");
+    revision = possessions_state()->revision;
+    wheel(-1, POPUP_X + 10, POPUP_Y + 4);
+    check_expect(possessions_state()->list_top == 1 && possessions_state()->revision != revision, "a notch toward the player scrolls the popup a row and repaints it");
+    wheel(-3, POPUP_X + 10, POPUP_Y + 4);
+    check_expect(possessions_state()->list_top == 4, "three notches scroll it three rows");
+    wheel(-WHEEL_ROWS, POPUP_X + 10, POPUP_Y + 4);
+    check_expect(possessions_state()->list_top == WHEEL_ROWS - LIST_SHOWN, "the popup stops at its last rows");
+    wheel(2, POPUP_X + 10, POPUP_Y + 4);
+    check_expect(possessions_state()->list_top == WHEEL_ROWS - LIST_SHOWN - 2, "notches away scroll it back up");
+    check_expect(possessions_state()->prompt == PROMPT_LIST && g_wheel_picked == -2, "the wheel over the rows picks none");
+    possessions_close();
+
+    /* The inventory: the pointer picks the column; the other side's (a pile) from INVENTORY_OTHER_X, the pack's over its column and anywhere else. */
+    pile = ground_pile(0,0,0,-1);
+    check_expect(pile != 0, "a ground pile for the wheel checks");
+    if (!pile) { return; }
+    made_count = 0;
+    for (i = 0; i < WHEEL_ITEMS; i++) {
+        made[made_count++] = item_create(pile,ITEM_GROUP_WEAPON,WEAPON_LONG_BOW,0);
+        made[made_count++] = item_create(game_state()->inventory_id,ITEM_GROUP_WEAPON,WEAPON_LONG_BOW,0);
+    }
+    possessions_open(VIEW_INVENTORY,pile);
+    other = possessions_inventory_rows(1,0,0,0);
+    pack = possessions_inventory_rows(0,0,0,0);
+    check_expect(other >= WHEEL_ITEMS && pack >= WHEEL_ITEMS, "both columns have more rows than show");
+    wheel(-2, INVENTORY_OTHER_X + 20, 100);
+    check_expect(possessions_state()->scroll[1] == 2 && possessions_state()->scroll[0] == 0, "the wheel over the pile's column scrolls the pile's list alone");
+    wheel(-1, INVENTORY_PACK_X0 + 20, 100);
+    check_expect(possessions_state()->scroll[0] == 1 && possessions_state()->scroll[1] == 2, "the wheel over the pack's column scrolls the pack's list alone");
+    wheel(-1, INVENTORY_PACK_X0 - 60, 100);
+    check_expect(possessions_state()->scroll[0] == 2 && possessions_state()->scroll[1] == 2, "the wheel over the paper doll scrolls the pack's list");
+    wheel(-other, INVENTORY_OTHER_X + 20, 100);
+    check_expect(possessions_state()->scroll[1] == other - INVENTORY_ROWS, "the pile's list stops at its last four rows");
+    wheel(other, INVENTORY_OTHER_X + 20, 100);
+    check_expect(possessions_state()->scroll[1] == 0, "and at its first");
+    check_expect(!possessions_state()->prompt && possessions_inventory_rows(1,0,0,0) == other && possessions_inventory_rows(0,0,0,0) == pack, "the wheel picks and moves nothing");
+    possessions_close();
+
+    /* The spellbook: a row a notch, and the spell selected stays selected. */
+    book = inventory_book();
+    if (!book) { book = made[made_count++] = item_create(game_state()->inventory_id,ITEM_GROUP_MISC,MISC_SPELLBOOK,0); }
+    for (i = 1; spell_rows(book,rows,SPELLBOOK_MOST) < WHEEL_SPELLS && made_count < (int)(sizeof(made) / sizeof(made[0])); i++) { made[made_count++] = spell_create(book,i); }
+    check_expect(possessions_open(VIEW_SPELLS,0), "the spellbook opens for the wheel");
+    n = spell_rows(possessions_state()->book,rows,SPELLBOOK_MOST);
+    check_expect(n > SPELL_ROWS, "the spellbook has more spells than show");
+    selected = possessions_state()->selected;
+    wheel(-1, 90, 80);
+    check_expect(possessions_state()->scroll[0] == 1 && possessions_state()->selected == selected, "a notch scrolls the spellbook a row and keeps the selected spell");
+    wheel(-n, 90, 80);
+    check_expect(possessions_state()->scroll[0] == n - SPELL_ROWS, "the spellbook stops at its last rows");
+    wheel(n, 90, 80);
+    check_expect(possessions_state()->scroll[0] == 0 && possessions_state()->selected == selected, "and at its first, the spell selected the same");
+    possessions_close();
+    for (i = made_count - 1; i >= 0; i--) { if (made[i] && object_at(made[i])) { object_delete(made[i]); } }
+
+    /* A notice longer than its page: the wheel turns the pages both ways and never takes it away; a long question the same, never answered. */
+    at = 0;
+    for (i = 0; i < WHEEL_LINES; i++) { at += snprintf(words + at, sizeof(words) - (size_t)at, "Line %d\n", i); }
+    check_expect(possessions_message(words, 0) && possessions_state()->notice[0], "a long notice is shown");
+    n = (notice_lines(possessions_state()->notice,0,0,0) + NOTICE_LINES - 1) / NOTICE_LINES;
+    check_expect(n > 1, "the notice has more than one page");
+    wheel(-1, 160, 100);
+    check_expect(possessions_state()->notice_page == 1, "a notch turns the notice's page");
+    wheel(-n, 160, 100);
+    check_expect(possessions_state()->notice_page == n - 1 && possessions_state()->notice[0], "past its last page the notice stays up");
+    wheel(n, 160, 100);
+    check_expect(possessions_state()->notice_page == 0 && possessions_state()->notice[0], "notches away turn it back to the first page");
+    key(27,27);
+    possessions_close();
+    g_wheel_answered = -2;
+    check_expect(possessions_ask(words, wheel_answer) && possessions_parchment_ask(), "a long question is asked");
+    wheel(-1, 160, 100);
+    check_expect(possessions_state()->offer_page == 1 && possessions_parchment_ask() && g_wheel_answered == -2, "a notch turns the question's page and answers nothing");
+    wheel(-WHEEL_LINES, 160, 100);
+    check_expect(possessions_parchment_ask() && g_wheel_answered == -2, "past its last page the question still waits");
+    key(27,27);
+    check_expect(g_wheel_answered == 0, "Escape still answers no");
+    possessions_close();
+}
+
 /*
  * One screen a frame (play.c, modal_up): Escape and the inventory's key in one slow frame open the options alone, and closing them leaves the world's mode with nothing under it. Both
  * used to open, each with its own mode pushed.
@@ -1973,6 +2107,7 @@ void check_ui(const char *root)
     check_drawn_weapon_pickup();
     check_use_key_loot();
     check_stack_part();
+    check_wheel_lists();
     check_one_screen_a_frame();
     check_dungeon_teleport();
     check_spatial_sound();

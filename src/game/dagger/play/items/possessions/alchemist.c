@@ -64,10 +64,10 @@ static void potion_click(int x, int y)
         if (brewed != BREW_NOTHING) { play_sound(208); potion_say("Your potion has been mixed."); }
         return;
     }
-    if (possessions_hit(x,y,6,30,15,45)) { if (possessions_view.scroll[0]) { possessions_view.scroll[0] -= 3; } return; }
+    if (possessions_hit(x,y,6,30,15,45)) { if (possessions_view.scroll[0]) { possessions_view.scroll[0] -= INGREDIENT_COLS; } return; }
     if (possessions_hit(x,y,6,156,15,171)) {
         count = ingredient_list(ids, 512);
-        if (count - possessions_view.scroll[0] > 12) { possessions_view.scroll[0] += 3; }
+        if (count - possessions_view.scroll[0] > INGREDIENT_COLS * INGREDIENT_ROWS) { possessions_view.scroll[0] += INGREDIENT_COLS; }
         return;
     }
     if (possessions_hit(x,y,290,178,306,202)) { possessions_close(); return; }
@@ -87,7 +87,7 @@ static void potion_click(int x, int y)
         col = (x - 16) / 56; if ((x - 16) % 56 > 27) { return; }
         row = (y - 30) / 38; if ((y - 30) % 38 > 27) { return; }
         count = ingredient_list(ids, 512);
-        i = col + row * 3 + possessions_view.scroll[0];
+        i = col + row * INGREDIENT_COLS + possessions_view.scroll[0];
         if (i < count && cauldron_count() != CAULDRON) { cauldron_add(ids[i]); }
     }
 }
@@ -95,4 +95,11 @@ static void potion_click(int x, int y)
 void possessions_alchemy_frame(const PlayIn *in, int click)
 {
     if (click) { potion_click(in->cx,in->cy); }
+    /* The wheel (ours): the ingredients a row of INGREDIENT_COLS a notch, as the arrows; the first shown stays the first of a row. */
+    else if (in->wheel) {
+        df_u32 ids[512];
+        int row = possessions_view.scroll[0] / INGREDIENT_COLS;
+
+        if (ui_wheel_top(&row, in->wheel, UI_WHEEL_ROWS, (ingredient_list(ids, 512) + INGREDIENT_COLS - 1) / INGREDIENT_COLS, INGREDIENT_ROWS)) { possessions_view.scroll[0] = row * INGREDIENT_COLS; }
+    }
 }

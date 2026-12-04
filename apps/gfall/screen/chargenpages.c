@@ -359,7 +359,7 @@ void scr_paint_question(void)
         line[i] = 0;
         if (*text) { text++; }
         smallfont_draw(&scr_font, strip, 320, 48, 20, y, 255, -1, line);
-        y += 7;
+        y += QUESTION_LINE_H;
     }
     gfall_screen_blit_ix(0, 135, strip, 320, 48, 0);
 }

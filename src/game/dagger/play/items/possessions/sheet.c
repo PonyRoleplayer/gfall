@@ -83,6 +83,8 @@ void possessions_sheet_frame(const PlayIn *in, int click)
 void possessions_skill_frame(const PlayIn *in, int click)
 {
     if (in->ch == 27 || click) { possessions_view.skill_group = -1; }
-    else if (in->key == KEY_NEXT || in->key == KEY_DOWN) { if (possessions_view.skill_group == 3 && possessions_view.skill_scroll < 7) { possessions_view.skill_scroll++; } }
+    else if (in->key == KEY_NEXT || in->key == KEY_DOWN) { if (possessions_view.skill_group == SKILL_GROUP_MISC && possessions_view.skill_scroll < SKILL_MISC_SCROLL_MOST) { possessions_view.skill_scroll++; } }
     else if (in->key == KEY_PRIOR || in->key == KEY_UP) { if (possessions_view.skill_scroll) { possessions_view.skill_scroll--; } }
+    /* The wheel (ours): a row a notch, in the one group longer than the popup. */
+    else if (in->wheel && possessions_view.skill_group == SKILL_GROUP_MISC) { ui_wheel_top(&possessions_view.skill_scroll, in->wheel, UI_WHEEL_ROWS, SKILL_MISC_SCROLL_MOST + SKILL_ROWS, SKILL_ROWS); }
 }

@@ -133,8 +133,8 @@ void paint_inventory(void)
     }
     for (side = 0; side < 2; side++) {
         x = side ? 270 : 172;
-        n = possessions_inventory_rows(side,view->scroll[side],rows,4);
-        for (i = 0; i < 4 && view->scroll[side]+i < n; i++) {
+        n = possessions_inventory_rows(side,view->scroll[side],rows,INVENTORY_ROWS);
+        for (i = 0; i < INVENTORY_ROWS && view->scroll[side]+i < n; i++) {
             item = object_at(rows[i]);
             paint_item_cell(item,x,48+i*38,view->trade == MARKET_BUY && (side || (item->flags & ITEM_UNPAID)));
             /* inv_draw_item_cell: a thing in repair says "DONE" or the days left, at the cell's corner (func_000934F6.c 89..99; FALL.EXE's two strings). */
@@ -183,8 +183,8 @@ static void paint_skill_list(void)
     for (i = 0; i < (view->skill_group == 0 || view->skill_group == 1 ? 3 : view->skill_group == 2 ? 6 : SKILLS); i++) {
         skill = view->skill_group == 0 ? career->primary[i] : view->skill_group == 1 ? career->major[i] :
                 view->skill_group == 2 ? career->minor[i] : i;
-        if (view->skill_group == 3 && skill_in_career(skill)) { continue; }
-        if (n++ < view->skill_scroll || shown >= 16) { continue; }
+        if (view->skill_group == SKILL_GROUP_MISC && skill_in_career(skill)) { continue; }
+        if (n++ < view->skill_scroll || shown >= SKILL_ROWS) { continue; }
         name = skill_name(skill);
         log_format(line,sizeof(line),"%s: %d%%",name,character_state()->skill[skill]);
         smallfont_draw(gfall_screen_font(),gfall_screen_pixels(),CANVAS_W,CANVAS_H,14,27+shown*9,
@@ -231,7 +231,7 @@ void paint_spellbook(void)
     gfall_screen_blit_ix(page_art[4].x,page_art[4].y,page_art[4].pixels,page_art[4].width,page_art[4].height,0);
     count = spell_rows(view->book,ids,SPELLBOOK_MOST);
     selected = view->selected < count ? view->selected : count-1;
-    for (i = 0; i < 14 && i+view->scroll[0] < count; i++) {
+    for (i = 0; i < SPELL_ROWS && i+view->scroll[0] < count; i++) {
         at = i+view->scroll[0];
         if (at == selected) { gfall_screen_fill_box(27,30+i*9,111,9,150); }
         df_copy(line,object_at(ids[at])->name,sizeof(line));

@@ -5,6 +5,7 @@
 #include "game/dagger/play/play.h"
 #include "engine/core/mem.h"
 #include "game/dagger/tables/talkdata.h"
+#include "game/dagger/play/ui/ui.h"
 
 /* See talkwin.h. */
 
@@ -422,11 +423,17 @@ static int inside(int button, int x, int y)
     return x > g_button[button][0] && x < g_button[button][2] && y > g_button[button][1] && y < g_button[button][3];
 }
 
+/* The rows the list shows: the categories one more than any other list. */
+static int list_rows(void)
+{
+    return g.mode == 1 && g.tab == 0 && g.categories ? TW_CATEGORY_ROWS : TW_LIST_ROWS;
+}
+
 static void list_scroll(int delta)
 {
     int top, rows;
 
-    rows = g.mode == 1 && g.tab == 0 && g.categories ? TW_CATEGORY_ROWS : TW_LIST_ROWS;
+    rows = list_rows();
     top = g.top + delta;
     if (delta < 0 && g.top == 0) {
         return;
@@ -456,7 +463,7 @@ static void list_click(int y)
 
     visible = (y - 71) / 7;
     row = g.top + visible;
-    if (row >= g.count || visible >= (g.mode == 1 && g.tab == 0 && g.categories ? TW_CATEGORY_ROWS : TW_LIST_ROWS)) {
+    if (row >= g.count || visible >= list_rows()) {
         return;
     }
     if (g.mode == 1 && g.tab == 0) {
@@ -650,6 +657,25 @@ int talkwin_click(int x, int y)
         return g.open;
     }
     return g.open;
+}
+
+int talkwin_wheel(int notches, int x)
+{
+    int moved;
+
+    if (!g.open || !notches) {
+        return 0;
+    }
+    /* Right of the list's arrows is the conversation's side: the answers scroll there, the list anywhere else. */
+    if (x >= g_button[TB_LIST_UP][2]) {
+        moved = ui_wheel_top(&g.answer_scroll, notches, UI_WHEEL_ROWS, g.answer_count, TW_ANSWER_ROWS);
+    } else {
+        moved = ui_wheel_top(&g.top, notches, UI_WHEEL_ROWS, g.count, list_rows());
+    }
+    if (moved) {
+        g.revision++;
+    }
+    return moved;
 }
 
 int talkwin_key(int key)

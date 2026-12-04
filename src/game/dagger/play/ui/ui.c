@@ -325,6 +325,29 @@ void ui_list_show(UiList *list, int row)
     ui_list_move(list, 0);
 }
 
+int ui_wheel_top(int *top, int notches, int step, int count, int shown)
+{
+    int most, was;
+
+    if (!top || !notches) {
+        return 0;
+    }
+    was = *top;
+    most = count - shown;
+    if (most < 0) {
+        most = 0;
+    }
+    /* Rolled away from the player (above 0) shows the rows above. */
+    *top -= notches * step;
+    if (*top > most) {
+        *top = most;
+    }
+    if (*top < 0) {
+        *top = 0;
+    }
+    return *top != was;
+}
+
 int ui_list_row_at(const UiList *list, int x, int y)
 {
     int row;

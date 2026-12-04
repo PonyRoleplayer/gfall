@@ -68,6 +68,8 @@ From the performance pass of 2026-12-01 (`docs/game-performance-audit.md`, A sec
 
 208 a save in the morning mist and a load of another (2026-12-04, BUGFIXER's fix of the event mood's fog across saves): the rainy save keeps its rain, the misty one clears to its fair weather by half past eight. Row 207's shadows: since ENGINE's ddd6cac a disc stays beside walls and on stairs (half-planes, level mid-stair); the row asks how far it floats over a step's edge.
 
+209 the mouse wheel in every list (2026-12-04, `docs/game-additions.md` entry 81): each list scrolls a row a notch and paged text a page, the pointer picks the inventory's column and the talk window's pane, and the wheel picks, closes and answers nothing.
+
 Also by eye, with no row yet: the letters (long text, paging), the parchment text yellow, the hurt voices of both sexes, the timescale and the weather, memory with the class folk on the 233 (48 extra sprite pictures a town, unmeasured).
 
 ## 4. Rules to ask DOCUMENTER or ENGINE

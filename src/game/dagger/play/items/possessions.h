@@ -35,6 +35,25 @@ enum { PROMPT_NONE, PROMPT_GOLD, PROMPT_NAME, PROMPT_PAGE, PROMPT_SPELL_NAME, PR
 #define POPUP_BAR_H 83
 #define POPUP_INK 146
 #define POPUP_SELECTED_INK 244
+/*
+ * The rows the pages' lists show at once; the rest scroll, by their arrows and keys as the original's and by the mouse wheel (ours: docs/game-additions.md, The wheel in lists).
+ * INVENTORY_ROWS in each of the inventory's two columns (four 38-pixel rows from y 48), SPELL_ROWS in the spellbook's and the spell shop's list, IM_ITEM_ROWS in the item maker's
+ * column of items, and the potion maker's ingredients INGREDIENT_COLS across, INGREDIENT_ROWS down, scrolled a row of INGREDIENT_COLS at a time.
+ */
+#define INVENTORY_ROWS 4
+#define SPELL_ROWS 14
+#define IM_ITEM_ROWS 4
+#define INGREDIENT_COLS 3
+#define INGREDIENT_ROWS 4
+/* The inventory's two lists by x (inventory_click): the pack's column from INVENTORY_PACK_X0 to INVENTORY_PACK_X1, the other side's (a pile, a chest, a shop) from INVENTORY_OTHER_X. */
+#define INVENTORY_PACK_X0 163
+#define INVENTORY_PACK_X1 222
+#define INVENTORY_OTHER_X 261
+/* The character sheet's skill popup: SKILL_ROWS rows at once; only the miscellaneous group (SKILL_GROUP_MISC) is longer, SKILL_MISC_SCROLL_MOST rows more (the 35 skills less the
+ * career's 12, less the 16 shown). */
+#define SKILL_ROWS 16
+#define SKILL_GROUP_MISC 3
+#define SKILL_MISC_SCROLL_MOST 7
 #define LIST_NAME 24
 /* The most a notice, a letter or a quest message holds: the longest quest record is 5628 characters (QUEST_DIALOG_CAP, quests/internal.h), paged NOTICE_LINES lines at a time. */
 #define NOTICE_MAX 6144

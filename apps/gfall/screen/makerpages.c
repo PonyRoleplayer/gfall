@@ -36,7 +36,7 @@ void paint_potion_maker(void)
     gfall_screen_text_at(31,185,potion_maker_name());
     log_format(line,sizeof(line),"%d",character_state()->gold); gfall_screen_text_at(235,185,line);
     count = ingredient_list(ids,512);
-    for (i = view->scroll[0], n = 0; i < count && n < 12; i++, n++) {
+    for (i = view->scroll[0], n = 0; i < count && n < INGREDIENT_COLS * INGREDIENT_ROWS; i++, n++) {
         const ObjectInfo *item;
         char name[32];
 
@@ -135,8 +135,8 @@ void paint_item_maker(void)
         log_format(line,sizeof(line),"%d/%d",itemmaker_points_used(),itemmaker_capacity(item->id)); gfall_screen_text_at(96,39,line);
         paint_item_icon(item,203,69,46,34);
     }
-    count = possessions_im_range(view->im_scroll,ids,4);
-    for (i = 0; i < 4 && view->im_scroll+i < count; i++) {
+    count = possessions_im_range(view->im_scroll,ids,IM_ITEM_ROWS);
+    for (i = 0; i < IM_ITEM_ROWS && view->im_scroll+i < count; i++) {
         static const int rowtop[4] = {50, 87, 124, 161};
 
         item = object_at(ids[i]);
@@ -162,7 +162,7 @@ void paint_spellshop(void)
     view = possessions_state();
     gfall_screen_cover_screen(0,0,0);
     if (page_img("SPBK01I0.IMG",&window)) { gfall_screen_blit_ix(window.x,window.y,window.pixels,window.width,window.height,0); }
-    for (i = 0; i < 14 && i+view->scroll[0] < view->shop_count; i++) {
+    for (i = 0; i < SPELL_ROWS && i+view->scroll[0] < view->shop_count; i++) {
         at = i+view->scroll[0];
         spell = spell_def(view->shop[at]);
         if (!spell) { continue; }
@@ -173,10 +173,10 @@ void paint_spellshop(void)
         gfall_screen_text_at(28,30+i*9,line);
     }
     gfall_screen_fill_box(145,45,7,104,114);
-    if (view->shop_count > 14) {
+    if (view->shop_count > SPELL_ROWS) {
         int height, top;
 
-        height = 104*14/view->shop_count; top = 45+(104-height)*view->scroll[0]/(view->shop_count-14);
+        height = 104*SPELL_ROWS/view->shop_count; top = 45+(104-height)*view->scroll[0]/(view->shop_count-SPELL_ROWS);
         gfall_screen_fill_box(145,top,7,height,146);
     }
     spell = spell_def(view->shop[view->selected]);

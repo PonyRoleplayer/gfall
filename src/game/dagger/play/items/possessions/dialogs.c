@@ -273,9 +273,11 @@ void possessions_prompt_frame(const PlayIn *in, int click)
         int left = click && in->cx > CHOICE_X0 && in->cx < CHOICE_X0+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
         int right = click && in->cx > CHOICE_X1 && in->cx < CHOICE_X1+CHOICE_W && in->cy > by && in->cy < by+CHOICE_H;
 
-        if (!left && !right && in->ch != 13 && in->ch != 27 && in->key != KEY_PRIOR && in->key != KEY_NEXT) { return; }
+        if (!left && !right && in->ch != 13 && in->ch != 27 && in->key != KEY_PRIOR && in->key != KEY_NEXT && !in->wheel) { return; }
         last = (notice_lines(possessions_view.offer,0,0,0)-1)/ASK_LINES;
         if (in->ch == 27) { prompt_reject(); }
+        /* The wheel (ours) turns the question's pages and never answers it. */
+        else if (!left && !right && in->ch != 13 && in->key != KEY_PRIOR && in->key != KEY_NEXT) { ui_wheel_top(&possessions_view.offer_page, in->wheel, UI_WHEEL_PAGES, last+1, 1); }
         else if (in->key == KEY_PRIOR || (right && possessions_view.offer_page < last)) {
             if (possessions_view.offer_page > 0) { possessions_view.offer_page--; }
         } else if (in->key == KEY_NEXT) {
@@ -309,6 +311,8 @@ void possessions_prompt_frame(const PlayIn *in, int click)
         if (in->ch == 27) { prompt_reject(); }
         else if (in->key == KEY_DOWN || in->key == KEY_NEXT) { if (possessions_view.list_top+shown < possessions_view.list_count) { possessions_view.list_top += in->key == KEY_NEXT ? shown : 1; if (possessions_view.list_top+shown > possessions_view.list_count) { possessions_view.list_top = possessions_view.list_count-shown; } possessions_view.revision++; } }
         else if (in->key == KEY_UP || in->key == KEY_PRIOR) { if (possessions_view.list_top) { possessions_view.list_top -= in->key == KEY_PRIOR ? shown : 1; if (possessions_view.list_top < 0) { possessions_view.list_top = 0; } possessions_view.revision++; } }
+        /* The wheel (ours): a row a notch, as the arrows; the row under the pointer is picked by a click only. */
+        else if (in->wheel && !click) { if (ui_wheel_top(&possessions_view.list_top, in->wheel, UI_WHEEL_ROWS, possessions_view.list_count, shown)) { possessions_view.revision++; } }
         else if (click && possessions_hit(in->cx,in->cy,POPUP_ARROW_X-1,POPUP_UP_Y-1,POPUP_ARROW_X+POPUP_ARROW_W,POPUP_UP_Y+POPUP_ARROW_H)) {
             if (possessions_view.list_top > 0) { possessions_view.list_top--; possessions_view.revision++; }
         } else if (click && possessions_hit(in->cx,in->cy,POPUP_ARROW_X-1,POPUP_DOWN_Y-1,POPUP_ARROW_X+POPUP_ARROW_W,POPUP_DOWN_Y+POPUP_ARROW_H)) {
@@ -347,6 +351,8 @@ void possessions_notice_frame(const PlayIn *in, int click)
     pages = (notice_lines(possessions_view.notice,0,0,0)+NOTICE_LINES-1)/NOTICE_LINES;
     if (in->key == KEY_PRIOR) { if (possessions_view.notice_page) { possessions_view.notice_page--; } }
     else if (in->key == KEY_NEXT) { if (possessions_view.notice_page+1 < pages) { possessions_view.notice_page++; } }
+    /* The wheel (ours) turns the pages back and forth and never takes the notice away: at its last page it stays. */
+    else if (in->wheel && !click && !in->ch && !(in->mouse_pressed & 2)) { ui_wheel_top(&possessions_view.notice_page, in->wheel, UI_WHEEL_PAGES, pages, 1); }
     else if (in->ch == 27 || (in->mouse_pressed & 2)) { possessions_view.notice[0] = 0; }
     else if (in->ch == 13 || in->ch == ' ' || click) {
         if (possessions_view.notice_page+1 < pages) { possessions_view.notice_page++; } else { possessions_view.notice[0] = 0; }

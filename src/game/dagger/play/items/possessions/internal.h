@@ -2,6 +2,7 @@
 #define GFALL_POSSESSIONS_INTERNAL_H
 
 #include "../possessions.h"
+#include "game/dagger/play/ui/ui.h"
 
 /* Shared window state and geometry. */
 extern Possessions possessions_view;

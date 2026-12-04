@@ -4,7 +4,8 @@
 /*
  * The logbook (logbook.c of FALL.EXE: logbook_open, logbook_update and its four buttons, docs/game.md, The logbook). LGBK00I0.IMG is the whole screen; the entries of the running quests are drawn from the
  * first one shown, and the arrows move that by ONE ENTRY. The dialog button (left) cycles the quests, the finished quests (ours) and the notes page, the text copied from the talk window; the right button and Escape leave the notes
- * page for the quests' and, from there, close the book. No keys page it and nothing is typed or deleted: ours too. The rectangles are strict, as the original's.
+ * page for the quests' and, from there, close the book. No keys page it and nothing is typed or deleted: ours too, but the mouse wheel moves the first entry as the arrows do (ours,
+ * docs/game-additions.md, The wheel in lists). The rectangles are strict, as the original's.
  */
 #define LOGBOOK_PREV_X0 181
 #define LOGBOOK_PREV_Y0 188
@@ -49,6 +50,8 @@ void possessions_logbook_close(void)
 
 void possessions_logbook_frame(const PlayIn *in, int click)
 {
+    /* The wheel (ours): an entry a notch, as the arrows, with their page's sound. */
+    if (!click && ui_wheel_top(&possessions_view.logbook_first, in->wheel, UI_WHEEL_PAGES, possessions_view.logbook_count, 1)) { possessions_view.revision++; play_sound(LOGBOOK_PAGE_SOUND); }
     if (!click) { return; }
     if (possessions_hit(in->cx,in->cy,LOGBOOK_PREV_X0,LOGBOOK_PREV_Y0,LOGBOOK_PREV_X1,LOGBOOK_PREV_Y1)) {
         if (possessions_view.logbook_first > 0) { possessions_view.logbook_first--; possessions_view.revision++; play_sound(LOGBOOK_PAGE_SOUND); }

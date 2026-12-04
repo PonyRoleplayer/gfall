@@ -32,7 +32,7 @@ static void spellshop_click(int x, int y)
         return;
     }
     if (possessions_hit(x,y,144,29,152,44)) { if (possessions_view.scroll[0]) { possessions_view.scroll[0]--; } return; }
-    if (possessions_hit(x,y,144,150,152,165)) { if (possessions_view.scroll[0]+14 < possessions_view.shop_count) { possessions_view.scroll[0]++; } return; }
+    if (possessions_hit(x,y,144,150,152,165)) { if (possessions_view.scroll[0]+SPELL_ROWS < possessions_view.shop_count) { possessions_view.scroll[0]++; } return; }
     if (possessions_hit(x,y,27,30,138,161)) {
         at = possessions_view.scroll[0] + (y-30)/9;
         if (at < possessions_view.shop_count) { possessions_view.selected = at; }
@@ -81,7 +81,7 @@ static void spell_click(int x, int y, int right)
         if (spell_move(ids[possessions_view.selected],1)) { possessions_view.selected = possessions_view.scroll[0] = 0; }
     }
     if (possessions_view.selected < possessions_view.scroll[0]) { possessions_view.scroll[0] = possessions_view.selected; }
-    if (possessions_view.selected >= possessions_view.scroll[0]+14) { possessions_view.scroll[0] = possessions_view.selected-13; }
+    if (possessions_view.selected >= possessions_view.scroll[0]+SPELL_ROWS) { possessions_view.scroll[0] = possessions_view.selected-(SPELL_ROWS-1); }
 }
 
 void spell_scrollbar(int *top, int *height)
@@ -89,18 +89,18 @@ void spell_scrollbar(int *top, int *height)
     df_u32 ids[SPELLBOOK_MOST];
     int count;
     count = spell_rows(possessions_view.book,ids,SPELLBOOK_MOST);
-    *height = count > 14 ? 104*14/count : 104;
+    *height = count > SPELL_ROWS ? 104*SPELL_ROWS/count : 104;
     if (*height < 6) { *height = 6; }
-    *top = 45 + (count > 14 ? possessions_view.scroll[0]*(104-*height)/(count-14) : 0);
+    *top = 45 + (count > SPELL_ROWS ? possessions_view.scroll[0]*(104-*height)/(count-SPELL_ROWS) : 0);
 }
 
 static void spell_scroll(const PlayIn *in)
 {
     df_u32 ids[SPELLBOOK_MOST];
     int count, limit, top, height, old, step;
-    if (!in->key && !(in->mouse_pressed & 3) && !(in->mouse_held & 3) && !possessions_view.drag && !possessions_view.repeat_step) { return; }
+    if (!in->key && !in->wheel && !(in->mouse_pressed & 3) && !(in->mouse_held & 3) && !possessions_view.drag && !possessions_view.repeat_step) { return; }
     count = spell_rows(possessions_view.book,ids,SPELLBOOK_MOST);
-    limit = count > 14 ? count-14 : 0;
+    limit = count > SPELL_ROWS ? count-SPELL_ROWS : 0;
     old = possessions_view.scroll[0]; step = 0;
     spell_scrollbar(&top,&height);
     if (!(in->mouse_held & 3)) { possessions_view.drag = possessions_view.repeat_step = 0; }
@@ -109,7 +109,7 @@ static void spell_scroll(const PlayIn *in)
         else if (in->cy > 150 && in->cy < 166) { step = possessions_view.repeat_step = 1; }
         else if (in->cy >= 45 && in->cy < 149) {
             if (in->cy >= top && in->cy < top+height) { possessions_view.drag = 1; possessions_view.drag_offset = in->cy-top; }
-            else { step = in->cy < top ? -14 : 14; }
+            else { step = in->cy < top ? -SPELL_ROWS : SPELL_ROWS; }
         }
         possessions_view.repeat_time = 0.35f;
     } else if (possessions_view.repeat_step && in->on_picture && in->cx > 144 && in->cx < 153 &&
@@ -119,8 +119,10 @@ static void spell_scroll(const PlayIn *in)
     }
     if (possessions_view.drag && limit && in->on_picture) { possessions_view.scroll[0] = (in->cy-possessions_view.drag_offset-45)*limit/(104-height); }
     else { possessions_view.scroll[0] += step; }
-    if (in->key == KEY_PRIOR) { possessions_view.scroll[0] -= 14; }
-    if (in->key == KEY_NEXT) { possessions_view.scroll[0] += 14; }
+    if (in->key == KEY_PRIOR) { possessions_view.scroll[0] -= SPELL_ROWS; }
+    if (in->key == KEY_NEXT) { possessions_view.scroll[0] += SPELL_ROWS; }
+    /* The wheel (ours): a row a notch, not while the thumb is dragged; the selected spell stays selected. */
+    if (!possessions_view.drag) { ui_wheel_top(&possessions_view.scroll[0], in->wheel, UI_WHEEL_ROWS, count, SPELL_ROWS); }
     if (possessions_view.scroll[0] < 0) { possessions_view.scroll[0] = 0; }
     if (possessions_view.scroll[0] > limit) { possessions_view.scroll[0] = limit; }
     if (possessions_view.scroll[0] != old) { possessions_view.revision++; }
@@ -146,9 +148,11 @@ void possessions_spellshop_frame(const PlayIn *in, int click)
         possessions_close();
         if (buy) { buy(id); }
     }
-    else if (in->key == KEY_DOWN) { if (possessions_view.selected+1 < possessions_view.shop_count) { possessions_view.selected++; if (possessions_view.selected >= possessions_view.scroll[0]+14) { possessions_view.scroll[0]++; } } }
+    else if (in->key == KEY_DOWN) { if (possessions_view.selected+1 < possessions_view.shop_count) { possessions_view.selected++; if (possessions_view.selected >= possessions_view.scroll[0]+SPELL_ROWS) { possessions_view.scroll[0]++; } } }
     else if (in->key == KEY_UP) { if (possessions_view.selected) { possessions_view.selected--; if (possessions_view.selected < possessions_view.scroll[0]) { possessions_view.scroll[0]--; } } }
     else if (click) { spellshop_click(in->cx,in->cy); }
+    /* The wheel (ours) scrolls the list, a row a notch; the spell selected (and its price) stays, as Up and Down are what move it. */
+    else if (in->wheel) { ui_wheel_top(&possessions_view.scroll[0], in->wheel, UI_WHEEL_ROWS, possessions_view.shop_count, SPELL_ROWS); }
 }
 
 int possessions_spellbook_frame(const PlayIn *in, int click)

@@ -409,6 +409,7 @@ void possessions_talk_frame(const PlayIn *in, int click)
     else if (in->key == KEY_PRIOR) { talkwin_key(TW_KEY_PGUP); }
     else if (in->key == KEY_NEXT) { talkwin_key(TW_KEY_PGDN); }
     else if (click) { talkwin_click(in->cx,in->cy); }
+    else if (in->wheel) { talkwin_wheel(in->wheel, in->on_picture ? in->cx : -1); }
     if (!talkwin_state()->open) { possessions_close(); }
 }
 

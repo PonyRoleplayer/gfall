@@ -92,4 +92,14 @@ int ui_list_row_at(const UiList *list, int x, int y);
 /* The bar to the list's right: its panel, the two arrow buttons (regions up_id and down_id) and the thumb. */
 void ui_list_bar(const UiList *list, int up_id, int down_id, int up_hot, int down_hot);
 
+/*
+ * The mouse wheel over a list (ours: FALL.EXE read no wheel; docs/game-additions.md, The wheel in lists). notches is PlayIn.wheel, above 0 rolled away from the player, which
+ * moves toward the top; *top, the first row shown (or the page, or the entry), moves step a notch and is held to 0..count-shown (0 when the whole list shows). It moves the
+ * view only, never a selection. 1 when *top moved, so the caller knows to repaint.
+ */
+int ui_wheel_top(int *top, int notches, int step, int count, int shown);
+/* The steps a notch: a row of a list of rows, a page of paged words (a book, a long notice, a long question), an entry of the logbook. */
+#define UI_WHEEL_ROWS 1
+#define UI_WHEEL_PAGES 1
+
 #endif

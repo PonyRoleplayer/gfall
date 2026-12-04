@@ -29,6 +29,12 @@ void possessions_reading_frame(const PlayIn *in, int click)
 {
     if (in->key == KEY_PRIOR || in->key == KEY_LEFT) { possessions_book_page(possessions_view.book_page-1); }
     else if (in->key == KEY_NEXT || in->key == KEY_RIGHT) { possessions_book_page(possessions_view.book_page+1); }
+    /* The wheel (ours): a page a notch, held to the book's pages; possessions_book_page reads it and plays the page's sound. */
+    else if (in->wheel && !click) {
+        int page = possessions_view.book_page;
+
+        if (ui_wheel_top(&page, in->wheel, UI_WHEEL_PAGES, g_reading.pages, 1)) { possessions_book_page(page); }
+    }
     else if (click) {
         if (possessions_hit(in->cx,in->cy,181,188,193,196)) { possessions_book_page(possessions_view.book_page-1); }
         else if (possessions_hit(in->cx,in->cy,209,188,222,196)) { possessions_book_page(possessions_view.book_page+1); }

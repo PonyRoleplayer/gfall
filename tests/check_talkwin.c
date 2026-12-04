@@ -217,11 +217,24 @@ void check_talkwin(void)
     said_news = 1;
     click_in(TB_TELL);
     check_expect(w->mode == 0 && w->count == 35 && !strcmp(w->item[0].text, "Any news?") && w->row == 0, "talkwin: tell me about does not list the news and 34 organisations");
+    /* The wheel (ours): over the list (left of its arrows) the list scrolls, over the conversation's side the answers do and the list stays; the selected row stays. */
+    check_expect(talkwin_wheel(-2, talkwin_button(TB_LIST)[0] + 2) && w->top == 2 && w->row == 0, "talkwin: the wheel over the list did not scroll it two rows");
+    talkwin_wheel(-1, talkwin_button(TB_LIST_UP)[2] + 40);
+    check_expect(w->top == 2, "talkwin: the wheel over the answers moved the list");
+    talkwin_wheel(-w->count, talkwin_button(TB_LIST)[0] + 2);
+    check_expect(w->top == w->count - TW_LIST_ROWS, "talkwin: the wheel did not stop at the list's last rows");
+    check_expect(talkwin_wheel(w->count, talkwin_button(TB_LIST)[0] + 2) && w->top == 0 && w->row == 0, "talkwin: the wheel did not scroll back to the first row");
     check_expect(strstr(w->question[0], "[7232|") != 0, "talkwin: the news question is not 7232 at a normal tone");
     click_in(TB_OKAY);
     check_expect(strstr(w->answer[w->answer_count - 1], "dragon") != 0, "talkwin: the news was not said");
     click_in(TB_OKAY);
     check_expect(strstr(w->answer[w->answer_count - 1], "1457") != 0, "talkwin: the news was told twice");
+    /* The answers, asked again until they outgrow their pane, scroll by the wheel over the conversation's side, and the list stays. */
+    for (i = 0; i < TW_ANSWER_ROWS && w->answer_count <= TW_ANSWER_ROWS; i++) { click_in(TB_OKAY); }
+    check_expect(w->answer_count > TW_ANSWER_ROWS && w->answer_scroll == w->answer_count - TW_ANSWER_ROWS, "talkwin: the answers did not outgrow their pane, scrolled to the last");
+    i = w->top;
+    check_expect(talkwin_wheel(1, talkwin_button(TB_LIST_UP)[2] + 40) && w->answer_scroll == w->answer_count - TW_ANSWER_ROWS - 1 && w->top == i,
+                 "talkwin: the wheel over the answers did not scroll them a line, the list left as it was");
 
     /* Work: a question of its own, answered by 8078 when there is none; asked after the news it is still 1457 (the news check comes first). */
     click_in(TB_WORK);

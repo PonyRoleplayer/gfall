@@ -127,6 +127,11 @@ int talkwin_click(int x, int y);
 /* Keys: Enter asks, Up and Down scroll the list (PgUp and PgDn ten), Escape goes back or leaves. */
 enum { TW_KEY_ENTER = 1, TW_KEY_UP, TW_KEY_DOWN, TW_KEY_PGUP, TW_KEY_PGDN, TW_KEY_ESC };
 int talkwin_key(int key);
+/*
+ * The mouse wheel (ours: docs/game-additions.md, The wheel in lists): notches as PlayIn.wheel, above 0 toward the top, a row a notch. With the pointer at classic x right of the
+ * list's arrows (TB_LIST_UP's right edge) the answers scroll, anywhere else the list (pass -1 for no pointer); the selected row stays. 1 when something moved.
+ */
+int talkwin_wheel(int notches, int x);
 
 /* The buttons' rectangles (x0, y0, x1, y1 exclusive of the edge), by talk_buttons' order, for the painter. */
 enum { TB_TELL, TB_WHERE, TB_PLACES, TB_PEOPLE, TB_THINGS, TB_WORK, TB_POLITE, TB_NORMAL, TB_BLUNT,

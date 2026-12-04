@@ -39,6 +39,7 @@
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/ui/hud.h"
+#include "game/dagger/play/ui/ui.h"
 #include "game/dagger/play/input/move.h"
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/ui/screen.h"
@@ -1235,6 +1236,11 @@ static void check_list_scroll(void)
     chargen_click(243, 139, 0);
     check_expect(chargen_list_top() == 10 && chargen_list_sel() == 18,
                  "the scrollbar can reach the Custom class by mouse");
+    /* The wheel (ours): the view a row a notch, held to the list; the class highlighted stays. */
+    chargen_wheel(3 * UI_WHEEL_ROWS);
+    check_expect(chargen_list_top() == LIST_N - LIST_VIS - 3 && chargen_list_sel() == 18, "the wheel scrolls the class list and keeps the class highlighted");
+    chargen_wheel(-LIST_N);
+    check_expect(chargen_list_top() == LIST_N - LIST_VIS && chargen_list_sel() == 18, "the wheel stops at the class list's last rows");
     chargen_scroll_frame(243, 139, 1, 1, 0);
     chargen_scroll_frame(40, -20, 1, 0, 0.1f);
     check_expect(chargen_list_top() == 0 && chargen_list_sel() == 0,

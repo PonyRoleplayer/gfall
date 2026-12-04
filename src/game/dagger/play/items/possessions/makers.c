@@ -316,7 +316,7 @@ static void itemmaker_click(int x, int y)
     }
     count = possessions_im_range(0, 0, 0);
     if (possessions_hit(x,y,253,49,261,122)) { if (possessions_view.im_scroll) { possessions_view.im_scroll--; } return; }
-    if (possessions_hit(x,y,253,123,261,196)) { if (count - 4 > possessions_view.im_scroll) { possessions_view.im_scroll++; } return; }
+    if (possessions_hit(x,y,253,123,261,196)) { if (count - IM_ITEM_ROWS > possessions_view.im_scroll) { possessions_view.im_scroll++; } return; }
 }
 
 int possessions_itemmaker(void)
@@ -345,6 +345,8 @@ void possessions_spellmaker_name(void)
 void possessions_itemmaker_frame(const PlayIn *in, int click)
 {
     if (click) { itemmaker_click(in->cx,in->cy); }
+    /* The wheel (ours): the column of items a row a notch, as its arrows; nothing is picked. */
+    else if (in->wheel) { ui_wheel_top(&possessions_view.im_scroll, in->wheel, UI_WHEEL_ROWS, possessions_im_range(0, 0, 0), IM_ITEM_ROWS); }
 }
 
 void possessions_spellmaker_frame(const PlayIn *in, int click)

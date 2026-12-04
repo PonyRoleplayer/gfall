@@ -51,6 +51,9 @@ int box_button_y(int lines);
 #define LIST_ROW 8
 #define LIST_VIS 9
 #define LIST_N 19
+/* A class question's words scroll by the pixel under their arrows, up to QUESTION_SCROLL_MOST; a line of them is QUESTION_LINE_H pixels, from y 135 on the screen. */
+#define QUESTION_SCROLL_MOST 100
+#define QUESTION_LINE_H 7
 
 enum {
     UI_TITLE,
@@ -119,6 +122,11 @@ int chargen_list_sel(void);
 /* Shared pick00i0 bar: original track y=58,h=83; thumb height/count arithmetic. */
 void chargen_scroll_thumb(int top, int count, int *y, int *height);
 void chargen_scroll_frame(int x, int y, int held, int pressed, float dt);
+/*
+ * The mouse wheel (ours: docs/game-additions.md, The wheel in lists), notches as PlayIn.wheel: the class list or the custom class's picker on screen a row a notch, the class
+ * question's words a line; the view only, the highlighted class stays. Nothing on any other screen.
+ */
+void chargen_wheel(int notches);
 /* Which of the twelve biography questions is up, 0..11. */
 int chargen_question(void);
 int chargen_question_number(void);

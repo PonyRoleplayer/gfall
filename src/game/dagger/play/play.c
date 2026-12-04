@@ -350,6 +350,7 @@ static void screen_keys(const PlayIn *in)
         chargen_click(in->cx, in->cy, in->pixel);
     }
     chargen_scroll_frame(in->cx, in->cy, in->mouse_held, in->mouse_pressed, in->dt);
+    if (in->wheel) { chargen_wheel(in->wheel); }
     sync_lines();
     /* title_menu plays pick + 208 as the confirm opens. pick is race + 1. */
     if (was == UI_MAP && chargen_mode() == UI_RACE) {
