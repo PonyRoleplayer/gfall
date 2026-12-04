@@ -97,7 +97,8 @@ static void follow_fog(int want, int witches)
  */
 int gfall_event_mood_weather(int kind)
 {
-    if (!g_fog_held) { return kind; }
+    /* Ours only while the fog is ours: one something else took since (the console's weather) is theirs, saved as it is, as follow_fog leaves it. */
+    if (!g_fog_held || weather_forced() != WEATHER_FOG) { return kind; }
     return g_kept_forced >= 0 ? g_kept_forced : g_kept_kind;
 }
 
