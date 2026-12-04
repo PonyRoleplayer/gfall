@@ -6,6 +6,9 @@
  */
 
 #include "engine/gfx/draw_internal.h"
+#include "engine/scene/collide.h"
+#include "engine/scene/ent.h"
+#include "engine/core/mem.h"
 
 /* How much farther than it stands an entity's views not shown are noted: two levels down. */
 #define ENTITY_OTHER_VIEWS 4.0f
@@ -373,6 +376,131 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
         draw_flat(cam, basis, level, &fl);
     }
     if (current != tint) { glide_tint(tint); }
+}
+
+/*
+ * Blob shadows (draw.h, docs/sprites.md): within SHADOW_REACH of the camera, the nearest DRAW_SHADOWS_MOST living entities that are seen,
+ * not see-through and not glowing; each a square SHADOW_SPAN times its radius across (at least SHADOW_SIZE_LEAST), on the floor under its
+ * feet (collide_floor_at within SHADOW_DROP_MOST below them), lifted SHADOW_LIFT off it. The floor is asked again every SHADOW_FLOOR_SECONDS
+ * of real time or when the entity has moved SHADOW_FLOOR_MOVE, held in a cache of the entities shaded; a floor that falls more than
+ * SHADOW_SLOPE_MOST across the disc (a hillside) gets none, and so does one with no floor under it. A shadow far above its floor is smaller
+ * and fainter, to nothing at SHADOW_DROP_MOST (a bat, a ghost high up).
+ */
+#define SHADOW_REACH 1024.0f
+#define SHADOW_SPAN 2.4f
+#define SHADOW_SIZE_LEAST 16.0f
+#define SHADOW_DROP_MOST 256.0f
+#define SHADOW_FLOOR_ABOVE 16.0f
+#define SHADOW_LIFT 0.75f
+#define SHADOW_FLOOR_SECONDS 0.25f
+#define SHADOW_FLOOR_MOVE 24.0f
+#define SHADOW_SLOPE_MOST 12.0f
+typedef struct ShadowFloor {
+    const Entity *e;
+    float x, z, y, age;
+    int ok;
+} ShadowFloor;
+static ShadowFloor g_shadow_floor[DRAW_SHADOWS_MOST];
+static df_u32 g_shadow_tex;
+static int g_shadows_on = 1;
+static int g_shadow_count;
+
+void draw_set_shadows(int on) { g_shadows_on = on ? 1 : 0; }
+int draw_shadows(void) { return g_shadows_on; }
+int draw_shadow_count(void) { return g_shadow_count; }
+
+int draw_shadow_upload(void)
+{
+    static df_u16 pixels[DRAW_SHADOW_TEX * DRAW_SHADOW_TEX];
+
+    g_shadow_tex = 0;
+    mem_zero(g_shadow_floor, sizeof(g_shadow_floor));
+    draw_shadow_picture(pixels);
+    return glide_upload_565(pixels, DRAW_SHADOW_TEX, &g_shadow_tex);
+}
+
+/* The floor under an entity, from the cache or asked anew: 1 and its height when there is a level one within reach under its feet. */
+static int shadow_floor(const Level *level, const Entity *e, float r, float secs, float *y)
+{
+    ShadowFloor *slot = 0, *oldest = &g_shadow_floor[0];
+    int i;
+
+    for (i = 0; i < DRAW_SHADOWS_MOST; i++) {
+        if (g_shadow_floor[i].e == e) { slot = &g_shadow_floor[i]; break; }
+        if (g_shadow_floor[i].age > oldest->age || !g_shadow_floor[i].e) { oldest = &g_shadow_floor[i]; }
+    }
+    if (slot) { slot->age += secs; }
+    if (!slot || slot->age > SHADOW_FLOOR_SECONDS || df_absf(slot->x - e->x) > SHADOW_FLOOR_MOVE || df_absf(slot->z - e->z) > SHADOW_FLOOR_MOVE) {
+        float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, a, b;
+
+        if (!slot) { slot = oldest; }
+        slot->e = e; slot->x = e->x; slot->z = e->z; slot->age = 0.0f;
+        slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y);
+        /* A hillside: the floor either side of the disc too far from its middle's. */
+        if (slot->ok && (!collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &a) || !collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &b)
+                         || df_absf(a - slot->y) > SHADOW_SLOPE_MOST || df_absf(b - slot->y) > SHADOW_SLOPE_MOST)) {
+            slot->ok = 0;
+        }
+    }
+    *y = slot->y;
+    return slot->ok;
+}
+
+/* An entity picked for a shadow, and its distance squared from the camera. */
+typedef struct ShadowPick { const Entity *e; float d2; } ShadowPick;
+
+void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *level, float secs)
+{
+    ShadowPick pick[DRAW_SHADOWS_MOST];
+    EntList lists[ENT_LISTS];
+    int n, k, i, j, picked = 0;
+
+    g_shadow_count = 0;
+    if (!g_shadows_on || !g_shadow_tex) {
+        return;
+    }
+    n = ent_lists(&level->scene, lists, ENT_LISTS);
+    for (k = 0; k < n; k++) {
+        for (i = 0; lists[k].first && i < lists[k].n; i++) {
+            const Entity *e = &lists[k].first[i];
+            float dx = e->x - cam->x, dz = e->z - cam->z, d2 = dx * dx + dz * dz;
+            float rs = e->radius > SHADOW_SIZE_LEAST ? e->radius : SHADOW_SIZE_LEAST;
+
+            if (!e->live || e->dead || e->glow || (e->flags & ENT_HIDDEN) || entity_translucent(e) || d2 > SHADOW_REACH * SHADOW_REACH) { continue; }
+            /* Its feet and the drop under them in the view. */
+            if (!scene_box_visible(e->x, e->y - SHADOW_DROP_MOST * 0.5f, e->z, rs, SHADOW_DROP_MOST * 0.5f, rs)) { continue; }
+            /* The nearest DRAW_SHADOWS_MOST, kept sorted by insertion. */
+            if (picked == DRAW_SHADOWS_MOST && d2 >= pick[DRAW_SHADOWS_MOST - 1].d2) { continue; }
+            j = picked < DRAW_SHADOWS_MOST ? picked++ : DRAW_SHADOWS_MOST - 1;
+            while (j > 0 && pick[j - 1].d2 > d2) { pick[j] = pick[j - 1]; j--; }
+            pick[j].e = e; pick[j].d2 = d2;
+        }
+    }
+    if (!picked) {
+        return;
+    }
+    glide_bind(g_shadow_tex);
+    glide_shadow(1);
+    for (i = 0; i < picked; i++) {
+        const Entity *e = pick[i].e;
+        float r = (e->radius * SHADOW_SPAN * 0.5f > SHADOW_SIZE_LEAST * 0.5f ? e->radius * SHADOW_SPAN * 0.5f : SHADOW_SIZE_LEAST * 0.5f), y, high;
+        Vtx v[4];
+
+        if (!shadow_floor(level, e, r, secs, &y)) { continue; }
+        /* Higher over its floor, smaller: none at SHADOW_DROP_MOST. */
+        high = (e->y - y) / SHADOW_DROP_MOST;
+        if (high < 0.0f) { high = 0.0f; }
+        if (high >= 1.0f) { continue; }
+        r *= 1.0f - high;
+        y += SHADOW_LIFT;
+        camera_view(cam, basis, e->x - r, y, e->z - r, &v[0].x, &v[0].y, &v[0].z); v[0].u = 0.0f; v[0].v = 0.0f;
+        camera_view(cam, basis, e->x + r, y, e->z - r, &v[1].x, &v[1].y, &v[1].z); v[1].u = 1.0f; v[1].v = 0.0f;
+        camera_view(cam, basis, e->x + r, y, e->z + r, &v[2].x, &v[2].y, &v[2].z); v[2].u = 1.0f; v[2].v = 1.0f;
+        camera_view(cam, basis, e->x - r, y, e->z + r, &v[3].x, &v[3].y, &v[3].z); v[3].u = 0.0f; v[3].v = 1.0f;
+        dr_emit_poly(v, 4, 1.0f, 1.0f, 255.0f, 255.0f, 255.0f);
+        g_shadow_count++;
+    }
+    glide_shadow(0);
 }
 
 /* 1 when the place has any entities to walk: its own array, the pool or a game's range. */

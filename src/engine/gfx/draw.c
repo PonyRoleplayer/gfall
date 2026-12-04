@@ -982,6 +982,8 @@ void draw_frame(const Camera *cam, const Level *level)
     }
     /* The entities, each as the view of it the camera has (docs/entities.md), in daylight's colour. */
     if (dr_any_entities(&level->scene)) {
+        /* Their shadows on the floor first, so each stands over its own (docs/sprites.md, Blob shadows). */
+        draw_entity_shadows(cam, &basis, level, real_secs);
         glide_tint(outdoor ? sprite_day : light_ambient_rgb());
         draw_entities(cam, &basis, level, noted,outdoor ? sprite_day : light_ambient_rgb());
     }

@@ -323,7 +323,13 @@ void sounds_scape(Soundscape *sc, int kind, int index)
     sc->index = index;
     sc->kind = kind;
     sc->detail = 0;
+    sc->roof = 0;
     if (kind == SCAPE_HOUSE) {
+        /* Rain on the roof (ours, docs/game-additions.md 21): the weather's rain and a storm's thunder heard inside, muffled (the engine's Soundscape.roof). */
+        sc->roof = 1;
+        sc->rain = sndfile_clip(SND_RAIN);
+        add(sc->thunder, &sc->nthunder, SND_LIGHTNING_THUNDER);
+        add(sc->thunder, &sc->nthunder, SND_THUNDER_ROLL);
         return;
     }
     if (kind == SCAPE_DUNGEON) {

@@ -264,6 +264,8 @@ int gfx_prepare(const Level *level)
         weather_state(&w);
         sky_prepare(level->sky, clock_minute(), w.sky);
         draw_light_upload(1, level->scene.outdoor);
+        (void)draw_water_upload();
+        (void)draw_shadow_upload();
         if (level->palette) {
             font_upload(level->palette->r, level->palette->g, level->palette->b);
         }
@@ -295,6 +297,10 @@ int gfx_prepare(const Level *level)
         sky_prepare(level ? level->sky : 0, clock_minute(), w.sky);
     }
     draw_light_upload(level && level->scene.nlights > 0, level ? level->scene.outdoor : 0);
+    /* The water's ripple (2 KB), only where there is water to draw it on. */
+    if (level && level->scene.nwater > 0) { (void)draw_water_upload(); }
+    /* The entities' shadow disc (512 bytes). */
+    if (level) { (void)draw_shadow_upload(); }
     /*
      * The font before the level's pictures too: the budget then sees the
      * exact room, instead of keeping back a guess for it.

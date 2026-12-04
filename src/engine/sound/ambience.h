@@ -42,6 +42,8 @@ void ambience_set_song(const char *name);
 void ambience_song_again(void);
 /* The console is up: only aim and refill, so the sound runs on. */
 void ambience_idle(void);
+/* The rain loop's volume now, 0..1 (its fade's gain; tests, and a roof's muffle). */
+float ambience_rain_gain(void);
 /* Emitters within reach last frame, and loops held. */
 void ambience_stats(int *heard, int *loops);
 /* The emitters of the place heard last frame, and how many; 0 for none. */

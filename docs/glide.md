@@ -231,8 +231,9 @@ What never turns: the overlay after the 3D passes takes no basis. That covers th
 |---|---|
 | `draw.c` | The frame: the far clip, the fog and the clip slopes, the counters and the frame time, the use key and the pause, the fade and the hold, the models' order (`order_near_first`), `draw_frame`, `draw_screen`, the covers. |
 | `drawmodel.c` | The models: the clipper and the projection, a model's corners cached (`viewvert.h`), `draw_tris`, `draw_face`, `draw_model`, the lit windows (`draw_windows`), RENDERFALL's one model (`draw_model_view`). |
-| `drawflat.c` | Flats (`draw_flat`) and entities (`draw_entities`), and `draw_prime`. |
-| `drawlight.c` | The light decals (`draw_lights`) and the water's surface (`draw_water_pass`). |
+| `drawflat.c` | Flats (`draw_flat`) and entities (`draw_entities`), the entities' blob shadows (`draw_entity_shadows`, `glide_shadow`: the frame times the disc), and `draw_prime`. |
+| `drawlight.c` | The light decals (`draw_lights`) and the water's surface (`draw_water_pass`, its ripple through `glide_water_tex`). |
+| `drawpics.c` | The pictures the passes make by code, plain C the host links: the water's ripple and the shadow disc (2026-12-03). |
 | `drawsky.c` | The sky's tiles and bodies, rain and snow, lightning's flash, the weather's light. |
 | `drawdiag.c` | `lightview` and `sndview`. |
 | `drawuse.c` | `useview` and `trigview`. |

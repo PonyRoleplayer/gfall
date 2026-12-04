@@ -280,5 +280,15 @@ void glide_glass(df_u32 rgb);
  * Off puts the scene's state back.
  */
 void glide_water(int on, df_u32 rgb, int alpha);
+/*
+ * The same surface with a picture (docs/water.md, Water that moves): the texture times the constant's colour, the constant's alpha, the
+ * picture's handle bound (a 565 from glide_upload_565). glide_water(0, ...) puts the scene's state back after either.
+ */
+void glide_water_tex(df_u32 handle, df_u32 rgb, int alpha);
+/*
+ * Blob shadows (docs/sprites.md, Blob shadows): the frame multiplied by the bound picture (white keeps it, grey darkens it), clamped
+ * addressing, depth tested but not written, no fog. Off puts the scene's state back.
+ */
+void glide_shadow(int on);
 
 #endif

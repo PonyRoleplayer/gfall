@@ -169,4 +169,6 @@ While the console is open `draw_frame` runs none of the world: the clock, the we
 
 `gold <amount>` adds that much gold to the player (a negative amount takes it, to 0; the total stops at 100,000,000, what a save accepts). Registered with the other cheats (`tgm`) in `play/cheats.c`.
 
+`waterdrift 0/1` (on by default) draws the water's surface with its drifting ripple (`docs/water.md`, Water that moves) or flat; `shadows 0/1` (on by default) draws the entities' blob shadows (`docs/sprites.md`, Blob shadows). Both are engine switches in `concmds.c`.
+
 `wait hh:mm [day month]` passes the game's time to the next such hour, or that hour of a day of the year (day 1..30, month 1..12; this year or the next), as a rest passes it (`state_pass_minutes`: the quests, the weather, the region's days). At most a year; the clock never goes back. The engine's `time` and `date` set the engine's clock, which GFALL drives from its own minutes, so they do not move the game. For the playtest's mornings, haunted nights and eclipse days (`docs/game-additions.md`), in `play/cheats.c`.

@@ -606,6 +606,12 @@ void con_commands(void)
     cmd_var("water", draw_water, draw_set_water, 0, 1,
             "water's surface drawn, and the eye under it in its colour; 0 draws a place as if dry");
     cmd_toggles("water");
+    cmd_var("waterdrift", draw_water_drift, draw_set_water_drift, 0, 1,
+            "the water's surface drifts with a ripple picture (1) or is flat (0) (docs/water.md)");
+    cmd_toggles("waterdrift");
+    cmd_var("shadows", draw_shadows, draw_set_shadows, 0, 1,
+            "a soft dark disc on the floor under the nearest people and creatures (docs/sprites.md)");
+    cmd_toggles("shadows");
     cmd_var("trigview", interact_trigger_view, interact_set_trigger_view, 0, INTERACT_VIEW_MAX,
             "triggers within this many units: how each goes off, what it does, a teleport's target; 0 is off, 1 is 512");
     cmd_var("locks", interact_locks, interact_set_locks, 0, 1,

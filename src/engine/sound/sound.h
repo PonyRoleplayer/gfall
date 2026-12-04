@@ -77,6 +77,8 @@ int sound_busy(void);
  * rays. It is a volume cut alone: a 233 mixing 16 voices filters none.
  */
 #define SOUND_MUFFLE 35
+/* The muffle's whole: a muffle of this is no wall (SOUND_MUFFLE / SOUND_MUFFLE_WHOLE of a voice's volume is heard through one). */
+#define SOUND_MUFFLE_WHOLE 100
 void sound_set_muffle(int percent);
 int sound_muffle(void);
 

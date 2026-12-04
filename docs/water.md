@@ -17,6 +17,8 @@ The engine draws water and says where it is and how deep a body stands in it. Wh
 
 The eye under water (`WATER_HEAD` at the camera): the clear and the fog take the water's colour (`glide_sky_color`), and the fog closes in, clear to 32 units and solid at 640 (16 m, `UNDER_NEAR`, `UNDER_FAR`), or nearer if the frame's own fog is. `fog_apply` sets the cull's far by it too, so under water the frame draws only what is within 16 m: cheaper, not dearer. Outdoors the sky is not drawn under water.
 
+**Water that moves** (2026-12-03, ours, `docs/game-additions.md` 25): the surface carries a ripple picture, `DRAW_WATER_TEX` (32) a side, made by code (`draw_water_picture`, `drawpics.c`: three waves of whole periods, so it tiles, between `DRAW_WATER_LOW` 0.82 and white) and uploaded beside the light falloff when a place has water (`draw_water_upload`, 2 KB of the card; a streamed place always). `glide_water_tex` draws it as the texture times the constant's colour, the alpha the constant's, so the surface keeps its colour and its blend and shows a slow pattern. One repeat every `WATER_TILE` (512) world units, counted from the rectangle's centre so the coordinates stay small, more units a repeat where a rectangle would pass `WATER_REPEATS_MOST` (6) repeats either way (the Voodoo's texture coordinates reach about eight); it drifts `WATER_DRIFT_U` and `WATER_DRIFT_V` (0.030 and 0.019) repeats a second of real time, wrapped to one repeat. It costs the card nothing more per pixel: a texel fetch on a blended polygon the Voodoo fills at the same rate. `waterdrift` in the console (on by default) draws it flat as before; with no room on the card it is flat too.
+
 `water` in the console (on by default; alone it flips) turns the drawing off: the place is drawn as if dry. The game still knows the water is there.
 
 ### What it costs
@@ -41,5 +43,5 @@ In a survey of 71 dungeons, one in sixty of the list, 44 are flooded somewhere, 
 
 - Outdoors. The sea is the land at height 0 under water tiles, walked on as ground; a sea with depth needs the land under it lower. Rivers and lakes the same.
 - The walker in water: it walks the bottom as on land. Swimming, floating and how fast are the game's.
-- A water texture, its waves and its sound. Daggerfall Unity's surface is a plain plane too.
+- Waves of the surface itself and the water's sound (the ripple picture drifts since 2026-12-03). Daggerfall Unity's surface is a plain plane.
 - Water in a house (none in the data) or in a streamed world's chunks.

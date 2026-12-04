@@ -58,6 +58,7 @@
 #include "engine/sound/mixer.h"
 #include "engine/sound/music.h"
 #include "engine/sound/ambience.h"
+#include "engine/gfx/draw.h"
 #include "engine/sound/sound.h"
 
 static int probe_hits;
@@ -6659,6 +6660,68 @@ static SoundSpot voice_spot(int handle)
 }
 
 /*
+ * Water that moves and blob shadows (docs/water.md, docs/sprites.md): their pictures made by code. The ripple lies between DRAW_WATER_LOW
+ * and white and is not flat, and its rows and columns wrap (whole periods); the shadow disc is darkest in its middle and white at its corners.
+ */
+static void check_water_shadow_pictures(void)
+{
+    static df_u16 water[DRAW_WATER_TEX * DRAW_WATER_TEX], shadow[DRAW_SHADOW_TEX * DRAW_SHADOW_TEX];
+    int i, low = 0xffff, high = 0, white = 0xffff;
+
+    draw_water_picture(water);
+    for (i = 0; i < DRAW_WATER_TEX * DRAW_WATER_TEX; i++) {
+        int g = (water[i] >> 5) & 63;
+
+        if (g < low) { low = g; }
+        if (g > high) { high = g; }
+    }
+    check_expect(low < high && low >= df_ifloor(DRAW_WATER_LOW * 63.0f) - 1 && high <= 63, "the water's ripple is flat or out of its range");
+    check_expect(df_absf((float)((water[0] >> 5) & 63) - (float)((water[DRAW_WATER_TEX - 1] >> 5) & 63)) <= 6.0f &&
+                 df_absf((float)((water[0] >> 5) & 63) - (float)((water[(DRAW_WATER_TEX - 1) * DRAW_WATER_TEX] >> 5) & 63)) <= 6.0f,
+                 "the water's ripple does not wrap at its edges");
+    draw_shadow_picture(shadow);
+    check_expect(shadow[0] == white && shadow[DRAW_SHADOW_TEX * DRAW_SHADOW_TEX - 1] == white &&
+                 ((shadow[(DRAW_SHADOW_TEX / 2) * DRAW_SHADOW_TEX + DRAW_SHADOW_TEX / 2] >> 5) & 63) < 63 - df_ifloor(DRAW_SHADOW_DEPTH * 63.0f) / 2,
+                 "the shadow disc is not dark in its middle and white at its corners");
+}
+
+/*
+ * Rain on the roof (docs/sound.md, Soundscape.roof): indoors under a roof the rain loop eases to SOUND_MUFFLE in a hundred of the weather's
+ * rain; with no roof (a dungeon) none; outdoors the whole.
+ */
+/* Five seconds of frames: the rain's fade (half its volume a second) has reached any target. */
+#define ROOF_TEST_FRAMES 150
+static void check_sound_roof(void)
+{
+    static Level level;
+    static Soundscape sc;
+    static signed char data[64];
+    SoundClip clip;
+    Weather weather;
+    Camera cam;
+    int f;
+
+    clip.data = data; clip.frames = 64; clip.rate = 11025;
+    mem_zero(&weather, sizeof(weather)); mem_zero(&level, sizeof(level)); mem_zero(&sc, sizeof(sc));
+    weather.kind = WEATHER_RAIN; weather.rain = 1.0f;
+    sc.rain = &clip; sc.roof = 1;
+    level.sound = &sc; level.scene.outdoor = 0;
+    camera_set(&cam, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    sound_set_on(1);
+    for (f = 0; f < ROOF_TEST_FRAMES; f++) { ambience_frame(&level, &cam, &weather, 0.0f, 0, LIFT_DT); }
+    check_expect(check_near(ambience_rain_gain(), (float)SOUND_MUFFLE / (float)SOUND_MUFFLE_WHOLE, 0.01f), "rain under a roof is not heard muffled");
+    sc.roof = 0;
+    for (f = 0; f < ROOF_TEST_FRAMES; f++) { ambience_frame(&level, &cam, &weather, 0.0f, 0, LIFT_DT); }
+    check_expect(ambience_rain_gain() == 0.0f, "rain is heard indoors with no roof (a dungeon)");
+    level.scene.outdoor = 1;
+    for (f = 0; f < ROOF_TEST_FRAMES; f++) { ambience_frame(&level, &cam, &weather, 0.0f, 0, LIFT_DT); }
+    check_expect(check_near(ambience_rain_gain(), 1.0f, 0.01f), "rain outdoors is not the whole");
+    weather.rain = 0.0f; level.scene.outdoor = 0;
+    for (f = 0; f < ROOF_TEST_FRAMES; f++) { ambience_frame(&level, &cam, &weather, 0.0f, 0, LIFT_DT); }
+    ambience_frame(0, &cam, &weather, 0.0f, 0, LIFT_DT);
+}
+
+/*
  * Through walls (docs/sound.md): a wall in the plane z 100 between the
  * listener at the origin and a sound at z 200, at the default 80% volume,
  * with the sound's inner radius past it so distance takes nothing.
@@ -8094,6 +8157,8 @@ void check_engine(void)
     check_use_inside();
     check_water();
     check_sound_walls();
+    check_sound_roof();
+    check_water_shadow_pictures();
     check_mem_keep();
     check_mem_release();
     check_prof();

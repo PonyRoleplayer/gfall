@@ -341,6 +341,67 @@ void glide_decal(int on)
     color_textured();
 }
 
+void glide_water_tex(df_u32 handle, df_u32 rgb, int alpha)
+{
+    glide_water(1, rgb, alpha);
+    if (!gld_opened || !handle) {
+        return;
+    }
+    glide_bind(handle);
+    /* The picture times the constant's colour; the alpha stays the constant's. */
+    gld_api.color(
+        GR_COMBINE_FUNCTION_SCALE_OTHER,
+        GR_COMBINE_FACTOR_LOCAL,
+        GR_COMBINE_LOCAL_CONSTANT,
+        GR_COMBINE_OTHER_TEXTURE,
+        FXFALSE);
+    gld_api.tex_combine(
+        GR_TMU0,
+        GR_COMBINE_FUNCTION_LOCAL,
+        GR_COMBINE_FACTOR_NONE,
+        GR_COMBINE_FUNCTION_LOCAL,
+        GR_COMBINE_FACTOR_NONE,
+        FXFALSE,
+        FXFALSE);
+}
+
+void glide_shadow(int on)
+{
+    SETTLE;
+    if (!gld_opened) {
+        return;
+    }
+    if (on) {
+        /* The texel alone, multiplying what is there: src * dst. */
+        gld_api.color(
+            GR_COMBINE_FUNCTION_SCALE_OTHER,
+            GR_COMBINE_FACTOR_ONE,
+            GR_COMBINE_LOCAL_CONSTANT,
+            GR_COMBINE_OTHER_TEXTURE,
+            FXFALSE);
+        gld_api.tex_combine(
+            GR_TMU0,
+            GR_COMBINE_FUNCTION_LOCAL,
+            GR_COMBINE_FACTOR_NONE,
+            GR_COMBINE_FUNCTION_LOCAL,
+            GR_COMBINE_FACTOR_NONE,
+            FXFALSE,
+            FXFALSE);
+        gld_api.alpha_test(GR_CMP_ALWAYS);
+        gld_api.blend(GR_BLEND_DST_COLOR, GR_BLEND_ZERO, GR_BLEND_ZERO, GR_BLEND_ONE);
+        gld_api.depth_func(gld_depth_cmp);
+        gld_api.depth_mask(FXFALSE);
+        gld_api.fog_mode(GR_FOG_DISABLE);
+        gld_api.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_CLAMP, GR_TEXTURECLAMP_CLAMP);
+        return;
+    }
+    gld_api.depth_mask(FXTRUE);
+    gld_api.fog_mode(gld_fog ? GR_FOG_WITH_TABLE : GR_FOG_DISABLE);
+    gld_api.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP);
+    gld_alpha_apply();
+    color_textured();
+}
+
 /*
  * The sky pass, first in the frame: the sky's palette on TMU0, no depth
  * test or write, no fog, clamped addressing, the texture times tint: the

@@ -96,7 +96,8 @@ ENGINE_HOST_SRC := \
 	src/engine/gfx/rig.c \
 	src/engine/gfx/mip.c \
 	src/engine/gfx/pace.c \
-	src/engine/gfx/texres.c
+	src/engine/gfx/texres.c \
+	src/engine/gfx/drawpics.c
 
 # The rest of the engine: the window, the card, the screen.
 ENGINE_SRC := $(ENGINE_HOST_SRC) \

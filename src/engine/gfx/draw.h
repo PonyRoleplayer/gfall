@@ -112,5 +112,31 @@ void draw_prime(const struct Level *level, const Camera *cam);
 int draw_light_upload(int want, int outdoor);
 /* Lights whose decals passed the cull last frame, and decals drawn. */
 void draw_light_stats(int *lights, int *decals);
+/*
+ * Water that moves (docs/water.md): the surface's ripple picture, DRAW_WATER_TEX a side, made by code and uploaded beside the light
+ * falloff (after glide_tex_reset, before the level's pictures); 0 when it did not fit, and the water is drawn flat as before.
+ * draw_water_picture fills its 565 texels (a pure function the tests read): three waves of whole periods, so it tiles, between
+ * DRAW_WATER_LOW and white. The switch (waterdrift, 1 by default) draws it drifting; 0 is the flat surface.
+ */
+#define DRAW_WATER_TEX 32
+#define DRAW_WATER_LOW 0.82f
+int draw_water_upload(void);
+void draw_water_picture(df_u16 *pixels);
+void draw_set_water_drift(int on);
+int draw_water_drift(void);
+/*
+ * Blob shadows (docs/sprites.md, Blob shadows): a soft dark disc on the floor under each of the nearest DRAW_SHADOWS_MOST entities, drawn
+ * before them. The disc is DRAW_SHADOW_TEX a side, made by code (draw_shadow_picture, a pure function: white round a centre darkened by
+ * DRAW_SHADOW_DEPTH), uploaded with the light falloff; 0 when it did not fit, and no shadow is drawn. The switch (shadows, 1 by default).
+ * draw_shadow_count is how many were drawn last frame.
+ */
+#define DRAW_SHADOWS_MOST 12
+#define DRAW_SHADOW_TEX 16
+#define DRAW_SHADOW_DEPTH 0.45f
+int draw_shadow_upload(void);
+void draw_shadow_picture(df_u16 *pixels);
+void draw_set_shadows(int on);
+int draw_shadows(void);
+int draw_shadow_count(void);
 
 #endif

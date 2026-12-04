@@ -48,6 +48,12 @@ typedef struct Soundscape {
     int index;
     int kind;
     int detail;
+    /*
+     * 1: a building whose roof hears the weather outside (docs/sound.md, Rain on the roof): indoors the rain loop follows the weather's
+     * rain at SOUND_MUFFLE in a hundred of its volume, and a storm's thunder comes now and then, muffled the same. 0 for anywhere else (a
+     * dungeon is under the earth). rain and thunder must be given for it to be heard.
+     */
+    int roof;
 } Soundscape;
 
 #endif

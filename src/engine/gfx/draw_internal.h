@@ -110,6 +110,8 @@ int dr_any_entities(const Scene *sc);
 void draw_entities(const Camera *cam, const Basis *basis, const Level *level, int noted, df_u32 tint);
 /* The see-through entities draw_entities held back, after the water (ENT_TRANSLUCENT, docs/entities.md). */
 void draw_entities_blended(const Camera *cam, const Basis *basis, const Level *level);
+/* The blob shadows under the nearest entities (draw.h), before the entities; secs is the real time since the last frame (the floors' cache). */
+void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *level, float secs);
 
 /* drawlight.c */
 extern int dr_lights_drawn;

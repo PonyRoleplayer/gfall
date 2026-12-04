@@ -72,3 +72,13 @@ The light a flame casts wavers: see `docs/lighting.md`. Which lights flicker com
 ## Mirrored
 
 `Flat.flip` 1 draws the flat left to right reversed (`draw_flat` swaps its texels' left and right). An entity's view that faces the viewer's right is its left one mirrored (`docs/entities.md`). 0 for every place's own flats.
+
+## Blob shadows (2026-12-03, ours)
+
+A soft dark disc on the floor under each of the nearest people and creatures, so a sprite stands on the floor instead of sliding over it (`docs/game-additions.md` 4). `draw_entity_shadows` (`drawflat.c`), in the sprites' stage after the scene's own flats and before the entities, so each stands over its own:
+
+- **Which.** Within `SHADOW_REACH` (1024) of the camera, the nearest `DRAW_SHADOWS_MOST` (12) living entities whose feet are in the view; not a dead one (a corpse lies on the floor), a hidden one, a see-through one (a ghost) or a glowing one.
+- **Where.** A square `SHADOW_SPAN` (2.4) times the entity's radius across, at least `SHADOW_SIZE_LEAST` (16), on the floor under its feet (`collide_floor_at`, from `SHADOW_FLOOR_ABOVE` over them to `SHADOW_DROP_MOST` (256) below), lifted `SHADOW_LIFT` (0.75) off it so it does not fight the floor's depth. The floor is asked again every `SHADOW_FLOOR_SECONDS` (0.25) of real time, or when the entity has moved `SHADOW_FLOOR_MOVE` (24), held in a cache of the twelve: some 50 floor queries a second at most, each a thin column. A floor that falls more than `SHADOW_SLOPE_MOST` (12) across the disc (a hillside) gets none rather than a disc cut into the hill. An entity high over its floor (a bat, a creature on a ledge) casts a smaller disc, none at `SHADOW_DROP_MOST`.
+- **The picture.** `DRAW_SHADOW_TEX` (16) a side, made by code (`draw_shadow_picture`, `drawpics.c`): white, darkened toward its middle by `DRAW_SHADOW_DEPTH` (0.45) as `1 - depth (1 - r²)²`, uploaded with the light falloff (512 bytes).
+- **The card.** `glide_shadow`: the frame multiplied by the picture (`GR_BLEND_DST_COLOR, GR_BLEND_ZERO`), clamped addressing, depth tested and not written, no fog. Multiplying darkens in proportion to the light already there, so a dark room shows little shadow and a sunlit street a clear one, with no work of the light's. Twelve small quads, each a read of the frame a pixel over a few hundred pixels.
+- **The switch.** `shadows` in the console (on by default). `draw_shadow_count` is how many were drawn last frame.

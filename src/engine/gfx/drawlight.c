@@ -234,6 +234,35 @@ int draw_water(void)
 
 /* The surface's opacity, and the fog under it: clear to UNDER_NEAR, solid at UNDER_FAR (16 m). */
 #define WATER_ALPHA 150
+/*
+ * Water that moves (docs/water.md): one repeat of the ripple picture every WATER_TILE world units, more where a rectangle is so large it
+ * would pass WATER_REPEATS_MOST repeats from its centre (the Voodoo's texture coordinates reach about eight either way); it drifts
+ * WATER_DRIFT_U and WATER_DRIFT_V repeats a second of real time, the offset wrapped to one repeat.
+ */
+#define WATER_TILE 512.0f
+#define WATER_REPEATS_MOST 6.0f
+#define WATER_DRIFT_U 0.030f
+#define WATER_DRIFT_V 0.019f
+static df_u32 g_water_tex;
+static int g_water_drift = 1;
+
+void draw_set_water_drift(int on) { g_water_drift = on ? 1 : 0; }
+int draw_water_drift(void) { return g_water_drift; }
+
+int draw_water_upload(void)
+{
+    static df_u16 pixels[DRAW_WATER_TEX * DRAW_WATER_TEX];
+
+    g_water_tex = 0;
+    draw_water_picture(pixels);
+    return glide_upload_565(pixels, DRAW_WATER_TEX, &g_water_tex);
+}
+
+/* Wrapped to one repeat: the drift's offset never grows. */
+static float wrap01(float t)
+{
+    return t - (float)df_ifloor(t);
+}
 
 /*
  * Each water rectangle in view as one flat polygon at its level, from
@@ -269,11 +298,27 @@ void draw_water_pass(const Camera *cam, const Basis *basis, const Scene *scene)
         if (dx * dx + dz * dz > dr_limit * dr_limit || !scene_box_visible(cx, w->y, cz, ex, 1.0f, ez)) {
             continue;
         }
-        flat_corner(cam, basis, w->x0, w->y, w->z0, 0.0f, 0.0f, &v[0]);
-        flat_corner(cam, basis, w->x1, w->y, w->z0, 0.0f, 0.0f, &v[1]);
-        flat_corner(cam, basis, w->x1, w->y, w->z1, 0.0f, 0.0f, &v[2]);
-        flat_corner(cam, basis, w->x0, w->y, w->z1, 0.0f, 0.0f, &v[3]);
-        glide_water(1, w->color, WATER_ALPHA);
+        if (g_water_drift && g_water_tex) {
+            /* Repeats from the rectangle's centre, so the coordinates stay small, plus the drift. */
+            float tile = WATER_TILE, du, dv, ux, vz;
+
+            if (ex > tile * WATER_REPEATS_MOST) { tile = ex / WATER_REPEATS_MOST; }
+            if (ez > tile * WATER_REPEATS_MOST) { tile = ez / WATER_REPEATS_MOST; }
+            du = wrap01(dr_anim_time * WATER_DRIFT_U);
+            dv = wrap01(dr_anim_time * WATER_DRIFT_V);
+            ux = ex / tile; vz = ez / tile;
+            flat_corner(cam, basis, w->x0, w->y, w->z0, du - ux, dv - vz, &v[0]);
+            flat_corner(cam, basis, w->x1, w->y, w->z0, du + ux, dv - vz, &v[1]);
+            flat_corner(cam, basis, w->x1, w->y, w->z1, du + ux, dv + vz, &v[2]);
+            flat_corner(cam, basis, w->x0, w->y, w->z1, du - ux, dv + vz, &v[3]);
+            glide_water_tex(g_water_tex, w->color, WATER_ALPHA);
+        } else {
+            flat_corner(cam, basis, w->x0, w->y, w->z0, 0.0f, 0.0f, &v[0]);
+            flat_corner(cam, basis, w->x1, w->y, w->z0, 0.0f, 0.0f, &v[1]);
+            flat_corner(cam, basis, w->x1, w->y, w->z1, 0.0f, 0.0f, &v[2]);
+            flat_corner(cam, basis, w->x0, w->y, w->z1, 0.0f, 0.0f, &v[3]);
+            glide_water(1, w->color, WATER_ALPHA);
+        }
         dr_emit_poly(v, 4, 1.0f, 1.0f, 255.0f, 255.0f, 255.0f);
     }
     glide_water(0, 0, 0);

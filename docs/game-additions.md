@@ -277,6 +277,7 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 
 ### 21. Rain on the roof
 
+- **Built (2026-12-03).** The engine's `Soundscape.roof` (`ambience.c`), set for a house's soundscape: the rain at 35 in 100 and a storm's thunder on its own clock, muffled; none in a dungeon. `docs/sound.md`.
 - **What you see.** Inside a building while it rains: the rain's loop, quiet, and the thunder dulled. A tavern in a storm.
 - **How.** The place's sounds are decided once a frame in the engine's `ambience.c`. Indoors, with the weather outside wet, it would keep the weather's loop at the volume the engine already gives a voice behind a wall (`SOUND_MUFFLE`, 35 in a hundred). ENGINE's.
 - **Cost.** One more voice of the mixer's sixteen.
@@ -343,6 +344,7 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 
 ### 4. Blob shadows
 
+- **Built (2026-12-03).** `draw_entity_shadows` (`engine/gfx/drawflat.c`): the nearest twelve, a disc made by code multiplied onto the floor under each, the floor cached a quarter second, none on a hillside; `shadows` in the console. `docs/sprites.md`, Blob shadows.
 - **What you see.** A soft dark disc under each person and creature near you. The sprites stop sliding over the floor and stand on it.
 - **How.** One 16 x 16 alpha picture drawn by code (rule 2). In the entity pass (`drawflat.c`), a floor quad under each of the nearest twelve. A walker's feet are known. A flyer needs the floor under it, which the collision already answers (`collide_floor_at`), asked a few times a second for each, or it gets none. ENGINE's.
 - **Cost.** Twelve small blended quads. A blended pixel reads the frame buffer, the card's dearest kind (`docs/torch.md`), but the area is a few hundred pixels each.
@@ -363,6 +365,7 @@ Columns: the rank, then #, the entry's number, which never changes. **Adds** is 
 
 ### 25. Water that moves
 
+- **Built (2026-12-03).** A 32 × 32 ripple made by code (`engine/gfx/drawpics.c`) on the surface, texture times the water's colour, drifting with real time (`glide_water_tex`); `waterdrift` in the console. The picture tiles by construction. `docs/water.md`, Water that moves.
 - **What you see.** A dungeon's water drifts instead of lying like glass.
 - **How.** The surface is a few translucent rectangles (`docs/water.md`); nothing animates it today. Its texture coordinates take a slow offset each frame. ENGINE's.
 - **Cost.** Two adds a vertex on a handful of quads.

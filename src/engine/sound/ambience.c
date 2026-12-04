@@ -16,6 +16,9 @@
 #define BEDS 3
 /* A bed fades this much of its volume a second. */
 #define BED_FADE 0.5f
+/* Under a roof in a storm (Soundscape.roof): a muffled thunder every ROOF_THUNDER_LEAST to ROOF_THUNDER_MOST seconds, the longer the milder the storm. */
+#define ROOF_THUNDER_LEAST 6.0f
+#define ROOF_THUNDER_MOST 30.0f
 /* A noise "somewhere round": this far off, heard full within ROUND_INNER. */
 #define ROUND_NEAR 400.0f
 #define ROUND_FAR 800.0f
@@ -37,6 +40,8 @@ static float g_bed_gain[BEDS];
 static float g_wait = 8.0f;
 static float g_thunder = -1.0f;
 static float g_storm;
+/* Under a roof in a storm: seconds to the next muffled thunder, -1 for none waiting. */
+static float g_roof_thunder = -1.0f;
 static int g_song_kind = -1;
 static int g_song_night = -1;
 static float g_time;
@@ -84,6 +89,7 @@ static void enter(const Level *level)
         g_bed_gain[i] = 0.0f;
     }
     g_thunder = -1.0f;
+    g_roof_thunder = -1.0f;
     g_song_kind = -1;
     g_song_night = -1;
     if (g_scape && g_scape->wait_max > 0.0f) {
@@ -389,7 +395,8 @@ void ambience_frame(const Level *level, const Camera *cam, const Weather *w,
         float fair;
 
         fair = 1.0f - (w->rain > w->snow ? w->rain : w->snow);
-        bed(0, sc->rain, outdoor ? w->rain : 0.0f, secs);
+        /* Under a roof the rain is heard through it, muffled (Soundscape.roof). */
+        bed(0, sc->rain, outdoor ? w->rain : (sc->roof ? w->rain * (float)SOUND_MUFFLE / (float)SOUND_MUFFLE_WHOLE : 0.0f), secs);
         bed(1, sc->wind, outdoor ? w->snow * 0.8f : 0.0f, secs);
         bed(2, sc->night, outdoor ? night * fair * 0.7f : 0.0f, secs);
         /* Thunder: one at a time, after its stroke by the stroke's distance. */
@@ -403,6 +410,19 @@ void ambience_frame(const Level *level, const Camera *cam, const Weather *w,
                 sound_play(sc->thunder[pick(sc->nthunder)], 0.6f + 0.4f * g_storm,
                            (rnd() - 0.5f) * 1.6f, 0);
             }
+        }
+        /* A storm heard from under a roof: no stroke is seen, so the thunder comes on its own clock, muffled. */
+        if (!outdoor && sc->roof && sc->nthunder > 0 && w->storm > 0.0f) {
+            if (g_roof_thunder < 0.0f) {
+                g_roof_thunder = ROOF_THUNDER_LEAST + (ROOF_THUNDER_MOST - ROOF_THUNDER_LEAST) * (1.0f - w->storm) * rnd() + ROOF_THUNDER_LEAST * rnd();
+            }
+            g_roof_thunder -= secs;
+            if (g_roof_thunder < 0.0f) {
+                sound_play(sc->thunder[pick(sc->nthunder)], (0.6f + 0.4f * w->storm) * (float)SOUND_MUFFLE / (float)SOUND_MUFFLE_WHOLE, (rnd() - 0.5f) * 1.6f, 0);
+                g_roof_thunder = -1.0f;
+            }
+        } else {
+            g_roof_thunder = -1.0f;
         }
         if (sc->wait_max > 0.0f) {
             g_wait -= secs;
@@ -428,6 +448,8 @@ void ambience_frame(const Level *level, const Camera *cam, const Weather *w,
     sound_update();
     music_update();
 }
+
+float ambience_rain_gain(void) { return g_bed_gain[0]; }
 
 void ambience_idle(void)
 {
