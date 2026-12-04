@@ -70,6 +70,10 @@ hostcheck, in `tests/check_engine.c`:
   - A sparse 2.5 GB file opens, says its size and reads at its end.
   - A host with no `/dev/full`, or no sparse files, prints that the case was not tried.
 
+### Where the suites write
+
+On the host "beside the program" is the root's parent. hostcheck and gfall-host do not run on the install's root itself: `check_own_root` (`tests/check_util.c`) links the given ARENA2 (never copies it) into `build/gfall-suite-data/` of the checkout the suites run in, and passes that link on as the root, so the saves, the notes (`COPYFILE.DAT`), the settings and the cooked `DATA\MAIN.DAT` the suites write land in that checkout's `build/`. Every worktree's `daggerfall` is a link to the one install, and before 2026-12-04 two sessions running the suites at once wrote one another's files beside it: the notes check read back a file another run had just deleted, now and then. The checks that make a folder of their own (`build/gfall-ui-data`, `build/gfall-door-data`, `build/gfall-combat-data`) do it the same way. Two runs in one checkout at once still share it, as they share its build.
+
 ## Not yet
 
 - **The Windows half has not run.** It builds and passes `pe_check`, but the codes Windows 98 gives at a full disk, the failing flush or close, and the free space on a big FAT32 drive are unverified on the target. A save onto a nearly full drive on the VM is the check.

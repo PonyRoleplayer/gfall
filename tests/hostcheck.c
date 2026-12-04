@@ -30,7 +30,7 @@ int main(int argc, char **argv)
     if (argc == 3 && !strcmp(argv[1], "--gfall-suite")) {
         check_game(argv[2]); return check_failed() ? 1 : 0;
     }
-    root = (argc > 1) ? argv[1] : "daggerfall/DAGGER/ARENA2";
+    root = check_own_root((argc > 1) ? argv[1] : "daggerfall/DAGGER/ARENA2");
     check_engine();
     if (check_dagger(root) && !check_failed()) {
         return 1;

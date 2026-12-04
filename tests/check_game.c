@@ -1728,7 +1728,7 @@ int main(int argc, char **argv)
     if (argc == 3 && !strcmp(argv[1], "--gfall-resume-inventory")) { return check_game_resume(argv[2],4); }
     if (argc == 3 && !strcmp(argv[1], "--gfall-resume-combat")) { return check_game_resume(argv[2],5); }
     if (argc == 3 && !strcmp(argv[1], "--gfall-resume-world")) { return check_game_resume(argv[2],7); }
-    root = argc > 1 ? argv[1] : "daggerfall/DAGGER/ARENA2";
+    root = check_own_root(argc > 1 ? argv[1] : "daggerfall/DAGGER/ARENA2");
     check_game(root);
     if (check_failed()) {
         fprintf(stderr, "gfall host failed\n");
