@@ -137,12 +137,16 @@ int qbn_load(const char *name, Qbn *q)
 {
     char file[24];
     df_u32 size;
-    const df_u8 *bytes;
-    int i;
+    df_u8 *bytes;
+    int i, ok;
 
     log_format(file, sizeof(file), "%s.QBN", name);
     bytes = vfs_read(file, &size);
-    if (!bytes || !qbn_parse(bytes, size, q)) { return 0; }
+    if (!bytes) { return 0; }
+    /* The quest is parsed into q by value; the file is given back (every quest begun and every running quest of a loaded save read one, kept in the heap in use). */
+    ok = qbn_parse(bytes, size, q);
+    mem_release(bytes, size);
+    if (!ok) { return 0; }
     for (i = 0; i < 8 && name[i]; i++) { q->name[i] = name[i]; }
     q->name[i] = 0;
     return 1;

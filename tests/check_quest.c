@@ -18,6 +18,7 @@
 #include "game/dagger/play/state.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/play/character/curse.h"
+#include "engine/core/mem.h"
 #include "game/dagger/play/character/ailments.h"
 
 static int g_said, g_asked;
@@ -577,6 +578,15 @@ void check_quest(void)
     }
     if (dir) { closedir(dir); }
     check_expect(files == 232 && !bad, "quest: not every one of the 232 QBN files parsed");
+    /* A quest read keeps nothing: the file is parsed by value and given back (every quest begun and every running quest of a loaded save read one, kept in the heap in use). */
+    {
+        df_u32 m0, t0, m1, t1;
+
+        mem_stats(&m0, &t0);
+        bad = !qbn_load("M0B00Y00", &q);
+        mem_stats(&m1, &t1);
+        check_expect(!bad && m1 == m0 && t1 == t0, "quest: a quest's QBN read was kept, not given back");
+    }
     /* M0B00Y00 as the document decodes it: one item, one person, two places, one timer, three foes, twelve states, twenty ops. */
     check_expect(qbn_load("M0B00Y00", &q) && q.n_item == 1 && q.n_person == 1 && q.n_place == 2 && q.n_timer == 1 && q.n_foe == 3 && q.n_state == 12 && q.n_op == 20,
                  "quest: M0B00Y00 is not 1 item, 1 person, 2 places, 1 timer, 3 foes, 12 states and 20 ops");
