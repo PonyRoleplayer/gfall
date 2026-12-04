@@ -708,6 +708,46 @@ int scene_water_next(const Scene *scene, SceneWalk *w, int i)
     return -1;
 }
 
+static int usable_from(const Scene *scene, SceneWalk *w, int span)
+{
+    for (; span < scene->nspans; span++) {
+        const Span *sp;
+
+        sp = &scene->spans[span];
+        if (sp->ucount > 0) {
+            w->span = span;
+            w->end = sp->ufirst + sp->ucount;
+            return sp->ufirst;
+        }
+    }
+    return -1;
+}
+
+int scene_usable_first(const Scene *scene, SceneWalk *w)
+{
+    w->span = 0;
+    w->end = 0;
+    if (!scene || !scene->usables || scene->nusables < 1) {
+        return -1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return usable_from(scene, w, 0);
+    }
+    w->end = scene->nusables;
+    return 0;
+}
+
+int scene_usable_next(const Scene *scene, SceneWalk *w, int i)
+{
+    if (i + 1 < w->end) {
+        return i + 1;
+    }
+    if (scene->sprite_spans && scene->spans) {
+        return usable_from(scene, w, w->span + 1);
+    }
+    return -1;
+}
+
 int scene_water_at(const Scene *scene, float x, float z, float *y, df_u32 *color)
 {
     const struct Water *best;

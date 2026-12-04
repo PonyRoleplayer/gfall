@@ -164,6 +164,10 @@ static void empty_slot(int s)
     g_spans[2 * s].wcount = 0;
     g_spans[2 * s + 1].wfirst = s * g_cap.water;
     g_spans[2 * s + 1].wcount = 0;
+    g_spans[2 * s].ufirst = 0;
+    g_spans[2 * s].ucount = 0;
+    g_spans[2 * s + 1].ufirst = s * g_cap.usables;
+    g_spans[2 * s + 1].ucount = 0;
     g_slot[s].used = 0;
     g_slot[s].done = 0;
     g_slot[s].data = 0;
@@ -937,6 +941,8 @@ static void finish(int s)
     rest->mcount = sl->movers;
     rest->wfirst = s * g_cap.water;
     rest->wcount = sl->water;
+    rest->ufirst = s * g_cap.usables;
+    rest->ucount = sl->usables;
     update_rest_box(s);
     sl->done = 1;
     choose_ground(s, g_ccx, g_ccz);

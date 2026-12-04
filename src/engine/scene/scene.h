@@ -287,6 +287,9 @@ typedef struct Span {
     int mcount;
     int wfirst;
     int wcount;
+    /* And its usables (Scene.sprite_spans 1): the use key's cast and the walk-into list take these. */
+    int ufirst;
+    int ucount;
 } Span;
 
 typedef struct Scene {
@@ -381,6 +384,9 @@ typedef struct SceneWalk {
 } SceneWalk;
 int scene_water_first(const Scene *scene, SceneWalk *w);
 int scene_water_next(const Scene *scene, SceneWalk *w, int i);
+/* The same walk over the usables (Span.ufirst, ucount): an empty slot's have reach 0 and are never used. */
+int scene_usable_first(const Scene *scene, SceneWalk *w);
+int scene_usable_next(const Scene *scene, SceneWalk *w, int i);
 /* The highest water surface over x, z: 1, its level and colour (either may be 0); 0 for none. */
 int scene_water_at(const Scene *scene, float x, float z, float *y, df_u32 *color);
 /*

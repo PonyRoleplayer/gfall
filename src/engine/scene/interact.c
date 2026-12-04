@@ -410,6 +410,7 @@ int interact_cast(const Scene *scene, float x, float y, float z,
     float best_t;
     int best;
     int i;
+    SceneWalk walk;
 
     hit->usable = -1;
     hit->entity = 0;
@@ -429,7 +430,8 @@ int interact_cast(const Scene *scene, float x, float y, float z,
     hit->wall = wall;
     best = -1;
     best_t = 0.0f;
-    for (i = 0; i < scene->nusables; i++) {
+    /* A stream's usables by its done slots (scene_usable_first): a dungeon's holds 15,488. */
+    for (i = scene_usable_first(scene, &walk); i >= 0; i = scene_usable_next(scene, &walk, i)) {
         const Usable *u;
         float reach;
         float t;
@@ -547,6 +549,7 @@ int interact_aim_from(const Scene *scene, float x, float y, float z,
 {
     float len;
     int i;
+    SceneWalk walk;
 
     hit->usable = -1;
     hit->entity = 0;
@@ -557,7 +560,7 @@ int interact_aim_from(const Scene *scene, float x, float y, float z,
         return 0;
     }
     len = entity_reach(scene);
-    for (i = 0; i < scene->nusables; i++) {
+    for (i = scene_usable_first(scene, &walk); i >= 0; i = scene_usable_next(scene, &walk, i)) {
         if (scene->usables[i].reach > len) {
             len = scene->usables[i].reach;
         }
@@ -1038,6 +1041,7 @@ void interact_usables_changed(void)
 static void touch_list(const Scene *scene)
 {
     int i;
+    SceneWalk walk;
 
     if (!g_touch_dirty && scene == g_touch_list_scene && scene->usables == g_touch_list_array
         && scene->nusables == g_touch_list_count && g_touch_list_epoch == mem_epoch()) {
@@ -1050,7 +1054,7 @@ static void touch_list(const Scene *scene)
     g_touch_list_epoch = mem_epoch();
     g_touch_n = 0;
     g_touch_all = 0;
-    for (i = 0; i < scene->nusables; i++) {
+    for (i = scene_usable_first(scene, &walk); i >= 0; i = scene_usable_next(scene, &walk, i)) {
         if (!scene->usables[i].touch) {
             continue;
         }

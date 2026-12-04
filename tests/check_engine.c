@@ -1371,16 +1371,18 @@ static void check_light_walk(void)
 
 /*
  * A stream's water and movers by its done slots (Span.wfirst, wcount,
- * mfirst, mcount): six rectangles, the empty ones inverted as a stream's
- * are, and a door swinging in a slot's range. The water walk visits the
- * two that hold water, in order; the highest surface over a point is the
- * whole array's; the door steps.
+ * mfirst, mcount, ufirst, ucount): six rectangles, the empty ones
+ * inverted as a stream's are, a door swinging in a slot's range and one
+ * usable in another's. The water walk visits the two that hold water, in
+ * order; the highest surface over a point is the whole array's; the door
+ * steps; the usable walk finds the one usable.
  */
 static void check_stream_walks(void)
 {
-    enum { RECTS = 6, SPANS = 4, MOVERS = 6 };
+    enum { RECTS = 6, SPANS = 4, MOVERS = 6, USABLES = 6 };
     Water water[RECTS];
     Mover movers[MOVERS];
+    Usable usables[USABLES];
     Span spans[SPANS];
     Scene scene;
     SceneWalk w;
@@ -1392,6 +1394,7 @@ static void check_stream_walks(void)
 
     mem_zero(water, sizeof(water));
     mem_zero(movers, sizeof(movers));
+    mem_zero(usables, sizeof(usables));
     mem_zero(spans, sizeof(spans));
     mem_zero(&scene, sizeof(scene));
     for (i = 0; i < RECTS; i++) {
@@ -1419,6 +1422,11 @@ static void check_stream_walks(void)
     scene.nwater = RECTS;
     scene.movers = movers;
     scene.nmovers = MOVERS;
+    usables[5].reach = 64.0f;
+    spans[3].ufirst = 5;
+    spans[3].ucount = 1;
+    scene.usables = usables;
+    scene.nusables = USABLES;
     scene.spans = spans;
     scene.nspans = SPANS;
     scene.sprite_spans = 1;
@@ -1426,6 +1434,8 @@ static void check_stream_walks(void)
     for (i = scene_water_first(&scene, &w); i >= 0 && n < RECTS; i = scene_water_next(&scene, &w, i)) {
         seen[n++] = i;
     }
+    i = scene_usable_first(&scene, &w);
+    check_expect(i == 5 && scene_usable_next(&scene, &w, i) < 0, "a stream's usable walk did not visit its done slots' usables alone");
     by_spans = 0.0f;
     whole = 0.0f;
     (void)scene_water_at(&scene, 60.0f, 50.0f, &by_spans, 0);
