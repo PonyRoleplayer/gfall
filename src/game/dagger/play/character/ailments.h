@@ -16,6 +16,8 @@
 /* DISEASE_FOREVER as the disease table keeps it: FALL.EXE's byte 0xFF read signed (tables/magicdata.h's days and stage). */
 #define DISEASE_DAYS_TABLE_FOREVER (-1)
 #define AILMENT_RECOVERING 254
+/* The least an attribute is held to when something takes from it (drain: disease.c's and poison_tick's floor of 1; the curse's cure too, curse.c). */
+#define ATTRIBUTE_LEAST 1
 #define DISEASE_CURSE_FIRST 100
 #define POISON_FIRST 128
 #define LIST_END 255

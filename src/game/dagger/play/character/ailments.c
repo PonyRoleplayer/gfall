@@ -6,6 +6,7 @@
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/character/curse.h"
+#include "game/dagger/play/people/law.h"
 #include "game/dagger/tables/magicdefs.h"
 #include "engine/core/mem.h"
 
@@ -122,7 +123,7 @@ static void drain(AilmentInfo *a, CharacterState *who, int stat, int amount, int
     int before;
     before = who->attribute[stat]; who->attribute[stat] -= amount;
     if (who->attribute[stat] <= 0 && lethal) { who->health = 0; }
-    if (who->attribute[stat] < 1) { who->attribute[stat] = 1; }
+    if (who->attribute[stat] < ATTRIBUTE_LEAST) { who->attribute[stat] = ATTRIBUTE_LEAST; }
     a->stat[stat] = 1; a->drained[stat] += before-who->attribute[stat];
 }
 
@@ -183,7 +184,15 @@ void ailments_minutes(df_u32 start, df_u32 count)
         for (i = 0; i < AILMENTS; i++) {
             a = &magic_state()->ailment[i]; if (!a->active) { continue; }
             index = magic_index(a->target);
-            if (!magic_target(index,&who,&career,base) || who.health <= 0) { continue; }
+            /* The player's diseases (spfx_disease_daily), their recovery and poisons (poison_tick) wait while a sentence is served (time_pass_minutes, D_001962A4): days in
+             * prison neither strike nor count. A creature's poison ticks on, as FALL.EXE's creature loop does. */
+            if (index == -1 && law_is_serving()) { continue; }
+            if (!magic_target(index,&who,&career,base)) { continue; }
+            /*
+             * A dead creature's ailment ends: FALL.EXE keeps it under the creature's record and frees it with the creature. Ours were kept in the shared table for good,
+             * never ticked again (the dead are skipped), and a poisoned blade's kills filled its AILMENTS slots until the player could catch nothing (docs/fixed-bugs.md).
+             */
+            if (who.health <= 0) { if (index >= 0) { a->active = 0; } continue; }
             if (!(minute%MINUTES_PER_DAY)) { daily(a,&who); }
             if (a->id >= POISON_FIRST) { poison_tick(a,&who); }
             else if (a->left == AILMENT_RECOVERING) {

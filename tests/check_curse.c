@@ -234,6 +234,13 @@ static void vampirism(void)
     curse_cure_vampirism();
     check_expect(!curse_is_vampire() && curse_form() == 0 && who->attribute[ATTR_STR] == 50 && who->skill[3] == 40 && marked_spells() == 0 &&
                  !(game_state()->career.flags & 0x30) && !(game_state()->career.immunity & 0x41) && guild_find_kind(142), "curse: the cure did not restore a vampire");
+    /* A cure while a poison has an attribute down below the curse's bonus holds it to ATTRIBUTE_LEAST: the game can still be saved. */
+    curse_infect_vampirism();
+    state_pass_minutes(4400);
+    who->attribute[ATTR_PER] = ATTRIBUTE_LEAST;
+    curse_cure_vampirism();
+    check_expect(who->attribute[ATTR_PER] == ATTRIBUTE_LEAST && !state_invalid(game_state(), state_objects()), "curse: a cure with an attribute drained below the bonus left a game that cannot be saved");
+    who->attribute[ATTR_PER] = game_state()->base_attribute[ATTR_PER];
 }
 
 static void saving(void)

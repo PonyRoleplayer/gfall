@@ -1,4 +1,5 @@
 #include "game/dagger/play/magic/magic.h"
+#include "game/dagger/play/people/law.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/character/vitals.h"
 #include "game/dagger/tables/magic.h"
@@ -77,6 +78,10 @@ void magic_forget_actor(int target)
     for (i = 0; i < MISSILES; i++) {
         if (magic->missile[i].live && same(magic->missile[i].caster,key)) { magic->missile[i].caster = magic_key(MAGIC_INDEX_TRAP); }
     }
+    /* Its ailments go with it, as its effects do (a creature released from the pool is never ticked again). */
+    for (i = 0; i < AILMENTS; i++) {
+        if (magic->ailment[i].active && same(magic->ailment[i].target,key)) { magic->ailment[i].active = 0; }
+    }
 }
 
 void magic_forget_transients(void)
@@ -95,6 +100,10 @@ void magic_forget_transients(void)
     }
     for (i = 0; i < MISSILES; i++) {
         if (magic->missile[i].live && ephemeral_key(magic->missile[i].caster)) { magic->missile[i].live = 0; }
+    }
+    /* A town actor's poison too: left, it held a slot and bound to whichever creature of the next place took the same number. */
+    for (i = 0; i < AILMENTS; i++) {
+        if (magic->ailment[i].active && ephemeral_key(magic->ailment[i].target)) { magic->ailment[i].active = 0; }
     }
 }
 
@@ -572,6 +581,8 @@ void magic_minutes(df_u32 start, df_u32 count)
         for (i = 0; i < EFFECTS; i++) {
             e = &magic_state()->effect[i];
             if (!e->active || e->permanent) { continue; }
+            /* time_pass_minutes ticks the player's spells (spell_tick) only while no sentence is served (D_001962A4): in prison they wait. A creature's run on. */
+            if (law_is_serving() && magic_index(e->target) == -1) { continue; }
             if (!e->rounds) { end(e); continue; }
             e->rounds--; target = magic_index(e->target); caster = magic_index(e->caster);
             if (!magic_target(target,&who,&career,base)) { continue; }
@@ -693,7 +704,7 @@ int magic_indicators(void)
 void magic_status(void)
 {
     char text[2048], line[96];
-    int i, used, header;
+    int i, used, header, poisoned;
     Effect *e;
     AilmentInfo *a;
     df_copy(text,"Active magic and ailments:\n",sizeof(text)); used = length(text); header = used;
@@ -703,11 +714,27 @@ void magic_status(void)
         log_format(line,sizeof(line),"%s: %d rounds\n",spell_effect(e->group,e->sub),e->rounds);
         df_copy(text+used,line,sizeof(text)-used); used = length(text);
     }
+    /*
+     * health_status_add: each disease whose symptoms have begun says its own record of TEXT.RSC, any poison begun says it once, and a latent one says nothing (the player
+     * does not know of it yet). It was the ailment's number and "latent" or "active", the latent ones among them. A poison run out (its record turned into id 0, recovering)
+     * still says disease 0's record, as FALL.EXE's does: the record keeps its 0x8000 flag.
+     */
+    poisoned = 0;
     for (i = 0; i < AILMENTS && used < 1800; i++) {
+        const char *words;
+
         a = &magic_state()->ailment[i];
-        if (!a->active || a->target.place || a->target.thing) { continue; }
-        log_format(line,sizeof(line),"%s %d: %s\n",a->id >= 128 ? "Poison" : "Disease",a->id,a->stage ? "active" : "latent");
-        df_copy(text+used,line,sizeof(text)-used); used = length(text);
+        if (!a->active || a->target.place || a->target.thing || !a->stage) { continue; }
+        if (a->id >= POISON_FIRST) {
+            if (poisoned) { continue; }
+            poisoned = 1;
+            words = words_state(WORDS_POISONED);
+        } else if (a->id < DISEASE_CURSE_FIRST) {
+            words = words_state(WORDS_DISEASE_FIRST + a->id);
+        } else {
+            continue;
+        }
+        if (words && words[0]) { df_copy(text+used,words,sizeof(text)-used); used = length(text); df_copy(text+used,"\n",sizeof(text)-used); used = length(text); }
     }
     /* The curses are ailments too: a vampire, a werewolf or a wereboar in form, or an infection taken that has not broken out. */
     if (curse_is_vampire()) { df_copy(text+used,"Vampirism\n",sizeof(text)-used); used = length(text); }

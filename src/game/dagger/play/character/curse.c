@@ -163,7 +163,12 @@ static void take_back_attributes(void)
 
     c = curse_state();
     for (i = 0; i < ATTRS; i++) {
+        /*
+         * Held to ATTRIBUTE_LEAST, as a drain holds it: a poison that had the attribute down (Thyrwort's Personality, 10 to 20) when the cure came took it below nothing,
+         * and the save refused the game until the poison's recovery climbed back (disease_cure_vampirism and _lycanthropy subtract with no floor; ours, docs/fixed-bugs.md).
+         */
         character_state()->attribute[i] -= c->drained[i];
+        if (character_state()->attribute[i] < ATTRIBUTE_LEAST) { character_state()->attribute[i] = ATTRIBUTE_LEAST; }
         state_base_attribute(i, game_state()->base_attribute[i] - c->drained[i]);
         c->drained[i] = 0;
     }

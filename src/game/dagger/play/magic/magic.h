@@ -48,6 +48,12 @@ enum { SPELL_COST_DURATION_CHANCE = 1, SPELL_COST_DURATION_MAGNITUDE, SPELL_COST
 /* GROUP_IDENTIFY (the group of effect 40) is in the effect table's enum. */
 #define GROUP_42 42
 #define WORDS_NO_EFFECTS 18
+/*
+ * The status's ailments (health_status_add, FALL.EXE's sheet.c): a disease with its symptoms begun is TEXT.RSC WORDS_DISEASE_FIRST plus its id ("You have contracted Witches'
+ * Pox. ..."), any poison begun WORDS_POISONED once ("You have been poisoned."); one still latent is not shown.
+ */
+#define WORDS_DISEASE_FIRST 100
+#define WORDS_POISONED 117
 /* The cast animation is CAST_FRAMES frames at BIOS_HZ, done after CAST_TICKS ticks. */
 #define CAST_FRAMES 6
 #define CAST_TICKS 7

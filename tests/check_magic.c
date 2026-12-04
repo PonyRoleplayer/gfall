@@ -5,6 +5,8 @@
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/character/ailments.h"
+#include "game/dagger/play/people/law.h"
+#include "engine/core/log.h"
 #include "game/dagger/play/cheats.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/items/inventory.h"
@@ -215,6 +217,45 @@ static void poison_variants(void)
 /* The disease table's rows (tables/magicdata.h), and the days the save check passes after each bite: more than the longest course, 18. */
 #define DISEASE_TABLE_ROWS 17
 #define DISEASE_CHECK_DAYS 31
+/* The prison check: a disease until cured (row 1 of the table), a poison (Arsenic), and the days served. */
+#define PRISON_CHECK_DISEASE 1
+#define PRISON_CHECK_POISON (POISON_FIRST + POISON_ARSENIC)
+#define PRISON_CHECK_DAYS 10
+/* The frames of Enter the status messages are read in at most (the date line, then the ailments, a long one over a few pages). */
+#define STATUS_FRAMES_MOST 40
+/* A words hook that answers each record with its own number (RECORD_WORDS_FORMAT), to see which records a screen asks for. */
+#define RECORD_WORDS_FORMAT "[record %d]"
+static int record_words(int id, char *dst, int cap)
+{
+    log_format(dst, cap, RECORD_WORDS_FORMAT, id);
+    return (int)strlen(dst);
+}
+
+/* The status's words (magic_status): every message it queues, read in turn into out. */
+static void status_words(char *out, int cap)
+{
+    int k;
+
+    static char last[NOTICE_MAX];
+    PlayIn in;
+
+    out[0] = 0; last[0] = 0;
+    possessions_reset();
+    magic_status();
+    /* Enter turns a long notice's pages and then takes it away, and the next queued one comes up: each new notice is read once. */
+    for (k = 0; k < STATUS_FRAMES_MOST && possessions_state()->notice[0]; k++) {
+        if (strcmp(last, possessions_state()->notice)) {
+            int n = (int)strlen(out);
+
+            df_copy(last, possessions_state()->notice, (int)sizeof(last));
+            df_copy(out + n, possessions_state()->notice, cap - n);
+        }
+        mem_zero(&in, sizeof(in)); in.ch = 13;
+        possessions_frame(&in);
+    }
+    possessions_reset();
+}
+
 static void infections(void)
 {
     int health, attribute, delay, i;
@@ -259,6 +300,55 @@ static void infections(void)
         }
         god_set(0);
         check_expect(saveable && forever, "a disease left a game that cannot be saved, or one until cured has a course of days");
+    }
+    /*
+     * Days served in prison stop the player's ailments and spells (time_pass_minutes: spell_tick, the recovery, poison_tick and spfx_disease_daily only while D_001962A4,
+     * the sentence's flag, is clear): a disease neither strikes nor counts its days, a poison does not tick and a spell on the player does not run down. A creature's do.
+     */
+    {
+        int left, delay, rounds, slot;
+
+        state_pass_minutes(MINUTES_PER_DAY-game_state()->minutes%MINUTES_PER_DAY);
+        check_expect(disease_infect(-1,PRISON_CHECK_DISEASE,1) && poison_apply(-1,PRISON_CHECK_POISON,1), "infect and poison the player before a sentence");
+        health = character_state()->health;
+        left = magic_state()->ailment[1].left; delay = magic_state()->ailment[1].delay;
+        rounds = -1;
+        for (slot = 0; slot < EFFECTS; slot++) { if (magic_state()->effect[slot].active && !magic_state()->effect[slot].target.place && !magic_state()->effect[slot].target.thing) { rounds = magic_state()->effect[slot].rounds; break; } }
+        law_serving(1);
+        state_pass_minutes(PRISON_CHECK_DAYS * MINUTES_PER_DAY);
+        law_serving(0);
+        check_expect(magic_state()->ailment[0].stage == 0 && magic_state()->ailment[1].left == left && magic_state()->ailment[1].delay == delay && magic_state()->ailment[1].stage == 0 && character_state()->health == health
+                     && (rounds < 0 || magic_state()->effect[slot].rounds == rounds),
+                     "a sentence served let the player's disease strike, a poison tick or a spell run down");
+        ailments_cure(-1,0); ailments_cure(-1,1);
+    }
+    /*
+     * The status (health_status_add): a latent disease is not shown; one whose symptoms have begun is its own record of TEXT.RSC (100 plus its id); two poisons begun say
+     * "You have been poisoned." once. It listed every ailment by number, latent or not.
+     */
+    {
+        static char words[4096], pox[NOTICE_MAX], poisoned[NOTICE_MAX];
+        int slot;
+
+        /* Words that name their record (this suite's root holds no TEXT.RSC), taken away after: the status asks for disease 0's record and the poison's. */
+        set_word_variants(0); set_words(record_words);
+        log_format(pox, (int)sizeof(pox), RECORD_WORDS_FORMAT, WORDS_DISEASE_FIRST);
+        log_format(poisoned, (int)sizeof(poisoned), RECORD_WORDS_FORMAT, WORDS_POISONED);
+
+        state_pass_minutes(MINUTES_PER_DAY-game_state()->minutes%MINUTES_PER_DAY-1);
+        disease_infect(-1,0,1);
+        status_words(words, (int)sizeof(words));
+        check_expect(pox[0] && !strstr(words, pox), "the status showed a disease still latent");
+        state_pass_minutes(1);
+        status_words(words, (int)sizeof(words));
+        check_expect(strstr(words, pox) != 0, "the status did not show a disease's own words once its symptoms began");
+        poison_apply(-1,POISON_FIRST+POISON_NUX_VOMICA,1); poison_apply(-1,POISON_FIRST+POISON_MOONSEED,1);
+        for (slot = 0; slot < AILMENTS; slot++) { magic_state()->ailment[slot].delay = 0; }
+        state_pass_minutes(1);
+        status_words(words, (int)sizeof(words));
+        check_expect(poisoned[0] && strstr(words, poisoned) && !strstr(strstr(words, poisoned) + 1, poisoned), "the status did not say once that the player is poisoned");
+        ailments_cure(-1,0); ailments_cure(-1,1);
+        set_words(0);
     }
     poison_apply(-1,128,1); magic_state()->ailment[0].delay = 0; god_set(1); health = character_state()->health;
     for (i = 0; i < 4; i++) { state_pass_minutes(1); }

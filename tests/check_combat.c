@@ -1475,6 +1475,32 @@ static void origin_shift_body(void)
                  "the stream's origin moved a creature's feet and left its last clear point in the old frame");
 }
 
+/*
+ * A dead creature's ailments end, as FALL.EXE frees them with the creature: a blade's poison on the dead was kept in the shared table for good, never ticked, and enough
+ * poisoned kills filled every AILMENTS slot until the player could catch nothing.
+ */
+#define DEAD_AILMENTS_LEVEL 10
+static void dead_ailments(void)
+{
+    int i, held, left, level = character_state()->level;
+
+    character_state()->health = character_state()->max_health;
+    /* Above level 1, which no poison takes. */
+    character_state()->level = DEAD_AILMENTS_LEVEL;
+    arena(0);
+    dungeon_open(&g_scene,g_kind,g_passive,g_rate); dungeon_loaded(0);
+    dg_foe[0].fighter.level = DEAD_AILMENTS_LEVEL;
+    for (i = 0; i < AILMENTS; i++) { poison_apply(0,POISON_FIRST+POISON_NUX_VOMICA,1); }
+    for (held = i = 0; i < AILMENTS; i++) { held += magic_state()->ailment[i].active; }
+    for (i = 0; i < 4 && dungeon_health(0) > 0; i++) { dungeon_hurt_nearest(&g_cam,1000,100000); }
+    state_pass_minutes(1);
+    for (left = i = 0; i < AILMENTS; i++) { left += magic_state()->ailment[i].active; }
+    check_expect(held == AILMENTS && dungeon_health(0) <= 0 && left == 0 && poison_apply(-1,POISON_FIRST+POISON_NUX_VOMICA,1),
+                 "a dead creature's poisons kept their slots, and the player could not be poisoned");
+    ailments_cure(-1,1);
+    character_state()->level = level;
+}
+
 static void summoned_alone(void)
 {
     character_state()->health = character_state()->max_health;
@@ -1505,7 +1531,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); dead_ailments(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

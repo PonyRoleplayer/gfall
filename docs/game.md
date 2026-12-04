@@ -1562,15 +1562,27 @@ mummies and vampires transmit ordinary diseases from the original lists;
 spider/scorpion strikes cast the original paralysis spell. Level-one protection
 and player class immunities apply even when a debug command skips resistance.
 
-Preserve the source's unusual infection comparison: `disease_infect` and
-`poison_apply` reject a resistance result of **100**, whereas ordinary spell
-bundles interpret 100 as full damage. Do not silently invert it. Adaptations:
+FALL.EXE's `disease_infect` and `poison_apply` reject a resistance result of
+**100**, the result ordinary spell bundles read as full effect, so an immune
+target was always infected and a fragile one never; ours takes the infection
+on that result (`vulnerable`, ailments.c), the inversion chosen and kept.
+Adaptations:
 ailment stat changes affect their actual victim instead of the original global
 player pointer, and Transfer restores its actual caster; tracked drain is the actual applied change, preventing recovery
 overshoot at the attribute floor. Beneficial poison changes recover by their
-tracked sign. Biography infection modifiers and special curse infections remain
-unimplemented. God mode prevents health/fatigue/magicka loss through these paths.
+tracked sign. The biography's disease and poison resistances apply to the roll
+(`bio_resist_disease`, `bio_resist_poison`); vampirism and lycanthropy are
+`curse.c` (the decomp's `docs/curses.md`). God mode prevents health/fatigue/magicka loss through these paths.
 Rest stops after a fatal tick and cannot revive the player with hourly recovery.
+
+Since 2026-12-04 (docs/fixed-bugs.md): days served in prison stop the player's
+ailments and spells, as FALL.EXE's clock does under its sentence flag (a
+creature's run on); a dead creature's ailments end at the next tick, and a
+creature let go or a town's actor at the place's end takes its own with it, so
+the 32 slots never fill with the dead; the status names a disease whose symptoms
+have begun by its TEXT.RSC record (100 plus its id), any poison begun once by
+record 117, and nothing latent (`health_status_add`); a curse's cure holds an
+attribute to 1, as a drain does.
 
 Schema 6 appends 11,368 explicit wire bytes for magic, ailments, in-flight
 missiles, spent actor vitals and the Recall anchor. No pointers or SpawnIds are
