@@ -326,6 +326,33 @@ static int df_ifloor(float v)
     return i;
 }
 
+/*
+ * Largest integer not above a double, for |v| below 2^31: df_ifloor's
+ * trick with 1.5 * 2^52, which pushes the fraction out of a double's
+ * 52-bit mantissa, so the store rounds to the nearest integer and the low
+ * word is it; one step down when that was above v. For the world's
+ * doubles (the land's sampler, docs/streaming.md). The x87 has to be at
+ * double or extended precision, as Windows leaves it: never inside a
+ * df_fpu_single pass, which has no double math anyway. Under extended
+ * precision the sum may round twice, which can only pick the other of
+ * the two nearest integers, and the step down still lands on the floor.
+ */
+static int df_ifloord(double v)
+{
+    union {
+        double d;
+        df_u32 w[2];
+    } u;
+    int i;
+
+    u.d = v + 6755399441055744.0;
+    i = (int)(df_i32)u.w[0];
+    if ((double)i > v) {
+        i--;
+    }
+    return i;
+}
+
 #pragma GCC diagnostic pop
 
 #endif

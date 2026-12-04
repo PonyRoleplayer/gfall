@@ -237,6 +237,33 @@ static void check_modelview(void)
         check_expect(df_negative(-1.0f) == 1u && df_negative(1.0f) == 0u && df_negative(0.0f) == 0u
                      && df_negative(2.0f - 2.0f) == 0u,
                      "df_negative is not the sign");
+        /*
+         * df_ifloord, the world's floor without a mode switch, against the
+         * cast and a step down: halves either way (the store rounds them
+         * to even), a hair off an integer either side, a world's
+         * coordinates, and the edges of its range.
+         */
+        {
+            static const double v[] = {
+                0.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 7.0, -7.0, 1.0 - 1.0e-12, -1.0 + 1.0e-12,
+                3.0 + 1.0e-9, -3.0 - 1.0e-9, 32768000.25, -32768000.25, 2147483647.0, -2147483648.0,
+                2147483646.75, -2147483647.25
+            };
+            int k;
+            int same;
+
+            same = 1;
+            for (k = 0; k < (int)(sizeof(v) / sizeof(v[0])); k++) {
+                int want;
+
+                want = (int)v[k];
+                if ((double)want > v[k]) {
+                    want--;
+                }
+                same &= df_ifloord(v[k]) == want;
+            }
+            check_expect(same, "df_ifloord is not the floor of a double");
+        }
     }
 }
 
@@ -7141,6 +7168,66 @@ static void fake_release(df_u32 handle)
 }
 
 /*
+ * A full card's eviction finds its copies TEXRES_EVICT_BATCH at a time
+ * (texres.c, evict_queue_fill), in the order a pass each would: the
+ * copies freed are always the least recently drawn. 60 small walls go
+ * sharp a frame each, are drawn again in an order scattered against
+ * where they lie on the card, and a 64 a side picture then wants room on
+ * the full card: more than a batch must go before buddies make its
+ * block, and exactly the longest undrawn go.
+ */
+static void check_texres_batch(void)
+{
+    enum { WALLS = 60, BIG = 100, WALL_SIDE = 16, BIG_SIDE = 64, SCATTER = 37 };
+    TexResOps ops;
+    int order[WALLS];
+    int evicted;
+    int prefix;
+    int i;
+
+    ops.bytes = fake_bytes;
+    ops.upload = fake_upload;
+    ops.release = fake_release;
+    /* The walls' 8 x 8 and 16 x 16 copies and the big one's 8 x 8, with no 8 KB block left over. */
+    texres_begin(4096u, 4096u + 48u * 1024u, &ops);
+    for (i = 0; i < WALLS; i++) {
+        texres_add(i, WALL_SIDE, 0, 0.25f);
+    }
+    texres_add(BIG, BIG_SIDE, 0, 0.25f);
+    for (i = 0; i < WALLS; i++) {
+        texres_note(i, 1.0f);
+        texres_service(400.0f, 1024u * 1024u);
+    }
+    for (i = 0; i < WALLS; i++) {
+        order[i] = (i * SCATTER) % WALLS;
+        texres_note(order[i], 1.0f);
+        texres_service(400.0f, 1024u * 1024u);
+    }
+    texres_note(BIG, 1.0f);
+    texres_service(400.0f, 1024u * 1024u);
+    evicted = 0;
+    prefix = 1;
+    for (i = 0; i < WALLS; i++) {
+        int gone;
+
+        gone = texres_drop(order[i]) > 0;
+        evicted += gone;
+        /* Drawn later than one that stayed, and gone: not the longest undrawn first. */
+        if (gone && evicted != i + 1) {
+            prefix = 0;
+        }
+    }
+    check_expect(texres_drop(BIG) == 0, "the picture wanting room on a full card did not get its full size");
+    check_expect(evicted > TEXRES_EVICT_BATCH && prefix,
+                 "a full card's eviction did not free the longest undrawn copies, more than a batch of them, in order");
+    for (i = 0; i < WALLS; i++) {
+        texres_remove(i);
+    }
+    texres_remove(BIG);
+    texres_end();
+}
+
+/*
  * A near sprite's floor (texres.c, NEAR_SPRITE): a card filled with the
  * sharp copies of walls drawn this frame at 0, nearer than anything, as
  * a dungeon room's are. A creature at 100 gets 32 a side at least from a
@@ -8355,6 +8442,7 @@ void check_engine(void)
     check_prof();
     check_prof_spare();
     check_texres();
+    check_texres_batch();
     check_texres_floor();
     check_entities();
     check_sound();

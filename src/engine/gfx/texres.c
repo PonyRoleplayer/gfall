@@ -261,6 +261,12 @@ static void block_free(df_u32 addr, int order)
     }
 }
 
+/* The eviction queue (evict_queue_fill, below): TEXRES_EVICT_BATCH copies at most, their count, the next taken, its frame. */
+static int g_evq[TEXRES_EVICT_BATCH];
+static int g_evq_n;
+static int g_evq_at;
+static int g_evq_frame = -1;
+
 void texres_begin(df_u32 base, df_u32 end, const TexResOps *ops)
 {
     int i;
@@ -291,6 +297,9 @@ void texres_begin(df_u32 base, df_u32 end, const TexResOps *ops)
     g_sharp = 0;
     g_uploads = 0;
     g_evictions = 0;
+    g_evq_frame = -1;
+    g_evq_n = 0;
+    g_evq_at = 0;
     g_on = 1;
 }
 
@@ -321,32 +330,94 @@ static void drop_big(int i)
  * ground under the camera, nearer than any sprite on it, is never taken.
  * 0 when none can go.
  */
-static int evict_one(float sprite_dist)
+/*
+ * The idle copies evict_one takes, found TEXRES_EVICT_BATCH at a time in one
+ * pass over the pictures instead of a pass each: room for a 256 sprite
+ * on a full card took 110 copies in one frame of the stream, 110 passes
+ * over 364 pictures (tools/drawbench). The order is evict_one's own, so
+ * the same copies go in the same order: the walls by when they were last
+ * drawn, then the sprites, between equals the lower slot. A copy is
+ * checked again as it is taken (free_region may have dropped it), and
+ * the queue holds for one frame of g_frame only, while nothing is drawn.
+ */
+/* TEXRES_EVICT_BATCH and the queue's statics are above texres_begin, which empties it. */
+
+/* 1 when a comes before b in evict_one's order (both idle sharp copies). */
+static int evicts_first(int a, int b)
 {
-    /* The least recently drawn of those not drawn this frame: [0] a wall, [1] a sprite. */
-    int idle[2];
-    int best;
+    const Res *ra;
+    const Res *rb;
+
+    ra = &g_res[a];
+    rb = &g_res[b];
+    if (ra->cutout != rb->cutout) {
+        return ra->cutout < rb->cutout;
+    }
+    if (ra->last_frame != rb->last_frame) {
+        return ra->last_frame < rb->last_frame;
+    }
+    return a < b;
+}
+
+/* One pass: the first TEXRES_EVICT_BATCH idle sharp copies in evict_one's order. */
+static void evict_queue_fill(void)
+{
     int k;
 
-    idle[0] = -1;
-    idle[1] = -1;
+    g_evq_n = 0;
+    g_evq_at = 0;
+    g_evq_frame = g_frame;
     for (k = 0; k < g_nlive; k++) {
         const Res *r;
         int i;
-        int was;
+        int j;
 
         i = g_live[k];
         r = &g_res[i];
         if (r->big_drop < 0 || r->last_frame >= g_frame) {
             continue;
         }
-        was = idle[r->cutout];
-        if (was < 0 || r->last_frame < g_res[was].last_frame
-            || (r->last_frame == g_res[was].last_frame && i < was)) {
-            idle[r->cutout] = i;
+        if (g_evq_n == TEXRES_EVICT_BATCH && !evicts_first(i, g_evq[TEXRES_EVICT_BATCH - 1])) {
+            continue;
+        }
+        j = g_evq_n < TEXRES_EVICT_BATCH ? g_evq_n++ : TEXRES_EVICT_BATCH - 1;
+        while (j > 0 && evicts_first(i, g_evq[j - 1])) {
+            g_evq[j] = g_evq[j - 1];
+            j--;
+        }
+        g_evq[j] = i;
+    }
+}
+
+/* The next idle sharp copy in evict_one's order, or -1 when none is left. */
+static int evict_next_idle(void)
+{
+    for (;;) {
+        int i;
+
+        if (g_evq_frame != g_frame || g_evq_at >= g_evq_n) {
+            /* A short queue held every idle copy there was: none is left. */
+            if (g_evq_frame == g_frame && g_evq_n < TEXRES_EVICT_BATCH) {
+                return -1;
+            }
+            evict_queue_fill();
+            if (g_evq_n == 0) {
+                return -1;
+            }
+        }
+        i = g_evq[g_evq_at++];
+        if (g_res[i].used && g_res[i].big_drop >= 0 && g_res[i].last_frame < g_frame) {
+            return i;
         }
     }
-    best = idle[0] >= 0 ? idle[0] : idle[1];
+}
+
+static int evict_one(float sprite_dist)
+{
+    int best;
+    int k;
+
+    best = evict_next_idle();
     if (sprite_dist >= 0.0f && best < 0 && g_steals < STEALS_A_FRAME) {
         for (k = 0; k < g_nlive; k++) {
             const Res *r;

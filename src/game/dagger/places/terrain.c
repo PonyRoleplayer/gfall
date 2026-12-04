@@ -18,12 +18,10 @@
 #define KIND_STONE 0.95f
 #define TILE_TEXELS 64.0f
 
+/* The floor of a world double, without the x87 mode switch a C cast costs (df_ifloord). */
 static int ifloor(double v)
 {
-    int i;
-
-    i = (int)v;
-    return (double)i > v ? i - 1 : i;
+    return df_ifloord(v);
 }
 
 static df_u32 hash2(int x, int z, df_u32 seed)
@@ -292,8 +290,9 @@ static float grid_at(const float g[TERRAIN_CELLS + 1][TERRAIN_CELLS + 1], float 
     float fx;
     float fz;
 
-    ix = (int)gx;
-    iz = (int)gz;
+    /* Floored, not cut toward 0 as a cast would: the clamp below makes them the same, without the mode switch. */
+    ix = df_ifloor(gx);
+    iz = df_ifloor(gz);
     ix = ix < 0 ? 0 : (ix > TERRAIN_CELLS - 1 ? TERRAIN_CELLS - 1 : ix);
     iz = iz < 0 ? 0 : (iz > TERRAIN_CELLS - 1 ? TERRAIN_CELLS - 1 : iz);
     fx = gx - (float)ix;
@@ -380,8 +379,8 @@ float terrain_slope_in(const TerrainChunk *t, float lx, float lz)
     int ix;
     int iz;
 
-    ix = (int)(lx / (float)TERRAIN_CELL);
-    iz = (int)(lz / (float)TERRAIN_CELL);
+    ix = df_ifloor(lx / (float)TERRAIN_CELL);
+    iz = df_ifloor(lz / (float)TERRAIN_CELL);
     ix = ix < 0 ? 0 : (ix > TERRAIN_CELLS - 1 ? TERRAIN_CELLS - 1 : ix);
     iz = iz < 0 ? 0 : (iz > TERRAIN_CELLS - 1 ? TERRAIN_CELLS - 1 : iz);
     dx = (t->y[iz][ix + 1] - t->y[iz][ix] + t->y[iz + 1][ix + 1] - t->y[iz + 1][ix]) * 0.5f;

@@ -15,6 +15,8 @@
  * has to be. 16 is 1/16 of a world unit, well under any real feature.
  */
 #define WELD_NEAR 16.0
+/* WELD_NEAR as whole units, and one more for rounding: a box round what may lie within WELD_NEAR. */
+#define WELD_MARGIN ((int)WELD_NEAR + 1)
 /*
  * Face corners of one model weld looks at; past this the model is not
  * welded. The most in ARCH3D.BSA is 2720, model 451. The tables below
@@ -72,6 +74,17 @@ static void uv_unpack(int *u)
         mult = next_mult;
     }
     *u -= mult;
+}
+
+/*
+ * A C cast's cut toward zero, for |v| below 2^31, without the cast's x87
+ * rounding-mode switch (fnstcw, fldcw, fistp, fldcw, about 30 cycles on
+ * a Pentium; df_ifloord). A float given here is exact as a double, so
+ * the result is the cast's.
+ */
+static int itrunc(double v)
+{
+    return v < 0.0 ? -df_ifloord(-v) : df_ifloord(v);
 }
 
 static int face_uv(const Pt *in, int n, int *ou, int *ov)
@@ -133,12 +146,12 @@ static int face_uv(const Pt *in, int n, int *ou, int *ov)
         v1y /= s;
         v1z /= s;
     }
-    x0 = (float)(int)(p0x * v0x + p0y * v0y + p0z * v0z);
-    y0 = (float)(int)(p0x * v1x + p0y * v1y + p0z * v1z);
-    x1 = (float)(int)(p1x * v0x + p1y * v0y + p1z * v0z);
-    y1 = (float)(int)(p1x * v1x + p1y * v1y + p1z * v1z);
-    x2 = (float)(int)(p2x * v0x + p2y * v0y + p2z * v0z);
-    y2 = (float)(int)(p2x * v1x + p2y * v1y + p2z * v1z);
+    x0 = (float)itrunc(p0x * v0x + p0y * v0y + p0z * v0z);
+    y0 = (float)itrunc(p0x * v1x + p0y * v1y + p0z * v1z);
+    x1 = (float)itrunc(p1x * v0x + p1y * v0y + p1z * v0z);
+    y1 = (float)itrunc(p1x * v1x + p1y * v1y + p1z * v1z);
+    x2 = (float)itrunc(p2x * v0x + p2y * v0y + p2z * v0z);
+    y2 = (float)itrunc(p2x * v1x + p2y * v1y + p2z * v1z);
     u0 = (float)in[0].u;
     v0 = (float)in[0].v;
     u1 = (float)in[0].u + (float)in[1].u;
@@ -180,10 +193,10 @@ static int face_uv(const Pt *in, int n, int *ou, int *ov)
             px = (float)in[i].x;
             py = (float)in[i].y;
             pz = (float)in[i].z;
-            s = (float)(int)(px * v0x + py * v0y + pz * v0z);
-            t = (float)(int)(px * v1x + py * v1y + pz * v1z);
-            ou[i] = (int)(s * ua + t * ub + ud);
-            ov[i] = (int)(s * va + t * vb + vd);
+            s = (float)itrunc(px * v0x + py * v0y + pz * v0z);
+            t = (float)itrunc(px * v1x + py * v1y + pz * v1z);
+            ou[i] = itrunc(s * ua + t * ub + ud);
+            ov[i] = itrunc(s * va + t * vb + vd);
         }
     }
     return 1;
@@ -666,12 +679,12 @@ static int weld(int face, Pt *pts, int n, int *uv_u, int *uv_v)
             bz1 = pts[i].z > bz1 ? pts[i].z : bz1;
         }
         /* WELD_NEAR off a line, and its rounding: a margin of a little more. */
-        bx0 -= (int)WELD_NEAR + 1;
-        bx1 += (int)WELD_NEAR + 1;
-        by0 -= (int)WELD_NEAR + 1;
-        by1 += (int)WELD_NEAR + 1;
-        bz0 -= (int)WELD_NEAR + 1;
-        bz1 += (int)WELD_NEAR + 1;
+        bx0 -= WELD_MARGIN;
+        bx1 += WELD_MARGIN;
+        by0 -= WELD_MARGIN;
+        by1 += WELD_MARGIN;
+        bz0 -= WELD_MARGIN;
+        bz1 += WELD_MARGIN;
         lo = 0;
         hi = g_corners;
         while (lo < hi) {
@@ -729,6 +742,7 @@ static int weld(int face, Pt *pts, int n, int *uv_u, int *uv_v)
         const Pt *b;
         double ex, ey, ez, len2, len;
         double hit_t[WELD_MAX];
+        int gx0, gx1, gy0, gy1, gz0, gz1;
         int nh;
         int h;
 
@@ -747,10 +761,27 @@ static int weld(int face, Pt *pts, int n, int *uv_u, int *uv_v)
         }
         len = len2;
         __asm__ __volatile__("fsqrt" : "=t"(len) : "0"(len));
+        /*
+         * A corner within WELD_NEAR of the edge lies in the edge's box
+         * grown by WELD_MARGIN: whole numbers, compared before the
+         * divide, so the corners the tests below take are the same and
+         * most others cost no divide.
+         */
+        gx0 = (a->x < b->x ? a->x : b->x) - WELD_MARGIN;
+        gx1 = (a->x > b->x ? a->x : b->x) + WELD_MARGIN;
+        gy0 = (a->y < b->y ? a->y : b->y) - WELD_MARGIN;
+        gy1 = (a->y > b->y ? a->y : b->y) + WELD_MARGIN;
+        gz0 = (a->z < b->z ? a->z : b->z) - WELD_MARGIN;
+        gz1 = (a->z > b->z ? a->z : b->z) + WELD_MARGIN;
         nh = 0;
         for (k = 0; k < near; k++) {
             double px, py, pz, t, cx, cy, cz;
+            int c;
 
+            c = g_near_k[k];
+            if (g_cx[c] < gx0 || g_cx[c] > gx1 || g_cy[c] < gy0 || g_cy[c] > gy1 || g_cz[c] < gz0 || g_cz[c] > gz1) {
+                continue;
+            }
             px = g_near_x[k] - a->x;
             py = g_near_y[k] - a->y;
             pz = g_near_z[k] - a->z;
@@ -986,7 +1017,8 @@ static int slit_cell(double v, int axis)
     if (v <= (double)g_sg_lo[axis]) {
         return 0;
     }
-    cell = (int)((v - (double)g_sg_lo[axis]) * g_sg_inv[axis]);
+    /* Above the grid's low edge, so the floor is the cast's, without its mode switch. */
+    cell = df_ifloord((v - (double)g_sg_lo[axis]) * g_sg_inv[axis]);
     return cell < SLIT_GRID ? cell : SLIT_GRID - 1;
 }
 

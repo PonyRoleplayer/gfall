@@ -28,6 +28,11 @@
 #define TEXRES_MIN 256u
 /* The smallest copy every added picture keeps: 8 x 8. */
 #define TEXRES_TINY 8
+/*
+ * Idle sharp copies a full card's eviction finds in one pass over the
+ * pictures, in the order it frees them (texres.c, evict_queue_fill).
+ */
+#define TEXRES_EVICT_BATCH 16
 
 typedef struct TexResOps {
     /* The card's bytes for a picture of side, from its top level down, as uploaded. */

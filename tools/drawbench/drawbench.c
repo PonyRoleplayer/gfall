@@ -13,7 +13,8 @@
  * Environment: BENCH_REPEAT=n turns n times; BENCH_OCC=0 turns occlusion
  * off, BENCH_REST=0 builds its cells every frame (docs/culling.md, When
  * occlusion does not pay); BENCH_SAMPLE=1 samples the main thread about
- * every millisecond into samples.txt, for names.py (the profile build).
+ * every millisecond into samples.txt, for names.py (the profile build);
+ * BENCH_SAMPLE_US=n samples every n microseconds instead, spinning.
  * Host microseconds; the 233 is taken as 50 or more times.
  */
 #include <windows.h>
@@ -29,6 +30,7 @@
 #include "engine/scene/scene.h"
 #include "engine/ui/hud.h"
 #include "engine/ui/build.h"
+#include "engine/scene/walker.h"
 #include "engine/assets/level.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/worldmap.h"
@@ -36,6 +38,9 @@
 #include "game/dagger/places/world.h"
 #include "game/dagger/places/wild.h"
 #include "game/dagger/places/travel.h"
+#include "game/dagger/places/terrain.h"
+#include "game/dagger/formats/bsa.h"
+#include "game/dagger/formats/arch3d.h"
 #include "game/dagger/tables/maindat.h"
 
 /* Places listed (MAPDITEM and MAPPITEM rows), frames a turn round, frames before the sums start. */
@@ -152,12 +157,24 @@ static volatile LONG g_nsamp;
 static volatile int g_sampling, g_quit, g_scene;
 static HANDLE g_main;
 
+/* BENCH_SAMPLE_US under 1000: the sampler spins on the performance counter instead of sleeping. */
+static int g_sample_us = 1000;
+static void sample_wait(void)
+{
+    LARGE_INTEGER f, t0, t;
+    if (g_sample_us >= 1000) { Sleep(1); return; }
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    do { QueryPerformanceCounter(&t); }
+    while ((t.QuadPart - t0.QuadPart) * 1000000 < (LONGLONG)g_sample_us * f.QuadPart);
+}
+
 static DWORD WINAPI sampler(LPVOID p)
 {
     CONTEXT c;
     (void)p;
     while (!g_quit) {
-        Sleep(1);
+        sample_wait();
         if (!g_sampling || g_nsamp >= SAMPLES) { continue; }
         if (SuspendThread(g_main) == (DWORD)-1) { continue; }
         c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
@@ -212,6 +229,7 @@ static int env_int(const char *name, int dflt)
     return i ? r : dflt;
 }
 static int g_repeat = 1;
+
 
 typedef void (*step_fn)(Camera *cam);
 static void stream_step(Camera *cam)
@@ -315,6 +333,189 @@ static void flats(const char *label, Camera *cam, const Level *level, World *wor
     if (frames) { stage_print_us(label, frames); }
 }
 
+
+/*
+ * The stream walked east over the land at a horse's pace, the eye on the
+ * ground: each frame's wild_update timed, and the stream's longest single
+ * step a frame (stream_worst) kept by its step. A step is what a frame can
+ * overrun its budget by; on the 233, 50 or more times these.
+ */
+#define WALK_FRAMES 3000
+#define WALK_PACE 30.0f
+#define WALK_STEPS 16
+/* A step longer than this, host, would overrun the 233's 2 ms budget at 50 times (40 us). */
+#define WALK_OVER_US 40
+static const char *g_step_name[WALK_STEPS] = {
+    "start", "land", "list", "meshes", "block", "tiles", "near", "far", "rest", "flora",
+    "hold flats", "pictures", "flats", "doors", "?", "?"
+};
+static void walk(const char *label, Camera *cam, const Level *level)
+{
+    double upd_sum = 0.0, upd_peak = 0.0, step_peak[WALK_STEPS];
+    int step_over[WALK_STEPS], step_seen[WALK_STEPS];
+    float x = cam->x, z = cam->z, y = cam->y;
+    int f, k;
+    char line[160];
+
+    for (k = 0; k < WALK_STEPS; k++) { step_peak[k] = 0.0; step_over[k] = 0; step_seen[k] = 0; }
+    stage_reset();
+    g_sampling = 1;
+    for (f = 0; f < WALK_FRAMES * g_repeat; f++) {
+        double wx, wz, us;
+        float ground, worst;
+        int step;
+        df_u32 t0;
+
+        x += WALK_PACE;
+        stream_world(x, z, &wx, &wz);
+        if (wild_tile(wx, wz, &ground) >= 0) { y = ground + WALK_EYE; }
+        camera_set(cam, x, y, z, DF_TAU * 0.25f, 0.0f);
+        t0 = prof_now();
+        wild_update(cam, gfx_stream_budget(STREAM_FALLBACK_MS));
+        us = (double)(prof_now() - t0) * 1000.0 / (double)prof_per_ms();
+        upd_sum += us;
+        if (us > upd_peak) { upd_peak = us; }
+        stream_worst(&worst, &step);
+        if (step >= 0 && step < WALK_STEPS && worst > 0.0f) {
+            step_seen[step]++;
+            if (worst * 1000.0f > step_peak[step]) { step_peak[step] = worst * 1000.0f; }
+            if (worst * 1000.0f > (float)WALK_OVER_US) { step_over[step]++; }
+        }
+        x = cam->x;
+        z = cam->z;
+        gfx_frame(cam, level);
+        stage_take();
+    }
+    g_sampling = 0;
+    g_scene++;
+    stage_print_us(label, WALK_FRAMES * g_repeat);
+    log_format(line, (int)sizeof(line), "  wild_update: mean %d us, peak %d us\n",
+               (int)(upd_sum / (WALK_FRAMES * g_repeat)), (int)upd_peak, 0, 0);
+    out(line);
+    for (k = 0; k < WALK_STEPS; k++) {
+        if (!step_seen[k]) { continue; }
+        out("  step ");
+        out(g_step_name[k]);
+        log_format(line, (int)sizeof(line), ": worst of %d frames, peak %d us, %d over %d us\n",
+                   step_seen[k], (int)step_peak[k], step_over[k], WALK_OVER_US);
+        out(line);
+    }
+}
+
+/*
+ * df_ifloord on the x87 itself, at the precision Windows leaves (53 bits)
+ * and at 64: against the cast and a step down, over a sweep of world
+ * coordinates and their neighbours a hair either side of each integer.
+ */
+#define FLOOR_SWEEP 200000
+static void floor_check(void)
+{
+    static const unsigned short cw[2] = { 0x027f, 0x037f };
+    unsigned short was;
+    int p, k, bad = 0;
+
+    __asm__ __volatile__("fnstcw %0" : "=m"(was));
+    for (p = 0; p < 2; p++) {
+        __asm__ __volatile__("fldcw %0" : : "m"(cw[p]));
+        for (k = 0; k < FLOOR_SWEEP; k++) {
+            double base = ((double)k - (double)(FLOOR_SWEEP / 2)) * 163.84;
+            double v[3];
+            int j;
+            v[0] = base;
+            v[1] = (double)(long)base - 1.0e-9;
+            v[2] = (double)(long)base + 0.5;
+            for (j = 0; j < 3; j++) {
+                int want = (int)v[j];
+                if ((double)want > v[j]) { want--; }
+                bad += df_ifloord(v[j]) != want;
+            }
+        }
+    }
+    __asm__ __volatile__("fldcw %0" : : "m"(was));
+    outf("df_ifloord on the x87: %d of %d differ from the cast's floor\n", bad, 2 * 3 * FLOOR_SWEEP, 0, 0);
+}
+
+/* The land's sampler alone: terrain_natural over a sweep east of Daggerfall, microseconds a sample. */
+#define LAND_SAMPLES 200000
+#define LAND_STEP 61.0
+static void land_check(void)
+{
+    double x0 = 6800000.0, z0 = 9100000.0, sum = 0.0;
+    df_u32 t0;
+    int k;
+
+    t0 = prof_now();
+    for (k = 0; k < LAND_SAMPLES; k++) {
+        sum += terrain_natural(x0 + (double)(k % 700) * LAND_STEP, z0 + (double)(k / 700) * LAND_STEP);
+    }
+    outf("terrain_natural: %d ns a sample (sum %d)\n",
+         (int)((double)(prof_now() - t0) * 1.0e6 / prof_per_ms() / LAND_SAMPLES), (int)sum, 0, 0);
+}
+
+/*
+ * ARCH3D.BSA's models parsed one after another, as the stream's meshes
+ * step parses a town's (arch3d_load): the time a model and the worst,
+ * with the sampler on (a scene of its own). Each batch in a temp heap.
+ */
+#define MESH_BATCH 200
+static void mesh_check(void)
+{
+    Bsa *bsa;
+    int n, i, done = 0, worst_i = -1;
+    double sum = 0.0, worst = 0.0;
+    char line[160];
+
+    bsa = bsa_open("ARCH3D.BSA");
+    if (!bsa) { out("ARCH3D.BSA did not open\n"); return; }
+    n = bsa_count(bsa);
+    g_sampling = 1;
+    /* BENCH_MESH_RECORD=r: that record alone, MESH_BATCH times over. */
+    if (env_int("BENCH_MESH_RECORD", -1) >= 0 && env_int("BENCH_MESH_RECORD", -1) < n) {
+        int r = env_int("BENCH_MESH_RECORD", -1), k;
+        const BsaRec *rec = bsa_at(bsa, r);
+        df_u8 *bytes = rec ? bsa_read(bsa, rec) : 0;
+        for (k = 0; bytes && k < MESH_BATCH * g_repeat; k++) {
+            df_u32 t0;
+            double us;
+            if (!mem_temp_begin()) { break; }
+            t0 = prof_now();
+            (void)arch3d_load(bytes, rec->size, rec->id);
+            us = (double)(prof_now() - t0) * 1000.0 / prof_per_ms();
+            sum += us;
+            done++;
+            if (us > worst) { worst = us; worst_i = r; }
+            mem_temp_end();
+        }
+        n = 0;
+    }
+    for (i = 0; i < n; i += MESH_BATCH) {
+        int k;
+        if (!mem_temp_begin()) { break; }
+        for (k = i; k < n && k < i + MESH_BATCH; k++) {
+            const BsaRec *rec = bsa_at(bsa, k);
+            df_u8 *bytes;
+            df_u32 t0;
+            double us;
+            if (!rec) { continue; }
+            bytes = bsa_read(bsa, rec);
+            if (!bytes) { continue; }
+            t0 = prof_now();
+            (void)arch3d_load(bytes, rec->size, rec->id);
+            us = (double)(prof_now() - t0) * 1000.0 / prof_per_ms();
+            sum += us;
+            done++;
+            if (us > worst) { worst = us; worst_i = k; }
+        }
+        mem_temp_end();
+    }
+    g_sampling = 0;
+    g_scene++;
+    bsa_close(bsa);
+    log_format(line, (int)sizeof(line), "== meshes ==\n  %d models, mean %d us, worst %d us (record %d)\n",
+               done, done ? (int)(sum / done) : 0, (int)worst, worst_i);
+    out(line);
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -351,6 +552,7 @@ static int bench_main(void *instance)
     /* BENCH_FAR=units: the far clip (LEVELFALL's 8192, the game's 1400 default). */
     if (env_int("BENCH_FAR", 0) > 0) { gfx_set_far((float)env_int("BENCH_FAR", 0)); }
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    g_sample_us = env_int("BENCH_SAMPLE_US", 1000);
     if (env_int("BENCH_SAMPLE", 0)) { CreateThread(0, 0, sampler, 0, 0, 0); }
     /* No window under a headless wine: the root beside the program, as win_startup finds it. */
     {
@@ -366,6 +568,7 @@ static int bench_main(void *instance)
     stub = GetModuleHandleA("glide2x.dll");
     g_counts = stub ? (counts_fn)(void *)GetProcAddress(stub, "stub_counts") : 0;
     outf("cycles a ms %d\n", (int)prof_per_ms(), 0, 0, 0);
+    floor_check();
 
     /* Privateer's Hold. */
     if (mem_temp_begin()) {
@@ -391,6 +594,9 @@ static int bench_main(void *instance)
         mem_temp_end();
     }
 
+    /* After the hold: the profile's clock has calibrated. */
+    land_check();
+    if (env_int("BENCH_MESHES", 0)) { mesh_check(); }
     rows = (DunRef *)mem_alloc((df_u32)MAX_ROWS * (df_u32)sizeof(DunRef));
     nin = 0; nout = 0;
     if (rows && mem_temp_begin()) {
@@ -456,6 +662,7 @@ static int bench_main(void *instance)
                 gfx_prime(&level, &cam);
                 spin("stream at Daggerfall", &cam, &level, 0, stream_step);
                 grid("stream at Daggerfall, standpoints", &cam, &level, 0, stream_step);
+                walk("stream walked east", &cam, &level);
             } else { out("stream failed\n"); }
             texture_cache_clear();
             mem_temp_end();

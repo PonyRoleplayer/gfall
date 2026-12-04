@@ -20,8 +20,12 @@ FLAGS="-std=gnu90 -O2 -march=pentium-mmx -mfpmath=387 -mno-sse \
   -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -D__WIN32__ -DBUILD_STAMP=\"bench\" \
   -Isrc -Ithird_party/glide2/include"
 LINK="-nostdlib -Wl,--subsystem,console:4.0 -Wl,--disable-stdcall-fixup -Wl,-e,_WinMainCRTStartup"
-# LEVELFALL's sources without its main: the Makefile's own list.
-SRCS=$(make -s -n build/LEVELFALL.EXE 2>/dev/null | tr ' ' '\n' | grep '\.c$' | grep -v '^apps/levelfall/main.c$' | sort -u | tr '\n' ' ')
+# LEVELFALL's sources without its main: the Makefile's own link line (-B, so it prints when the exe is up to date).
+SRCS=$(make -s -n -B build/LEVELFALL.EXE 2>/dev/null | grep -- '-o build/LEVELFALL.EXE' | tr ' ' '\n' | grep '\.c$' | grep -v '^apps/levelfall/main.c$' | sort -u | tr '\n' ' ')
+if [ -z "$SRCS" ]; then
+    echo "drawbench: could not read LEVELFALL's sources from the Makefile" >&2
+    exit 1
+fi
 run() {
     cd "$OUT"
     export WINEPREFIX="$OUT/prefix" WINEDEBUG=-all
