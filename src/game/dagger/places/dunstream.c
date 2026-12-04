@@ -1248,6 +1248,27 @@ static int start_point(int b, float *x, float *y, float *z)
     return blk != 0;
 }
 
+/*
+ * The two archives the stream reads its blocks from, closed: by
+ * dunstream_close, and by an open that fails once they are open, under the
+ * heap they were opened in. A failed open used to leave them pointing into
+ * the temp heap travel_open then ended.
+ */
+static void close_archives(void)
+{
+    bsa_close(g_blocks);
+    bsa_close(g_arch);
+    g_blocks = 0;
+    g_arch = 0;
+}
+
+/* What dunstream_open had begun when a later step failed, ended in the order dunstream_close ends it. */
+static void undo_open(void)
+{
+    wres_end();
+    close_archives();
+}
+
 int dunstream_open(const Dungeon *dungeon, Level *level, float *x, float *y, float *z, float *yaw, float *pitch)
 {
     StreamSource src;
@@ -1286,15 +1307,18 @@ int dunstream_open(const Dungeon *dungeon, Level *level, float *x, float *y, flo
     g_arch = bsa_open("ARCH3D.BSA");
     if (!g_blocks || !g_arch) {
         log_text(LOG_ERROR, "dunstream: BLOCKS.BSA or ARCH3D.BSA did not open");
+        close_archives();
         return 0;
     }
     if (!wres_begin(&g_pal, level)) {
+        undo_open();
         return 0;
     }
     /* Classic's draws for the dungeon's random markers, once, by its location id and type; then every creature, in its blocks' order. */
     enemy_dungeon(dungeon->location_id, dungeon->dungeon_type, FOE_LEVEL);
     if (!draw_creatures() || !list_treasure()) {
         log_text(LOG_ERROR, "dunstream: out of memory for the creatures and the treasure");
+        undo_open();
         return 0;
     }
     /* Its key's place word, as a whole load's (world.c): a dungeon, its location id. */
@@ -1324,6 +1348,7 @@ int dunstream_open(const Dungeon *dungeon, Level *level, float *x, float *y, flo
     src.caps.water = CAP_WATER;
     /* The start block's place in the layout is the origin chunk: the start is in its frame. */
     if (!stream_open_sized(&level->scene, &src, RADIUS, dungeon->block[start].x, dungeon->block[start].z, BLOCK)) {
+        undo_open();
         return 0;
     }
     if (!light_stream_begin(&level->scene)) {
@@ -1361,15 +1386,7 @@ void dunstream_close(void)
     }
     light_stream_end();
     stream_close();
-    wres_end();
-    if (g_blocks) {
-        bsa_close(g_blocks);
-        g_blocks = 0;
-    }
-    if (g_arch) {
-        bsa_close(g_arch);
-        g_arch = 0;
-    }
+    undo_open();
     g_open = 0;
 }
 

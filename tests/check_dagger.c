@@ -2660,6 +2660,7 @@ static void check_stream(void)
     int loaded, waiting, filling, shifts;
     int step;
     int under;
+    int archives_kept;
 
     check_expect(worldmap_open(), "the world map did not read");
     check_expect(worldmap_locations() == 15251, "the world map does not have 15251 locations");
@@ -2680,6 +2681,7 @@ static void check_stream(void)
     /* A new place, as LEVELFALL starts one: the files the places before read are let go. */
     texture_cache_clear();
     mem_temp_begin();
+    archives_kept = bsa_kept();
     check_expect(wild_open(207, 213, 2, &level, &x, &y, &z), "the wilderness stream did not open");
     camera_set(&cam, x, y, z, 0.0f, 0.0f);
     stream_world(cam.x, cam.z, &wx0, &wz0);
@@ -3538,6 +3540,8 @@ static void check_stream(void)
         wres_release(kept);
     }
     wild_close();
+    /* BLOCKS.BSA, ARCH3D.BSA and MAPS.BSA's keep, held for the session, closed under the temp heap they were opened in, and so given back (bsa_close). */
+    check_expect(bsa_kept() == archives_kept, "the stream's archives were closed under another heap than they were opened on, and kept");
     check_wres(level.palette);
     mem_temp_end();
 }
@@ -3848,6 +3852,7 @@ static void check_dungeon_lights(void)
     int calls;
     int lights;
     int misreported;
+    int archives_kept;
     int i;
 
     keep_clear();
@@ -3858,6 +3863,7 @@ static void check_dungeon_lights(void)
     }
     world_as_level(whole, &wl);
     want = light_build(&wl.scene);
+    archives_kept = bsa_kept();
     if (!dunstream_open(&hold, &sl, &x, &y, &z, &yaw, &pitch)) {
         check_expect(0, "dungeon lights: the hold's stream did not open");
         return;
@@ -3883,6 +3889,8 @@ static void check_dungeon_lights(void)
     check_expect(light_decal_total() == want && calls > lights,
                  "dungeon lights: cut a face a call, the hold's decals came out otherwise, or not across calls");
     dunstream_close();
+    /* The stream's BLOCKS.BSA and ARCH3D.BSA, held while it was open, closed under the heap they were opened in, and so given back. */
+    check_expect(bsa_kept() == archives_kept, "dungeon lights: the stream's archives were closed under another heap than they were opened on, and kept");
     keep_clear();
 }
 
@@ -4300,6 +4308,61 @@ static void check_dungeon_automap(void)
 }
 
 
+/*
+ * bsa_close gives back what bsa_open took (2026-12-04): an open and a close keep no more than opening and closing the file alone does (the engine's handle, fs.c), on the main heap,
+ * on a temp heap and on a heap set with mem_heap_use, for MAPS.BSA, BLOCKS.BSA and ARCH3D.BSA. An archive closed under another heap than its open's is kept, counted, and that other
+ * heap is not freed into (on the host its blocks are malloc's: freeing one there trips AddressSanitizer, as it would corrupt a Win32 heap on the 233).
+ */
+static void check_bsa_close(void)
+{
+    static const char *const names[] = { "MAPS.BSA", "BLOCKS.BSA", "ARCH3D.BSA" };
+    df_u32 m0, t0, m1, t1, m2, t2, file;
+    MemHeap *heap, *was;
+    Bsa *bsa;
+    int i, kept, given;
+
+    given = 1;
+    for (i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++) {
+        mem_stats(&m0, &t0);
+        vfs_close(vfs_open(names[i]));
+        mem_stats(&m1, &t1);
+        bsa = bsa_open(names[i]);
+        check_expect(bsa && bsa_count(bsa) > 0, "bsa: an archive did not open");
+        bsa_close(bsa);
+        mem_stats(&m2, &t2);
+        given = given && m2 - m1 == m1 - m0;
+
+        mem_temp_begin();
+        mem_stats(&m0, &t0);
+        vfs_close(vfs_open(names[i]));
+        mem_stats(&m1, &t1);
+        bsa_close(bsa_open(names[i]));
+        mem_stats(&m2, &t2);
+        mem_temp_end();
+        given = given && t1 > t0 && t2 - t1 == t1 - t0;
+
+        heap = mem_heap_new();
+        was = mem_heap_use(heap);
+        vfs_close(vfs_open(names[i]));
+        file = mem_heap_bytes(heap);
+        bsa_close(bsa_open(names[i]));
+        mem_heap_use(was);
+        given = given && file > 0 && mem_heap_bytes(heap) == 2 * file;
+        mem_heap_delete(heap);
+    }
+    check_expect(given, "bsa: an open and a close kept the records, on the main heap, a temp heap or a heap of its own");
+
+    kept = bsa_kept();
+    bsa = bsa_open(names[0]);
+    heap = mem_heap_new();
+    was = mem_heap_use(heap);
+    bsa_close(bsa);
+    mem_heap_use(was);
+    check_expect(bsa && bsa_kept() == kept + 1 && mem_heap_bytes(heap) == 0,
+                 "bsa: an archive closed under another heap than its open's was freed into it, or not counted");
+    mem_heap_delete(heap);
+}
+
 /* The movies: every ANIM####.VID and DAG2.VID decodes to its last frame, with a palette and some sound. */
 static df_u32 g_vid_audio, g_vid_audio_chunks;
 static void vid_sound(void *ctx, const df_u8 *data, int bytes, int rate) { (void)ctx; (void)data; (void)rate; g_vid_audio += (df_u32)bytes; g_vid_audio_chunks++; }
@@ -4318,7 +4381,7 @@ static void check_ports(void)
     check_expect(worldmap_location(109, 158, &hold_region, &hold_index) && !exterior_is_port(hold_region, hold_index), "ports: Privateer's Hold's outside is a port");
     /*
      * A region's map table read for its services (the talk's regional search, a quest's binding) is given back: asked again and again, it kept a region's table each time. An ask
-     * keeps no more than opening and closing MAPS.BSA does (the archive's records, kept with it until the heap's end).
+     * keeps no more than opening and closing MAPS.BSA does (the file's handle alone since 2026-12-04, check_bsa_close).
      */
     {
         static df_u32 services[PORT_TABLE_ROWS];
@@ -5278,6 +5341,7 @@ int check_dagger(const char *root_in)
     check_dunstream_people();
     check_dungeon_people();
     check_ports();
+    check_bsa_close();
     check_vid();
     check_corpses();
     {

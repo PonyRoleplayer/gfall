@@ -20,8 +20,17 @@ typedef struct BsaRec {
 
 typedef struct Bsa Bsa;
 
+/* Opened on the heap in use, which keeps the directory's records until bsa_close. */
 Bsa *bsa_open(const char *rel);
+/*
+ * The file closed and the records and the archive given back, so no
+ * BsaRec from it may be read after. Close under the heap the archive was
+ * opened on: under another, the records are kept to that heap's end
+ * rather than freed into the wrong one (docs/memory.md).
+ */
 void bsa_close(Bsa *bsa);
+/* How many archives were closed under another heap than their open's and kept: 0 on every path the game takes. */
+int bsa_kept(void);
 int bsa_named(const Bsa *bsa);
 int bsa_count(const Bsa *bsa);
 /* Directory order after the numbered sort. 0 when index is out of range. */

@@ -222,6 +222,31 @@ int wild_open(int px, int py, int radius, Level *level, float *x, float *y, floa
                         radius, level, x, y, z);
 }
 
+/*
+ * The two archives the stream reads its blocks from, and MAPS.BSA's keep,
+ * closed: by wild_close, and by an open that fails once they are open,
+ * under the heap they were opened in. A failed open used to leave them,
+ * and travel_open then ended the temp heap they lived in: the next open's
+ * exterior_keep closed MAPS.BSA through freed memory, a free into the
+ * wrong heap once bsa_close gave the records back (docs/memory.md).
+ */
+static void close_archives(void)
+{
+    exterior_keep(0);
+    bsa_close(wl_blocks);
+    bsa_close(wl_arch);
+    wl_blocks = 0;
+    wl_arch = 0;
+}
+
+/* What wild_open_at had begun when a later step failed, ended in the order wild_close ends it. */
+static void undo_open(void)
+{
+    wres_end();
+    texture_cache_limit(0);
+    close_archives();
+}
+
 int wild_open_at(double wx, double wz, int radius, Level *level, float *x, float *y, float *z)
 {
     StreamSource src;
@@ -253,6 +278,7 @@ int wild_open_at(double wx, double wz, int radius, Level *level, float *x, float
     wl_arch = bsa_open("ARCH3D.BSA");
     if (!wl_blocks || !wl_arch) {
         log_text(LOG_ERROR, "wild: BLOCKS.BSA or ARCH3D.BSA did not open");
+        close_archives();
         return 0;
     }
     /* Town after town of one region: MAPS.BSA open, the region's records read once. */
@@ -260,6 +286,7 @@ int wild_open_at(double wx, double wz, int radius, Level *level, float *x, float
     /* Files in texture.c's own heap, freed past a cap: never part of a picture's track. */
     texture_cache_limit(FILE_RAM);
     if (!wres_begin(&wl_pal, level)) {
+        undo_open();
         return 0;
     }
     g_season = clock_season();
@@ -289,6 +316,7 @@ int wild_open_at(double wx, double wz, int radius, Level *level, float *x, float
     src.caps.movers = CAP_MOVERS;
     /* The point's chunk is the origin: the point is its offset in it. */
     if (!stream_open(&level->scene, &src, radius, cx, cz)) {
+        undo_open();
         return 0;
     }
     /* On the heap the stream's arrays are on; the decals in heaps of their own. */
@@ -312,18 +340,8 @@ void wild_close(void)
         people_end();
         light_stream_end();
         stream_close();
-        exterior_keep(0);
-        wres_end();
-        texture_cache_limit(0);
-        if (wl_blocks) {
-            bsa_close(wl_blocks);
-        }
-        if (wl_arch) {
-            bsa_close(wl_arch);
-        }
+        undo_open();
     }
-    wl_blocks = 0;
-    wl_arch = 0;
     g_open = 0;
     g_level = 0;
 }
