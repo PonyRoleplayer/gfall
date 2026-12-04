@@ -330,7 +330,7 @@ static void inn_act(int what)
     static char words[300];
     static char names[LIST_MOST][LIST_NAME];
     const char *line;
-    int text, i, hours;
+    int text, i;
     int type, faction, quality;
     unsigned place;
 
@@ -339,25 +339,7 @@ static void inn_act(int what)
     g_inn_building = place;
     if (what == SERVICE_ROOM) {
         gfall_person_say_text(room_rented(place, game_state()->minutes) ? 5100 : 5102, 0, words, (int)sizeof(words));
-        /* %dwr: the hours left (macro_dwr_room_hours_left). */
-        for (i = 0; words[i]; i++) {
-            if (words[i] == '%' && words[i+1] == 'd' && words[i+2] == 'w' && words[i+3] == 'r') {
-                char tail[300];
-                int k;
-
-                hours = 0;
-                for (k = 0; k < ROOMS_MOST; k++) {
-                    if (lodging_state()->room[k].building == place && lodging_state()->room[k].expires > game_state()->minutes) {
-                        hours = (int)((lodging_state()->room[k].expires - game_state()->minutes) / 60u);
-                    }
-                }
-                df_copy(tail, words + i + 4, (int)sizeof(tail));
-                log_format(words + i, (int)sizeof(words) - i, "%d", hours);
-                for (k = 0; words[i + k]; k++) { }
-                df_copy(words + i + k, tail, (int)sizeof(words) - i - k);
-                break;
-            }
-        }
+        /* %dwr, the hours left, is words.c's (Words.room_hours, filled by gfall_person_say_text from the room rented here). */
         possessions_number(words, inn_days);
     } else if (what == SERVICE_FOOD) {
         if (game_state()->minutes - lodging_state()->last_meal < MEAL_GAP) {

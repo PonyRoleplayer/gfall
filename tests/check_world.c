@@ -3546,6 +3546,7 @@ static void svc_join(const char *where, int hall, int person)
 
 /* A hall's texts: a temple's thanks for a donation (%god, %gdd), its offer to join (%fon) and an order's welcome (%fon, %reg), each said SVC_TEXT_TRIES times for their variants. */
 #define SVC_TEXT_DONATED 703
+#define SVC_TEXT_DONATION_REFUSED 702
 #define SVC_TEXT_TEMPLE_JOIN 740
 #define SVC_TEXT_ORDER_JOINED 5291
 #define SVC_TEXT_TRIES 12
@@ -3567,10 +3568,18 @@ static void svc_hall_words(const char *where, const TownBuilding *b)
         godly &= god && (strstr(line, god->name) || (gfall_temple_god()[0] && strstr(line, gfall_temple_god())));
         gfall_person_say_text(SVC_TEXT_TEMPLE_JOIN, 0, line, (int)sizeof(line));
         offered &= order && strstr(line, order->name);
+        /* The refusal of a donation larger than the purse names the gold carried (%gii). */
+        {
+            char gold[16];
+
+            log_format(gold, (int)sizeof(gold), "%d", character_state()->gold);
+            gfall_person_say_text(SVC_TEXT_DONATION_REFUSED, 0, line, (int)sizeof(line));
+            godly &= strstr(line, gold) != 0;
+        }
     }
     svc_report(where, "the hall's words", named, "an order's welcome (5291) does not name the hall's faction or the region");
     if (b->type == BUILDING_TEMPLE) {
-        svc_report(where, "the donation's thanks", godly, "a temple's thanks for a donation (703) names no god");
+        svc_report(where, "the donation's thanks", godly, "a temple's thanks for a donation (703) names no god, or its refusal (702) not the gold carried");
         svc_report(where, "the offer to join", offered, "a temple's offer to join (740) does not name the order");
     }
 }

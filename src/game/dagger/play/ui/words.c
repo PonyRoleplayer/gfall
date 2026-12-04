@@ -214,6 +214,14 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         text = w->god;
     } else if (df_eq(macro, "gdd")) {
         text = w->temple_god;
+    } else if (df_eq(macro, "gii")) {
+        /* macro_gii_gold_carried: a temple's "You only have %gii gold on you" (TEXT.RSC 702) said nothing until 2026-12-03. */
+        log_format(out, cap, "%d", g_player ? g_player->gold : 0);
+        return;
+    } else if (df_eq(macro, "dwr")) {
+        /* The innkeeper's "still rented for %dwr hours" (5100): apps/gfall/people/services.c filled it after this had dropped it, so it never found it. */
+        log_format(out, cap, "%d", w->room_hours);
+        return;
     } else if (df_eq(macro, "vam")) {
         text = w->clan;
     } else if (df_eq(macro, "kno")) {
@@ -305,7 +313,7 @@ static int macro_known(const char *macro)
 {
     static const char *const known[] = {
         "pcn", "pc", "pcf", "pcnf", "ra", "lev", "hnr", "pct", "t", "oth", "1com", "2com", "n", "key", "loc",
-        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "gdd", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3", "fn", "fn2", "mn", "mn2"
+        "di", "hnt", "hnt2", "cn", "ct", "ef", "rt", "rn", "reg", "lp", "cpn", "tcn", "cri", "pen", "a", "dip", "pdg", "prn", "fnpc", "fpc", "pqn", "pqp", "dae", "dat", "fx1", "fx2", "nrn", "ptm", "fl1", "god", "gdd", "vam", "kno", "jok", "fpa", "fe", "fa", "fae", "fea", "ol1", "olf", "lt1", "g3", "fn", "fn2", "mn", "mn2", "gii", "dwr"
     };
     int i;
 

@@ -27,6 +27,7 @@
 #include "game/dagger/places/town.h"
 #include "game/dagger/tables/holidaydefs.h"
 #include "game/dagger/play/people/bank.h"
+#include "game/dagger/play/people/lodging.h"
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/names.h"
@@ -186,6 +187,21 @@ static void words_here(Words *w, const char *outside)
     w->god = gfall_local_god();
     w->temple_god = gfall_temple_god();
     w->ruler_title = gfall_region_ruler_title(travel_region());
+    /* %dwr: the hours left on a room rented here (macro_dwr_room_hours_left: whole hours, rounded down). */
+    {
+        int type, faction_id, quality, k;
+        unsigned place;
+        df_u32 now = game_state()->minutes;
+
+        w->room_hours = 0;
+        if (travel_building(&type, &faction_id, &quality, &place)) {
+            for (k = 0; k < ROOMS_MOST; k++) {
+                const RoomInfo *room = &lodging_state()->room[k];
+
+                if (room->building == place && room->expires > now) { w->room_hours = (int)((room->expires - now) / MINUTES_PER_HOUR); }
+            }
+        }
+    }
 }
 
 int gfall_offer_say(int text, int price, char *out, int cap)
