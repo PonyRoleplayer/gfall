@@ -64,9 +64,14 @@ static void wait_command(int argc, char **argv)
 
     if (!game_state()->ready || (argc != 2 && argc != 4)) { log_text(LOG_PRINT,"wait hh:mm [day month]: pass the time to the next such hour (and day of the year)."); return; }
     t = argv[1];
-    for (h = 0; *t >= '0' && *t <= '9'; t++) { h = h * 10 + (*t - '0'); }
-    if (*t++ != ':') { h = -1; }
-    for (m = 0; *t >= '0' && *t <= '9'; t++) { m = m * 10 + (*t - '0'); }
+    /*
+     * Digits read only while the number can still be a time (an hour of the day, a minute of the hour): a longer run stops short of the ':' or leaves m out of range, and is
+     * refused below, not summed past an int. No ':' is refused without stepping past the end ("wait 7" read beyond its argument).
+     */
+    for (h = 0; *t >= '0' && *t <= '9' && h * MINUTES_PER_HOUR < (int)MINUTES_PER_DAY; t++) { h = h * 10 + (*t - '0'); }
+    if (*t != ':') { h = -1; } else { t++; }
+    for (m = 0; *t >= '0' && *t <= '9' && m < MINUTES_PER_HOUR; t++) { m = m * 10 + (*t - '0'); }
+    if (*t) { m = MINUTES_PER_HOUR; }
     if (argc == 4 && (!cmd_parse_int(argv[2],&day) || !cmd_parse_int(argv[3],&month))) { day = -1; }
     if (h < 0 || h * MINUTES_PER_HOUR + m >= (int)MINUTES_PER_DAY || m >= MINUTES_PER_HOUR || (argc == 4 && (day < 1 || day > (int)DAYS_PER_MONTH || month < 1 || month * (int)DAYS_PER_MONTH > (int)DAYS_PER_YEAR))) {
         log_text(LOG_PRINT,"wait hh:mm [day month]: 00:00 to 23:59, day 1..30, month 1..12."); return;

@@ -3957,6 +3957,25 @@ static void check_quest_codes(void)
 }
 
 /* The game's noises (play/noises.h): where each may sound, and which clop a mount makes. */
+/*
+ * The console's wait (cheats.c, for the playtest's hours): a time it cannot read passes nothing, and reads nothing past its argument ("wait 7" stepped past the end, and a long
+ * run of digits summed past an int); a time it reads passes the clock to it, here the next minute.
+ */
+static void check_wait_command(void)
+{
+    static const char *const refused[] = { "wait 7", "wait 24:00", "wait 12:60", "wait 12:345", "wait 99999999999:00", "wait 7:30x", "wait x" };
+    unsigned long now = game_state()->minutes, next;
+    char line[32];
+    int k, kept = 1;
+
+    for (k = 0; k < (int)(sizeof(refused) / sizeof(refused[0])); k++) { cmd_run(refused[k]); kept &= game_state()->minutes == now; }
+    check_expect(kept, "wait: a time the command cannot read passed the clock");
+    next = (now + 1u) % MINUTES_PER_DAY;
+    log_format(line, sizeof(line), "wait %d:%d%d", (int)(next / MINUTES_PER_HOUR), (int)(next % MINUTES_PER_HOUR / 10u), (int)(next % 10u));
+    cmd_run(line);
+    check_expect(game_state()->minutes == now + 1u, "wait: the next minute's time did not pass one minute");
+}
+
 static void check_noise_rules(void)
 {
     NoisePlace place;
@@ -4739,6 +4758,7 @@ void check_world(const char *root)
     check_rest_outdoors();
     check_palace_music();
     check_noise_rules();
+    check_wait_command();
     check_quest_codes();
     check_wading();
     check_stranded_creature();
