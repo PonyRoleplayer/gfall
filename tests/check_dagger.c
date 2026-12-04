@@ -4309,7 +4309,7 @@ static void check_dungeon_automap(void)
 
 
 /*
- * bsa_close gives back what bsa_open took (2026-12-04): an open and a close keep no more than opening and closing the file alone does (the engine's handle, fs.c), on the main heap,
+ * bsa_close gives back what bsa_open took (2026-12-04): an open and a close keep nothing, nor does the file's own open and close (the engine's handle, fs.c), on the main heap,
  * on a temp heap and on a heap set with mem_heap_use, for MAPS.BSA, BLOCKS.BSA and ARCH3D.BSA. An archive closed under another heap than its open's is kept, counted, and that other
  * heap is not freed into (on the host its blocks are malloc's: freeing one there trips AddressSanitizer, as it would corrupt a Win32 heap on the 233).
  */
@@ -4330,7 +4330,7 @@ static void check_bsa_close(void)
         check_expect(bsa && bsa_count(bsa) > 0, "bsa: an archive did not open");
         bsa_close(bsa);
         mem_stats(&m2, &t2);
-        given = given && m2 - m1 == m1 - m0;
+        given = given && m2 == m0;
 
         mem_temp_begin();
         mem_stats(&m0, &t0);
@@ -4339,7 +4339,7 @@ static void check_bsa_close(void)
         bsa_close(bsa_open(names[i]));
         mem_stats(&m2, &t2);
         mem_temp_end();
-        given = given && t1 > t0 && t2 - t1 == t1 - t0;
+        given = given && t2 == t0;
 
         heap = mem_heap_new();
         was = mem_heap_use(heap);
@@ -4347,10 +4347,10 @@ static void check_bsa_close(void)
         file = mem_heap_bytes(heap);
         bsa_close(bsa_open(names[i]));
         mem_heap_use(was);
-        given = given && file > 0 && mem_heap_bytes(heap) == 2 * file;
+        given = given && file == 0 && mem_heap_bytes(heap) == 0;
         mem_heap_delete(heap);
     }
-    check_expect(given, "bsa: an open and a close kept the records, on the main heap, a temp heap or a heap of its own");
+    check_expect(given, "bsa: an open and a close kept something (the records, the archive, the file's handle), on the main heap, a temp heap or a heap of its own");
 
     kept = bsa_kept();
     bsa = bsa_open(names[0]);
@@ -4381,7 +4381,7 @@ static void check_ports(void)
     check_expect(worldmap_location(109, 158, &hold_region, &hold_index) && !exterior_is_port(hold_region, hold_index), "ports: Privateer's Hold's outside is a port");
     /*
      * A region's map table read for its services (the talk's regional search, a quest's binding) is given back: asked again and again, it kept a region's table each time. An ask
-     * keeps no more than opening and closing MAPS.BSA does (the file's handle alone since 2026-12-04, check_bsa_close).
+     * keeps no more than opening and closing MAPS.BSA does (nothing since 2026-12-04, check_bsa_close).
      */
     {
         static df_u32 services[PORT_TABLE_ROWS];

@@ -101,6 +101,8 @@ void fs_root(char *dst, int n)
 struct FsFile {
     int fd;
     df_u32 size;
+    /* The heap it was allocated on: fs_close gives it back there alone (docs/memory.md, What a place gives back). */
+    MemWhere where;
 };
 
 static FsFile *open_path(const char *path)
@@ -112,13 +114,16 @@ static FsFile *open_path(const char *path)
     if (!file) {
         return 0;
     }
+    mem_where(&file->where);
     file->fd = open(path, O_RDONLY);
     if (file->fd < 0) {
+        mem_release(file, sizeof(FsFile));
         return 0;
     }
     end = lseek(file->fd, 0, SEEK_END);
     if (end < 0 || (unsigned long long)end > FS_U32_MAX) {
         close(file->fd);
+        mem_release(file, sizeof(FsFile));
         return 0;
     }
     file->size = (df_u32)end;
@@ -127,9 +132,16 @@ static FsFile *open_path(const char *path)
 
 void fs_close(FsFile *file)
 {
-    if (file && file->fd >= 0) {
+    if (!file) {
+        return;
+    }
+    if (file->fd >= 0) {
         close(file->fd);
         file->fd = -1;
+    }
+    /* Given back to the heap it came from; closed under another, kept to that heap's end (mem_where_same), as every FsFile was before 2026-12-04. */
+    if (mem_where_same(&file->where)) {
+        mem_release(file, sizeof(FsFile));
     }
 }
 
@@ -505,6 +517,8 @@ static int media_roots(char roots[][FS_PATH], int max)
 struct FsFile {
     HANDLE handle;
     df_u32 size;
+    /* The heap it was allocated on: fs_close gives it back there alone (docs/memory.md, What a place gives back). */
+    MemWhere where;
 };
 
 static FsFile *open_path(const char *path)
@@ -516,6 +530,7 @@ static FsFile *open_path(const char *path)
     if (!file) {
         return 0;
     }
+    mem_where(&file->where);
     file->handle = CreateFileA(
         path,
         GENERIC_READ,
@@ -525,6 +540,7 @@ static FsFile *open_path(const char *path)
         FILE_ATTRIBUTE_NORMAL,
         0);
     if (file->handle == INVALID_HANDLE_VALUE) {
+        mem_release(file, sizeof(FsFile));
         return 0;
     }
     {
@@ -540,7 +556,7 @@ static FsFile *open_path(const char *path)
         sz = GetFileSize(file->handle, &high);
         if ((sz == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) || high != 0) {
             CloseHandle(file->handle);
-            file->handle = INVALID_HANDLE_VALUE;
+            mem_release(file, sizeof(FsFile));
             return 0;
         }
     }
@@ -550,9 +566,16 @@ static FsFile *open_path(const char *path)
 
 void fs_close(FsFile *file)
 {
-    if (file && file->handle != INVALID_HANDLE_VALUE) {
+    if (!file) {
+        return;
+    }
+    if (file->handle != INVALID_HANDLE_VALUE) {
         CloseHandle(file->handle);
         file->handle = INVALID_HANDLE_VALUE;
+    }
+    /* Given back to the heap it came from; closed under another, kept to that heap's end (mem_where_same), as every FsFile was before 2026-12-04. */
+    if (mem_where_same(&file->where)) {
+        mem_release(file, sizeof(FsFile));
     }
 }
 

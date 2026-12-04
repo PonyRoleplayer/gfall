@@ -103,6 +103,18 @@ MemHeap *mem_heap_use(MemHeap *h)
     return was;
 }
 
+void mem_where(MemWhere *where)
+{
+    where->heap = g_use;
+    where->epoch = g_epoch;
+}
+
+int mem_where_same(const MemWhere *where)
+{
+    /* A heap set with mem_heap_use is one heap whatever temp heaps came and went; the temp or main heap is the same one only while the epoch stands. */
+    return where->heap == g_use && (g_use || where->epoch == g_epoch);
+}
+
 void mem_track(void **list, int cap, int *count)
 {
     g_track = list;

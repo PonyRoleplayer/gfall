@@ -22,6 +22,10 @@ void fs_set_root(const char *root);
 void fs_root(char *dst, int n);
 
 FsFile *fs_open(const char *rel);
+/*
+ * The file closed and its handle given back to the heap it was opened on; closed under another heap, the handle is kept to that heap's
+ * end (docs/memory.md, What a place gives back). The pointer is not to be used after. 0 does nothing.
+ */
 void fs_close(FsFile *file);
 /* Sizes and offsets are df_u32: a file up to 4 GB - 1, FAT32's largest. A bigger one does not open. */
 df_u32 fs_size(FsFile *file);

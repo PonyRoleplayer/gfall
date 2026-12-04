@@ -6849,6 +6849,77 @@ static void check_mem_keep(void)
 }
 
 /*
+ * Where mem_alloc takes from (mem_where) and a file's handle given back (fs.c's FsFile, docs/files.md): a heap set with mem_heap_use
+ * stays the same one while temp heaps come and go, the main heap not once one has; an open and a close keep nothing on the main heap, a
+ * temp heap or a heap of one's own, nor does an open that fails; a file opened on a heap of its own and closed under the main heap is
+ * kept, and the main heap is not freed into.
+ */
+static void check_fs_close(void)
+{
+    static const df_u8 one[3] = { 'o', 'n', 'e' };
+    char was[260];
+    MemHeap *heap, *prev;
+    MemWhere at_main, at_heap;
+    FsFile *f;
+    df_u32 m0, t0, m1, t1, kept;
+    int ok;
+
+    heap = mem_heap_new();
+    prev = mem_heap_use(heap);
+    mem_where(&at_heap);
+    mem_heap_use(prev);
+    mem_where(&at_main);
+    ok = !prev && mem_where_same(&at_main) && !mem_where_same(&at_heap);
+    mem_heap_use(heap);
+    ok = ok && mem_where_same(&at_heap) && !mem_where_same(&at_main);
+    mem_temp_begin();
+    ok = ok && mem_where_same(&at_heap);
+    mem_temp_end();
+    ok = ok && mem_where_same(&at_heap);
+    mem_heap_use(prev);
+    check_expect(ok && !mem_where_same(&at_main), "mem_where: a heap of one's own changed with a temp heap, or the main heap stayed the same across one");
+
+    vfs_root(was, (int)sizeof(was));
+    vfs_mount("build/ARENA2");
+    check_expect(fs_create("fsclose.dat") && fs_append(one, 3) && fs_finish(), "no file to open and close");
+
+    mem_stats(&m0, &t0);
+    fs_close(fs_open_beside("fsclose.dat"));
+    ok = !fs_open_beside("fsclose.none");
+    mem_stats(&m1, &t1);
+    check_expect(ok && m1 == m0, "an open and a close, or a failed open, kept bytes on the main heap");
+
+    mem_temp_begin();
+    mem_stats(&m0, &t0);
+    f = fs_open_beside("fsclose.dat");
+    mem_stats(&m1, &t1);
+    ok = f && t1 > t0;
+    fs_close(f);
+    ok = ok && !fs_open_beside("fsclose.none");
+    mem_stats(&m1, &t1);
+    mem_temp_end();
+    check_expect(ok && t1 == t0, "an open and a close, or a failed open, kept bytes on a temp heap");
+
+    prev = mem_heap_use(heap);
+    f = fs_open_beside("fsclose.dat");
+    kept = mem_heap_bytes(heap);
+    fs_close(f);
+    ok = f && kept > 0 && !fs_open_beside("fsclose.none") && mem_heap_bytes(heap) == 0;
+    /* Opened on this heap, closed under the main heap: kept there, and the main heap not freed into. */
+    f = fs_open_beside("fsclose.dat");
+    mem_heap_use(prev);
+    mem_stats(&m0, &t0);
+    fs_close(f);
+    mem_stats(&m1, &t1);
+    check_expect(ok, "an open and a close, or a failed open, kept bytes on a heap of its own");
+    check_expect(mem_heap_bytes(heap) == kept && m1 == m0, "a file closed under another heap than its open's was freed into it");
+    mem_heap_delete(heap);
+
+    fs_delete("fsclose.dat");
+    vfs_mount(was);
+}
+
+/*
  * mem_release: a block given back to the heap it came from, off the track
  * that holds it (so its owner never frees it twice), kept when the track
  * has overflowed, and its bytes off the heap's count.
@@ -8202,6 +8273,7 @@ void check_engine(void)
     check_shadow_plane();
     check_mem_keep();
     check_mem_release();
+    check_fs_close();
     check_prof();
     check_prof_spare();
     check_texres();

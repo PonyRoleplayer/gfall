@@ -75,6 +75,22 @@ void mem_heap_free(MemHeap *h, void *p);
 /* Bytes allocated in h and not freed. */
 df_u32 mem_heap_bytes(const MemHeap *h);
 /*
+ * Where mem_alloc takes from now, noted to free a block later only into
+ * the heap it came from (docs/memory.md, What a place gives back): the
+ * heap set with mem_heap_use, or none set and mem_epoch as it was (the
+ * temp or main heap, the same one only while no temp heap began or
+ * ended). mem_where_same is 1 while mem_alloc still takes from there;
+ * under another heap, mem_release would free into the wrong Win32 heap,
+ * so the owner keeps the block to its heap's end instead. Cautious: a
+ * block of the main heap is kept once a temp heap came and went.
+ */
+typedef struct MemWhere {
+    MemHeap *heap;
+    df_u32 epoch;
+} MemWhere;
+void mem_where(MemWhere *where);
+int mem_where_same(const MemWhere *where);
+/*
  * While a track is set, each allocation made in the heap mem_heap_use
  * had set when the track began (not in one a callee sets inside it) is
  * written to list, up to cap; *count counts them all, past cap
