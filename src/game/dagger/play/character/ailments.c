@@ -47,7 +47,11 @@ static int infect(int target, const df_u8 *list, int id, int no_resist)
     def = disease_def(id); if (!def) { return 0; }
     a = allocate(target); if (!a) { return 0; }
     a->id = def->id; a->delay = def->minimum; a->maximum = def->maximum;
-    a->left = def->days == DISEASE_FOREVER ? DISEASE_FOREVER : random_range(def->days,def->stage);
+    /*
+     * The table (tables/magicdata.h, from FALL.EXE's disease table) keeps a byte's 0xFF, "until cured", as -1 (DISEASE_DAYS_TABLE_FOREVER) in 14 of its 17 rows: compared with
+     * DISEASE_FOREVER alone, those rolled a left of -1, which daily() then counted on down below nothing, and magic_valid refused every save from the bite on (docs/fixed-bugs.md).
+     */
+    a->left = def->days == DISEASE_FOREVER || def->days == DISEASE_DAYS_TABLE_FOREVER ? DISEASE_FOREVER : random_range(def->days,def->stage);
     for (i = 0; i < DISEASE_STATS; i++) { a->stat[i] = def->stat[i]; }
     return 1;
 }

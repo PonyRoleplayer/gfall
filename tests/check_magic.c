@@ -212,6 +212,9 @@ static void poison_variants(void)
     fixture(0); character_state()->level = AILMENT_PROTECTED_LEVEL; drug = item_create(game_state()->inventory_id,0,0,0);
     check_expect(drug && possessions_use(drug) && object_at(drug) && ailments() == 0,"a drug used at level one was spent for nothing");
 }
+/* The disease table's rows (tables/magicdata.h), and the days the save check passes after each bite: more than the longest course, 18. */
+#define DISEASE_TABLE_ROWS 17
+#define DISEASE_CHECK_DAYS 31
 static void infections(void)
 {
     int health, attribute, delay, i;
@@ -236,6 +239,27 @@ static void infections(void)
     check_expect(character_state()->health < health && character_state()->attribute[ATTR_STR] < attribute,
                  "a day boundary applies one disease damage roll to its original affected stats");
     ailments_cure(-1,0); check_expect(!ailments() && character_state()->attribute[ATTR_STR] == attribute,"Cure Disease restores its tracked attribute drain");
+    /*
+     * Every disease leaves a game that can be saved, at the bite and a month on: the table's "until cured" (FALL.EXE's 0xFF, kept as -1) rolled a left of -1, counted
+     * down below nothing each day, and magic_valid refused the save (found by the soak, 2026-12-04). One with a course of days runs it and recovers.
+     */
+    {
+        int id, saveable = 1, forever = 1;
+
+        god_set(1);
+        for (id = 0; id < DISEASE_TABLE_ROWS; id++) {
+            const DiseaseDef *def = disease_def(id);
+
+            if (!def || !disease_infect(-1,id,1)) { continue; }
+            saveable &= magic_valid(magic_state());
+            forever &= def->days != DISEASE_DAYS_TABLE_FOREVER || magic_state()->ailment[0].left == DISEASE_FOREVER;
+            state_pass_minutes(DISEASE_CHECK_DAYS * MINUTES_PER_DAY);
+            saveable &= magic_valid(magic_state());
+            ailments_cure(-1,0);
+        }
+        god_set(0);
+        check_expect(saveable && forever, "a disease left a game that cannot be saved, or one until cured has a course of days");
+    }
     poison_apply(-1,128,1); magic_state()->ailment[0].delay = 0; god_set(1); health = character_state()->health;
     for (i = 0; i < 4; i++) { state_pass_minutes(1); }
     check_expect(character_state()->health == health,"god mode prevents health loss from poison ticks");

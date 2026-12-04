@@ -13,6 +13,8 @@
 #define DISEASE_STAT_FATIGUE 9
 #define DISEASE_STAT_MAGICKA 10
 #define DISEASE_FOREVER 255
+/* DISEASE_FOREVER as the disease table keeps it: FALL.EXE's byte 0xFF read signed (tables/magicdata.h's days and stage). */
+#define DISEASE_DAYS_TABLE_FOREVER (-1)
 #define AILMENT_RECOVERING 254
 #define DISEASE_CURSE_FIRST 100
 #define POISON_FIRST 128
