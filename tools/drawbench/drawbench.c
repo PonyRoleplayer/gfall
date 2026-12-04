@@ -9,7 +9,9 @@
  * Daggerfall loaded whole and the streamed world at Daggerfall (their
  * start, then a grid of standpoints round it, the eye clear of every
  * model's box); the stream walked east 22 chunks and the castle streamed
- * by block walked across, each with its longest step a frame by name. Each frame-profile stage (docs/profile.md) is summed,
+ * by block walked across, each with its longest step a frame by name;
+ * the streamed town again at 23:00, its lamps lit; and each stream's
+ * first view primed (gfx_prime), timed as load. Each frame-profile stage (docs/profile.md) is summed,
  * with what the card was sent and the occlusion cells' counts. Beside
  * them: df_ifloord on the x87 at both precisions, the land's sampler,
  * the mixer, a 256 sprite's sharp copy, and every ARCH3D model parsed.
@@ -37,6 +39,7 @@
 #include "engine/ui/hud.h"
 #include "engine/ui/build.h"
 #include "engine/scene/walker.h"
+#include "engine/scene/clock.h"
 #include "engine/assets/level.h"
 #include "game/dagger/formats/dungeon.h"
 #include "game/dagger/formats/worldmap.h"
@@ -58,6 +61,8 @@
 #define WARM_FRAMES 60
 /* The stream's and the creatures' budget a frame, as LEVELFALL gives when the spare time is unknown. */
 #define STREAM_FALLBACK_MS 2.0f
+/* 23:00, the lamps lit (docs/daylight.md). */
+#define NIGHT_MINUTE (23 * 60)
 /* Daggerfall's region in the map files, and its castle's location id (docs/culling.md's interior case). */
 #define DAGGERFALL_REGION 17
 #define CASTLE_DAGGERFALL_LOCATION 50027
@@ -681,6 +686,18 @@ static void dungeon_walk(const char *label, Camera *cam, const Level *level)
     }
 }
 
+/* A place's first view primed (gfx_prime: its sharp copies before the first frame), timed: load time, behind the loading screen. */
+static void prime_timed(const char *label, const Level *level, const Camera *cam)
+{
+    char line[160];
+    df_u32 t0 = prof_now();
+
+    gfx_prime(level, cam);
+    log_format(line, (int)sizeof(line), "%s: gfx_prime %d us\n", label,
+               prof_per_ms() ? (int)((double)(prof_now() - t0) * 1000.0 / prof_per_ms()) : -1, 0, 0);
+    out(line);
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -772,7 +789,7 @@ static int bench_main(void *instance)
         if (dungeon_load(&dun) && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
             camera_set(&cam, x, y, z, yaw, 0.0f);
             dunstream_fill(&cam);
-            gfx_prime(&level, &cam);
+            prime_timed("hold, streamed", &level, &cam);
             spin("hold, streamed", &cam, &level, 0, dungeon_step);
         } else { out("hold, streamed, failed\n"); }
         dunstream_close();
@@ -825,7 +842,7 @@ static int bench_main(void *instance)
                 && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
                 camera_set(&cam, x, y, z, yaw, 0.0f);
                 dunstream_fill(&cam);
-                gfx_prime(&level, &cam);
+                prime_timed("castle, streamed", &level, &cam);
                 dungeon_walk("castle, streamed, walked", &cam, &level);
             } else { out("castle, streamed, failed\n"); }
             dunstream_close();
@@ -853,6 +870,7 @@ static int bench_main(void *instance)
 
     /* The streamed world at Daggerfall. */
     if (row >= 0 && worldmap_open()) {
+        double start_wx = 0.0, start_wz = 0.0;
         int px, py;
         if (worldmap_pixel_of(rows[row].region, rows[row].index, &px, &py) && mem_temp_begin()) {
             int radius = travel_radius(gfx_far());
@@ -860,10 +878,21 @@ static int bench_main(void *instance)
                 camera_set(&cam, x, y, z, 0.0f, 0.0f);
                 stream_set_radius(radius);
                 wild_fill(&cam);
-                gfx_prime(&level, &cam);
+                prime_timed("stream at Daggerfall", &level, &cam);
                 spin("stream at Daggerfall", &cam, &level, 0, stream_step);
                 grid("stream at Daggerfall, standpoints", &cam, &level, 0, stream_step);
+                /* Where the start is in the world, for the way back after the walk moves the origin. */
+                stream_world(x, z, &start_wx, &start_wz);
                 walk("stream walked east", &cam, &level);
+                /* Back at Daggerfall at night: the lamps lit, the stream's lights walked by its slots (docs/lighting.md). */
+                {
+                    float lx, lz;
+                    clock_set_minute(NIGHT_MINUTE);
+                    stream_local(start_wx, start_wz, &lx, &lz);
+                    camera_set(&cam, lx, y, lz, 0.0f, 0.0f);
+                    wild_fill(&cam);
+                    spin("stream at Daggerfall, night", &cam, &level, 0, stream_step);
+                }
             } else { out("stream failed\n"); }
             texture_cache_clear();
             mem_temp_end();
