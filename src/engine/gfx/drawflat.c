@@ -502,7 +502,7 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
     for (i = 0; i < picked; i++) {
         const Entity *e = pick[i].e;
         float r = (e->radius * SHADOW_SPAN * 0.5f > SHADOW_SIZE_LEAST * 0.5f ? e->radius * SHADOW_SPAN * 0.5f : SHADOW_SIZE_LEAST * 0.5f), y, high;
-        float water, fog, gx, gz;
+        float water, fog, gx, gz, cx, cy, depth;
         df_u32 color;
         Vtx v[4];
 
@@ -513,8 +513,9 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
         high = (e->y - y) / SHADOW_DROP_MOST;
         if (high < 0.0f) { high = 0.0f; }
         if (high >= 1.0f) { continue; }
-        /* Into the fog, fainter: none where the fog is solid (the frame's fog, linear in distance from its start). */
-        fog = fog_far > fog_near ? (df_sqrt(pick[i].d2) - fog_near) / (fog_far - fog_near) : 0.0f;
+        /* Into the fog, fainter: none where the fog is solid (the frame's fog, linear from its start in view depth, as the card's table runs). */
+        camera_view(cam, basis, e->x, y, e->z, &cx, &cy, &depth);
+        fog = fog_far > fog_near ? (depth - fog_near) / (fog_far - fog_near) : 0.0f;
         if (fog < 0.0f) { fog = 0.0f; }
         if (fog >= 1.0f) { continue; }
         glide_shadow_strength((1.0f - high) * (1.0f - fog));
