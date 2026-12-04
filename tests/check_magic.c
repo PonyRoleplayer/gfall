@@ -13,6 +13,7 @@
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/character/rest.h"
+#include "game/dagger/play/character/curse.h"
 #include "game/dagger/play/items/describe.h"
 #include "game/dagger/tables/magicdefs.h"
 #include "game/dagger/tables/combatdefs.h"
@@ -327,7 +328,7 @@ static void infections(void)
      * "You have been poisoned." once. It listed every ailment by number, latent or not.
      */
     {
-        static char words[4096], pox[NOTICE_MAX], poisoned[NOTICE_MAX];
+        static char words[4096], pox[NOTICE_MAX], poisoned[NOTICE_MAX], healthy[NOTICE_MAX];
         int slot;
 
         /* Words that name their record (this suite's root holds no TEXT.RSC), taken away after: the status asks for disease 0's record and the poison's. */
@@ -348,6 +349,12 @@ static void infections(void)
         status_words(words, (int)sizeof(words));
         check_expect(poisoned[0] && strstr(words, poisoned) && !strstr(strstr(words, poisoned) + 1, poisoned), "the status did not say once that the player is poisoned");
         ailments_cure(-1,0); ailments_cure(-1,1);
+        /* An infection not broken out says nothing, as in FALL.EXE (the user's choice, 2026-12-04): the status is the healthy one's. */
+        log_format(healthy, (int)sizeof(healthy), RECORD_WORDS_FORMAT, WORDS_NO_EFFECTS);
+        curse_infect_vampirism();
+        status_words(words, (int)sizeof(words));
+        check_expect(curse_infected() && healthy[0] && strstr(words, healthy) != 0, "the status told of an infection that has not broken out");
+        curse_clear_infection();
         set_words(0);
     }
     poison_apply(-1,128,1); magic_state()->ailment[0].delay = 0; god_set(1); health = character_state()->health;

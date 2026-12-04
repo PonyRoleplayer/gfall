@@ -736,10 +736,13 @@ void magic_status(void)
         }
         if (words && words[0]) { df_copy(text+used,words,sizeof(text)-used); used = length(text); df_copy(text+used,"\n",sizeof(text)-used); used = length(text); }
     }
-    /* The curses are ailments too: a vampire, a werewolf or a wereboar in form, or an infection taken that has not broken out. */
+    /*
+     * The curses, ours (FALL.EXE's health_status_add skips ids from 100): a vampire, a werewolf or a wereboar says so, as the player was told when it took. An infection
+     * that has not broken out says nothing, as in FALL.EXE: its only sign is the dream on resting (docs/game.md, Vampirism and lycanthropy). It said "An infection is taking hold" from
+     * 2026-11-27; the user took it out on 2026-12-04.
+     */
     if (curse_is_vampire()) { df_copy(text+used,"Vampirism\n",sizeof(text)-used); used = length(text); }
     else if (curse_is_lycanthrope() || curse_beast()) { df_copy(text+used,"Lycanthropy\n",sizeof(text)-used); used = length(text); }
-    else if (curse_infected()) { df_copy(text+used,"An infection is taking hold\n",sizeof(text)-used); used = length(text); }
     /* status_show: TEXT.RSC 22 (the date, the time and where the player stands), then show_health_status: the ailments, or record 18 when there are none. Active spells are ours. */
     { static char intro[300]; if (status_intro(intro,sizeof(intro)) > 0) { possessions_message(intro,0); } }
     /* Nothing active, no ailment and no curse: TEXT 18, "You are healthy." (the test compared against 26, one short of the header's length, and never matched). */
