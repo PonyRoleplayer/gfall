@@ -185,6 +185,7 @@ static void words_here(Words *w, const char *outside)
     w->faction = faction ? faction->name : "";
     w->god = gfall_local_god();
     w->temple_god = gfall_temple_god();
+    w->ruler_title = gfall_region_ruler_title(travel_region());
 }
 
 int gfall_offer_say(int text, int price, char *out, int cap)
@@ -408,6 +409,7 @@ static int talk_say(int text, const TalkWinSay *ctx, char *out, int cap)
     g_talk_words.city = g_talk_in_town ? town_name() : "";
     g_talk_words.region = g_talk_region_name;
     g_talk_words.place = "This place";
+    g_talk_words.ruler_title = gfall_region_ruler_title(travel_region());
     g_talk_words.questor = g_pq_name; g_talk_words.questor_place = g_pq_place;
     g_talk_words.tone = ctx->tone;
     /* %n and %1com (words.c): the person's name and disposition, and whether a question has been asked; %oth the speaker's oath, a person of the region's race. */

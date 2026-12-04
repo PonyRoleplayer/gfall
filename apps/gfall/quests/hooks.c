@@ -103,6 +103,7 @@ static int quest_macros(const char *in, char *out, int cap)
     w.date = date;
     w.god = gfall_local_god();
     w.temple_god = gfall_temple_god();
+    w.ruler_title = gfall_region_ruler_title(travel_region());
     w.clan = clan ? clan->name : "";
     w.order = order ? order->name : "";
     words_use(&w);

@@ -151,6 +151,15 @@ static const char *temple_god(const Faction *temple)
     return god ? god->name : temple ? temple->name : "";
 }
 
+/* macro_t_ruler_title (parse.c 1573, parse_faction_ruler_title): the title of the region's noble faction's ruler, else its parent's; "" with none. */
+const char *gfall_region_ruler_title(int region)
+{
+    const Faction *province = faction_province_of(region);
+    const Faction *ruler = province && !province->ruler ? faction_find(province->parent) : province;
+
+    return ruler ? name_ruler_title(ruler->ruler) : "";
+}
+
 /* macro_god_local_god (parse.c 694): in a temple its god (the order's parent, else the order); elsewhere the god of the region's temple order (politics_region_temple: Daggerfall's is
  * Kynareth's, ours). Ours too, until the user decides: a region with none, where FALL.EXE says BLANK, names the god of the player's own temple, else nothing. */
 const char *gfall_local_god(void)

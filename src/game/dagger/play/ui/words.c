@@ -111,11 +111,13 @@ static void say_macro(const char *macro, char *out, int cap, int depth)
         /* Classic uses the original race even when the player changes form. */
         text = g_player && g_race_name ? g_race_name(g_player->race) : "";
         if (!text[0]) { text = "stranger"; }
-    } else if (df_eq(macro, "lev")) {
+    } else if (df_eq(macro, "lev") || df_eq(macro, "pct")) {
+        /* macro_lev_guild_rank answers both %lev and %pct: the rank in the guild talked to, else the player's name. %pct said "Sir" or "Lady" until 2026-12-03. */
         text = w->guild_rank && w->guild_rank[0] ? w->guild_rank : g_player ? g_player->name : "";
     } else if (df_eq(macro, "t") && w->ruler_title) {
+        /* macro_t_ruler_title: the title of the region's noble faction (the caller's gfall_region_ruler_title); without one, the honorific below. */
         text = w->ruler_title;
-    } else if (df_eq(macro, "hnr") || df_eq(macro, "pct") || df_eq(macro, "t")) {
+    } else if (df_eq(macro, "hnr") || df_eq(macro, "t")) {
         text = g_player && g_player->female ? "Lady" : "Sir";
     } else if (df_eq(macro, "oth")) {
         race = w->oath_race;

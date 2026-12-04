@@ -299,7 +299,7 @@ static void announce_holiday(const WorldState *world)
         "Town", "Village", "Community", "Farm", "Dungeon Entrance",
         "Temple", "Tavern", "Castle", "Manor", "Shrine"
     };
-    const Faction *province, *ruler;
+    const Faction *province;
     Words words = {0};
     char text[1024];
     int holiday, kind;
@@ -310,11 +310,10 @@ static void announce_holiday(const WorldState *world)
     if (kind < 0 || kind == WORLDMAP_DUNGEON_LABYRINTH || kind >= (int)(sizeof(types) / sizeof(types[0]))) { return; }
 
     province = faction_province_of(world->where.region);
-    ruler = province && !province->ruler ? faction_find(province->parent) : province;
     words.region = province ? province->name : "";
     words.city = worldmap_location_name(worldmap_location_id(world->px, world->py));
     words.location_type = types[kind];
-    words.ruler_title = name_ruler_title(ruler ? ruler->ruler : 0);
+    words.ruler_title = gfall_region_ruler_title(world->where.region);
     words_use(&words);
     words_expand(words_state(TEXT_HOLIDAY_FIRST + holiday), text, sizeof(text));
     words_use(0);

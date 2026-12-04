@@ -2773,6 +2773,18 @@ static void check_court_talk(void)
     check_expect(!king_offered || !made || king_named, "court: the King's offer leaves the quest's item blank");
     for (k = 0; k < QUESTS; k++) { if (quest_runtime.slots[k].used && !before[k]) { quest_end(k); } }
     printf("court: talked to %d in Castle Wayrest, %d answered; the King %s\n", met, opened, king_offered ? (king_named ? "offered work, its item named" : "offered work") : "did not offer work today");
+    /*
+     * A quest's %t is the region's ruler's title (macro_t_ruler_title: "wronged by the %t"), and %pct the guild rank or the player's name (macro_lev_guild_rank);
+     * until 2026-12-03 both said "Sir" or "Lady" in a quest's text.
+     */
+    {
+        char said[256];
+        const char *title = gfall_region_ruler_title(travel_region());
+
+        quest_expand(-1, "the %t and %pct", said, (int)sizeof(said), 0, 0);
+        check_expect(title[0] && strstr(said, title) && strstr(said, character_state()->name) && !strstr(said, " Sir") && !strstr(said, " Lady"),
+                     "court: a quest's %t is not the region's ruler's title, or its %pct not the player's name");
+    }
 }
 
 /* The quest sweep: every quest file begun as a giver would, its offer taken, its machine run SWEEP_DAYS days an hour at a time. */
