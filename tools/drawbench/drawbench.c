@@ -40,6 +40,7 @@
 #include "game/dagger/places/travel.h"
 #include "game/dagger/places/terrain.h"
 #include "game/dagger/formats/bsa.h"
+#include "engine/sound/mixer.h"
 #include "game/dagger/formats/arch3d.h"
 #include "game/dagger/tables/maindat.h"
 
@@ -516,6 +517,45 @@ static void mesh_check(void)
     out(line);
 }
 
+/*
+ * The mixer a frame: 16 voices (the engine's) looping into a 20th of a
+ * second at 11025 a second (the card's rate, Daggerfall's clips' own),
+ * half at that rate (the MMX loop), half stepped (the C loop), with MMX
+ * on and off.
+ */
+#define MIX_VOICES 16
+#define MIX_RATE 11025
+#define MIX_FRAMES (MIX_RATE / 20)
+#define MIX_CLIP 8192
+#define MIX_RUNS 2000
+static void mix_check(void)
+{
+    static signed char clip[MIX_CLIP];
+    static df_i16 buf[MIX_FRAMES * 2];
+    MixVoice v[MIX_VOICES];
+    int mmx, k, r;
+    char line[160];
+
+    for (k = 0; k < MIX_CLIP; k++) { clip[k] = (signed char)((k * 37) & 0x7f); }
+    for (mmx = 1; mmx >= 0; mmx--) {
+        df_u32 t0;
+        mix_set_mmx(mmx);
+        for (k = 0; k < MIX_VOICES; k++) {
+            v[k].data = clip; v[k].frames = MIX_CLIP; v[k].pos = (df_u32)(k * 97); v[k].frac = 0;
+            v[k].step = (k & 1) ? MIX_ONE : MIX_ONE / 2u; v[k].gl = 12000; v[k].gr = 9000; v[k].loop = 1; v[k].on = 1;
+        }
+        t0 = prof_now();
+        for (r = 0; r < MIX_RUNS; r++) {
+            mix_clear(buf, MIX_FRAMES);
+            for (k = 0; k < MIX_VOICES; k++) { mix_voice(&v[k], buf, MIX_FRAMES); }
+        }
+        log_format(line, (int)sizeof(line), "mixer, MMX %d (has %d): %d us a frame of 16 voices\n", mmx, mix_has_mmx(),
+                   (int)((double)(prof_now() - t0) * 1000.0 / prof_per_ms() / MIX_RUNS), 0);
+        out(line);
+    }
+    mix_set_mmx(1);
+}
+
 static int find_row(DunRef *rows, int n, const char *name, int outdoor, int region)
 {
     int i, k;
@@ -596,6 +636,7 @@ static int bench_main(void *instance)
 
     /* After the hold: the profile's clock has calibrated. */
     land_check();
+    mix_check();
     if (env_int("BENCH_MESHES", 0)) { mesh_check(); }
     rows = (DunRef *)mem_alloc((df_u32)MAX_ROWS * (df_u32)sizeof(DunRef));
     nin = 0; nout = 0;

@@ -160,7 +160,7 @@ So the cells rest while they do not pay (`scene_set_occlude_rest`, console `occr
 What keeps it cheap:
 
 - 16-pixel cells. 8-pixel cells hid more, at about twice the cost. The 40 x 30 grid is 4.8 KB, and the largest view's 7.6 KB; either fits in the Pentium's data cache.
-- A row of cells is one multiply per edge, not a test per cell. The same solve gives the run a face only touches.
+- A row of cells is one multiply per edge, not a test per cell. The same solve gives the run a face only touches. The edges are sorted once a face into those that bound a run from the left, from the right, and the flat ones (`occ_run`), so a row asks no edge which side it is on: on the x87 each such ask was an `fcom` and an `fnstsw`, two a row and an edge. The runs are the same (a most and a least, in any order).
 - A plane is transformed once per corner and clipped once, not per triangle. A plane it does not cross does not clip it.
 - The seam pass is lazy, skips a cell none of whose faces is nearer than its cover, cuts into its output slots instead of copying pieces, and runs the sample test only on what is left at the end.
 - Only the rectangle of cells written or listed last frame is cleared.

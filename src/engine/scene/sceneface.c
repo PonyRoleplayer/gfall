@@ -229,6 +229,44 @@ static void occ_part(int c, int f, float w)
 }
 
 /*
+ * One row's run between an outline's edges (occ_fill): lo and hi in,
+ * narrowed by each edge at height y, e[] its constant. Empty when lo >
+ * hi comes out, as it may at any edge; the rest are then not asked.
+ */
+static void occ_run(const int *left, int nleft, const int *right, int nright, const int *flat, int nflat,
+                    const float *eb, const float *e, const float *ia, float y, float *lo, float *hi)
+{
+    int k;
+
+    for (k = 0; k < nflat; k++) {
+        if (eb[flat[k]] * y + e[flat[k]] < 0.0f) {
+            *lo = *hi + 1.0f;
+            return;
+        }
+    }
+    for (k = 0; k < nleft; k++) {
+        float x;
+        int i;
+
+        i = left[k];
+        x = -(eb[i] * y + e[i]) * ia[i];
+        if (x > *lo) {
+            *lo = x;
+        }
+    }
+    for (k = 0; k < nright; k++) {
+        float x;
+        int i;
+
+        i = right[k];
+        x = -(eb[i] * y + e[i]) * ia[i];
+        if (x < *hi) {
+            *hi = x;
+        }
+    }
+}
+
+/*
  * Writes face f into the cells. The outline turns left.
  * w(sx, sy) = wa * sx + wb * sy + wc is 1/z of the plane the face sits
  * on or in front of, and wfar is 1/z of its farthest clipped vertex.
@@ -260,6 +298,17 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     float ec[CV_MAX];
     float et[CV_MAX];
     float ia[CV_MAX];
+    /*
+     * The edges by the sign of a, once a face, not tested again a row
+     * and a pass: those that bound a run from the left (a > 0), from the
+     * right (a < 0), and the flat ones (a = 0) that only empty it. A run
+     * is the most of the left bounds and the least of the right ones, so
+     * the order they are taken in changes nothing.
+     */
+    int left[CV_MAX];
+    int right[CV_MAX];
+    int flat[CV_MAX];
+    int nleft, nright, nflat;
     float minx, miny, maxx, maxy;
     float wox, woy;
     int gx0, gy0, gx1, gy1;
@@ -305,6 +354,18 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         eb[i] = b;
         ia[i] = a != 0.0f ? 1.0f / a : 0.0f;
     }
+    nleft = 0;
+    nright = 0;
+    nflat = 0;
+    for (i = 0; i < n; i++) {
+        if (ea[i] > 0.0f) {
+            left[nleft++] = i;
+        } else if (ea[i] < 0.0f) {
+            right[nright++] = i;
+        } else {
+            flat[nflat++] = i;
+        }
+    }
     if (maxx < 0.0f || maxy < 0.0f || minx > (float)df_view_w() || miny > (float)df_view_h()) {
         return;
     }
@@ -334,28 +395,7 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         /* The touched run. */
         lo = (float)(tx0 * OCC_CELL);
         hi = (float)(tx1 * OCC_CELL);
-        for (i = 0; i < n && lo <= hi; i++) {
-            float r;
-
-            r = eb[i] * y + et[i];
-            if (ea[i] > 0.0f) {
-                float x;
-
-                x = -r * ia[i];
-                if (x > lo) {
-                    lo = x;
-                }
-            } else if (ea[i] < 0.0f) {
-                float x;
-
-                x = -r * ia[i];
-                if (x < hi) {
-                    hi = x;
-                }
-            } else if (r < 0.0f) {
-                lo = hi + 1.0f;
-            }
-        }
+        occ_run(left, nleft, right, nright, flat, nflat, eb, et, ia, y, &lo, &hi);
         if (lo > hi) {
             continue;
         }
@@ -379,28 +419,7 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         if (gy >= gy0 && gy <= gy1 && gx0 <= gx1) {
             lo = (float)(gx0 * OCC_CELL);
             hi = (float)(gx1 * OCC_CELL);
-            for (i = 0; i < n && lo <= hi; i++) {
-                float r;
-
-                r = eb[i] * y + ec[i];
-                if (ea[i] > 0.0f) {
-                    float x;
-
-                    x = -r * ia[i];
-                    if (x > lo) {
-                        lo = x;
-                    }
-                } else if (ea[i] < 0.0f) {
-                    float x;
-
-                    x = -r * ia[i];
-                    if (x < hi) {
-                        hi = x;
-                    }
-                } else if (r < 0.0f) {
-                    lo = hi + 1.0f;
-                }
-            }
+            occ_run(left, nleft, right, nright, flat, nflat, eb, ec, ia, y, &lo, &hi);
             if (lo <= hi) {
                 s = df_ifloor(lo * OCC_INV);
                 if ((float)(s * OCC_CELL) < lo) {
