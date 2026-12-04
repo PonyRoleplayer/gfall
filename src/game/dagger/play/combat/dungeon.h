@@ -67,6 +67,16 @@
 #define FOE_THINK_HZ 20
 /* How often a creature awake casts its sight ray at its target (ours: once a think of the original, not once a frame of ours). */
 #define FOE_SIGHT_PERIOD (1.0f / FOE_THINK_HZ)
+/*
+ * Ours, for the 233: an awake creature farther than FOE_SIGHT_NEAR from its target looks FOE_SIGHT_FAR_HZ times a second, each on its own slot of the period
+ * (by its index), and a new target that far is first looked at on that slot, unseen until then. A blow on a sleeper wakes every creature of the place
+ * (monster_wake_all): each took a new target in the same frame and looked at once, and every frame after, 29 sight lines a frame in the hold, 0.35 ms on the
+ * host and some 20 to 35 ms of the 233 for as long as they hunted. Far off, sight decides only whether an archer shoots and whether one that has given up
+ * goes back to sleep; a quarter of a second does not show. Near ones, those that swing, look as before.
+ */
+#define FOE_SIGHT_NEAR 768.0f
+#define FOE_SIGHT_FAR_HZ 4
+#define FOE_SIGHT_FAR_PERIOD (1.0f / FOE_SIGHT_FAR_HZ)
 
 /* The creatures of a place the game looks after. The most any of the 4,232 dungeons has is 180 (region 1, index 223; 42 dungeons have more than 128, the castles of Sentinel and Daggerfall
  * among them: counted on the host by loading each, 2026-11-28). A place's creatures past FOES would stand as pictures that nothing can hit or wake. */

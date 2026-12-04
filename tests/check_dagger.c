@@ -1925,7 +1925,7 @@ static int gathered_blocked(const Scene *scene, const float *from, const float *
 static void check_hold_rays(const Scene *scene, float sx, float sy, float sz)
 {
     float from[3];
-    int lines, same, seen, casts, cast_same, cast_hits;
+    int lines, same, seen, casts, cast_same, cast_hits, wall_same;
     int i, ring, tilt;
 
     from[0] = sx; from[1] = sy + RAY_CHECK_EYE; from[2] = sz;
@@ -1946,7 +1946,7 @@ static void check_hold_rays(const Scene *scene, float sx, float sy, float sz)
         same += blocked == gathered_blocked(scene, from, to);
         seen += !blocked;
     }
-    casts = cast_same = cast_hits = 0;
+    casts = cast_same = cast_hits = wall_same = 0;
     for (tilt = -1; tilt <= 1; tilt++) {
         for (ring = 0; ring < RAY_CHECK_RING; ring++) {
             UseHit hit;
@@ -1966,12 +1966,20 @@ static void check_hold_rays(const Scene *scene, float sx, float sy, float sz)
             casts++;
             cast_hits += best >= 0;
             cast_same += (hit.model >= 0) == (best >= 0) && (best < 0 || check_near(hit.wall, len, 0.01f));
+            /* The wall alone (interact_wall) is the cast's wall, model and distance. */
+            {
+                float wall;
+
+                wall_same += interact_wall(scene, from[0], from[1], from[2], d[0], d[1], d[2], RAY_CHECK_CAST, &wall) == hit.model
+                    && wall == hit.wall;
+            }
         }
     }
     printf("hold rays: %d lines, %d as a gather answers (%d clear); %d wall casts, %d as every model asked in turn (%d hit)\n",
            lines, same, seen, casts, cast_same, cast_hits);
     check_expect(lines > 100 && same == lines && seen > 0 && seen < lines, "the line test does not answer as a gather and a ray do");
     check_expect(cast_hits > casts / 2 && cast_same == casts, "the wall cast through the spans is not the nearest wall of every model");
+    check_expect(wall_same == casts, "the wall ray alone is not the use key's cast's wall");
 }
 
 /*

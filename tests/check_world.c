@@ -2575,6 +2575,27 @@ static int tavern_map_name(int region, int index, int tag, char *name, int cap, 
             if (!strcmp(townmap_line(), name)) { found = 1; break; }
         }
     }
+    /*
+     * The map under the hand's line is kept between composes (townmap.c, g_base): the picture with the tavern's name over it, composed on the kept
+     * layer, is the picture a map opened afresh composes with the same name over it, and the same again after a zoom in and out made the layer twice.
+     */
+    if (found) {
+        static df_u8 kept[CANVAS_BYTES];
+        int same;
+
+        townmap_compose();
+        mem_copy(kept, townmap_pixels(), CANVAS_BYTES);
+        townmap_close();
+        same = townmap_open(region, index, t->x, t->z, 0);
+        if (same) {
+            townmap_point(x, y);
+            townmap_compose();
+            same = mem_same(kept, townmap_pixels(), CANVAS_BYTES);
+            townmap_wheel(1); townmap_compose(); townmap_wheel(-1); townmap_compose();
+            same = same && mem_same(kept, townmap_pixels(), CANVAS_BYTES);
+        }
+        check_expect(same, "the town map composed on its kept layer is not the map composed afresh");
+    }
     townmap_close();
     return found;
 }

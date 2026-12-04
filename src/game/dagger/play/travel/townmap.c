@@ -101,6 +101,22 @@ static struct {
     int changed;
 } g;
 
+/*
+ * The map without the line over it and the marked name: the back, the caption, the cells and the names that are not marked, kept between composes in
+ * g_base. Hovering over the town changes only the line (townmap_point), and every building the pointer crossed composed the whole map again, 26,000 cells
+ * through map_at and townmap_colour: 0.16 ms on the host, 8 to 15 ms of the 233, at every building crossed. The layer is made again only when what it shows
+ * moved: the view's middle, the zoom, the mode, which name is marked, the names, or a town opened since (BaseKey).
+ */
+typedef struct BaseKey {
+    int cx, cy, zoom, mode, marked, note_count, opened;
+} BaseKey;
+
+static df_u8 g_base[CANVAS_BYTES];
+static BaseKey g_base_key;
+/* Moved at every open, so a layer of the last town (or the same town opened again) is never taken: 0 is "none made". */
+static int g_opened;
+
+
 int townmap_colour(int byte, int mode)
 {
     switch (byte) {
@@ -254,6 +270,9 @@ int townmap_open(int region, int index, float x, float z, float yaw)
     g.marked = -1;
     g.hover_x = g.hover_y = -2;
     load_notes();
+    /* A layer kept from before is not this town's, or not as it is now. */
+    g_opened = g_opened + 1 > 0 ? g_opened + 1 : 1;
+    g_base_key.opened = 0;
     df_copy(g.line, town_name(), (int)sizeof(g.line));
     g.changed = 1;
     return 1;
@@ -347,17 +366,31 @@ static void draw_note(const TownMapNote *note, int marked)
     canvas_label(left, top, note->name);
 }
 
-void townmap_compose(void)
+static void base_key(BaseKey *k)
 {
+    mem_zero(k, sizeof(*k));
+    k->cx = g.cx; k->cy = g.cy; k->zoom = g.zoom; k->mode = g.mode;
+    k->marked = g.marked; k->note_count = g.note_count; k->opened = g_opened;
+}
+
+/* The layer under the line, into the composer's screen: from g_base when it still shows the map as it is, else drawn and kept. */
+static void compose_base(void)
+{
+    BaseKey now;
     int sx;
     int sy;
     int i;
 
-    canvas_use(&g.composer);
+    base_key(&now);
+    if (g_opened && !mem_same(&now, &g_base_key, (df_u32)sizeof(now))) {
+        g_base_key.opened = 0;
+    }
+    if (g_base_key.opened) {
+        canvas_copy_all(g_base);
+        return;
+    }
     canvas_copy_all(g.back);
     canvas_cutout(g.caption, CANVAS_W, CAPTION_H, 0, CAPTION_Y);
-    g.arrow_x = -100;
-    g.arrow_y = -100;
     for (sy = g_area.y; sy < g_area.y + g_area.h; sy++) {
         for (sx = g_area.x; sx < g_area.x + g_area.w; sx++) {
             int mx;
@@ -376,6 +409,19 @@ void townmap_compose(void)
     for (i = 0; i < g.note_count; i++) {
         if (i != g.marked) { draw_note(&g.notes[i], 0); }
     }
+    mem_copy(g_base, g.composer.screen, CANVAS_BYTES);
+    g_base_key = now;
+}
+
+void townmap_compose(void)
+{
+    int sx;
+    int sy;
+
+    canvas_use(&g.composer);
+    compose_base();
+    g.arrow_x = -100;
+    g.arrow_y = -100;
     /* The arrow is drawn over this picture, a picture of its own (marker.h): only its place is found here. */
     if (cell_on_screen(g.px, g.py, &sx, &sy)) { g.arrow_x = sx; g.arrow_y = sy; }
     canvas_label(g_area.x + 3, g_area.y + 2, g.line);

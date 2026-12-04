@@ -307,10 +307,12 @@ void actions_capture(void)
 
 void actions_strike(const Scene *scene, const Camera *camera, int event)
 {
-    UseHit hit;
     Basis basis;
+    float wall;
+    int model;
     if (scene != g_scene || !camera) { return; }
     camera_basis(camera,&basis);
-    interact_cast(scene,camera->x,camera->y,camera->z,basis.fx*basis.cp,basis.sp,basis.fz*basis.cp,STRIKE_MODEL_REACH,&hit);
-    if (hit.model >= 0 && hit.wall <= STRIKE_MODEL_REACH) { actions_trigger(scene,hit.model,event); }
+    /* The wall struck, alone (interact_wall): what usable is near is not asked. */
+    model = interact_wall(scene,camera->x,camera->y,camera->z,basis.fx*basis.cp,basis.sp,basis.fz*basis.cp,STRIKE_MODEL_REACH,&wall);
+    if (model >= 0 && wall <= STRIKE_MODEL_REACH) { actions_trigger(scene,model,event); }
 }

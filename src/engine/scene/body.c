@@ -536,9 +536,14 @@ void body_fly_step(Body *b, const Scene *scene, float dx, float dy, float dz)
     upper(b, b->feet, c);
     /*
      * If a caller restores a bad point, retain the last clear point rather
-     * than searching for a floor on a different storey.
+     * than searching for a floor on a different storey. Feet still where the
+     * last step left them clear (the safe point itself, as every flyer's are
+     * from one frame to the next) need no asking: going back there would
+     * change nothing. The overlap test is each gathered triangle's closest
+     * point, and a flyer asked it twice a frame.
      */
-    if (collide_overlap(c) && b->have_safe) {
+    if (b->have_safe && (b->feet[0] != b->safe[0] || b->feet[1] != b->safe[1] || b->feet[2] != b->safe[2])
+        && collide_overlap(c)) {
         put(b->feet, b->safe);
         upper(b, b->feet, c);
         gather_round(b, b->feet, travel + GATHER_SLACK, below + GATHER_SLACK, above + GATHER_SLACK);

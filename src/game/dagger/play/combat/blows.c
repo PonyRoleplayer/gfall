@@ -19,26 +19,21 @@
  * What hits a creature, and the player's blows and arrows (split from dungeon.c on 2026-11-29): the ray to a wall and whether a point is seen, the splash of blood, the knock and the
  * hurt a blow gives, the player's swing resolved against what stands before it, an arrow let fly and the arrows' flight.
  */
-static float minimum(float a, float b) { return a < b ? a : b; }
-static float maximum(float a, float b) { return a > b ? a : b; }
 
-/* A long ray is gathered in stretches: one box the length of the ray holds more triangles than the set, and the ones dropped are walls the ray would pass through, so far sleepers saw the player through the rock and woke. */
-#define RAY_STRETCH 384.0f
-static int wall_distance(const Scene *scene, const float *from, const float *dir, float length, float *hit)
+/*
+ * How far along the ray the first wall stands: the engine's wall ray (interact_wall), which asks the spans the ray enters and their models, the model met
+ * in *model (-1 for none). It was a triangle gather every 384 units of the ray and a ray through each gather, and a blocked arrow cast the use key's ray
+ * again to learn the model it struck: an arrow in flight asked a gather every frame, and the bow's aim one every 384 units of its range.
+ */
+static int wall_distance(const Scene *scene, const float *from, const float *dir, float length, float *hit, int *model)
 {
-    float start, stretch, a[3], b[3], origin[3], at;
-    int k;
-    if (!scene || !collide_use(scene)) { return 0; }
-    collide_quiet(1);
-    for (start = 0; start < length; start += RAY_STRETCH) {
-        stretch = length-start < RAY_STRETCH ? length-start : RAY_STRETCH;
-        for (k = 0; k < 3; k++) { a[k] = from[k]+dir[k]*start; b[k] = a[k]+dir[k]*stretch; origin[k] = a[k]; }
-        collide_gather(minimum(a[0],b[0])-1,minimum(a[1],b[1])-1,minimum(a[2],b[2])-1,
-                       maximum(a[0],b[0])+1,maximum(a[1],b[1])+1,maximum(a[2],b[2])+1);
-        if (collide_ray(origin,dir,stretch,&at)) { *hit = start+at; collide_quiet(0); return 1; }
-    }
-    collide_quiet(0);
-    return 0;
+    int met;
+
+    *model = -1;
+    if (!scene) { return 0; }
+    met = interact_wall(scene,from[0],from[1],from[2],dir[0],dir[1],dir[2],length,hit);
+    *model = met;
+    return met >= 0;
 }
 
 /* The middle of the player's body: half way from the floor to the eye, so a crouch (an eye 32 up) has it 16 up, not in the floor. */
@@ -55,7 +50,7 @@ float dg_chest(const Camera *cam)
 /*
  * 1 when nothing of the place stands between the two points. The engine's own line test (scene_line_blocked): the spans' boxes, the models' boxes, then each
  * model's triangles in its own frame, the first one met answering. It was a triangle gather every RAY_STRETCH of the line and a ray through what was gathered
- * (wall_distance, still the arrows' way: they need how far): the same answers (312 of 312 lines in the hold, 88 of 88 in Daggerfall's streets), 0.63 us a line
+ * (the arrows ask the wall ray instead, wall_distance: they need how far): the same answers (312 of 312 lines in the hold, 88 of 88 in Daggerfall's streets), 0.63 us a line
  * in a town on the host against 0.12, and no gather's limit for a long line to lose walls past. Asked for every creature awake, FOE_THINK_HZ times a second.
  */
 int dg_visible(const Scene *scene, const float *from, const float *to)
@@ -251,10 +246,10 @@ void dg_launch_arrow(const Camera *cam, int source, df_u32 weapon, int index, in
              */
             {
                 float aim[3], reach, length;
-                int k;
+                int k, model;
 
                 reach = ARROW_RANGE;
-                if (wall_distance(dg_scene,&cam->x,arrow->direction,ARROW_RANGE,&length)) { reach = length; }
+                if (wall_distance(dg_scene,&cam->x,arrow->direction,ARROW_RANGE,&length,&model)) { reach = length; }
                 if (reach < ARROW_CONVERGE_MIN) { reach = ARROW_CONVERGE_MIN; }
                 for (k = 0; k < 3; k++) { aim[k] = (&cam->x)[k]+arrow->direction[k]*reach-arrow->at[k]; }
                 length = df_sqrt(aim[0]*aim[0]+aim[1]*aim[1]+aim[2]*aim[2]);
@@ -344,7 +339,7 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
     Camera aim;
     float wall, length, nearest, along, dx, dy, dz, r, closest, half, centre[3];
     Entity *e;
-    int i, j, target, blocked, k, pedestrian;
+    int i, j, target, blocked, k, pedestrian, struck;
     for (i = 0; i < ARROWS; i++) {
         a = &dg_arrow[i]; if (!a->live) { continue; }
         /* In a wall: it stays where it struck until its time is up. */
@@ -354,7 +349,7 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
             continue;
         }
         length = ARROW_SPEED*dt; if (length > ARROW_RANGE-a->distance) { length = ARROW_RANGE-a->distance; }
-        wall = length; blocked = wall_distance(scene,a->at,a->direction,length,&wall);
+        wall = length; blocked = wall_distance(scene,a->at,a->direction,length,&wall,&struck);
         nearest = blocked ? wall : length; target = -2;
         for (j = a->source >= 0 && !dg_allies ? dg_count : 0; j <= dg_count; j++) {
             if (j == dg_count) {
@@ -432,11 +427,8 @@ void dg_arrows_step(const Scene *scene, const Camera *cam, float dt)
             a->live = 0;
         } else if (blocked || a->distance >= ARROW_RANGE) {
             if (blocked) {
-                UseHit hit;
-                interact_cast(scene,a->at[0]-a->direction[0]*(nearest+1),
-                    a->at[1]-a->direction[1]*(nearest+1),a->at[2]-a->direction[2]*(nearest+1),
-                    a->direction[0],a->direction[1],a->direction[2],nearest+2,&hit);
-                if (hit.model >= 0) { actions_trigger(scene,hit.model,LINK_EVENT_STRIKE); }
+                /* The model the wall ray met this frame: no second cast to learn it. */
+                if (struck >= 0) { actions_trigger(scene,struck,LINK_EVENT_STRIKE); }
                 /* GFALL's own: the arrow stays in the wall for a while, with the sound of its strike. FALL.EXE frees it there at once and in silence (bow-and-arrow.md); an arrow at the
                  * end of its range still goes so. */
                 a->stuck = ARROW_STUCK_SECONDS;

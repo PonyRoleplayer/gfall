@@ -1672,7 +1672,6 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
     Basis b;
     float fx, fy, fz;
     float best;
-    UseHit hit;
     int found;
     int i;
 
@@ -1692,10 +1691,7 @@ int people_in_view_at(const Camera *cam, float reach, int *female, unsigned *who
     best = reach;
     /* One wall cast per activation, never per person or passive cursor
      * movement. Cursor rays must not talk through houses or above heads. */
-    interact_cast(g_scene, cam->x, cam->y, cam->z, fx, fy, fz, reach, &hit);
-    if (hit.wall < best) {
-        best = hit.wall;
-    }
+    (void)interact_wall(g_scene, cam->x, cam->y, cam->z, fx, fy, fz, reach, &best);
     for (i = 0; i < PEOPLE_MAX; i++) {
         const Entity *e;
         float dx, dz, along, side, height;

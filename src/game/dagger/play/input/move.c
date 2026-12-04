@@ -505,22 +505,20 @@ static float g_climb_away;
 
 static int wall_near(const Scene *scene)
 {
-    UseHit hit;
-    float yaw, reach;
+    float yaw, reach, wall;
     yaw = g_yaw*(DF_TAU/ANGLE_FULL);
     reach = g_body.radius+CLIMB_PROBE_PAD+g_climb_away;
-    interact_cast(scene,g_body.feet[0],g_body.feet[1]+2,g_body.feet[2],
-                    df_sin(yaw),0,df_cos(yaw),reach,&hit);
-    return hit.model >= 0 && hit.wall <= reach;
+    /* The wall alone (interact_wall): asked every frame of a climb, and a town's usables are nothing to it. */
+    return interact_wall(scene,g_body.feet[0],g_body.feet[1]+2,g_body.feet[2],
+                         df_sin(yaw),0,df_cos(yaw),reach,&wall) >= 0 && wall <= reach;
 }
 
 /* 1 when nothing of the place is within len straight up from the point. */
 static int ceiling_clear(const Scene *scene, float x, float y, float z, float len)
 {
-    UseHit hit;
+    float wall;
 
-    interact_cast(scene,x,y,z,0,1,0,len,&hit);
-    return !(hit.model >= 0 && hit.wall <= len);
+    return !(interact_wall(scene,x,y,z,0,1,0,len,&wall) >= 0 && wall <= len);
 }
 
 /* A bump took the climber this far from the wall. */
@@ -535,8 +533,7 @@ static void climb_stepped_away(float distance)
 static int climb_mantle(const Scene *scene, float wx, float wz)
 {
     static const float spot[CLIMB_MANTLE_SPOTS] = { 1.0f, 0.0f, -1.0f };
-    UseHit hit;
-    float ox, oy, oz, saved[3], len, mid;
+    float ox, oy, oz, saved[3], len, mid, wall;
     int k;
 
     mid = g_body.feet[1]+g_body.height*0.5f;
@@ -545,9 +542,8 @@ static int climb_mantle(const Scene *scene, float wx, float wz)
     saved[0] = g_body.feet[0]; saved[1] = g_body.feet[1]; saved[2] = g_body.feet[2];
     for (k = 0; k < CLIMB_MANTLE_SPOTS; k++) {
         ox = saved[0]+wx*g_body.radius*spot[k]; oz = saved[2]+wz*g_body.radius*spot[k];
-        interact_cast(scene,ox,oy,oz,0,-1,0,len,&hit);
-        if (hit.model < 0 || hit.wall > len || oy-hit.wall <= mid) { continue; }
-        body_place(&g_body,ox,oy-hit.wall+CLIMB_MANTLE_LIFT,oz);
+        if (interact_wall(scene,ox,oy,oz,0,-1,0,len,&wall) < 0 || wall > len || oy-wall <= mid) { continue; }
+        body_place(&g_body,ox,oy-wall+CLIMB_MANTLE_LIFT,oz);
         if (body_can_stand(&g_body,scene,g_body.height+CLIMB_FIT_SLACK)) {
             survival_state()->climbing = 0; survival_state()->climb_time = 0; g_body.grounded = 1;
             return 1;

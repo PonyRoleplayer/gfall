@@ -57,6 +57,16 @@ typedef struct UseHit {
  */
 int interact_cast(const Scene *scene, float x, float y, float z,
                   float dx, float dy, float dz, float len, UseHit *hit);
+/*
+ * The nearest wall alone: the model the ray from x, y, z along unit dx,
+ * dy, dz meets first within len, or -1, and how far in *wall (len with
+ * none). interact_cast's first part, without its walk of every usable
+ * and every entity: a streamed town has some 15,000 usable slots, and a
+ * climber's wall, a missile's flight, a ceiling's probe and a blow on a
+ * wall each ask only where the wall is (docs/interact.md, The ray).
+ */
+int interact_wall(const Scene *scene, float x, float y, float z,
+                  float dx, float dy, float dz, float len, float *wall);
 /* The cast from any origin along unit dx, dy, dz, as far as the longest reach: a third person's eye. */
 int interact_aim_from(const Scene *scene, float x, float y, float z,
                       float dx, float dy, float dz, UseHit *hit);

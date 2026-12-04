@@ -66,15 +66,15 @@ void magic_abort(void)
     magic_state()->ready = 0; msg_set("Spell aborted.");
 }
 
+/* An area spell's line stops this short of its target, which may stand against its own wall. */
+#define LINE_CLEAR_SHORT 1.0f
+/* 1 when no wall of the place stands between the two points: the engine's line test (scene_line_blocked), the first wall met answering, which way it lies not asked. */
 static int line_clear(float x, float y, float z, float tx, float ty, float tz)
 {
-    UseHit hit;
-    float dx, dy, dz, distance;
+    float from[3], to[3];
     if (!g_scene) { return 1; }
-    dx = tx-x; dy = ty-y; dz = tz-z; distance = df_sqrt(dx*dx+dy*dy+dz*dz);
-    if (distance < 1) { return 1; }
-    interact_cast(g_scene,x,y,z,dx/distance,dy/distance,dz/distance,distance,&hit);
-    return hit.wall >= distance-1;
+    from[0] = x; from[1] = y; from[2] = z; to[0] = tx; to[1] = ty; to[2] = tz;
+    return !scene_line_blocked(g_scene,from,to,LINE_CLEAR_SHORT);
 }
 static void apply_area(const SpellDef *s, int caster, int level, float x, float y, float z)
 {
@@ -314,9 +314,8 @@ static void step_missile(int index, const Camera *camera, float dt)
     MissileInfo *m;
     Entity *e;
     Body *body;
-    UseHit wall;
-    int i, victim, caster;
-    float distance, nearest, dx, dy, dz, along, squared, radius;
+    int i, victim, caster, wall_model;
+    float distance, nearest, dx, dy, dz, along, squared, radius, wall;
     m = &magic_state()->missile[index]; if (!m->live) { return; }
     if (m->burst) {
         m->burst += df_iround(dt*1000);
@@ -327,8 +326,9 @@ static void step_missile(int index, const Camera *camera, float dt)
     dx = camera->x-m->x; dy = camera->y-m->y; dz = camera->z-m->z;
     if (dx*dx+dy*dy+dz*dz > MISSILE_RANGE*MISSILE_RANGE) { m->burst = 1; visual(index); return; }
     distance = MISSILE_SPEED*dt;
-    interact_cast(g_scene,m->x,m->y,m->z,m->dx,m->dy,m->dz,distance,&wall);
-    nearest = wall.wall; victim = -2; caster = magic_index(m->caster);
+    /* The wall alone, every frame a missile flies: the usables' walk was nothing to its flight. */
+    wall_model = interact_wall(g_scene,m->x,m->y,m->z,m->dx,m->dy,m->dz,distance,&wall);
+    nearest = wall; victim = -2; caster = magic_index(m->caster);
     for (i = -1; i < dungeon_count(); i++) {
         if (i == caster || (caster >= 0 && dungeon_team(i) == dungeon_team(caster))) { continue; }
         e = dungeon_entity(i); radius = MISSILE_HIT_RADIUS;
@@ -354,10 +354,10 @@ static void step_missile(int index, const Camera *camera, float dt)
 
         from[0] = m->x; from[1] = m->y; from[2] = m->z; dir[0] = m->dx; dir[1] = m->dy; dir[2] = m->dz;
         person = dungeon_street_ray(from,dir,nearest,MISSILE_HIT_RADIUS,&d);
-        if (person >= 0) { nearest = d; victim = dungeon_street_strike(person); if (victim < 0) { victim = -2; wall.wall = 0; wall.model = -1; } }
+        if (person >= 0) { nearest = d; victim = dungeon_street_strike(person); if (victim < 0) { victim = -2; wall = 0; wall_model = -1; } }
     }
     m->x += m->dx*nearest; m->y += m->dy*nearest; m->z += m->dz*nearest;
-    if (victim >= -1 || wall.wall < distance) { impact(index,victim,wall.model); }
+    if (victim >= -1 || wall < distance) { impact(index,victim,wall_model); }
     else { visual(index); }
 }
 

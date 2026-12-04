@@ -382,6 +382,25 @@ static int first_wall(const Scene *scene, const float *o, const float *d, float 
     return best;
 }
 
+int interact_wall(const Scene *scene, float x, float y, float z,
+                  float dx, float dy, float dz, float len, float *wall)
+{
+    float o[3];
+    float d[3];
+
+    *wall = len;
+    if (!scene || len <= 0.0f) {
+        return -1;
+    }
+    o[0] = x;
+    o[1] = y;
+    o[2] = z;
+    d[0] = dx;
+    d[1] = dy;
+    d[2] = dz;
+    return first_wall(scene, o, d, len, wall);
+}
+
 int interact_cast(const Scene *scene, float x, float y, float z,
                   float dx, float dy, float dz, float len, UseHit *hit)
 {

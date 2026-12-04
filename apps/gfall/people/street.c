@@ -49,17 +49,18 @@ static int guards_count(void)
 /* collide_line_of_sight: a ray from the person's chest to the player's eye that no wall stops. */
 static int street_sees(const Entity *e, const float *eye);
 int gfall_street_sees(const struct Entity *e, const float *eye) { return street_sees(e, eye); }
+/* A person's chest over their feet, where the line to the player's eye starts. */
+#define STREET_CHEST 40.0f
+/*
+ * The engine's line test (scene_line_blocked): the first wall met answers. It was the use key's cast, which walks a streamed town's 15,000 usable slots and every entity
+ * after the wall, for nothing: a crime asks it of every person in the street (street_witnesses), the watch of each guard, and the street's talk four times a second.
+ */
 static int street_sees(const Entity *e, const float *eye)
 {
-    UseHit hit;
-    float dx, dy, dz, length;
+    float chest[3];
 
-    dx = eye[0] - e->x; dy = eye[1] - (e->y + 40.0f); dz = eye[2] - e->z;
-    length = df_sqrt(dx * dx + dy * dy + dz * dz);
-    if (length < 1.0f) { return 1; }
-    dx /= length; dy /= length; dz /= length;
-    interact_cast(&seam_level()->scene, e->x, e->y + 40.0f, e->z, dx, dy, dz, length, &hit);
-    return hit.wall >= length;
+    chest[0] = e->x; chest[1] = e->y + STREET_CHEST; chest[2] = e->z;
+    return !scene_line_blocked(&seam_level()->scene, chest, eye, 0.0f);
 }
 
 /* people_check_witnesses: bit 0 another person, bit 1 a guard, with the player in sight; nothing in a dungeon. */

@@ -375,7 +375,6 @@ static int quest_spawn_in_building(const Camera *cam, int kind, df_u32 thing)
         for (pass = 0; pass < BUILDING_SPAWN_PASSES; pass++) {
             for (i = 0; i < count; i++) {
                 float dx, dy, dz, dist;
-                UseHit hit;
 
                 world_marker_nth(world, records[r], (first + i) % count, &x, &y, &z);
                 dx = x - body->feet[0]; dz = z - body->feet[2];
@@ -387,8 +386,12 @@ static int quest_spawn_in_building(const Camera *cam, int kind, df_u32 thing)
                     dx = x - cam->x; dy = y + BUILDING_SPAWN_CHEST - cam->y; dz = z - cam->z;
                     dist = df_sqrt(dx * dx + dy * dy + dz * dz);
                     if (dist > 1.0f && dx * df_sin(cam->yaw) + dz * df_cos(cam->yaw) > dist * BUILDING_SPAWN_VIEW_COS) {
-                        interact_cast(&level->scene, cam->x, cam->y, cam->z, dx / dist, dy / dist, dz / dist, dist, &hit);
-                        if (hit.wall >= dist) { continue; }
+                        float eye[3], at[3];
+
+                        eye[0] = cam->x; eye[1] = cam->y; eye[2] = cam->z;
+                        at[0] = x; at[1] = y + BUILDING_SPAWN_CHEST; at[2] = z;
+                        /* Seen from the eye: no wall on the line (the engine's line test, not the use key's cast). */
+                        if (!scene_line_blocked(&level->scene, eye, at, 0.0f)) { continue; }
                     }
                 }
                 if (encounter_place_at(cam, kind, thing, x, y, z, BUILDING_SPAWN_FLOOR)) { return 1; }

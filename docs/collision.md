@@ -209,6 +209,8 @@ this for flying creatures: a walking body's initial floor search could put a bat
 on another storey beside stairs, even with gravity set to zero. Host checks move
 a flying body into a stairwell ceiling and back down onto its floor.
 
+A flying step asks whether the body is caught (`collide_overlap`, each gathered triangle's closest point) before it moves, only when its feet are not where the last step left them clear: from one frame to the next a flyer's are, and going back to the clear point would change nothing. It asked twice every frame for every bat (2026-12-04).
+
 ## Models drawn without collision
 
 `Scene.solid_models` optionally names a positive prefix of `models`. Zero keeps

@@ -201,12 +201,33 @@ static int swing_roll(FoeState *f, float dt)
     return 0;
 }
 
+/*
+ * The far looks' clock (FOE_SIGHT_FAR_HZ), 0 up to FOE_SIGHT_FAR_PERIOD and round again, moved by dungeon_step: creature index looks far off in the frame
+ * the clock passes its slot, (index & (FOE_RETARGET_SLOTS - 1)) eighths of the period in, so the creatures share the frames out between them. A wait counted
+ * from each one's last look kept those woken together in step, and every one of them looked in the same frame (25 of the hold's 32 in its first).
+ */
+static float g_sight_clock;
+
+/* 1 when the clock passed creature index's slot in the last dt seconds. */
+static int far_slot_passed(int index, float dt)
+{
+    float at;
+    float was;
+
+    if (dt >= FOE_SIGHT_FAR_PERIOD) { return 1; }
+    at = (float)(index & (FOE_RETARGET_SLOTS-1))*FOE_SIGHT_FAR_PERIOD/FOE_RETARGET_SLOTS;
+    was = g_sight_clock - dt;
+    if (was >= 0) { return at > was && at <= g_sight_clock; }
+    /* The clock went round in this frame: from was + the period up to the end, then from 0. */
+    return at > was + FOE_SIGHT_FAR_PERIOD || at <= g_sight_clock;
+}
+
 static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
 {
     FoeState *f;
     Entity *e;
     float dx, dz, distance, from[3], to[3], speed, reach;
-    int events, pose, stepped, sight, angle, facing;
+    int events, pose, stepped, sight, angle, facing, far;
     f = &dg_foe[index]; e = f->entity;
     if (!e->live) { return; }
     if (e->dead) { corpse_fall(f,scene,dt); return; }
@@ -252,10 +273,17 @@ static void foe_step(const Scene *scene, const Camera *cam, int index, float dt)
     dx = to[0]-from[0]; dz = to[2]-from[2];
     distance = df_sqrt(dx*dx+dz*dz);
     reach = f->target == TARGET_PLAYER ? FOE_REACH_PLAYER : FOE_REACH_FOE;
-    /* The sight ray gathers every triangle between the two: a creature awake looks FOE_THINK_HZ times a second, as the original's did at its frame rate, and remembers the answer between
-     * (each one's turn falls on a different frame, by its index). A sleeper's look is already timed by its think clock, and a new target is looked at at once. */
+    /* A creature awake looks FOE_THINK_HZ times a second, as the original's did at its frame rate, and remembers the answer between (each one's turn falls on a different frame, by
+     * its index); one far from its target FOE_SIGHT_FAR_HZ times (FOE_SIGHT_NEAR, ours). A sleeper's look is already timed by its think clock, and a new target is looked at at once,
+     * or, far off, on its slot, unseen until then. */
     f->sight_wait -= dt;
-    if (!f->awake || f->sight_wait <= 0 || f->sight_target != f->target) {
+    far = f->awake && distance > FOE_SIGHT_NEAR;
+    if (far) {
+        /* A new target far off is unseen until its slot comes. Come near, it looks at once (a wait of nothing). */
+        if (f->sight_target != f->target) { f->sees = 0; f->sight_target = f->target; }
+        if (far_slot_passed(index,dt)) { f->sees = dg_visible(scene,from,to); }
+        f->sight_wait = 0;
+    } else if (!f->awake || f->sight_wait <= 0 || f->sight_target != f->target) {
         f->sees = dg_visible(scene,from,to); f->sight_target = f->target;
         f->sight_wait += FOE_SIGHT_PERIOD;
         if (f->sight_wait <= 0) { f->sight_wait = FOE_SIGHT_PERIOD+(float)(index & (FOE_RETARGET_SLOTS-1))*FOE_SIGHT_PERIOD/FOE_RETARGET_SLOTS; }
@@ -371,6 +399,8 @@ void dungeon_step(const Scene *scene, const Camera *cam, float dt)
     if (!scene || !cam || dt <= 0) { return; }
     if (dt > 0.1f) { dt = 0.1f; }
     combat_step(dt);
+    g_sight_clock += dt;
+    while (g_sight_clock >= FOE_SIGHT_FAR_PERIOD) { g_sight_clock -= FOE_SIGHT_FAR_PERIOD; }
     for (i = 0; i < dg_count; i++) { foe_step(scene,cam,i,dt); }
     /* A summoned creature left alone is gone (ai_update_creatures: one creature, flag 2). */
     {

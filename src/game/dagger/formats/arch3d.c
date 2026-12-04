@@ -869,6 +869,31 @@ static int g_smz[WELD_POINTS];
 static int g_slit_ok;
 static int g_slit_faces;
 
+/*
+ * The faces by where they stand, for the pairs a face may close onto (slit_find) and the faces that may lie between (slit_between): a grid of
+ * SLIT_GRID cells a side over the model's box, each face listed in every cell its box reaches (all three axes: a house's storeys stand over
+ * one another, and a grid over x and z alone gave a face every floor above and below it). A face asked only the faces of the
+ * cells its box, SLIT_GAP wider, reaches. It walked every face whose box began left of its own end along x: 11.8 million box tests over
+ * ARCH3D.BSA, a third of every model's load, and a town's largest model parsed in a stream's step in 1.7 ms on the host (some 100 ms of the
+ * 233). The pairs found are the same: a face takes, of the nearest faces it closes onto, the one the x-sorted walk met last (its rank,
+ * g_srank), whatever the order the grid gives them in. A model whose faces would list past SLIT_GRID_REFS keeps the walk.
+ */
+#define SLIT_GRID 16
+#define SLIT_CELLS (SLIT_GRID * SLIT_GRID * SLIT_GRID)
+#define SLIT_GRID_REFS 65536
+/* A model of fewer faces than this walks them: the grid's making costs more than it saves there, and most models are small. */
+#define SLIT_GRID_FACES 96
+static int g_sg_first[SLIT_CELLS + 1];
+static short g_sg_ref[SLIT_GRID_REFS];
+/* The grid's lowest corner and one over a cell's side, each axis: a value's cell is a multiply. */
+static int g_sg_lo[3];
+static double g_sg_inv[3];
+static int g_sg_ok;
+/* Each face's place in the x-sorted list (g_sbyx), and the stamp that lists a face once for one asking face. */
+static int g_srank[SLIT_FACES];
+static int g_sstamp[SLIT_FACES];
+static int g_sstamp_now;
+
 int arch3d_slit_faces(void)
 {
     return g_slit_faces;
@@ -953,36 +978,168 @@ static int slit_inside(int g, const double *p)
     return in;
 }
 
-/* 1 when a face of the model other than f and g crosses the segment from c to its foot q. */
+/* The grid's cell along an axis (0 x, 1 y, 2 z) of a value, kept on the grid. */
+static int slit_cell(double v, int axis)
+{
+    int cell;
+
+    if (v <= (double)g_sg_lo[axis]) {
+        return 0;
+    }
+    cell = (int)((v - (double)g_sg_lo[axis]) * g_sg_inv[axis]);
+    return cell < SLIT_GRID ? cell : SLIT_GRID - 1;
+}
+
+/* The cells a box (lowest and highest corner) reaches, each axis's first and last into first and last. */
+static void slit_cells(const double *lo, const double *hi, int *first, int *last)
+{
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        first[k] = slit_cell(lo[k], k);
+        last[k] = slit_cell(hi[k], k);
+    }
+}
+
+/* Face f's box, wider by grow on every side, as doubles. */
+static void slit_box(int f, double grow, double *lo, double *hi)
+{
+    int k;
+
+    for (k = 0; k < 3; k++) {
+        lo[k] = (double)g_sbox[f][k] - grow;
+        hi[k] = (double)g_sbox[f][k + 3] + grow;
+    }
+}
+
+/* The faces of planes 0..nfaces-1 that have one, into the grid by their boxes (counted, laid out, filled). g_sg_ok 0 when they do not fit. */
+static void slit_grid(int nfaces)
+{
+    int top[3];
+    int pass;
+    int total;
+    int f;
+    int i;
+    int k;
+
+    g_sg_ok = 0;
+    if (nfaces < SLIT_GRID_FACES) {
+        return;
+    }
+    total = 0;
+    for (f = 0; f < nfaces; f++) {
+        if (g_sn[f] < 3) {
+            continue;
+        }
+        for (k = 0; k < 3; k++) {
+            if (!total || g_sbox[f][k] < g_sg_lo[k]) { g_sg_lo[k] = g_sbox[f][k]; }
+            if (!total || g_sbox[f][k + 3] > top[k]) { top[k] = g_sbox[f][k + 3]; }
+        }
+        total++;
+    }
+    if (!total) {
+        return;
+    }
+    for (k = 0; k < 3; k++) {
+        g_sg_inv[k] = 1.0 / (double)((top[k] - g_sg_lo[k]) / SLIT_GRID + 1);
+    }
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 0) {
+            for (i = 0; i <= SLIT_CELLS; i++) { g_sg_first[i] = 0; }
+        } else {
+            int run = 0;
+
+            for (i = 0; i <= SLIT_CELLS; i++) { int n = g_sg_first[i]; g_sg_first[i] = run; run += n; }
+            if (run > SLIT_GRID_REFS) { return; }
+        }
+        for (f = 0; f < nfaces; f++) {
+            double lo[3], hi[3];
+            int c0[3], c1[3], cx, cy, cz;
+
+            if (g_sn[f] < 3) {
+                continue;
+            }
+            slit_box(f, 0.0, lo, hi);
+            slit_cells(lo, hi, c0, c1);
+            for (cy = c0[1]; cy <= c1[1]; cy++) {
+                for (cz = c0[2]; cz <= c1[2]; cz++) {
+                    for (cx = c0[0]; cx <= c1[0]; cx++) {
+                        int cell = (cy * SLIT_GRID + cz) * SLIT_GRID + cx;
+
+                        if (pass == 0) { g_sg_first[cell]++; }
+                        else { g_sg_ref[g_sg_first[cell]++] = (short)f; }
+                    }
+                }
+            }
+        }
+    }
+    /* The fill moved each start to the next cell's: back by a cell. */
+    for (i = SLIT_CELLS; i > 0; i--) { g_sg_first[i] = g_sg_first[i - 1]; }
+    g_sg_first[0] = 0;
+    g_sg_ok = 1;
+}
+
+/* 1 when face h crosses the segment from c to q (f and g, its two ends' faces, are not asked). */
+static int slit_crosses(int f, int g, int h, const double *c, const double *q)
+{
+    double dc;
+    double dq;
+    double t;
+    double x[3];
+
+    if (h == f || h == g || g_sn[h] < 3) {
+        return 0;
+    }
+    /* The segment's box against h's: most faces are nowhere near. */
+    if ((c[0] < g_sbox[h][0] && q[0] < g_sbox[h][0]) || (c[0] > g_sbox[h][3] && q[0] > g_sbox[h][3])
+        || (c[1] < g_sbox[h][1] && q[1] < g_sbox[h][1]) || (c[1] > g_sbox[h][4] && q[1] > g_sbox[h][4])
+        || (c[2] < g_sbox[h][2] && q[2] < g_sbox[h][2]) || (c[2] > g_sbox[h][5] && q[2] > g_sbox[h][5])) {
+        return 0;
+    }
+    dc = slit_dist(h, c[0], c[1], c[2]);
+    dq = slit_dist(h, q[0], q[1], q[2]);
+    if ((dc > SLIT_INSIDE && dq < -SLIT_INSIDE) || (dc < -SLIT_INSIDE && dq > SLIT_INSIDE)) {
+        t = dc / (dc - dq);
+        x[0] = c[0] + (q[0] - c[0]) * t;
+        x[1] = c[1] + (q[1] - c[1]) * t;
+        x[2] = c[2] + (q[2] - c[2]) * t;
+        return slit_inside(h, x);
+    }
+    return 0;
+}
+
+/* 1 when a face of the model other than f and g crosses the segment from c to its foot q: of the grid's cells under the segment, or of every face. */
 static int slit_between(int f, int g, int nfaces, const double *c, const double *q)
 {
     int h;
 
-    for (h = 0; h < nfaces; h++) {
-        double dc;
-        double dq;
-        double t;
-        double x[3];
+    if (g_sg_ok) {
+        double lo[3], hi[3];
+        int c0[3], c1[3], cx, cy, cz, r, k;
 
-        if (h == f || h == g || g_sn[h] < 3) {
-            continue;
+        for (k = 0; k < 3; k++) {
+            lo[k] = c[k] < q[k] ? c[k] : q[k];
+            hi[k] = c[k] > q[k] ? c[k] : q[k];
         }
-        /* The segment's box against h's: most faces are nowhere near. */
-        if ((c[0] < g_sbox[h][0] && q[0] < g_sbox[h][0]) || (c[0] > g_sbox[h][3] && q[0] > g_sbox[h][3])
-            || (c[1] < g_sbox[h][1] && q[1] < g_sbox[h][1]) || (c[1] > g_sbox[h][4] && q[1] > g_sbox[h][4])
-            || (c[2] < g_sbox[h][2] && q[2] < g_sbox[h][2]) || (c[2] > g_sbox[h][5] && q[2] > g_sbox[h][5])) {
-            continue;
-        }
-        dc = slit_dist(h, c[0], c[1], c[2]);
-        dq = slit_dist(h, q[0], q[1], q[2]);
-        if ((dc > SLIT_INSIDE && dq < -SLIT_INSIDE) || (dc < -SLIT_INSIDE && dq > SLIT_INSIDE)) {
-            t = dc / (dc - dq);
-            x[0] = c[0] + (q[0] - c[0]) * t;
-            x[1] = c[1] + (q[1] - c[1]) * t;
-            x[2] = c[2] + (q[2] - c[2]) * t;
-            if (slit_inside(h, x)) {
-                return 1;
+        slit_cells(lo, hi, c0, c1);
+        for (cy = c0[1]; cy <= c1[1]; cy++) {
+            for (cz = c0[2]; cz <= c1[2]; cz++) {
+                for (cx = c0[0]; cx <= c1[0]; cx++) {
+                    int cell = (cy * SLIT_GRID + cz) * SLIT_GRID + cx;
+
+                    for (r = g_sg_first[cell]; r < g_sg_first[cell + 1]; r++) {
+                        if (slit_crosses(f, g, g_sg_ref[r], c, q)) {
+                            return 1;
+                        }
+                    }
+                }
             }
+        }
+        return 0;
+    }
+    for (h = 0; h < nfaces; h++) {
+        if (slit_crosses(f, g, h, c, q)) {
+            return 1;
         }
     }
     return 0;
@@ -1046,6 +1203,70 @@ static int slit_near(int f, int g)
 }
 
 /*
+ * Whether face f closes onto face g (the rules above), and if so each corner of f within SLIT_GAP takes g as its nearest when g is nearer
+ * than the one it has, or as near and later in the x-sorted list (g_srank): the walk's own choice, whatever order the faces come in.
+ */
+static void slit_try(int f, int g, int nfaces, int *near_g, double *near_d)
+{
+    double lo;
+    double hi;
+    int ok;
+    int met;
+    int k;
+
+    if (g == f || g_sn[g] < 3 || !slit_near(f, g)
+        || fabs_d((double)g_snx[f] * g_snx[g] + (double)g_sny[f] * g_sny[g] + (double)g_snz[f] * g_snz[g]) > SLIT_SQUARE) {
+        return;
+    }
+    lo = 1.0e30;
+    hi = -1.0e30;
+    for (k = 0; k < g_sn[f]; k++) {
+        int c = g_sfirst[f] + k;
+        double d = slit_dist(g, g_cx[c], g_cy[c], g_cz[c]);
+
+        lo = d < lo ? d : lo;
+        hi = d > hi ? d : hi;
+    }
+    /* All on one side, none on the plane, the nearest across a slit. */
+    if ((lo < SLIT_TOUCH && hi > -SLIT_TOUCH) || (lo > 0.0 ? lo : -hi) > SLIT_GAP) {
+        return;
+    }
+    ok = 1;
+    met = 0;
+    for (k = 0; k < g_sn[f] && ok; k++) {
+        int c = g_sfirst[f] + k;
+        double p[3];
+        double q[3];
+        double d;
+
+        p[0] = g_cx[c];
+        p[1] = g_cy[c];
+        p[2] = g_cz[c];
+        d = slit_dist(g, p[0], p[1], p[2]);
+        if (fabs_d(d) > SLIT_GAP) {
+            continue;
+        }
+        q[0] = p[0] - g_snx[g] * d;
+        q[1] = p[1] - g_sny[g] * d;
+        q[2] = p[2] - g_snz[g] * d;
+        met |= slit_inside(g, q);
+        ok = !slit_between(f, g, nfaces, p, q);
+    }
+    if (!ok || !met) {
+        return;
+    }
+    for (k = 0; k < g_sn[f]; k++) {
+        int c = g_sfirst[f] + k;
+        double d = fabs_d(slit_dist(g, g_cx[c], g_cy[c], g_cz[c]));
+
+        if (d < near_d[k] || (d == near_d[k] && (near_g[k] < 0 || g_srank[g] > g_srank[near_g[k]]))) {
+            near_d[k] = d;
+            near_g[k] = g;
+        }
+    }
+}
+
+/*
  * The moves of every face of the model whose corners are in the table
  * (planes 0..nfaces-1), made to the table: its corners, and the copies
  * of their neighbours weld reads.
@@ -1093,6 +1314,14 @@ static void slit_find(int nfaces)
         }
         g_sbyx[at] = (short)f;
     }
+    for (i = 0; i < g_nsbyx; i++) {
+        g_srank[g_sbyx[i]] = i;
+    }
+    for (f = 0; f < nfaces; f++) {
+        g_sstamp[f] = 0;
+    }
+    g_sstamp_now = 0;
+    slit_grid(nfaces);
     for (f = 0; f < nfaces; f++) {
         int near_g[WELD_MAX];
         double near_d[WELD_MAX];
@@ -1109,66 +1338,38 @@ static void slit_find(int nfaces)
             near_g[k] = -1;
             near_d[k] = SLIT_GAP;
         }
-        for (j = 0; j < g_nsbyx; j++) {
-            double lo;
-            double hi;
-            int ok;
-            int met;
+        if (g_sg_ok) {
+            double lo[3], hi[3];
+            int c0[3], c1[3], cx, cy, cz, r;
 
-            g = g_sbyx[j];
-            /* Past this every box starts beyond F's reach along x. */
-            if ((double)g_sbox[g][0] > g_sbox[f][3] + SLIT_GAP) {
-                break;
-            }
-            if (g == f || g_sn[g] < 3 || !slit_near(f, g)
-                || fabs_d((double)g_snx[f] * g_snx[g] + (double)g_sny[f] * g_sny[g] + (double)g_snz[f] * g_snz[g]) > SLIT_SQUARE) {
-                continue;
-            }
-            lo = 1.0e30;
-            hi = -1.0e30;
-            for (k = 0; k < g_sn[f]; k++) {
-                int c = g_sfirst[f] + k;
-                double d = slit_dist(g, g_cx[c], g_cy[c], g_cz[c]);
+            /* The faces of the cells F's box reaches, SLIT_GAP wider: every one slit_near could pass, each once. */
+            g_sstamp_now++;
+            slit_box(f, SLIT_GAP, lo, hi);
+            slit_cells(lo, hi, c0, c1);
+            for (cy = c0[1]; cy <= c1[1]; cy++) {
+                for (cz = c0[2]; cz <= c1[2]; cz++) {
+                    for (cx = c0[0]; cx <= c1[0]; cx++) {
+                        int cell = (cy * SLIT_GRID + cz) * SLIT_GRID + cx;
 
-                lo = d < lo ? d : lo;
-                hi = d > hi ? d : hi;
-            }
-            /* All on one side, none on the plane, the nearest across a slit. */
-            if ((lo < SLIT_TOUCH && hi > -SLIT_TOUCH) || (lo > 0.0 ? lo : -hi) > SLIT_GAP) {
-                continue;
-            }
-            ok = 1;
-            met = 0;
-            for (k = 0; k < g_sn[f] && ok; k++) {
-                int c = g_sfirst[f] + k;
-                double p[3];
-                double q[3];
-                double d;
-
-                p[0] = g_cx[c];
-                p[1] = g_cy[c];
-                p[2] = g_cz[c];
-                d = slit_dist(g, p[0], p[1], p[2]);
-                if (fabs_d(d) > SLIT_GAP) {
-                    continue;
+                        for (r = g_sg_first[cell]; r < g_sg_first[cell + 1]; r++) {
+                            g = g_sg_ref[r];
+                            if (g_sstamp[g] == g_sstamp_now) {
+                                continue;
+                            }
+                            g_sstamp[g] = g_sstamp_now;
+                            slit_try(f, g, nfaces, near_g, near_d);
+                        }
+                    }
                 }
-                q[0] = p[0] - g_snx[g] * d;
-                q[1] = p[1] - g_sny[g] * d;
-                q[2] = p[2] - g_snz[g] * d;
-                met |= slit_inside(g, q);
-                ok = !slit_between(f, g, nfaces, p, q);
             }
-            if (!ok || !met) {
-                continue;
-            }
-            for (k = 0; k < g_sn[f]; k++) {
-                int c = g_sfirst[f] + k;
-                double d = slit_dist(g, g_cx[c], g_cy[c], g_cz[c]);
-
-                if (fabs_d(d) <= near_d[k]) {
-                    near_d[k] = fabs_d(d);
-                    near_g[k] = g;
+        } else {
+            for (j = 0; j < g_nsbyx; j++) {
+                g = g_sbyx[j];
+                /* Past this every box starts beyond F's reach along x. */
+                if ((double)g_sbox[g][0] > g_sbox[f][3] + SLIT_GAP) {
+                    break;
                 }
+                slit_try(f, g, nfaces, near_g, near_d);
             }
         }
         moved = 0;

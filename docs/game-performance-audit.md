@@ -44,6 +44,21 @@ What it found first is that the steady cost is small: 10 µs a frame in the hold
 
 Measured and left: the quest machine is 0.01 µs an op (0.15 µs a frame with one quest of 15 ops), so the 32 quests of 100 ops it has room for would be 32 µs, and a handful is nothing: item 2 below needs no change at 20 frames a second. A town's street is the largest steady part (`people_update`, 8 µs a frame with 90 walkers: each asks the near-gather whether its step is free); it is one percent of a frame on the 233 and was left.
 
+### A third pass (2026-12-04): the fight, the pages, the rays, the stream's meshes
+
+`tools/gfall-bench` grew what the frames of standing and walking do not show: a fight (every creature of the hold woken knowing where the player is, as a blow on a sleeper does, `monster_wake_all`), the pages up with the hand moving over them, the three rays a game asks of the place, and game time passed in bulk (an hour, a day, a week). The steady frames were as before (8 µs in the hold, 6 to 13 in the streets); these were not:
+
+| What | Where | Before | Now |
+|---|---|---|---|
+| A fight's first seconds | `foe_step`'s sight, every awake creature | each looked every think of the original, 20 a second, which at our 20 frames is every frame; woken together, all 29 within reach looked in the same frame: 0.86 ms in one frame on the host | one farther than `FOE_SIGHT_NEAR` (768) from its target looks `FOE_SIGHT_FAR_HZ` (4) times a second, in the frame a shared clock passes its slot, so the creatures share the frames out; near ones, those that swing, as before. The fight's worst frame 0.07 to 0.10 ms |
+| The rays that want only the wall | a climber's wall (every frame of a climb), a ceiling's probe, a missile's and an arrow's flight (every frame), a blow on a wall | the use key's cast, which walks a streamed town's 15,000 usable slots and every entity after the wall: 10.2 µs a ray in Daggerfall | `interact_wall` (ENGINE's, `docs/interact.md`): 0.6 µs |
+| Whether anyone sees | the street's witnesses at a crime (every person in the street), the watch's, an area spell's, a quest's creature put out of sight | the same cast, its wall's distance compared: some 90 casts at a crime, 0.9 ms on the host | the line test (`scene_line_blocked`): 0.3 µs a line. The arrows' gather every 384 units and their second cast for the model struck are one wall ray |
+| The town map under the hand | `townmap_compose`, at every building the hand crossed (the line naming it changes) | the whole map composed again: 26,000 cells through `map_at` and `townmap_colour`, 0.16 ms on the host | the map under the line kept (`g_base`, made again when the view, the zoom, the mode or the marked name moves), the line drawn on a copy: 0.04 ms, which is the three copies of the screen |
+| A bat's step | `body_fly_step`, every frame for every flyer | `collide_overlap` twice a step | once, when its feet are where the last step left them clear (ENGINE's, `docs/collision.md`, Free flight) |
+| A streamed mesh's parse | `arch3d_load`'s slit pass (`slit_find`), a building's first sight in a session, in one stream step | each face walked every face that began left of its end: a third of every load, the town's 349-face houses 1.24 ms on the host | a grid of the model's faces (`docs/culling.md`, Slits): 0.84 ms, the same corners to the bit; weld is the largest part left |
+
+Measured and left: the pages are cheap with the hand moving (0.2 to 0.4 µs a frame: they repaint only on a change); time passed in bulk is 0.22 ms a day on the host (`magic_minutes` and its ailments walk every effect a minute), some 70 to 150 ms for a week's journey on the 233, which the travel screen covers; a mesh's parse is still a hitch of a stream step (some 40 to 80 ms of the 233 for a large building, once a session), and only a parse cut across steps would take it away.
+
 Bugs met on the way and fixed: a climb dropped under every eave narrower than the body, and a fast clock threw a climber off (`docs/fixed-bugs.md`); creatures past the 128th of a place stood inert (`FOES` is 192; 42 dungeons have more than 128, the most 180); entering a castle ended the game with "texture count" (ENGINE: the texture cache holds 1024 pictures); a screen mode left on the stack would stop the clock for good (`state_mode_settle` clears it and logs it).
 
 ## Left, in the order I would take them

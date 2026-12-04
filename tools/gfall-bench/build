@@ -35,11 +35,11 @@ def put(source, after, text, out, mode):
 decl = "{ extern void bench_frames(const char *, Camera *, int, int); extern void bench_rules(void);"
 put("tests/check_world.c",
     'check_expect(seam_land(&g_camera,0,0), "world: land in the initial place");',
-    "\n    " + decl + ' bench_frames("hold, standing", &g_camera, 30000, 0); bench_frames("hold, walking", &g_camera, 30000, 1); }',
+    "\n    " + decl + ' bench_frames("hold, standing", &g_camera, 30000, 0); bench_frames("hold, walking", &g_camera, 30000, 1); { extern void bench_pages(Camera *); extern void bench_fight(const char *, Camera *, int); extern void bench_rays(const char *, const Camera *); bench_rays("hold", &g_camera); bench_pages(&g_camera); bench_fight("hold, fight", &g_camera, 6000); } }',
     "build/bench/check_world.c", "w")
 put("build/bench/check_world.c",
     'check_expect(world_where()->where.kind == WHERE_WORLD && game_state()->region == 17,"Daggerfall arrival updates the persistent region");',
-    "\n    " + decl + ' bench_frames("daggerfall, standing", &g_camera, 30000, 0); bench_frames("daggerfall, walking", &g_camera, 30000, 1); bench_rules(); fflush(stdout); exit(0); }',
+    "\n    " + decl + ' bench_frames("daggerfall, standing", &g_camera, 30000, 0); bench_frames("daggerfall, walking", &g_camera, 30000, 1); { extern void bench_pages(Camera *); extern void bench_rays(const char *, const Camera *); bench_rays("daggerfall", &g_camera); bench_pages(&g_camera); } bench_rules(); fflush(stdout); exit(0); }',
     "build/bench/check_world.c", "w")
 play = open("src/game/dagger/play/play.c").read()
 if "static int g_world;" not in play:
