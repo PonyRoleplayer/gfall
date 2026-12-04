@@ -11,7 +11,7 @@
 
 **Primary targets:**
 - `make` / `make all` — Runs `tools/check-layers` and `tools/check-deps`, then `check` (SPINTRI), builds `build/spintri.iso`, runs `gfall-check`, `renderfall-check`, `levelfall-check`, `datfall-check`, builds `build/gfall.iso` (which runs `build/hostcheck` first) and `pony97-iso`.
-- `make hostcheck` — The tests: a native build run against `daggerfall/DAGGER/ARENA2` (engine, dagger data, maps, then the game's suites). Writes `build/*.ppm` and `build/*.wav`. Does not touch Glide or Windows.
+- `make hostcheck` — The tests: a native build run against `daggerfall/DAGGER/ARENA2` (engine, dagger data, maps, then the game's suites), linked into `build/gfall-suite-data/` so the saves, notes and settings the suites write stay in this checkout (`docs/files.md`, Where the suites write). Also builds dfrec and runs its round trip (`datacheck`), which `make all` does not. Writes `build/*.ppm` and `build/*.wav`. Does not touch Glide or Windows.
 - `make gfall-host` — The game's suites alone (`tests/check_game.c` and its siblings, `-DGFALL_HOST_MAIN`).
 - `make gfall-check` — Cross-builds `GFALL.EXE` and validates: PE32, 80386 GUI, Win95/NT4 subsystem/version, only `KERNEL32.dll` and `USER32.dll` imports, `LoadLibraryA`/`GetProcAddress` present, **no `glide2x.dll` import**, no SSE/P6 instructions (cmov/fcmov/fucomi/fcomi/movaps/movss/addps/xmm); runs `tools/check-stack-probes`. `make gfall` builds the exe alone.
 - `make renderfall-check` / `make levelfall-check` / `make datfall-check` / `make check` (SPINTRI) / `make pony97-check` / `make pony97-iso` — the same PE validator (`pe_check`) for the others; `docs/pony97.md` for PONY97.
