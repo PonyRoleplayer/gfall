@@ -367,6 +367,9 @@ void draw_prepare(void)
         g_inv_img[i] = 0;
     }
     dr_eye_snap = 1;
+    /* The card is reset before this: a picture of the last place's must not be bound for this one's. */
+    dr_water_forget();
+    dr_shadow_forget();
 }
 
 static void image_scale(const Image *img, int slot, float *inv_w, float *inv_h)

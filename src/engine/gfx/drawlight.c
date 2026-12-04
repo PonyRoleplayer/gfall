@@ -249,6 +249,11 @@ static int g_water_drift = 1;
 void draw_set_water_drift(int on) { g_water_drift = on ? 1 : 0; }
 int draw_water_drift(void) { return g_water_drift; }
 
+void dr_water_forget(void)
+{
+    g_water_tex = 0;
+}
+
 int draw_water_upload(void)
 {
     static df_u16 pixels[DRAW_WATER_TEX * DRAW_WATER_TEX];

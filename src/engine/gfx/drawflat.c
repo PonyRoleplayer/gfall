@@ -382,9 +382,10 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
  * Blob shadows (draw.h, docs/sprites.md): within SHADOW_REACH of the camera, the nearest DRAW_SHADOWS_MOST living entities that are seen,
  * not see-through and not glowing; each a square SHADOW_SPAN times its radius across (at least SHADOW_SIZE_LEAST), on the floor under its
  * feet (collide_floor_at within SHADOW_DROP_MOST below them), lifted SHADOW_LIFT off it. The floor is asked again every SHADOW_FLOOR_SECONDS
- * of real time or when the entity has moved SHADOW_FLOOR_MOVE, held in a cache of the entities shaded; a floor that falls more than
- * SHADOW_SLOPE_MOST across the disc (a hillside) gets none, and so does one with no floor under it. A shadow far above its floor is smaller
- * and fainter, to nothing at SHADOW_DROP_MOST (a bat, a ghost high up).
+ * of real time or when the entity has moved SHADOW_FLOOR_MOVE, held in a cache of the entities shaded: at the feet and a disc's radius
+ * either way along x and along z, the disc tilted to the plane those give (a stair, a hillside), none where it rises more than
+ * SHADOW_SLOPE_MOST a unit (a cliff) or where a sample has no floor. A shadow far above its floor is smaller and fainter, to nothing at
+ * SHADOW_DROP_MOST (a bat, a ghost high up).
  */
 #define SHADOW_REACH 1024.0f
 #define SHADOW_SPAN 2.4f
@@ -394,10 +395,13 @@ static void draw_entity_list(const Camera *cam, const Basis *basis, const Level 
 #define SHADOW_LIFT 0.75f
 #define SHADOW_FLOOR_SECONDS 0.25f
 #define SHADOW_FLOOR_MOVE 24.0f
-#define SHADOW_SLOPE_MOST 12.0f
+/* The floor's rise a unit across, past which a disc would lie on a cliff, not a slope: none there (about 35 degrees). Below it the disc is tilted to the floor's plane. */
+#define SHADOW_SLOPE_MOST 0.7f
 typedef struct ShadowFloor {
     const Entity *e;
     float x, z, y, age;
+    /* The floor's rise a unit along x and along z, the plane the disc is tilted to. */
+    float gx, gz;
     int ok;
 } ShadowFloor;
 static ShadowFloor g_shadow_floor[DRAW_SHADOWS_MOST];
@@ -409,6 +413,12 @@ void draw_set_shadows(int on) { g_shadows_on = on ? 1 : 0; }
 int draw_shadows(void) { return g_shadows_on; }
 int draw_shadow_count(void) { return g_shadow_count; }
 
+void dr_shadow_forget(void)
+{
+    g_shadow_tex = 0;
+    mem_zero(g_shadow_floor, sizeof(g_shadow_floor));
+}
+
 int draw_shadow_upload(void)
 {
     static df_u16 pixels[DRAW_SHADOW_TEX * DRAW_SHADOW_TEX];
@@ -419,8 +429,11 @@ int draw_shadow_upload(void)
     return glide_upload_565(pixels, DRAW_SHADOW_TEX, &g_shadow_tex);
 }
 
-/* The floor under an entity, from the cache or asked anew: 1 and its height when there is a level one within reach under its feet. */
-static int shadow_floor(const Level *level, const Entity *e, float r, float secs, float *y)
+/*
+ * The floor under an entity, from the cache or asked anew: 1, its height at the feet and its rise a unit along x and z, when every sample
+ * found a floor within reach and the plane is no cliff.
+ */
+static int shadow_floor(const Level *level, const Entity *e, float r, float secs, float *y, float *gx, float *gz)
 {
     ShadowFloor *slot = 0, *oldest = &g_shadow_floor[0];
     int i;
@@ -431,18 +444,21 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
     }
     if (slot) { slot->age += secs; }
     if (!slot || slot->age > SHADOW_FLOOR_SECONDS || df_absf(slot->x - e->x) > SHADOW_FLOOR_MOVE || df_absf(slot->z - e->z) > SHADOW_FLOOR_MOVE) {
-        float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, a, b;
+        float top = e->y + SHADOW_FLOOR_ABOVE, bottom = e->y - SHADOW_DROP_MOST, west, east, south, north;
 
         if (!slot) { slot = oldest; }
         slot->e = e; slot->x = e->x; slot->z = e->z; slot->age = 0.0f;
-        slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y);
-        /* A hillside: the floor either side of the disc too far from its middle's. */
-        if (slot->ok && (!collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &a) || !collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &b)
-                         || df_absf(a - slot->y) > SHADOW_SLOPE_MOST || df_absf(b - slot->y) > SHADOW_SLOPE_MOST)) {
-            slot->ok = 0;
+        slot->ok = collide_floor_at(&level->scene, e->x, e->z, top, bottom, &slot->y)
+                   && collide_floor_at(&level->scene, e->x - r, e->z, top, bottom, &west) && collide_floor_at(&level->scene, e->x + r, e->z, top, bottom, &east)
+                   && collide_floor_at(&level->scene, e->x, e->z - r, top, bottom, &south) && collide_floor_at(&level->scene, e->x, e->z + r, top, bottom, &north);
+        if (slot->ok) {
+            /* The plane through the samples, each axis its own; a cliff along either has none. */
+            slot->gx = (east - west) / (2.0f * r);
+            slot->gz = (north - south) / (2.0f * r);
+            if (df_absf(slot->gx) > SHADOW_SLOPE_MOST || df_absf(slot->gz) > SHADOW_SLOPE_MOST) { slot->ok = 0; }
         }
     }
-    *y = slot->y;
+    *y = slot->y; *gx = slot->gx; *gz = slot->gz;
     return slot->ok;
 }
 
@@ -486,11 +502,11 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
     for (i = 0; i < picked; i++) {
         const Entity *e = pick[i].e;
         float r = (e->radius * SHADOW_SPAN * 0.5f > SHADOW_SIZE_LEAST * 0.5f ? e->radius * SHADOW_SPAN * 0.5f : SHADOW_SIZE_LEAST * 0.5f), y, high;
-        float water, fog;
+        float water, fog, gx, gz;
         df_u32 color;
         Vtx v[4];
 
-        if (!shadow_floor(level, e, r, secs, &y)) { continue; }
+        if (!shadow_floor(level, e, r, secs, &y, &gx, &gz)) { continue; }
         /* None on a floor under water: the surface is drawn over it, and a disc in the murk would be the water's own colour darkened. */
         if (scene_water_at(&level->scene, e->x, e->z, &water, &color) && water > y) { continue; }
         /* Higher over its floor, smaller and fainter: none at SHADOW_DROP_MOST. */
@@ -504,10 +520,11 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
         glide_shadow_strength((1.0f - high) * (1.0f - fog));
         r *= 1.0f - high;
         y += SHADOW_LIFT;
-        camera_view(cam, basis, e->x - r, y, e->z - r, &v[0].x, &v[0].y, &v[0].z); v[0].u = 0.0f; v[0].v = 0.0f;
-        camera_view(cam, basis, e->x + r, y, e->z - r, &v[1].x, &v[1].y, &v[1].z); v[1].u = 1.0f; v[1].v = 0.0f;
-        camera_view(cam, basis, e->x + r, y, e->z + r, &v[2].x, &v[2].y, &v[2].z); v[2].u = 1.0f; v[2].v = 1.0f;
-        camera_view(cam, basis, e->x - r, y, e->z + r, &v[3].x, &v[3].y, &v[3].z); v[3].u = 0.0f; v[3].v = 1.0f;
+        /* Each corner on the floor's plane: the height at the feet and the rise along x and z. */
+        camera_view(cam, basis, e->x - r, y - (gx + gz) * r, e->z - r, &v[0].x, &v[0].y, &v[0].z); v[0].u = 0.0f; v[0].v = 0.0f;
+        camera_view(cam, basis, e->x + r, y + (gx - gz) * r, e->z - r, &v[1].x, &v[1].y, &v[1].z); v[1].u = 1.0f; v[1].v = 0.0f;
+        camera_view(cam, basis, e->x + r, y + (gx + gz) * r, e->z + r, &v[2].x, &v[2].y, &v[2].z); v[2].u = 1.0f; v[2].v = 1.0f;
+        camera_view(cam, basis, e->x - r, y - (gx - gz) * r, e->z + r, &v[3].x, &v[3].y, &v[3].z); v[3].u = 0.0f; v[3].v = 1.0f;
         dr_emit_poly(v, 4, 1.0f, 1.0f, 255.0f, 255.0f, 255.0f);
         g_shadow_count++;
     }

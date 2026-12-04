@@ -343,6 +343,7 @@ void glide_decal(int on)
 
 void glide_water_tex(df_u32 handle, df_u32 rgb, int alpha)
 {
+    SETTLE;
     glide_water(1, rgb, alpha);
     if (!gld_opened || !handle) {
         return;
@@ -410,6 +411,7 @@ void glide_shadow_strength(float strength)
 {
     int k, grey;
 
+    SETTLE;
     if (!gld_opened) {
         return;
     }
