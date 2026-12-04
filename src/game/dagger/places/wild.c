@@ -358,7 +358,7 @@ static void update_gates(void)
         const Chunk *c;
 
         if (!stream_slot_chunk(s, &cx, &cz)) { continue; }
-        c = stream_chunk_data(cx, cz);
+        c = (const Chunk *)stream_slot_data(s);
         if (!c || !c->gate[open]) { continue; }
         stream_slot_models(s, &first, &near, &far, &rest);
         first += near + far;
@@ -589,7 +589,8 @@ static int block_point_near(int pyre, double wx, double wz, double reach, double
         int cx, cz;
 
         if (!stream_slot_chunk(s, &cx, &cz)) { continue; }
-        c = (const Chunk *)stream_chunk_data(cx, cz);
+        /* The slot's own data: a search by its chunk was every slot again, each slot of every frame in a town. */
+        c = (const Chunk *)stream_slot_data(s);
         if (!c || !c->has_block || !(pyre ? c->pyre_found : c->bell_found)) { continue; }
         px = pyre ? c->pyre_x : c->bell_x;
         pz = pyre ? c->pyre_z : c->bell_z;

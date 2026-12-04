@@ -216,6 +216,13 @@ void *stream_chunk_data(int cx, int cz);
 /* The slots: how many, the slot a scene index of each kind is in, the chunk a slot holds (0 if empty). */
 #define STREAM_SLOTS ((2 * (STREAM_RADIUS_MAX + STREAM_KEEP) + 1) * (2 * (STREAM_RADIUS_MAX + STREAM_KEEP) + 1))
 int stream_slot_chunk(int slot, int *cx, int *cz);
+/*
+ * Slot's chunk data, as stream_chunk_data gives it for the slot's chunk,
+ * without its search of every slot: for a walk over the slots, which was
+ * a slot's search inside a slot's walk (121 times 121 a frame). 0 for a
+ * slot not loaded and done.
+ */
+void *stream_slot_data(int slot);
 /* Slot's ranges in the scene's models and lights: first and count, the ground's near and far, and the rest. */
 void stream_slot_models(int slot, int *first, int *near_n, int *far_n, int *rest);
 /* Replace a loaded prop's mesh at its current pose and refresh the cull and collision bounds. */

@@ -535,6 +535,14 @@ int stream_slot_chunk(int slot, int *cx, int *cz)
     return 1;
 }
 
+void *stream_slot_data(int slot)
+{
+    if (!g_open || slot < 0 || slot >= SLOTS || !g_slot[slot].used || !g_slot[slot].done) {
+        return 0;
+    }
+    return g_slot[slot].data;
+}
+
 void stream_slot_models(int slot, int *first, int *near, int *far, int *rest)
 {
     const Slot *sl;
