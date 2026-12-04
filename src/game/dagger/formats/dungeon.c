@@ -1349,6 +1349,27 @@ int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, i
     return count;
 }
 
+df_u32 exterior_services(int region, int index)
+{
+    Bsa *maps;
+    const BsaRec *rec;
+    df_u8 *table;
+    char name[16];
+    df_u32 services = 0;
+
+    if (region < 0 || region >= DUN_REGIONS || index < 0) { return 0; }
+    maps = bsa_open(MAP_NAME);
+    if (!maps) { return 0; }
+    map_file(name, "MAPTABLE.", region);
+    rec = bsa_find_name(maps, name);
+    table = rec ? bsa_read(maps, rec) : 0;
+    if (table && (df_u32)index < rec->size / TABLE_BYTES) { services = df_ru32(table + (df_u32)index * TABLE_BYTES + TABLE_SERVICES); }
+    /* Given back at once: asked once a town in a streamed world, whose heap frees nothing until the session closes. */
+    if (table) { mem_release(table, rec->size); }
+    bsa_close(maps);
+    return services;
+}
+
 int dungeon_sites(int region, int index, DunSite *out, int cap)
 {
     Bsa *maps;

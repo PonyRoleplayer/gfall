@@ -12,6 +12,7 @@
 #include "game/dagger/places/wild.h"
 #include "game/dagger/formats/climate.h"
 #include "game/dagger/formats/worldmap.h"
+#include "game/dagger/formats/dungeon.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/stream.h"
@@ -42,6 +43,8 @@ static int g_armed;
 /* The clock as the hours' bell last saw it (noise_hour_rung); g_bell_known clear until the first frame of a session. */
 static unsigned long g_bell_seen;
 static int g_bell_known;
+/* The town last asked whether it has a temple (the map's services: one read of MAPS.BSA a town, never a frame), and its answer. */
+static int g_temple_region = -1, g_temple_index = -1, g_temple_has;
 
 /* The noises' own draws (draw_private): not the game's stream, which the rules' rolls and the seeded places take from; a noise must not move what a blow or a shelf draws. */
 static df_u32 g_draw = 1u;
@@ -153,9 +156,37 @@ static void sound_noise(int kind, const NoisePlace *place)
     sound_at_volume(id, body->feet[0] + far * df_sin(bearing), body->feet[1] + body->eye_now, body->feet[2] + far * df_cos(bearing), g_volume[kind]);
 }
 
+/* Whether the town at region, index has a temple: the map's services, read when another town is first asked about. */
+static int town_has_temple(int region, int index)
+{
+    if (region != g_temple_region || index != g_temple_index) {
+        g_temple_region = region; g_temple_index = index;
+        g_temple_has = (exterior_services(region, index) & MAP_SERVICE_TEMPLES) != 0;
+    }
+    return g_temple_has;
+}
+
+int noise_hour_bell(double wx, double wz, int region, int index, double *bx, double *bz, float *volume)
+{
+    double dx, dz, d;
+
+    if (wild_bell_near(wx, wz, NOISE_HOUR_BELL_SEEK, bx, bz)) {
+        dx = *bx - wx; dz = *bz - wz;
+        d = df_sqrt(dx * dx + dz * dz);
+        if (d > NOISE_HOUR_BELL_REACH) { d = NOISE_HOUR_BELL_REACH; }
+        *volume = NOISE_HOUR_BELL_VOLUME * (1.0f - (1.0f - NOISE_HOUR_BELL_FAINT) * (float)(d / NOISE_HOUR_BELL_REACH));
+        return NOISE_BELL_TEMPLE;
+    }
+    if (region >= 0 && town_has_temple(region, index)) {
+        *volume = NOISE_HOUR_BELL_VOLUME * NOISE_HOUR_BELL_FAINT;
+        return NOISE_BELL_ABOUT;
+    }
+    return NOISE_BELL_NONE;
+}
+
 /*
- * The hours rung (noises.h): at an hour the world's clock passes, outdoors in a town with no plague, one peal from the nearest temple of the
- * town's loaded blocks, toward it and quieter with its distance. A slot walk once a game hour, at most.
+ * The hours rung (noises.h): at an hour the world's clock passes, outdoors in a town with no plague, one peal: toward the nearest temple of the town's loaded blocks, or faint
+ * from somewhere about when none is loaded and the town has one. A slot walk once a game hour, at most, and a read of the map's table once a town.
  */
 static void hour_bell(void)
 {
@@ -163,26 +194,35 @@ static void hour_bell(void)
     const Body *body = move_body();
     TownAmbience town;
     double wx, wz, bx, bz, d;
-    float lx, lz, far, volume, dx, dz;
-    int region;
+    float lx, lz, far, volume, dx, dz, bearing;
+    int region, index;
 
     if (!g_bell_known) { g_bell_seen = now; g_bell_known = 1; return; }
     if (!noise_hour_rung(g_bell_seen, now)) { g_bell_seen = now; return; }
     g_bell_seen = now;
-    if (!events_town_underfoot(&region, 0)) { return; }
+    if (!events_town_underfoot(&region, &index)) { return; }
     if (events_on()) {
         events_town_ambience(region, &town);
         if (town.plague) { return; }
     }
     stream_world(body->feet[0], body->feet[2], &wx, &wz);
-    if (!wild_bell_near(wx, wz, NOISE_HOUR_BELL_REACH, &bx, &bz)) { return; }
-    stream_local(bx, bz, &lx, &lz);
-    dx = lx - body->feet[0]; dz = lz - body->feet[2];
-    d = df_sqrt(dx * dx + dz * dz);
-    volume = NOISE_HOUR_BELL_VOLUME * (1.0f - (1.0f - NOISE_HOUR_BELL_FAINT) * (float)(d / NOISE_HOUR_BELL_REACH));
-    /* Toward the temple, never past the noises' far ring: the mixer's fall-off would take a far tower's peal away. */
-    far = d > (double)NOISE_FAR ? (float)NOISE_FAR / (float)d : 1.0f;
-    sound_at_volume(NOISE_ID_BELLS, body->feet[0] + dx * far, body->feet[1] + body->eye_now, body->feet[2] + dz * far, volume);
+    switch (noise_hour_bell(wx, wz, region, index, &bx, &bz, &volume)) {
+    case NOISE_BELL_TEMPLE:
+        stream_local(bx, bz, &lx, &lz);
+        dx = lx - body->feet[0]; dz = lz - body->feet[2];
+        d = df_sqrt(dx * dx + dz * dz);
+        /* Toward the temple, never past the noises' far ring: the mixer's fall-off would take a far tower's peal away. */
+        far = d > (double)NOISE_FAR ? (float)NOISE_FAR / (float)d : 1.0f;
+        sound_at_volume(NOISE_ID_BELLS, body->feet[0] + dx * far, body->feet[1] + body->eye_now, body->feet[2] + dz * far, volume);
+        break;
+    case NOISE_BELL_ABOUT:
+        /* No temple loaded: the peal from somewhere about, at the noises' far ring. */
+        bearing = (float)noise_range(0, ANGLE_FULL - 1) * (DF_TAU / (float)ANGLE_FULL);
+        sound_at_volume(NOISE_ID_BELLS, body->feet[0] + (float)NOISE_FAR * df_sin(bearing), body->feet[1] + body->eye_now, body->feet[2] + (float)NOISE_FAR * df_cos(bearing), volume);
+        break;
+    default:
+        break;
+    }
 }
 
 void noises_frame(float dt)

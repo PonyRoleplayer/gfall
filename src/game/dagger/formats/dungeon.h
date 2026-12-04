@@ -134,6 +134,8 @@ int dungeon_sites(int region, int index, DunSite *out, int cap);
  * each as many rows as fit; how many locations the region has, 0 when the table will not read.
  */
 int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap);
+/* One row's services (as exterior_table's), for one town: 0 when the region's table will not read or has no such row. One read of MAPS.BSA. */
+df_u32 exterior_services(int region, int index);
 /*
  * A row's services, bit by bit, as FALL.EXE's location_has_service reads them (the decomp's run_0008795D.c; its notes in quests-math.md): a town has the bit set when it has a building
  * of the kind. The first byte is the temples, a bit a god (MAP_SERVICE_TEMPLE_FIRST the lowest: Akatosh, Arkay, Dibella, Julianos, Kynareth, Mara, Stendarr, Zen). The armourer's bit is

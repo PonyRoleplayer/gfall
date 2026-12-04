@@ -676,7 +676,7 @@ Entries 65 to 80, added at the user's word after the region events, the street's
 
 ### 65. The hours rung
 
-- **Built (2026-12-03).** Every game hour, as the user asked, not three times a day: one peal from the nearest temple of the town's loaded blocks (`wild_bell_near`, `hour_bell` in `play/noises.c`), none in a plague, none for hours a rest skips.
+- **Built (2026-12-03).** Every game hour, as the user asked, not three times a day: one peal from the nearest temple of the town's loaded blocks (`wild_bell_near`, `noise_hour_bell` in `play/noises.c`), none in a plague, none for hours a rest skips. Heard anywhere in the town since 2026-12-04: a big city's temples may all stand in blocks the stream has not loaded (in Daggerfall a temple was within the first reach of only 9 of 64 blocks, BUGFIXER's walk), so the nearest loaded temple is looked for in the whole stream, and with none loaded a town whose map services name a temple (`exterior_services`, `MAP_SERVICE_TEMPLES`, read once a town) is heard faint from somewhere about.
 - **What you hear.** In a town with a temple, by day, a bell rings out at dawn, at noon and at dusk, somewhere about. The day has a shape you can hear from the street.
 - **The lore.** Ours. Every town of the Bay has its temples (`places/town.c` reads them from its blocks), and the clip is FALL.EXE's own bells.
 - **How.** The bells are a clip `play/noises.c` already plays (`NOISE_ID_BELLS`, 376, a bookseller's and a plague's). At the minute the clock passes 06:00, 12:00 or 18:00, outdoors in a town (`events_town_underfoot`) whose buildings hold a temple, one stroke placed somewhere about, as the noises place theirs. Whether the town has a temple is asked once at arrival, never at the hour.

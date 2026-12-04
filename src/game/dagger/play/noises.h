@@ -2,6 +2,7 @@
 #define GFALL_NOISES_H
 
 #include "game/dagger/play/people/events.h"
+#include "engine/scene/stream.h"
 
 /*
  * The game's own noises now and then, and the horse's clop: what FALL.EXE rolls every frame in ambient_outdoor_sounds (click.c 1509..1545), player_movement_update
@@ -66,14 +67,18 @@
 #define NOISE_EVENT_CROWS_VOLUME 0.25f
 /*
  * Ours, the user's choices of 2026-12-03 (docs/game-additions.md):
- *   - the hours rung (65): outdoors in a town, each game hour the clock passes while the world runs (not one a rest or a journey skips), one peal of the bells (376) from the
- *     nearest temple a loaded block of the town has, within NOISE_HOUR_BELL_REACH units; not in a plague, whose bells already toll for the dead. Heard toward the temple, at most
- *     NOISE_FAR off, its volume falling with the distance to NOISE_HOUR_BELL_FAINT of NOISE_HOUR_BELL_VOLUME at the reach's edge;
+ *   - the hours rung (65): outdoors in a town, each game hour the clock passes while the world runs (not one a rest or a journey skips), one peal of the bells (376); not in a
+ *     plague, whose bells already toll for the dead. From the nearest temple of the town's loaded blocks, anywhere in the stream (NOISE_HOUR_BELL_SEEK), heard toward it at most
+ *     NOISE_FAR off, its volume falling with the distance to NOISE_HOUR_BELL_FAINT of NOISE_HOUR_BELL_VOLUME at NOISE_HOUR_BELL_REACH and staying there beyond. A big city's
+ *     temples may all stand in blocks not loaded (Daggerfall's 64 blocks: a temple within the reach of only 9, BUGFIXER's walk of 2026-12-04): then a town that has one (the map's
+ *     services, MAP_SERVICE_TEMPLES, asked once a town) is heard faint, somewhere about, as the noises place theirs. So the hour is rung wherever the player stands in such a town;
  *   - howls in the wild (76): out of doors at night, on no location's pixel, in the woods and the mountains (noise_howl_climate), a distant howl (383) on a clock of its own.
  */
 #define NOISE_HOUR_BELL_REACH 6144.0
 #define NOISE_HOUR_BELL_VOLUME 0.7f
 #define NOISE_HOUR_BELL_FAINT 0.3f
+/* How far the temple is looked for among the loaded blocks: the stream's whole span, every slot it can hold (engine/scene/stream.h). */
+#define NOISE_HOUR_BELL_SEEK ((double)STREAM_CHUNK * (double)(2 * (STREAM_RADIUS_MAX + STREAM_KEEP) + 1))
 #define NOISE_WILD_HOWL_EVERY 180.0f
 #define NOISE_WILD_HOWL_VOLUME 0.5f
 #define NOISE_WAIT_LEAST 50
@@ -114,6 +119,10 @@ int noise_clop(int mount, float speed, float top);
 int noise_howl_climate(int climate);
 /* 1 when the clock's step from was to now rings the hour: an hour boundary crossed by less than an hour of minutes (the world running, not a rest, a journey or a load). */
 int noise_hour_rung(unsigned long was, unsigned long now);
+/* Where the hour's peal is heard from, for a listener at the world point (wx, wz) in the town at region, index: none, toward a loaded temple, or faint from somewhere about. */
+enum { NOISE_BELL_NONE, NOISE_BELL_TEMPLE, NOISE_BELL_ABOUT };
+/* The kind, and for a temple its world point (bx, bz) and the peal's volume; for somewhere about the volume alone. Not the plague's rule: the caller's. */
+int noise_hour_bell(double wx, double wz, int region, int index, double *bx, double *bz, float *volume);
 /* Where the player is now, as the rules ask it. */
 void noises_place(NoisePlace *place);
 /* One frame of play, after the walk, dt seconds: the noises that are due. */

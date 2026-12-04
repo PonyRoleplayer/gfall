@@ -68,6 +68,7 @@
 #include "game/dagger/tables/datedefs.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/noises.h"
+#include "game/dagger/formats/dungeon.h"
 #include "game/dagger/play/moonsky.h"
 #include "game/dagger/play/outdoors.h"
 #include "game/dagger/tables/moons.h"
@@ -1927,6 +1928,35 @@ static void check_open_sky_share(void)
 }
 
 /*
+ * The hours rung across a whole town (docs/game-additions.md 65, 2026-12-04): BUGFIXER walked Daggerfall's 64 blocks and found a temple within the bell's reach of only 9. In the
+ * streets the peal comes from a loaded temple, or faint from somewhere about; at a point past every loaded block (the stream's span twice over) Daggerfall, which has temples by
+ * the map's services, is still heard faint; a town of the region with none in its services is not heard there.
+ */
+/* The rows of the region's map table looked through for a town with no temple (the talk's TALK_REGION_LOCATIONS, apps/gfall/people/people.c). */
+#define HOUR_BELL_LOCATIONS 4096
+static void check_hour_bell_town(void)
+{
+    static df_u32 services[HOUR_BELL_LOCATIONS];
+    double wx, wz, bx, bz;
+    float volume = 0.0f;
+    int region, index, kind, count, i, hamlet = -1;
+
+    check_expect(events_town_underfoot(&region, &index), "hours rung: the test does not stand in a town");
+    stream_world(g_camera.x, g_camera.z, &wx, &wz);
+    kind = noise_hour_bell(wx, wz, region, index, &bx, &bz, &volume);
+    printf("hours rung: Daggerfall's street hears the hour %s, at volume %.2f\n", kind == NOISE_BELL_TEMPLE ? "from a loaded temple" : "faint, from somewhere about", volume);
+    check_expect(kind != NOISE_BELL_NONE && volume >= NOISE_HOUR_BELL_VOLUME * NOISE_HOUR_BELL_FAINT && volume <= NOISE_HOUR_BELL_VOLUME,
+                 "hours rung: no peal in Daggerfall's streets, or its volume is past the bell's own");
+    kind = noise_hour_bell(wx + 2.0 * NOISE_HOUR_BELL_SEEK, wz, region, index, &bx, &bz, &volume);
+    check_expect(kind == NOISE_BELL_ABOUT && volume == NOISE_HOUR_BELL_VOLUME * NOISE_HOUR_BELL_FAINT,
+                 "hours rung: Daggerfall's hour is not heard faint where no temple of it is loaded");
+    count = exterior_table(region, 0, services, HOUR_BELL_LOCATIONS);
+    for (i = 0; i < count && i < HOUR_BELL_LOCATIONS && hamlet < 0; i++) { if (!(services[i] & MAP_SERVICE_TEMPLES)) { hamlet = i; } }
+    check_expect(hamlet >= 0 && noise_hour_bell(wx + 2.0 * NOISE_HOUR_BELL_SEEK, wz, region, hamlet, &bx, &bz, &volume) == NOISE_BELL_NONE,
+                 "hours rung: a town with no temple in the map's services rang the hour");
+}
+
+/*
  * One save loaded twice gives one street (2026-12-02). The crowd's dice ran on from the program's start, so who walked where after a load depended on everything played before it:
  * the save probe (GFALL_LOADS=same, by day in Daggerfall) had two loads of one save part when the use key met a passer-by in one and nobody in the other. The dice start from the
  * game's own, which the save holds (people_seed). The street is loaded, its first people noted, the street lived in for a while, and the save loaded again.
@@ -2372,6 +2402,7 @@ static void check_daggerfall_shop(void)
         check_haunting(0);
         check_open_sky_save();
         check_open_sky_share();
+        check_hour_bell_town();
         check_same_street();
     }
 }
