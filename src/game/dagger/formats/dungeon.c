@@ -1384,6 +1384,84 @@ static int site_visit(const df_u8 *rec, df_u32 size, int index, void *user)
 #define TABLE_DUNGEON_TYPE 12u
 #define TABLE_SERVICES 13u
 
+struct ExtNumbers {
+    ExtNames src;
+    int *numbers;
+    int cap;
+    int n;
+};
+
+static int ext_number_visit(const df_u8 *rec, df_u32 size, int index, void *user)
+{
+    struct ExtNumbers *walk;
+    df_u32 doors;
+    df_u32 at;
+
+    walk = (struct ExtNumbers *)user;
+    if (index >= walk->n) {
+        walk->n = index + 1;
+    }
+    if (index >= walk->cap || size < 4u) {
+        return 1;
+    }
+    doors = df_ru32(rec);
+    at = 4u + doors * 6u;
+    walk->numbers[index] = doors <= 4096 && at + LOC_ID + 2u <= size ? (int)df_ru16(rec + at + LOC_ID) : -1;
+    return 1;
+}
+
+int exterior_numbers(int region, int *numbers, int cap)
+{
+    Bsa *maps;
+    struct ExtNumbers walk;
+    int i;
+
+    if (region < 0 || region >= DUN_REGIONS || !numbers) {
+        return 0;
+    }
+    for (i = 0; i < cap; i++) {
+        numbers[i] = -1;
+    }
+    maps = g_keep ? g_keep_maps : bsa_open(MAP_NAME);
+    if (!maps) {
+        return 0;
+    }
+    walk.src.names = 0;
+    walk.src.name_bytes = 0;
+    walk.src.region = region;
+    walk.numbers = numbers;
+    walk.cap = cap;
+    walk.n = 0;
+    if (!each_exterior(maps, region, &walk.src, ext_number_visit, &walk)) {
+        walk.n = 0;
+    }
+    if (!g_keep) {
+        bsa_close(maps);
+    }
+    return walk.n;
+}
+
+int dungeon_ref_kind(const DunRef *ref, const int *numbers, int rows, const unsigned char *kinds, int kinds_n)
+{
+    int i;
+    int want;
+    int pass;
+
+    /* read_climate's order: the parent's number (exterior_id), then the dungeon's own when they differ. */
+    for (pass = 0; pass < 2; pass++) {
+        want = pass ? ref->location_id : ref->exterior_id;
+        if (pass && want == ref->exterior_id) {
+            break;
+        }
+        for (i = 0; i < rows; i++) {
+            if (numbers[i] == want) {
+                return i < kinds_n ? kinds[i] : DUN_TYPE_NONE;
+            }
+        }
+    }
+    return DUN_TYPE_NONE;
+}
+
 int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap)
 {
     Bsa *maps;

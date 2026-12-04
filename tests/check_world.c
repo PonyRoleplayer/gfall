@@ -4662,6 +4662,24 @@ void check_world(const char *root)
             cmd_run("goto Daggerfall"); change();
         }
     }
+    /*
+     * A new vampire's waking (curse.c's haunt, the game's curse_haunt): a journey into one of the region's dungeons, its crypts counted from the region's lists read once
+     * and given back (docs/fixed-bugs.md). It loaded every dungeon of the region before, 268 in Daggerfall's, each reading the region's lists again.
+     */
+    {
+        df_u32 m0, t0, m1, t1;
+        int went, region_was = game_state()->region;
+
+        /* On a stream of its own, so the suites after it draw what they drew before (the street's folk among them). */
+        seed_stream_begin(0);
+        mem_stats(&m0, &t0);
+        went = curse_world() && curse_world()->haunt && curse_world()->haunt(region_was);
+        mem_stats(&m1, &t1);
+        check_expect(went && play_travel_asked() && m1 == m0 && t1 == t0, "crypt: the waking vampire's crypt search kept memory or asked no journey");
+        check_expect(went && change() && world_where()->where.kind == WHERE_DUNGEON && game_state()->region == region_was, "crypt: the waking vampire was not taken into a dungeon of the region");
+        cmd_run("goto Daggerfall"); change();
+        seed_stream_end();
+    }
     walk_across_origin();
     drop_outside();
     region = index = -1;

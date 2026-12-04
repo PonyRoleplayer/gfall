@@ -65,6 +65,8 @@ typedef struct DunRef {
 
 /* Classic region files are MAPDITEM.000 through MAPDITEM.061. */
 #define DUN_REGIONS 62
+/* The most locations a region's MAPNAMES lists (the count this file's readers accept). */
+#define DUN_REGION_LOCATIONS 4096
 
 /* Privateer's Hold from MAPDITEM.017. */
 int dungeon_load(Dungeon *out);
@@ -134,6 +136,17 @@ int dungeon_sites(int region, int index, DunSite *out, int cap);
  * each as many rows as fit; how many locations the region has, 0 when the table will not read.
  */
 int exterior_table(int region, unsigned char *dungeon_types, df_u32 *services, int cap);
+/*
+ * Each location's number (MAPPITEM's LocationNum, a dungeon's exterior_id or location_id names its outside by it) at its index in the region's list, the same index as
+ * exterior_table's rows, in one walk of the region's lists: as many as fit in numbers; how many locations the region has, 0 when its lists will not read. With
+ * exterior_table it gives every dungeon's kind in a region without loading each (a new vampire's crypt search; dungeon_load_at reads the region's lists for each one).
+ */
+int exterior_numbers(int region, int *numbers, int cap);
+/*
+ * A dungeon's kind (DUN_TYPE_*) from its region's numbers and kinds (exterior_numbers, exterior_table): the outside its exterior_id names, or the one its own number names
+ * when that names none, as dungeon_load_at's climate read finds it; DUN_TYPE_NONE when neither does (where dungeon_load_at fails).
+ */
+int dungeon_ref_kind(const DunRef *ref, const int *numbers, int rows, const unsigned char *kinds, int kinds_n);
 /* One row's services (as exterior_table's), for one town: 0 when the region's table will not read or has no such row. One read of MAPS.BSA. */
 df_u32 exterior_services(int region, int index);
 /*

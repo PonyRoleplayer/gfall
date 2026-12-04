@@ -138,14 +138,21 @@ static DunRef g_dungeon_refs[DUNGEON_REFS];
  * loads the region's n-th dungeon of ANY type (location_load_nth_dungeon_of_type's bug): kept. The player stands on the dungeon's start marker; a region with no crypt leaves them where they are. */
 static int curse_haunt(int region)
 {
-    static Dungeon dungeon;
-    int n, i, count, pick;
+    static int numbers[DUN_REGION_LOCATIONS];
+    static unsigned char kinds[DUN_REGION_LOCATIONS];
+    int n, i, count, pick, rows, kinds_n;
 
     n = dungeon_list(g_dungeon_refs, DUNGEON_REFS);
     if (n > DUNGEON_REFS) { n = DUNGEON_REFS; }
+    /* Each dungeon's kind from the region's lists read once: it loaded every dungeon of the region to learn it, 268 in Daggerfall's, each reading the region's 2 MB
+     * of MAPPITEM again, seconds of the 233 the moment a vampire woke (docs/fixed-bugs.md). */
+    rows = exterior_numbers(region, numbers, DUN_REGION_LOCATIONS);
+    if (rows > DUN_REGION_LOCATIONS) { rows = DUN_REGION_LOCATIONS; }
+    kinds_n = exterior_table(region, kinds, 0, DUN_REGION_LOCATIONS);
+    if (kinds_n > DUN_REGION_LOCATIONS) { kinds_n = DUN_REGION_LOCATIONS; }
     count = 0;
     for (i = 0; i < n; i++) {
-        if (g_dungeon_refs[i].region == region && dungeon_load_at(region, g_dungeon_refs[i].index, &dungeon) && dungeon.dungeon_type == DUN_TYPE_CRYPT) { count++; }
+        if (g_dungeon_refs[i].region == region && dungeon_ref_kind(&g_dungeon_refs[i], numbers, rows, kinds, kinds_n) == DUN_TYPE_CRYPT) { count++; }
     }
     if (!count) { return 0; }
     pick = random_range(0, count - 1);

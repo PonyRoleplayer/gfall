@@ -4416,6 +4416,36 @@ static void check_ports(void)
         printf("index asks: a dungeon of region %d, its outside %d, %d dungeons, Daggerfall's town; main +%d temp +%d\n", region, outside, dungeons, (int)(m1 - m0), (int)(t1 - t0));
         check_expect(ok && outside >= 0 && dungeons > 0 && m1 == m0 && t1 == t0, "ports: the location index kept a region's lists after a dungeon's load, its outside, the dungeon list or a town's");
     }
+    /*
+     * Every dungeon's kind from its region's lists read once (exterior_numbers, exterior_table, dungeon_ref_kind: a new vampire's crypt search) is the kind its own load
+     * gives (dungeon_load_at's climate read), over every region; and the crypts counted the two ways are the same.
+     */
+    {
+        static DunRef refs[LEVEL_COUNT];
+        static int numbers[DUN_REGION_LOCATIONS];
+        static unsigned char kinds[DUN_REGION_LOCATIONS];
+        static Dungeon dun;
+        int n, r, i, rows, kinds_n, loads = 0, same = 0, crypts_loaded = 0, crypts_read = 0;
+
+        n = dungeon_list(refs, LEVEL_COUNT);
+        for (r = 0; r < DUN_REGIONS; r++) {
+            rows = exterior_numbers(r, numbers, DUN_REGION_LOCATIONS);
+            kinds_n = exterior_table(r, kinds, 0, DUN_REGION_LOCATIONS);
+            for (i = 0; i < n; i++) {
+                int kind;
+
+                if (refs[i].region != r) { continue; }
+                kind = dungeon_ref_kind(&refs[i], numbers, rows, kinds, kinds_n);
+                crypts_read += kind == DUN_TYPE_CRYPT;
+                if (!dungeon_load_at(r, refs[i].index, &dun)) { same += kind == DUN_TYPE_NONE; continue; }
+                loads++;
+                same += kind == dun.dungeon_type;
+                crypts_loaded += dun.dungeon_type == DUN_TYPE_CRYPT;
+            }
+        }
+        printf("dungeon kinds: %d dungeons, %d loaded, %d kinds the same read once; %d crypts loaded, %d read\n", n, loads, same, crypts_loaded, crypts_read);
+        check_expect(n > 0 && same == n && crypts_loaded == crypts_read, "ports: a dungeon's kind read from its region's lists once is not the kind its load gives");
+    }
 }
 
 static void check_vid(void)
