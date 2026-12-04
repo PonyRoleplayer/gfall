@@ -1205,13 +1205,16 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
 }
 
 
+static int (*g_weather_saved)(int kind);
+void state_set_weather_saved(int (*saved)(int kind)) { g_weather_saved = saved; }
+
 int state_capture_world(void)
 {
     Weather weather;
 
     g_state.world_count = keep_count();
-    /* The weather is the engine's: its kind goes into the save, and a load arrives at it (GameState.weather). */
-    weather_state(&weather); g_state.weather = weather.kind;
+    /* The weather is the engine's: its kind goes into the save, and a load arrives at it (GameState.weather); a fog the app forced is not it (state_set_weather_saved). */
+    weather_state(&weather); g_state.weather = g_weather_saved ? g_weather_saved(weather.kind) : weather.kind;
     return 1;
 }
 

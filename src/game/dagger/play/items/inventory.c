@@ -630,8 +630,12 @@ df_u32 loot_container(df_u32 place, df_u32 thing, float x, float y, float z, int
         seed_stream_begin(thing_seed(place, thing));
         for (i = 0; i < LOOT_FILL_TRIES && !inventory_rows(id,-1,0,0); i++) { roll_loot(id, table); }
         seed_stream_end();
-        if (g_loot_made) { g_loot_made(place, thing, id); }
     }
+    /*
+     * The game's hook for every container made afresh, a loot table or none: a rat's, a spider's or a bear's corpse has no table (its kind's loot is
+     * none) and is still the corpse a hunter's share goes into (docs/fixed-bugs.md). The hook acts on a dead creature's keys alone.
+     */
+    if (g_loot_made) { g_loot_made(place, thing, id); }
     return id;
 }
 

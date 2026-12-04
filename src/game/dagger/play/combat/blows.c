@@ -117,7 +117,7 @@ int dg_hit_foe_from(const Scene *scene, int i, int damage, float yaw, int source
 {
     FoeState *f;
     Entity *e;
-    df_u32 attacker;
+    df_u32 attacker, corpse;
 
     /* damage_apply returns 0 for any target from any source while the court's truce stands (qkey.c 545). */
     if (damage <= 0 || law_grace()) { return 0; }
@@ -136,15 +136,18 @@ int dg_hit_foe_from(const Scene *scene, int i, int damage, float yaw, int source
         if (source == TARGET_PLAYER) { magic_soul_capture(i); }
         sound_at(SOUND_DEATH,e->x,e->y,e->z);
         state_event(EVENT_KILL,e->key.thing,attacker,damage);
+        /* The corpse's container as it was before the death: a quest's creature has one made just below, and that making puts the hunter's share in (dg_share_made). */
+        corpse = e->key.place || e->key.thing ? loot_container_find(e->key.place, e->key.thing) : 0;
         /* Event 2 of the quests: a creature a quest placed died. */
         /* What it carried for the quest goes into its corpse; one with no key of its own (made under the open sky) has no corpse container, and the item is set down. */
         if (dungeon_quest(i)) { quest_foe_killed_in(QUEST_FOE_NUMBER(dungeon_quest(i)), e->key.place || e->key.thing ? dungeon_container(i) : 0); }
         /*
          * The hunter's share (ours, docs/game-additions.md 58): a corpse's container is made when it is first opened, and the share is put in then (dg_share_made). One already
-         * made for the creature's gear (an orc's, a class enemy's: dungeon_loaded) has it put in now.
+         * made before the death, for the creature's gear (an orc's, a class enemy's: dungeon_loaded), has it put in now. Not one the quest's corpse made just above: its making
+         * put the share in already, and a second roll from the same seed gave a quest's creature its part twice (docs/fixed-bugs.md).
          */
-        if (additions_on() && (e->key.place || e->key.thing) && foe_share(f->kind) >= 0 && loot_container_find(e->key.place, e->key.thing)) {
-            (void)foe_share_to(f->kind, e->key.place, e->key.thing, loot_container_find(e->key.place, e->key.thing));
+        if (additions_on() && corpse && foe_share(f->kind) >= 0) {
+            (void)foe_share_to(f->kind, e->key.place, e->key.thing, corpse);
         }
         if (dg_street_died) { dg_street_died(f->kind,e); }
         /* damage_creature_death: a watchman killed is counted by the Brotherhood (guild_count_crime(6, 1)). */

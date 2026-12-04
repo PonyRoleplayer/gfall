@@ -353,6 +353,11 @@ int state_valid(const GameState *snapshot, const ObjectStore *objects);
 int state_restore(const GameState *snapshot, ObjectStore *objects);
 /* Capture the engine's keyed changes only at a save boundary: the count of keep rows (the rows stay in the keep and are written from it). */
 int state_capture_world(void);
+/*
+ * The weather a save notes (GameState.weather) from the engine's kind now, given by the app: a fog it forces for its own reasons (the witches' burning, the morning mist) is not
+ * the weather, and the kind the odds had rolled under it is saved instead, so a load arrives at that and the fog is forced again only where its reason still holds. 0: the kind.
+ */
+void state_set_weather_saved(int (*saved)(int kind));
 /* The keep takes the rows a read save staged, or is emptied after a new game or a clear; with neither it is left as it is. */
 int state_restore_world(void);
 /*

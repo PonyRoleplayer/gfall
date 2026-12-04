@@ -467,7 +467,7 @@ FALL.EXE has 53 holidays. On arrival in a town it says one text for the day (TEX
 
 ### 41. Graveyards by night
 
-- **Built (2026-12-03).** In `encounter_minute` (`play/combat/encounter.c`): at night on a graveyard's pixel no running quest names, three times the night's roll from the crypt's table, the undead alone, placed unseen round the player rather than at the graves (where the stones stand is not known to the encounters). Under the `additions` switch.
+- **Built (2026-12-03).** In `encounter_minute` (`play/combat/encounter.c`): at night on a graveyard's pixel no running quest names, three times the night's roll from the crypt's table, the undead alone, placed unseen round the player rather than at the graves (where the stones stand is not known to the encounters). Inside the graveyard's own blocks as well as on the rest of its pixel: the site calls the blocks a settlement, and until 2026-12-04 the roll asked for no settlement, so the stones themselves had none (`docs/fixed-bugs.md`). Under the `additions` switch.
 - **What you see.** A graveyard after dusk is not empty. The dead of its crypt walk among the stones until dawn; by day it is a quiet place.
 - **The lore.** Ours, in the spirit of the texts of entry 35. Graveyards are places of FALL.EXE's map with a crypt beneath. Their howl and creepy bird are FALL.EXE's noises and play today (`play/noises.c`).
 - **How.** The location's type at the player's pixel (`WORLDMAP_GRAVEYARD`, `formats/worldmap.h`), the night's outdoor roll with the cemetery's table, the creature placed near the graves (`encounter_place_at`) and not round the player.
@@ -646,7 +646,7 @@ FALL.EXE sells and drops these, and using one says "You cannot use this." (UESP,
 
 ### 58. The hunter's share
 
-- **Built (2026-12-03).** `foe_share` and `foe_share_to` (`play/combat/foegear.c`): a quarter of the time, from the corpse's own seed, put in as its container is first made (`loot_set_made`); bears and sabretooths a big tooth and rats a small one beside the entry's twelve. Under the `additions` switch.
+- **Built (2026-12-03).** `foe_share` and `foe_share_to` (`play/combat/foegear.c`): a quarter of the time, from the corpse's own seed, put in as its container is first made (`loot_set_made`, told of every container made afresh, a loot table or none: nine of the kinds have no table, and until 2026-12-04 they never had their part, `docs/fixed-bugs.md`); bears and sabretooths a big tooth and rats a small one beside the entry's twelve. Under the `additions` switch. Only a creature with a corpse of its own: one slain under the open sky (an encounter in the wilds or a town, which has no keys) leaves its things in a ground pile from its loot table, or nothing, and no share (`apps/gfall/people/street.c`, `street_died`); `docs/game-later.md`.
 - **What you see.** A slain creature may carry its own part: a spider its venom, a giant scorpion its stinger, a werewolf its blood, a wraith its essence, a ghost its ectoplasm, a mummy its wrappings, a lich its dust, an orc its blood, a giant its blood, a nymph her hair, a dragonling its scales, a daedra its heart.
 - **The original.** All are FALL.EXE's ingredients (items 33 to 61), named for these very creatures. Its loot draws ingredients by a table and never by the kind that died (`docs/drugs-group0.md`, section 2).
 - **How.** At the corpse's fill (`play/items/inventory.c`), a chance (proposal: one in four) of the kind's own part, from a table of kind and item that the names write by themselves.

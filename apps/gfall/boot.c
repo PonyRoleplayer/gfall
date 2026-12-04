@@ -186,6 +186,8 @@ int seam_boot(void)
     set_words(textrsc_read);
     words_set_player(character_state(), race_name);
     set_status_intro(seam_status_intro);
+    /* A save's weather is the odds' kind, not a fog the event mood holds (play/outdoors.h). */
+    state_set_weather_saved(gfall_event_mood_weather);
     gfall_quests_install_text();
     {
         static const EnchantWorld world = {

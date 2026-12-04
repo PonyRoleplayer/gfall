@@ -17,6 +17,7 @@
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/enemies.h"
 #include "engine/core/mem.h"
+#include <string.h>
 #include "engine/scene/walker.h"
 
 /* The pitched-roof fixture: a wall at ROOF_WALL_Z up to ROOF_WALL_TOP, and a roof rising at 45 degrees from its eave at (ROOF_EAVE_Y, ROOF_EAVE_Z), a body's radius before the wall, over ROOF_RUN. */
@@ -246,6 +247,25 @@ static void bandages(void)
     check_expect(foe_share(ENEMY_SPIDER) >= 0 && foe_share(ENEMY_DAEDRA_LORD) >= 0 && foe_share(ENEMY_FIRST_CLASS) < 0 && foe_share(ENEMY_IMP) < 0 &&
                  template_place(foe_share(ENEMY_WEREWOLF), &group, &index) && group >= ITEM_GROUP_INGREDIENT_FIRST && group <= ITEM_GROUP_INGREDIENT_LAST,
                  "hunter's share: the kinds' parts are not as the table names them, or not an ingredient");
+    /* The parts by name, as FALL.EXE's templates spell them: the named template rows are the items they say. */
+    {
+        static const struct { int template_id; const char *name; } parts[] = {
+            { TEMPLATE_WEREWOLF_BLOOD, "Werewolf's blood" }, { TEMPLATE_WEREBOAR_TUSK, "Wereboar's tusk" }, { TEMPLATE_NYMPH_HAIR, "Nymph hair" },
+            { TEMPLATE_WRAITH_ESSENCE, "Wraith essence" }, { TEMPLATE_ECTOPLASM, "Ectoplasm" }, { TEMPLATE_SPIDER_VENOM, "Spider's venom" },
+            { TEMPLATE_LICH_DUST, "Lich dust" }, { TEMPLATE_DRAGON_SCALES, "Dragon's scales" }, { TEMPLATE_GIANT_SCORPION_STINGER, "Giant scorpion stinger" },
+            { TEMPLATE_MUMMY_WRAPPINGS, "Mummy wrappings" }, { TEMPLATE_GIANT_BLOOD, "Giant's blood" }, { TEMPLATE_DAEDRA_HEART, "Daedra's heart" },
+            { TEMPLATE_BIG_TOOTH, "Big tooth" }, { TEMPLATE_SMALL_TOOTH, "Small tooth" }, { TEMPLATE_ORC_BLOOD, "Orc's blood" }
+        };
+        int k, named = 1;
+
+        for (k = 0; k < (int)(sizeof(parts) / sizeof(parts[0])); k++) {
+            const ItemDef *def = template_place(parts[k].template_id, &group, &index) ? item_def(group, index) : 0;
+
+            if (!def || strcmp(def->name, parts[k].name)) { named = 0; }
+        }
+        check_expect(named && foe_share(ENEMY_RAT) == TEMPLATE_SMALL_TOOTH && foe_share(ENEMY_GHOST) == TEMPLATE_ECTOPLASM,
+                     "hunter's share: a named part's template is not the item its name says");
+    }
     /* The roll: about a quarter of the corpses, the same for the same keys, nothing for a kind with no part. */
     {
         df_u32 box = loot_container(SHARE_TEST_PLACE, SHARE_TEST_PLACE, 0.0f, 0.0f, 0.0f, -1);

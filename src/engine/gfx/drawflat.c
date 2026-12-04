@@ -402,9 +402,13 @@ typedef struct ShadowFloor {
     float x, z, y, age;
     /* The floor's rise a unit along x and along z, the plane the disc is tilted to. */
     float gx, gz;
+    /* The frame it was last asked for (g_shadow_frame; 0 never): a new entity takes the slot asked for longest ago. */
+    df_u32 seen;
     int ok;
 } ShadowFloor;
 static ShadowFloor g_shadow_floor[DRAW_SHADOWS_MOST];
+/* draw_entity_shadows' frames counted, from 1: at most DRAW_SHADOWS_MOST entities are asked for in one, so a slot not asked for in this one is always there to give. */
+static df_u32 g_shadow_frame;
 static df_u32 g_shadow_tex;
 static int g_shadows_on = 1;
 static int g_shadow_count;
@@ -435,12 +439,19 @@ int draw_shadow_upload(void)
  */
 static int shadow_floor(const Level *level, const Entity *e, float r, float secs, float *y, float *gx, float *gz)
 {
-    ShadowFloor *slot = 0, *oldest = &g_shadow_floor[0];
+    ShadowFloor *slot = 0, *spare = 0;
     int i;
 
     for (i = 0; i < DRAW_SHADOWS_MOST; i++) {
-        if (g_shadow_floor[i].e == e) { slot = &g_shadow_floor[i]; break; }
-        if (g_shadow_floor[i].age > oldest->age || !g_shadow_floor[i].e) { oldest = &g_shadow_floor[i]; }
+        ShadowFloor *at = &g_shadow_floor[i];
+
+        if (at->e == e) { slot = at; break; }
+        /*
+         * The slot to give: an empty one, else the one asked for longest ago (an entity gone from the view or from the nearest twelve). Never one asked for in this frame: taking
+         * the slot with the most age did, while a slot gone stale kept the age it had when last asked, and the entity robbed asked for five floors again the next frame, and
+         * robbed another (docs/fixed-bugs.md).
+         */
+        if (!spare || (spare->e && (!at->e || at->seen < spare->seen))) { spare = at; }
     }
     if (slot) { slot->age += secs; }
     if (!slot || slot->age > SHADOW_FLOOR_SECONDS || df_absf(slot->x - e->x) > SHADOW_FLOOR_MOVE || df_absf(slot->z - e->z) > SHADOW_FLOOR_MOVE) {
@@ -451,7 +462,7 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
          * again in twelve frames, not all in one (sixty gathers at once). A refresh starts from 0 as before.
          */
         if (!slot) {
-            slot = oldest;
+            slot = spare;
             slot->age = (float)(slot - g_shadow_floor) * (SHADOW_FLOOR_SECONDS / (float)DRAW_SHADOWS_MOST);
         } else {
             slot->age = 0.0f;
@@ -467,6 +478,7 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
             if (df_absf(slot->gx) > SHADOW_SLOPE_MOST || df_absf(slot->gz) > SHADOW_SLOPE_MOST) { slot->ok = 0; }
         }
     }
+    slot->seen = g_shadow_frame;
     *y = slot->y; *gx = slot->gx; *gz = slot->gz;
     return slot->ok;
 }
@@ -485,6 +497,7 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
     if (!g_shadows_on || !g_shadow_tex) {
         return;
     }
+    g_shadow_frame++;
     n = ent_lists(&level->scene, lists, ENT_LISTS);
     for (k = 0; k < n; k++) {
         for (i = 0; lists[k].first && i < lists[k].n; i++) {

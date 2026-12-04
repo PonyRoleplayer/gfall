@@ -90,6 +90,24 @@ static void follow_fog(int want, int witches)
     g_fog_held = want;
 }
 
+/*
+ * A save and a load. The fog held is no weather of the world's: a save notes the kind the odds had rolled under it (or the kind held before it), and a load lets it go
+ * before the loaded game's weather is set. Without the forgetting, the next frame gave the loaded game the last game's weather back (the fog's end restored what was kept
+ * before it), and a save made in the fog was loaded with the fog as the odds' own, outlasting the mist or the burning (docs/fixed-bugs.md).
+ */
+int gfall_event_mood_weather(int kind)
+{
+    if (!g_fog_held) { return kind; }
+    return g_kept_forced >= 0 ? g_kept_forced : g_kept_kind;
+}
+
+void gfall_event_mood_forget(void)
+{
+    if (g_fog_held && weather_forced() == WEATHER_FOG) { weather_force(-1); }
+    g_fog_held = 0;
+    g_kept_forced = -1;
+}
+
 static void follow_tint(const OutdoorLook *look, int region)
 {
     DaylightTint tint;

@@ -35,6 +35,7 @@
 #include "game/dagger/play/ui/options.h"
 #include "game/dagger/play/character/chargen.h"
 #include "game/dagger/tables/itemdefs.h"
+#include "game/dagger/play/quests/quest.h"
 #include "engine/core/mem.h"
 #include "engine/scene/walker.h"
 #include "engine/scene/keep.h"
@@ -543,6 +544,64 @@ static void flyer_corpse(void)
     check_expect(dungeon_health(0) <= 0 && g_entity[0].dead,"a flyer is killed in the air");
     for (i = 0; i < 100; i++) { dungeon_step(&g_scene,&g_cam,0.05f); }
     check_expect(g_entity[0].y < 5,"a flyer killed in the air falls to the floor");
+}
+
+/*
+ * The hunter's share once (docs/game-additions.md 58): a quest's creature's corpse is made as it dies (its quest item goes in), and that making puts the share in
+ * (dg_share_made); the death then rolled the share again from the same seed, and a quest's rat that won the roll left two small teeth (docs/fixed-bugs.md). The same rat,
+ * a quest's or not, leaves the same corpse. SHARE_THING_FIRST.. are things tried for one whose roll gives the part; SHARE_QUEST_FOE is a quest foe number no quest uses.
+ */
+#define SHARE_THING_FIRST 0x200u
+#define SHARE_THING_TRIES 400u
+#define SHARE_QUEST_FOE 4095
+#define SHARE_KILL 100000
+static int share_count(df_u32 container, int group, int index)
+{
+    int i, n = 0;
+
+    for (i = 0; container && i < object_span(); i++) {
+        const ObjectInfo *o = object_row(i);
+
+        if (o->id && o->parent == container && o->group == group && o->index == index) { n += o->count > 0 ? o->count : 1; }
+    }
+    return n;
+}
+static void drop_corpse(df_u32 container)
+{
+    int i;
+
+    for (i = 0; container && i < object_span(); i++) { if (object_row(i)->id && object_row(i)->parent == container) { object_delete(object_row(i)->id); } }
+    if (container) { object_delete(container); }
+}
+static int share_kill(df_u32 thing, int quest)
+{
+    static const int rats[2] = {ENEMY_RAT, ENEMY_RAT};
+    int group, index, n;
+
+    arena(0); g_entity[0].key.thing = thing;
+    dungeon_open(&g_scene,rats,g_passive,g_rate); dungeon_loaded(0);
+    if (quest) { dungeon_set_quest(0, QUEST_FOE_THING(SHARE_QUEST_FOE, 0)); }
+    dg_hit_foe(&g_scene,0,SHARE_KILL,0.0f);
+    (void)dungeon_container(0);
+    template_place(foe_share(ENEMY_RAT),&group,&index);
+    n = share_count(loot_container_find(g_entity[0].key.place,thing),group,index);
+    drop_corpse(loot_container_find(g_entity[0].key.place,thing));
+    return n;
+}
+static void hunter_share_once(void)
+{
+    df_u32 scratch, thing;
+    int quest, plain;
+
+    /* A rat whose roll gives its tooth: tried on a corpse of the test's own. */
+    scratch = loot_container(g_entity[0].key.place, SHARE_THING_FIRST - 1u, 0.0f, 0.0f, 0.0f, -1);
+    for (thing = SHARE_THING_FIRST; thing < SHARE_THING_FIRST + SHARE_THING_TRIES && !foe_share_to(ENEMY_RAT, g_entity[0].key.place, thing, scratch); thing++) { }
+    drop_corpse(scratch);
+    check_expect(thing < SHARE_THING_FIRST + SHARE_THING_TRIES, "hunter's share: no rat of the tries carried its tooth");
+    plain = share_kill(thing, 0);
+    quest = share_kill(thing, 1);
+    check_expect(plain >= 1 && quest == plain, "hunter's share: a quest's creature carried its part twice, or a rat whose roll gives it had none");
+    dungeon_close();
 }
 
 static void marker_pacification(void)
@@ -1421,7 +1480,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); flyer_corpse(); hunter_share_once(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

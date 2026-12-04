@@ -420,8 +420,11 @@ int seam_land(Camera *camera, int restoring, int changing)
         const char *said;
         said = travel_said(); if (said) { msg_set(said); }
     }
-    /* A load arrives at the weather its save was made in, at once (GameState.weather): a forced kind (the witches' fog) is the event mood's to force again. */
-    if (restoring) { weather_set(game_state()->weather); }
+    /*
+     * A load arrives at the weather its save was made in, at once (GameState.weather, the odds' kind and never the event mood's own fog). The fog this game held is let go
+     * first (gfall_event_mood_forget): the event mood forces it again on the next frame where the loaded game has its reason (the witches' burning, the morning mist).
+     */
+    if (restoring) { gfall_event_mood_forget(); weather_set(game_state()->weather); }
     /* Intentional departure from FALL.EXE: show the building's name on entry.
      * The original shows the name when the player inspects the building from outside. */
     if (world_where()->where.kind == WHERE_INSIDE) {

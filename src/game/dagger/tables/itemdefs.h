@@ -49,6 +49,16 @@ enum { MISC_SPELLBOOK = 0, MISC_SOUL_TRAP = 1, MISC_LETTER_OF_CREDIT = 2, MISC_H
 #define CURIO_LETTER 5
 /* The curios' bandage (group 9, index 2: template 249), used to bind wounds (ours, docs/game-additions.md 42). */
 #define CURIO_BANDAGE 2
+/*
+ * Ingredients by their row in FALL.EXE's item templates (tables/itemdata.h, the 288; template_place finds the group and index), the ones named for
+ * a creature: the parts the hunter's share gives (ours, play/combat/foegear.c, docs/game-additions.md 58).
+ */
+enum {
+    TEMPLATE_WEREWOLF_BLOOD = 33, TEMPLATE_WEREBOAR_TUSK = 34, TEMPLATE_NYMPH_HAIR = 36, TEMPLATE_WRAITH_ESSENCE = 38, TEMPLATE_ECTOPLASM = 39,
+    TEMPLATE_SPIDER_VENOM = 41, TEMPLATE_LICH_DUST = 45, TEMPLATE_DRAGON_SCALES = 46, TEMPLATE_GIANT_SCORPION_STINGER = 47,
+    TEMPLATE_MUMMY_WRAPPINGS = 49, TEMPLATE_GIANT_BLOOD = 50, TEMPLATE_DAEDRA_HEART = 53, TEMPLATE_BIG_TOOTH = 56, TEMPLATE_SMALL_TOOTH = 58,
+    TEMPLATE_ORC_BLOOD = 61
+};
 enum { WEAPON_SHORT_BOW = 16, WEAPON_LONG_BOW = 17, WEAPON_ARROW = 18 };
 enum { MENS_KHAJIIT_SUIT = 15, WOMENS_KHAJIIT_SUIT = 11 };
 

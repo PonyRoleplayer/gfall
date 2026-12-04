@@ -39,7 +39,8 @@ int encounter_crime_kind(int k);
  * Graveyards by night (ours, docs/game-additions.md 41): under the switch (additions_on), at night out of doors on a graveyard's pixel that no
  * running quest names (quest_location_in_use), the roll is ENC_GRAVEYARD_TIMES as likely as the night's and draws from the crypt's table
  * (ENC_TABLE_GRAVEYARD, the dead of the crypt beneath), the undead alone (rerolled up to ENC_DAY_REROLLS times), put unseen among the stones as
- * a settlement's are (ENC_HIDDEN_INNER..ENC_HIDDEN_OUTER). By day the graveyard is a quiet place, its roll the wilderness's as before.
+ * a settlement's are (ENC_HIDDEN_INNER..ENC_HIDDEN_OUTER): inside the graveyard's blocks, where the site calls it a settlement, and on the rest
+ * of its pixel alike. By day the graveyard is a quiet place, its roll what it was before (none inside its blocks, the wilderness's outside).
  */
 #define ENC_GRAVEYARD_TIMES 3
 #define ENC_TABLE_GRAVEYARD DUN_TYPE_CRYPT

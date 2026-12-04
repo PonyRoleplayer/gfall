@@ -120,6 +120,28 @@ static void check_graveyard_encounters(void)
     }
     printf("graveyards: %d of the crypt's dead at night against %d of the wilds' in %d rolls\n", night_graves, night_wilds, GRAVE_TEST_MINUTES);
     check_expect(night_graves > night_wilds * 2 && undead, "graveyards: the dead do not walk a graveyard by night more often than the wilds' roll, or a living thing came");
+    /*
+     * Among the stones themselves: inside the graveyard's blocks the app's site says settlement (hold_outdoor_site: every location with blocks), and the dead came only on the
+     * rest of its pixel, never where the player stands in it (docs/fixed-bugs.md). They come there too, more often than the settlement's own night roll, undead alone.
+     */
+    {
+        int stones = 0, street = 0;
+
+        g_settlement = 1; random_seed(3);
+        for (i = 0; i < GRAVE_TEST_MINUTES; i++) {
+            g_graveyard = 1;
+            if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) {
+                stones++;
+                if (foe_category(g_spawned_kind) != FOE_UNDEAD || ENEMY_IS_CLASS(g_spawned_kind)) { undead = 0; }
+                encounter_update(&g_scene,&far);
+            }
+            g_graveyard = 0;
+            if (encounter_minute(&g_scene,&camera,(df_u32)ENC_ROLL_MINUTES,ENCOUNTER_REST)) { street++; encounter_update(&g_scene,&far); }
+        }
+        g_settlement = 0;
+        printf("graveyards: %d of the crypt's dead among the stones against %d of a settlement's night in %d rolls\n", stones, street, GRAVE_TEST_MINUTES);
+        check_expect(stones > street * 2 && undead, "graveyards: the dead do not walk among the stones (inside the graveyard's blocks) by night, or a living thing came");
+    }
     /* The switch off: a graveyard rolls as the wilds do, draw for draw; and so does a graveyard by day. */
     {
         int off_rolls = 0, wild_rolls = 0, day_rolls = 0;
@@ -267,13 +289,15 @@ void check_encounter(void)
                  "the released soul joins the current dungeon as a living creature");
     if (entity && entity->dead) {
         df_u32 box;
-        int original;
+        int original, taken;
 
         original = spawn_count();
         for (i = original; i < ENCOUNTERS && encounter_try(&camera); i++) { }
         check_expect(i == ENCOUNTERS && !encounter_try(&camera),
                      "a full dungeon pool retains an unsearched corpse");
         box = loot_container(entity->key.place,entity->key.thing,entity->x,entity->y,entity->z,-1);
+        /* Looted: what it holds taken (a rat may carry its tooth, the hunter's share, docs/game-additions.md 58). */
+        for (taken = 0; box && taken < object_span(); taken++) { if (object_row(taken)->id && object_row(taken)->parent == box) { object_delete(object_row(taken)->id); } }
         check_expect(box && encounter_try(&camera) && spawn_count() == ENCOUNTERS &&
                      !loot_container_find(key.place,key.thing) && !keep_find(key),
                      "a looted dungeon corpse gives its slot to a new encounter");

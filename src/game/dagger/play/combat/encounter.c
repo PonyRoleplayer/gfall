@@ -608,8 +608,12 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     minute %= MINUTES_PER_DAY;
     night = minute < DAWN_MINUTE || minute > DUSK_MINUTE;
     if (climate == CLIMATE_OCEAN || (settlement && !night)) { return 0; }
-    /* Graveyards by night (encounter.h, ours): the crypt's dead among the stones, three times as often. */
-    if (!settlement && night && g_outdoors->graveyard && additions_on()) {
+    /*
+     * Graveyards by night (encounter.h, ours): the crypt's dead among the stones, three times as often. Inside the graveyard's own blocks the
+     * site says settlement (every location with blocks is one to hold_outdoor_site), so the settlement's own roll is not asked first: a
+     * test for !settlement here left the stones themselves without their dead (docs/fixed-bugs.md).
+     */
+    if (night && g_outdoors->graveyard && additions_on()) {
         int region, index;
 
         if (g_outdoors->graveyard(camera,&region,&index) && !quest_location_in_use(region,index)) {
