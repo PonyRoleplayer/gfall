@@ -453,6 +453,7 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
 {
     ShadowPick pick[DRAW_SHADOWS_MOST];
     EntList lists[ENT_LISTS];
+    float far_now, fog_near, fog_far;
     int n, k, i, j, picked = 0;
 
     g_shadow_count = 0;
@@ -479,18 +480,28 @@ void draw_entity_shadows(const Camera *cam, const Basis *basis, const Level *lev
     if (!picked) {
         return;
     }
+    draw_view(&far_now, &fog_near, &fog_far);
     glide_bind(g_shadow_tex);
     glide_shadow(1);
     for (i = 0; i < picked; i++) {
         const Entity *e = pick[i].e;
         float r = (e->radius * SHADOW_SPAN * 0.5f > SHADOW_SIZE_LEAST * 0.5f ? e->radius * SHADOW_SPAN * 0.5f : SHADOW_SIZE_LEAST * 0.5f), y, high;
+        float water, fog;
+        df_u32 color;
         Vtx v[4];
 
         if (!shadow_floor(level, e, r, secs, &y)) { continue; }
-        /* Higher over its floor, smaller: none at SHADOW_DROP_MOST. */
+        /* None on a floor under water: the surface is drawn over it, and a disc in the murk would be the water's own colour darkened. */
+        if (scene_water_at(&level->scene, e->x, e->z, &water, &color) && water > y) { continue; }
+        /* Higher over its floor, smaller and fainter: none at SHADOW_DROP_MOST. */
         high = (e->y - y) / SHADOW_DROP_MOST;
         if (high < 0.0f) { high = 0.0f; }
         if (high >= 1.0f) { continue; }
+        /* Into the fog, fainter: none where the fog is solid (the frame's fog, linear in distance from its start). */
+        fog = fog_far > fog_near ? (df_sqrt(pick[i].d2) - fog_near) / (fog_far - fog_near) : 0.0f;
+        if (fog < 0.0f) { fog = 0.0f; }
+        if (fog >= 1.0f) { continue; }
+        glide_shadow_strength((1.0f - high) * (1.0f - fog));
         r *= 1.0f - high;
         y += SHADOW_LIFT;
         camera_view(cam, basis, e->x - r, y, e->z - r, &v[0].x, &v[0].y, &v[0].z); v[0].u = 0.0f; v[0].v = 0.0f;

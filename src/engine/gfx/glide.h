@@ -287,8 +287,11 @@ void glide_water(int on, df_u32 rgb, int alpha);
 void glide_water_tex(df_u32 handle, df_u32 rgb, int alpha);
 /*
  * Blob shadows (docs/sprites.md, Blob shadows): the frame multiplied by the bound picture (white keeps it, grey darkens it), clamped
- * addressing, depth tested but not written, no fog. Off puts the scene's state back.
+ * addressing, depth tested but not written, no fog (Glide fogs before the blend: a far disc would come out the fog's colour, lighter, not
+ * darker). Off puts the scene's state back. glide_shadow_strength takes the picture toward white by 1 - strength (0..1), for the next
+ * quads: what the fog and the height leave of a shadow, one constant register a quad.
  */
 void glide_shadow(int on);
+void glide_shadow_strength(float strength);
 
 #endif

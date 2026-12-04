@@ -372,13 +372,17 @@ void glide_shadow(int on)
         return;
     }
     if (on) {
-        /* The texel alone, multiplying what is there: src * dst. */
+        /*
+         * The texel taken toward white by the strength, multiplying what is there: src = texel * k + (1 - k), the constant's alpha k and its
+         * grey 1 - k (glide_shadow_strength), then src * dst.
+         */
         gld_api.color(
-            GR_COMBINE_FUNCTION_SCALE_OTHER,
-            GR_COMBINE_FACTOR_ONE,
+            GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+            GR_COMBINE_FACTOR_LOCAL_ALPHA,
             GR_COMBINE_LOCAL_CONSTANT,
             GR_COMBINE_OTHER_TEXTURE,
             FXFALSE);
+        glide_shadow_strength(1.0f);
         gld_api.tex_combine(
             GR_TMU0,
             GR_COMBINE_FUNCTION_LOCAL,
@@ -400,6 +404,19 @@ void glide_shadow(int on)
     gld_api.tex_clamp(GR_TMU0, GR_TEXTURECLAMP_WRAP, GR_TEXTURECLAMP_WRAP);
     gld_alpha_apply();
     color_textured();
+}
+
+void glide_shadow_strength(float strength)
+{
+    int k, grey;
+
+    if (!gld_opened) {
+        return;
+    }
+    strength = strength < 0.0f ? 0.0f : (strength > 1.0f ? 1.0f : strength);
+    k = df_iround(strength * 255.0f);
+    grey = 255 - k;
+    gld_api.constant(((GrColor_t)k << 24) | ((GrColor_t)grey << 16) | ((GrColor_t)grey << 8) | (GrColor_t)grey);
 }
 
 /*
