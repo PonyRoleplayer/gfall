@@ -1723,7 +1723,8 @@ static void check_feed(void)
 }
 
 /*
- * The soak (GFALL_MONKEY=frames in the environment, GFALL_MONKEY_SEED=n for another stream; not part of a plain run): random keys, clicks, the wheel and screens opened for that many frames in the Hold, and after each one the
+ * The soak (GFALL_MONKEY=frames in the environment, GFALL_MONKEY_SEED=n for another stream, GFALL_MONKEY_FLAGS=n for the preferences' flags, GFALL_MONKEY_PLACE=name with
+ * GFALL_MONKEY_TOWN for another town than Daggerfall; not part of a plain run): random keys, clicks, the wheel and screens opened for that many frames in the Hold, and after each one the
  * rule the frame relies on: with no screen up the mode is the world's with nothing under it, and a page that is up has a mode pushed for it. A screen left with a mode and no page
  * stops the game's clock (state_mode_settle). The options and the maps are closed as soon as they open (their Load and travel hand the frame to the app), and the dead are raised.
  */
@@ -1868,6 +1869,7 @@ static void monkey(int frames)
  */
 #include <stddef.h>
 #include "engine/scene/keep.h"
+#include "engine/core/log.h"
 #include "engine/ui/cmd.h"
 #include "game/dagger/play/cheats.h"
 int seam_open_place(int restoring, int changing, float *x, float *y, float *z);
@@ -2148,12 +2150,19 @@ void check_ui(const char *root)
         /* Where the keys play: the Hold, the player stood in it (it is open here, with nobody in it: the soak used to walk off into the void under the origin), or with
          * GFALL_MONKEY_TOWN=hour Daggerfall's streets at that hour. */
         if (getenv("GFALL_MONKEY_TOWN")) {
-            cmd_run("goto Daggerfall"); check_world_change();
+            /* GFALL_MONKEY_PLACE=name: another map location than Daggerfall, as the console's goto names it. */
+            char line[96];
+
+            log_format(line, sizeof(line), "goto %s", getenv("GFALL_MONKEY_PLACE") ? getenv("GFALL_MONKEY_PLACE") : "Daggerfall");
+            cmd_run(line); check_world_change();
             state_pass_minutes((df_u32)((atoi(getenv("GFALL_MONKEY_TOWN")) * 60 + MINUTES_PER_DAY - (int)(game_state()->minutes % MINUTES_PER_DAY)) % MINUTES_PER_DAY));
         } else if (seam_land(&g_camera, 0, 0)) { seam_creatures(&g_camera); seam_prime(&g_camera); }
         move_camera(&g_camera);
         /* GFALL_MONKEY_SEED=n: another stream of keys than the soak's own (MONKEY_SEED), for many soaks side by side. */
         if (getenv("GFALL_MONKEY_SEED")) { g_monkey = (df_u32)atol(getenv("GFALL_MONKEY_SEED")); }
+        /* GFALL_MONKEY_FLAGS=n: the preferences' flags set for the soak (config.h; CONFIG_FLAG_NO_ADDITIONS plays FALL.EXE's rules alone). */
+        if (getenv("GFALL_MONKEY_FLAGS")) { Config flagged = *game_config(); flagged.flags |= atoi(getenv("GFALL_MONKEY_FLAGS")); config_set(&flagged); }
+        printf("soak: starts in region %d, location %d\n", world_where()->where.region, world_where()->where.index);
         monkey(atoi(getenv("GFALL_MONKEY")));
         fflush(0);
         _exit(check_failed() ? 1 : 0);
