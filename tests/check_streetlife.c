@@ -853,6 +853,57 @@ static void street_talk_check(void)
 
 /* The street (the people pool as the original's pedestrians): someone in sight is a witness; a swing's hit kills the person in front, a murder seen, and the watch comes; the court sends it away. */
 
+/*
+ * The event mood under a shaken street (docs/game-additions.md 66, the witches' fog of docs/game-events-ambience.md): MOOD_SHAKE_DAYS of Daggerfall's minutes, one a step,
+ * with a burning, a plague, the rain or the sun begun or the events cleared now and then (one minute in MOOD_SHAKE_ODDS each, on a stream of the check's own); then,
+ * events cleared, MOOD_QUIET_MINUTES of a fair noon: no fog of the mood's is held (it gave every one back), and it held one while the witches burned.
+ */
+#define MOOD_SHAKE_DAYS 2u
+#define MOOD_SHAKE_ODDS 400
+#define MOOD_SHAKE_SEED 12345u
+#define MOOD_QUIET_DAY 3u
+#define MOOD_QUIET_NOON 700u
+#define MOOD_QUIET_MINUTES 30u
+enum { MOOD_SHAKE_WITCHES, MOOD_SHAKE_CLEAR, MOOD_SHAKE_RAIN, MOOD_SHAKE_SUN, MOOD_SHAKE_PLAGUE };
+static void street_mood_shake_check(void)
+{
+    static EventsState events_was;
+    GameState *state = (GameState *)game_state();
+    unsigned long minutes = state->minutes, t, start;
+    Config c = *game_config(), was = *game_config();
+    Weather weather_was;
+    int region, held = weather_forced(), fogged = 0;
+
+    cmd_run("goto Daggerfall"); check_world_change();
+    events_was = *events_state(); weather_state(&weather_was);
+    region = world_where()->where.region;
+    c.flags &= ~CONFIG_FLAG_NO_REGION_EVENTS; config_set(&c);
+    weather_force(-1);
+    start = minutes - minutes % MINUTES_PER_DAY + MINUTES_PER_DAY;
+    seed_stream_begin(MOOD_SHAKE_SEED);
+    for (t = 0; t < MOOD_SHAKE_DAYS * MINUTES_PER_DAY; t++) {
+        int roll = random_range(0, MOOD_SHAKE_ODDS - 1);
+
+        state->minutes = start + t;
+        if (roll == MOOD_SHAKE_WITCHES) { events_begin(region, EVENT_WITCHES, -1, EVENTS_DAYS_MOST); }
+        else if (roll == MOOD_SHAKE_CLEAR) { events_clear(region); }
+        else if (roll == MOOD_SHAKE_RAIN) { weather_set(WEATHER_RAIN); }
+        else if (roll == MOOD_SHAKE_SUN) { weather_set(WEATHER_SUNNY); }
+        else if (roll == MOOD_SHAKE_PLAGUE) { events_begin(region, EVENT_PLAGUE, -1, EVENTS_DAYS_MOST); }
+        seam_world_step(&g_camera, 0.0f);
+        fogged += weather_forced() == WEATHER_FOG;
+    }
+    seed_stream_end();
+    events_clear(region);
+    for (t = 0; t < MOOD_QUIET_MINUTES; t++) { state->minutes = start + MOOD_QUIET_DAY * MINUTES_PER_DAY + MOOD_QUIET_NOON + t; seam_world_step(&g_camera, 0.0f); }
+    printf("mood shake: the fog held %d of %u minutes; at a quiet noon the weather held %d\n", fogged, (unsigned)(MOOD_SHAKE_DAYS * MINUTES_PER_DAY), weather_forced());
+    check_expect(fogged > 0 && weather_forced() < 0, "mood shake: the witches never fogged the street, or a quiet noon after them still held a fog");
+    *events_state() = events_was; config_set(&was);
+    state->minutes = minutes;
+    weather_set(weather_was.kind); weather_force(held);
+    seam_world_step(&g_camera, 0.0f);
+}
+
 void check_street_life(void)
 {
     street_mood_check();
@@ -865,6 +916,7 @@ void check_street_life(void)
     street_night_watch_check();
     street_talk_check();
     street_mist_check();
+    street_mood_shake_check();
     street_eclipse_check();
     /* Last: it loads a save, and the street the checks above set up is the loaded game's after it. */
     street_fog_save_check();
