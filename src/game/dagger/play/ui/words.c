@@ -1,6 +1,5 @@
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/play/ui/words.h"
-#include "game/dagger/play/people/names.h"
 #include "game/dagger/formats/textrsc.h"
 #include "game/dagger/tables/tables.h"
 #include "engine/core/df.h"
@@ -68,13 +67,19 @@ static df_u32 g_name_seed;
 
 static void name_seed_take(void) { g_name_seed = watcom_next(&g_dice); }
 
+/* The game's names (words_set_namer); none in a program that has no people (dfrec, the viewers), and %fn says nothing there. */
+static void (*g_namer)(int bank, int female, df_u32 seed, char *out, int cap);
+
+void words_set_namer(void (*namer)(int bank, int female, df_u32 seed, char *out, int cap)) { g_namer = namer; }
+
 /* A random name for %fn and its kin: the bank drawn first on the code's stream, then the name on the stream after it. */
 static void random_name(df_u32 offset, int female, char *out, int cap)
 {
     df_u32 seed = g_name_seed + offset;
     int bank = (int)(watcom_next(&seed) & NAME_ROLL_BANKS);
 
-    name_seeded(bank, female, seed, out, cap);
+    if (cap > 0) { out[0] = 0; }
+    if (g_namer) { g_namer(bank, female, seed, out, cap); }
 }
 
 void words_set_roll(int (*roll)(int n)) { g_roll = roll; }

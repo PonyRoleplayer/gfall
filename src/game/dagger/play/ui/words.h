@@ -1,6 +1,8 @@
 #ifndef DF_WORDS_H
 #define DF_WORDS_H
 
+#include "engine/core/df.h"
+
 
 /*
  * What people say: TEXT.RSC's records with their %macros filled in. Read
@@ -16,6 +18,12 @@
 
 /* The game's dice for the variant of a record (n variants: 0..n-1); a simple generator of its own until it gives them. */
 void words_set_roll(int (*roll)(int n));
+
+/*
+ * The game's names for %fn, %fn2, %mn and %mn2 (play/people/names.h, name_seeded: a bank, a sex and a seed). Installed by the game: words.c is linked by programs that
+ * have no people (dfrec, the viewers), which cannot link the names; without it the codes say nothing.
+ */
+void words_set_namer(void (*namer)(int bank, int female, df_u32 seed, char *out, int cap));
 
 /* The game's live character and the race names its character sheet uses. */
 struct CharacterState;

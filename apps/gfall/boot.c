@@ -185,6 +185,7 @@ int seam_boot(void)
     set_save_capture(seam_capture_world);
     set_words(textrsc_read);
     words_set_player(character_state(), race_name);
+    words_set_namer(name_seeded);
     set_status_intro(seam_status_intro);
     /* A save's weather is the odds' kind, not a fog the event mood holds (play/outdoors.h). */
     state_set_weather_saved(gfall_event_mood_weather);

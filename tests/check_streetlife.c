@@ -30,6 +30,8 @@
 #include "engine/ui/cmd.h"
 #include "engine/core/mem.h"
 #include "game/dagger/play/save/save.h"
+#include "game/dagger/play/outdoors.h"
+#include "game/dagger/play/travel/travel.h"
 
 /* check_world.c's camera and place change (check_world_camera, check_world_change). */
 #define g_camera (*check_world_camera())
@@ -570,6 +572,42 @@ static void street_fog_save_check(void)
     seed_stream_end();
 }
 
+/*
+ * Morning mist (docs/game-additions.md 66) through the event mood in Daggerfall's streets: on a fair morning its roll gives a mist, the fog comes; at MIST_UNTIL the weather the odds
+ * had rolled comes back and nothing is held. MIST_TEST_DAYS mornings are tried for one with a mist.
+ */
+#define MIST_TEST_DAYS 400
+static void street_mist_check(void)
+{
+    GameState *state = (GameState *)game_state();
+    unsigned long minutes = state->minutes, day, morning = 0;
+    Weather weather_was, w;
+    int held = weather_forced(), climate, found = 0;
+
+    cmd_run("goto Daggerfall"); check_world_change();
+    weather_state(&weather_was);
+    climate = travel_climate(world_where()->px, world_where()->py);
+    if (!outdoors_mist_climate(climate)) { printf("mist: Daggerfall's climate %d has no mist; not checked\n", climate); return; }
+    weather_force(-1); weather_set(WEATHER_SUNNY);
+    for (day = minutes / MINUTES_PER_DAY + 1u; day < minutes / MINUTES_PER_DAY + MIST_TEST_DAYS && !found; day++) {
+        morning = day * MINUTES_PER_DAY + MIST_FROM;
+        state->minutes = morning;
+        seam_world_step(&g_camera, 0.0f);
+        found = outdoors_misty(morning, climate, clock_season(), 1);
+    }
+    check_expect(found, "mist: no morning of the tries in Daggerfall's woods had a mist");
+    if (found) {
+        check_expect(weather_forced() == WEATHER_FOG, "mist: a misty morning in Daggerfall's streets did not bring the fog");
+        state->minutes = morning - MIST_FROM + MIST_UNTIL;
+        seam_world_step(&g_camera, 0.0f);
+        weather_state(&w);
+        check_expect(weather_forced() < 0 && w.kind == WEATHER_SUNNY, "mist: eight o'clock did not give the sun back, or kept the fog held");
+    }
+    state->minutes = minutes;
+    weather_set(weather_was.kind); weather_force(held);
+    seam_world_step(&g_camera, 0.0f);
+}
+
 /* A struck guard's assault does not lower a charge the watch already pursues (docs/game-events.md 8.4). */
 static void street_charge_check(void)
 {
@@ -791,6 +829,7 @@ void check_street_life(void)
     street_charge_check();
     street_night_watch_check();
     street_talk_check();
+    street_mist_check();
     /* Last: it loads a save, and the street the checks above set up is the loaded game's after it. */
     street_fog_save_check();
 }
