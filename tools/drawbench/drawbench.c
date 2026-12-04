@@ -3,18 +3,24 @@
  * nothing (stubglide.c): the code is the target's (i686, pentium-mmx,
  * x87), so the relative cost of the stages is closer to the 233's than a
  * 64-bit host build's. Not built by make: tools/drawbench/build writes
- * build/drawbench/. Three places: Privateer's Hold, Daggerfall loaded
- * whole, and the streamed world at Daggerfall. In each the camera turns
- * round at its start, a frame a step; in the two towns it then turns at
- * each standpoint of a grid round the start, its eye clear of every
- * model's box. Each frame-profile stage (docs/profile.md) is summed, with
- * what the card was sent and the occlusion cells' counts.
+ * build/drawbench/. The places: Privateer's Hold loaded whole (turned
+ * round at its start, then at 48 of its flats) and streamed by block as
+ * GFALL opens a dungeon; Daggerfall's castle (its start and its flats);
+ * Daggerfall loaded whole and the streamed world at Daggerfall (their
+ * start, then a grid of standpoints round it, the eye clear of every
+ * model's box); and the stream walked east 22 chunks, its longest step a
+ * frame by name. Each frame-profile stage (docs/profile.md) is summed,
+ * with what the card was sent and the occlusion cells' counts. Beside
+ * them: df_ifloord on the x87 at both precisions, the land's sampler,
+ * the mixer, a 256 sprite's sharp copy, and every ARCH3D model parsed.
  *
  * Environment: BENCH_REPEAT=n turns n times; BENCH_OCC=0 turns occlusion
  * off, BENCH_REST=0 builds its cells every frame (docs/culling.md, When
- * occlusion does not pay); BENCH_SAMPLE=1 samples the main thread about
- * every millisecond into samples.txt, for names.py (the profile build);
- * BENCH_SAMPLE_US=n samples every n microseconds instead, spinning.
+ * occlusion does not pay); BENCH_FAR=units sets the far clip; BENCH_MESHES=1
+ * parses every model (BENCH_MESH_RECORD=r one, many times); BENCH_SPRITE=1
+ * stops after the sprite's copy; BENCH_SAMPLE=1 samples the main thread
+ * about every millisecond into samples.txt, for names.py (the profile
+ * build); BENCH_SAMPLE_US=n samples every n microseconds instead, spinning.
  * Host microseconds; the 233 is taken as 50 or more times.
  */
 #include <windows.h>
