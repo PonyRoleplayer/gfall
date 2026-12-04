@@ -2,8 +2,11 @@
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/play/items/ground.h"
+#include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/quests/quest.h"
+#include "game/dagger/play/config.h"
 #include "../seam.h"
 #include "../screen/screen.h"
 #include "../sound.h"
@@ -526,13 +529,26 @@ static void street_died(int kind, Entity *e)
         }
     } else if (encounter_outdoor_actor(e)) {
         df_u32 pile;
-        int index, table;
+        int index, table, share;
 
         index = dungeon_index(e);
         table = dungeon_loot_list(index);
-        if (table < 0 && kind < 128) { return; }
+        /*
+         * The hunter's share (ours, docs/game-additions.md 58) under the open sky: a creature here has no keys and no corpse of its own, so the
+         * part goes into the ground pile its things are left in, made for a kind with a part even when it has no loot table (a bear, a rat, a
+         * werewolf). The roll is the pile's own seed, as a corpse's is its keys': two of a kind slain in one of its cells (ground.c) share it.
+         */
+        share = additions_on() && foe_share(kind) >= 0;
+        if (table < 0 && !ENEMY_IS_CLASS(kind) && !share) { return; }
         pile = ground_pile(e->x,e->y,e->z,table);
         dungeon_gear_to(index,pile);
+        if (share && pile) {
+            const ObjectInfo *at = object_at(pile);
+
+            (void)foe_share_to(kind, at->place_key, at->thing_key, pile);
+            /* A pile made only for the share, and the roll lost: nothing is kept for it, not an empty row in the objects (a ground pile with nothing is not shown). */
+            if (!inventory_rows(pile,-1,0,0)) { object_delete(pile); }
+        }
     }
 }
 

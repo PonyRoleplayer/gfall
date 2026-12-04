@@ -28,6 +28,8 @@
 #include "game/dagger/play/save/save.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/combat/encounter.h"
+#include "game/dagger/play/combat/foegear.h"
+#include "game/dagger/play/config.h"
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/items/describe.h"
 #include "game/dagger/tables/traveldefs.h"
@@ -1854,6 +1856,77 @@ static void check_open_sky_save(void)
 }
 
 /*
+ * The hunter's share under the open sky (docs/game-additions.md 58, 2026-12-04): a creature slain on the street has no keys and no corpse of its own, so its part goes into the
+ * ground pile where it fell. OPEN_SKY_SHARE_RATS rats are let out and slain OPEN_SKY_SHARE_STEP apart, each in a ground cell of its own (ground.c, past a cell's side): some leave
+ * their tooth, and one that leaves none leaves no pile either (a rat has no loot table, and an empty pile is not kept). With the switch off, none leaves anything.
+ */
+#define OPEN_SKY_SHARE_RATS 16
+#define OPEN_SKY_SHARE_STEP 96.0f
+#define OPEN_SKY_SHARE_KILL 100000
+/* The most ground piles the street holds before the rats (from the tests before): those are kept, and every other pile after the rats is theirs. */
+#define OPEN_SKY_SHARE_PILES_MOST 256
+static df_u32 g_open_sky_had[OPEN_SKY_SHARE_PILES_MOST];
+static int g_open_sky_had_n;
+static int open_sky_pile(const ObjectInfo *o) { return o->id && o->type == RECORD_CONTAINER && o->parent == WORLD_ROOT && GROUND_PILE_KEY(o->thing_key); }
+/* Slay OPEN_SKY_SHARE_RATS rats let out on the street, each a step further along x: the piles they leave and the items of group and index in them, the piles taken away after. */
+static void open_sky_rats(int group, int index, int *piles, int *teeth)
+{
+    const Scene *scene = &seam_level()->scene;
+    int before = dungeon_count(), r, i, k, j;
+
+    g_open_sky_had_n = 0;
+    for (i = 0; i < object_span() && g_open_sky_had_n < OPEN_SKY_SHARE_PILES_MOST; i++) { if (open_sky_pile(object_row(i))) { g_open_sky_had[g_open_sky_had_n++] = object_row(i)->id; } }
+    for (r = 0; r < OPEN_SKY_SHARE_RATS; r++) {
+        gfall_release_soul(ENEMY_RAT);
+        for (i = before; i < dungeon_count(); i++) {
+            Entity *e = dungeon_entity(i);
+
+            if (dungeon_kind(i) != ENEMY_RAT || !e->live || e->dead || !encounter_outdoor_actor(e)) { continue; }
+            e->x = g_camera.x + OPEN_SKY_SHARE_STEP * (float)(r + 1); e->z = g_camera.z;
+            dg_hit_foe(scene, i, OPEN_SKY_SHARE_KILL, 0.0f);
+        }
+    }
+    *piles = *teeth = 0;
+    for (i = 0; i < object_span(); i++) {
+        const ObjectInfo *o = object_row(i);
+        df_u32 pile = o->id;
+
+        if (!open_sky_pile(o)) { continue; }
+        for (k = 0; k < g_open_sky_had_n && g_open_sky_had[k] != pile; k++) { }
+        if (k < g_open_sky_had_n) { continue; }
+        (*piles)++;
+        for (j = 0; j < object_span(); j++) {
+            const ObjectInfo *in = object_row(j);
+
+            if (!in->id || in->parent != pile) { continue; }
+            if (in->group == group && in->index == index) { (*teeth)++; }
+            object_delete(in->id);
+        }
+        object_delete(pile);
+    }
+    for (i = dungeon_count() - 1; i >= 0; i--) { if (encounter_outdoor_actor(dungeon_entity(i))) { dungeon_remove(i); } }
+    encounter_update(scene, &g_camera);
+}
+static void check_open_sky_share(void)
+{
+    Config was = *game_config(), off = *game_config();
+    /* The game's dice as they were: the suites after this one (the street's talk) are run on them. */
+    df_u32 stream = game_state()->random;
+    int group, index, piles, teeth;
+
+    check_expect(template_place(foe_share(ENEMY_RAT), &group, &index), "open sky share: a rat has no part");
+    open_sky_rats(group, index, &piles, &teeth);
+    printf("open sky share: %d of %d rats slain on the street left their tooth, in %d new piles\n", teeth, OPEN_SKY_SHARE_RATS, piles);
+    check_expect(teeth > 0 && teeth < OPEN_SKY_SHARE_RATS && piles == teeth,
+                 "open sky share: rats slain under the open sky left no tooth, every one left it, or a rat with none left a pile");
+    off.flags |= CONFIG_FLAG_NO_ADDITIONS; config_set(&off);
+    open_sky_rats(group, index, &piles, &teeth);
+    config_set(&was);
+    check_expect(!piles && !teeth, "open sky share: with the additions off a rat slain on the street left a pile");
+    random_seed(stream);
+}
+
+/*
  * One save loaded twice gives one street (2026-12-02). The crowd's dice ran on from the program's start, so who walked where after a load depended on everything played before it:
  * the save probe (GFALL_LOADS=same, by day in Daggerfall) had two loads of one save part when the use key met a passer-by in one and nobody in the other. The dice start from the
  * game's own, which the save holds (people_seed). The street is loaded, its first people noted, the street lived in for a while, and the save loaded again.
@@ -2298,6 +2371,7 @@ static void check_daggerfall_shop(void)
                      "shop music: the first street frame kept the indoor override");
         check_haunting(0);
         check_open_sky_save();
+        check_open_sky_share();
         check_same_street();
     }
 }
