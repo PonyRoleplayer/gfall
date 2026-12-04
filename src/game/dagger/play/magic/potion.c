@@ -152,8 +152,9 @@ void soul_trap_stock(df_u32 container, int quality)
 /* ---- The cauldron ---- */
 
 static Cauldron g_cauldron;
-/* An unknown brew is kept in its bottle's message as bit 30 and three effects of ten bits (the type plus one in six, the subtype in four). */
+/* An unknown brew is kept in its bottle's message as bit 30 and BREW_EFFECTS_MOST effects of ten bits (the type plus one in six, the subtype in four). */
 #define BREW_FLAG 0x40000000
+#define BREW_EFFECTS_MOST 3
 
 const Cauldron *cauldron_state(void)
 {
@@ -428,6 +429,15 @@ static void brew_record(int n, const int *type, const int *subtype, df_u8 *r)
     r[SPELL_ICON_AT + 1] = MAGIC_EFFECT_NONE;
 }
 
+int potion_message_valid(int message)
+{
+    /* An unknown brew: the flag and three packed effects, nothing else set. */
+    if (message & BREW_FLAG) {
+        return (message & ~(BREW_FLAG | ((1 << (BREW_EFFECTS_MOST * PACKED_EFFECT_BITS)) - 1))) == 0;
+    }
+    return message >= 0 && message <= potion_count();
+}
+
 static int brew_pack(int n, const int *type, const int *subtype)
 {
     int i, packed;
@@ -444,7 +454,7 @@ static int brew_unpack(int message, int *type, int *subtype)
     int i, n, field;
 
     n = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < BREW_EFFECTS_MOST; i++) {
         field = (message >> (i * PACKED_EFFECT_BITS)) & ((1 << PACKED_EFFECT_BITS) - 1);
         if (field >> 4) {
             type[n] = (field >> 4) - 1;

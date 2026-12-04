@@ -1,4 +1,5 @@
 #include "game/dagger/play/items/inventory.h"
+#include "game/dagger/play/magic/potion.h"
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/combat/combat.h"
 #include "game/dagger/play/combat/weapon.h"
@@ -656,13 +657,15 @@ int inventory_valid(const GameState *state, const ObjectStore *objects)
                 !item->name[0] || item->name[24] || item->spell_icon < 0 || item->spell_icon >= 69) { return 0; }
         }
         if (item->type != RECORD_ITEM) { continue; }
+        /* A potion of an unknown brew keeps its effects packed under a high bit (potion_message_valid): every one brewed left a game the save refused (docs/fixed-bugs.md). */
         if (item->name[31] || !item_def(item->group, item->index) || item->count < 1 || item->count > 10000 ||
             item->material < 0 || item->material > 9 || item->weight < 0 || item->weight > 100000 ||
             item->value < 0 || item->value > 100000000 || item->max_condition < 0 || item->max_condition > 1000000 ||
             item->condition < 0 || item->condition > item->max_condition ||
             item->armor_type < 0 || item->armor_type > 2 || item->inventory_image < 0 || item->inventory_image > 65535 ||
             item->color < 0 || item->color > 31 || item->dropped_image < 0 || item->dropped_image > 65535 ||
-            item->message < 0 || item->message > 99999) { return 0; }
+            ((item->message < 0 || item->message > 99999) &&
+             !(item->group == POTION_GROUP && item->index == POTION_INDEX && potion_message_valid(item->message)))) { return 0; }
     }
     for (i = 0; i < EQUIP_SLOTS; i++) {
         if (!state->equipped[i]) { continue; }

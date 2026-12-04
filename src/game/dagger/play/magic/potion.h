@@ -56,6 +56,11 @@ int potion_ingredients(int recipe, int *group, int *index, int cap);
 df_u32 potion_create(df_u32 container, int recipe);
 /* The recipe a bottle holds, -1 for an item that is no potion. */
 int potion_of(df_u32 item);
+/*
+ * 1 when a potion bottle's message is one the potion maker writes: a recipe's number, or an unknown brew's effects packed under BREW_FLAG (bit 30, three effects of
+ * PACKED_EFFECT_BITS). The save's check of the inventory asks it for a bottle (inventory_valid), whose other items' messages stay small numbers.
+ */
+int potion_message_valid(int message);
 /* inventory use of a bottle: the spell is cast on the player and the bottle gone. 1 when drunk. */
 int potion_drink(df_u32 item);
 /* shop_stock_potions: quality + 1 bottles of random recipes into a container. */

@@ -130,6 +130,8 @@ void check_potion(void)
             check_expect(made == BREW_UNKNOWN, "potion: two odd ingredients did not make an unknown brew");
             if (made == BREW_UNKNOWN) {
                 check_expect(found_recipe == -1 && object_at(bottle)->value == 0 && potion_of(bottle) == -1 && !strncmp(object_at(bottle)->name, "Potion of Unknown", 17), "potion: an unknown brew is not an unknown potion");
+                /* The brew's effects are packed in its bottle's message under a high bit: the save takes it (inventory_valid asked potion_message_valid). */
+                check_expect(potion_message_valid(object_at(bottle)->message) && !state_invalid(game_state(), state_objects()), "potion: a bottle of an unknown brew left a game that cannot be saved");
                 check_expect(potion_drink(bottle) && !object_at(bottle) && spell_def(BREW_SPELL) != 0, "potion: an unknown brew could not be drunk");
             }
         }
