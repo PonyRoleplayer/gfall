@@ -533,7 +533,7 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
         if (!(foe_flags(kind) & FOE_FLAGS_NO_FLOOR)) {
             mem_zero(&spot,sizeof(spot));
             spot.x = back->x; spot.y = back->y; spot.z = back->z; spot.outer = ENC_AT_OUTER; spot.climb = ENC_SLOPE_CLIMB;
-            spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY;
+            spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY; spot.allow = g_outdoors->walkable;
             if (!spawn_find(g_scene,camera,&spot,&bx,&by,&bz)) { return 0; }
         }
     }
@@ -545,6 +545,8 @@ static int outdoor_spawn(const Camera *camera, int kind, int archive, int settle
     if (spot.height < FOE_BODY_HEIGHT_MIN) { spot.height = FOE_BODY_HEIGHT_MIN; }
     if (spot.height > FOE_BODY_HEIGHT_MAX) { spot.height = FOE_BODY_HEIGHT_MAX; }
     spot.flags = (foe_flags(kind) & FOE_FLAGS_NO_FLOOR) ? 0 : SPAWN_DRY;
+    /* In a town only on its walking cells, as FALL.EXE's spawn_point_town: a building's shell is free floor out of sight, and one put there was shut in. */
+    spot.allow = g_outdoors->walkable;
     if (back) {
         entity.x = bx; entity.y = by; entity.z = bz; found = 1;
     } else if (settlement) {

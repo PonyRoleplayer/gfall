@@ -41,10 +41,11 @@ The engine keeps nothing of a spawn: `keep.c` writes no row for one, and a save 
 
 ## Where one may stand
 
-`spawn_find(scene, cam, &want, &x, &y, &z)` with a `SpawnSpot`: the ring's centre and its radii across the ground (`inner`, `outer`), the body's `radius` and `height`, how far above or below the centre its floor may be (`climb`), `flags`, and a `seed` for where round the ring the tries start.
+`spawn_find(scene, cam, &want, &x, &y, &z)` with a `SpawnSpot`: the ring's centre and its radii across the ground (`inner`, `outer`), the body's `radius` and `height`, how far above or below the centre its floor may be (`climb`), `flags`, a `seed` for where round the ring the tries start, and `allow`, the game's own test of a spot (0 for none).
 
 It tries 16 directions on 3 rings (inner, between, outer), inner first, the directions seven at a time round the ring so the tries spread. A spot is taken when:
 
+0. `allow`, when there is one, passes it, asked first and given only the spot's x and z, so a refusal costs no gather. The engine knows no town: GFALL's `wild_walkable` (`places/wild.c`) passes only a town's clear ground, as FALL.EXE's `spawn_point_town` does, since a building's shell holds the land as a floor out of sight (2026-12-05: a creature put there could neither see the player nor get out).
 1. A floor is under its middle within `climb` of the centre's height, and under four points round it at 0.7 of its radius within a third of its height of that floor: it does not hang over an edge.
 2. Its body from a third of its height up is caught in nothing (`collide_overlap`). A third is a person's step (24 of 72): a slope or a kerb under it is walked onto, not a wall.
 3. No solid entity of the scene's or the pool's, nor the player's body (`walker_body`), stands where it would.
@@ -68,4 +69,5 @@ hostcheck, `check_spawn`, on a floor 1200 across with a wall at x 200:
   - never puts one in the wall;
   - never puts one on another solid entity;
   - with `SPAWN_DRY`, never puts one in a pond;
+  - with an `allow` that passes only the east, puts every one east; with one that passes nothing, finds nowhere;
   - with `SPAWN_UNSEEN`, never puts one in the camera's view, and takes a spot behind the wall when the camera looks at it.

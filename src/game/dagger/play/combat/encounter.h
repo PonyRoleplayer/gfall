@@ -141,6 +141,8 @@ typedef struct EncounterOutdoors {
     void (*art_parts_end)(void);
     /* Optional (graveyards by night, ours): 1 when the camera stands on a graveyard's pixel, its region and index; 0 elsewhere. */
     int (*graveyard)(const Camera *camera, int *region, int *index);
+    /* Optional: whether a creature may be put at scene point x, z (SpawnSpot.allow; a town's walking cells, as FALL.EXE's spawn_point_town). 0: anywhere it fits. */
+    int (*walkable)(float x, float z);
 } EncounterOutdoors;
 void encounter_open_outdoors(const Scene *scene, const EncounterOutdoors *world);
 /* A session's start (state.c, session_fresh): the open sky's creatures of the game played before are let go at the place's close without a word to the quests, which by then are the

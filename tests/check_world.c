@@ -1997,6 +1997,52 @@ static void check_open_sky_body(void)
 }
 
 /*
+ * Creatures put in a town's streets stand on its walking cells (2026-12-05): FALL.EXE's spawn_point_town takes only a spot pedestrian_spawn_spot_ok passes (text.c); ours took any
+ * free floor out of sight, and a building's shell is that. At a shop's door in Daggerfall 3 of 7 the street put round the player stood inside a building or on a prop, and a ghost let
+ * out stood in the shop behind its shut door, neither seeing the player nor getting out (wild_walkable). STREET_SPOTS_TRIES placements, the street's own (encounter_place) and souls
+ * let out by turns, of a ghost and a rat: none stands where something stands on the town's map (wild_clear 0: a building, a prop), and at least STREET_SPOTS_MADE_LEAST are made.
+ */
+#define STREET_SPOTS_TRIES 24
+#define STREET_SPOTS_MADE_LEAST 8
+/* The frames a street's creature may wait for its pictures (encounter_coming). */
+#define STREET_SPOTS_WAIT 400
+static void check_street_spots(void)
+{
+    static const int kinds[] = { ENEMY_GHOST, ENEMY_RAT };
+    const Scene *scene = &seam_level()->scene;
+    /* The game's dice as they were: the suites after this one (the street's talk) are run on them. */
+    df_u32 stream = game_state()->random;
+    int trial, k, off = 0, made = 0;
+
+    for (trial = 0; trial < STREET_SPOTS_TRIES; trial++) {
+        int kind = kinds[(trial / 2) % (int)(sizeof(kinds) / sizeof(kinds[0]))], foe = -1;
+        double wx, wz;
+
+        if (trial & 1) { encounter_place(&g_camera, kind, 0); } else { gfall_release_soul(kind); }
+        /* The new one is the last added: a free row, maybe the one the last trial's creature left. */
+        for (k = 0; k < STREET_SPOTS_WAIT && foe < 0; k++) {
+            int n = dungeon_last_added();
+
+            if (n >= 0 && dungeon_kind(n) == kind && encounter_outdoor_actor(dungeon_entity(n)) && !dungeon_entity(n)->dead) { foe = n; break; }
+            if (!(trial & 1)) { break; }
+            encounter_update(scene, &g_camera);
+        }
+        if (foe < 0) { continue; }
+        made++;
+        stream_world(dungeon_entity(foe)->x, dungeon_entity(foe)->z, &wx, &wz);
+        if (!wild_clear(wx, wz)) {
+            off++;
+            printf("street spots: %s %d stood in a building or on a prop at %.0f, %.0f\n", trial & 1 ? "the street's" : "a soul", kind, dungeon_entity(foe)->x, dungeon_entity(foe)->z);
+        }
+        dungeon_remove(foe);
+        encounter_update(scene, &g_camera);
+    }
+    printf("street spots: %d made, %d in a building or on a prop\n", made, off);
+    check_expect(made >= STREET_SPOTS_MADE_LEAST && !off, "street spots: a creature put in the street stood inside a building or on a prop, or too few were made");
+    random_seed(stream);
+}
+
+/*
  * The hours rung across a whole town (docs/game-additions.md 65, 2026-12-04): BUGFIXER walked Daggerfall's 64 blocks and found a temple within the bell's reach of only 9. In the
  * streets the peal comes from a loaded temple, or faint from somewhere about; at a point past every loaded block (the stream's span twice over) Daggerfall, which has temples by
  * the map's services, is still heard faint; a town of the region with none in its services is not heard there.
@@ -2472,6 +2518,7 @@ static void check_daggerfall_shop(void)
         check_open_sky_save();
         check_open_sky_share();
         check_open_sky_body();
+        check_street_spots();
         check_hour_bell_town();
         check_same_street();
     }

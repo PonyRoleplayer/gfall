@@ -96,7 +96,7 @@ static int outdoor_art_kind(int kind, int archive, Entity *entity, int *rate)
 #define ECLIPSE_NOON_TEST (60 * ENC_ROLL_MINUTES)
 static void check_graveyard_encounters(void)
 {
-    static const EncounterOutdoors world = {outdoor_site,outdoor_art_kind,outdoor_release,0,0,outdoor_graveyard};
+    static const EncounterOutdoors world = {outdoor_site,outdoor_art_kind,outdoor_release,0,0,outdoor_graveyard,0};
     Camera camera, far;
     Config was = *game_config(), off = *game_config();
     int i, night_graves = 0, night_wilds = 0, undead = 1, by_day = 0;
@@ -165,7 +165,7 @@ static void check_graveyard_encounters(void)
 static void check_outdoor_encounters(void)
 {
     /* No art in parts: this place's walking encounters are made at once, as a rest's are. */
-    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release,0,0,0};
+    static const EncounterOutdoors world = {outdoor_site,outdoor_art,outdoor_release,0,0,0,0};
     Camera camera, far;
     Entity *actor;
     int i;

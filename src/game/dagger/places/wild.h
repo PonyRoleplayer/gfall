@@ -73,6 +73,16 @@ int wild_town(double wx, double wz, double *x0, double *z0, double *x1, double *
  * (a road). Cells are 64 units on the town's block grid.
  */
 int wild_nav(double wx, double wz);
+/* 1 where world point (wx, wz) of a town's blocks has its automap clear, nothing standing there (a building, a prop), outside the walls too (Chunk.clear); 0 elsewhere and on a block
+ * still to be read. */
+int wild_clear(double wx, double wz);
+/*
+ * Whether a creature may be put at scene point (x, z) (SpawnSpot.allow): within a town's blocks only where its automap is clear and its ground is no water, as FALL.EXE's
+ * spawn_point_town takes only a spot pedestrian_spawn_spot_ok passes (text.c: ground_tile_at not 0, town_map_area_clear), outside the walls too (where townspeople do not walk,
+ * wild_nav 0); nowhere on a block still to be read; anywhere outside a town's blocks. Inside a building's shell the land is a floor, out of sight, and creatures were put there,
+ * where they could neither see the player nor get out.
+ */
+int wild_walkable(float x, float z);
 /*
  * The ground tile under world point (wx, wz): its record in the ground's
  * TEXTURE archive, 0..63, as FALL.EXE's ground_tile_at gives it (the tile

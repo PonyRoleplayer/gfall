@@ -27,6 +27,7 @@
 #include "game/dagger/places/travel.h"
 #include "game/dagger/tables/holidaydefs.h"
 #include "game/dagger/places/wres.h"
+#include "game/dagger/places/wild.h"
 #include "game/dagger/formats/worldmap.h"
 
 #include "game/dagger/places/place.h"
@@ -561,7 +562,7 @@ static void magic_lighting(int enabled)
 static int seam_world_art(void)
 {
     static const EncounterOutdoors outdoors = { hold_outdoor_site, hold_streamed_foe_art, hold_streamed_foe_release,
-                                                hold_streamed_foe_art_parts, hold_streamed_foe_art_parts_end, hold_outdoor_graveyard };
+                                                hold_streamed_foe_art_parts, hold_streamed_foe_art_parts_end, hold_outdoor_graveyard, wild_walkable };
     int element, frame, slots[5][2], slot;
     const Image *image;
     for (element = 0; element < 5; element++) {

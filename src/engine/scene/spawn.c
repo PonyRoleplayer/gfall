@@ -280,7 +280,9 @@ int spawn_find(const Scene *scene, const Camera *cam, const SpawnSpot *want, flo
             a = (float)((start + k * 7) % FIND_DIRS) * (DF_TAU / (float)FIND_DIRS);
             px = want->x + r * df_sin(a);
             pz = want->z + r * df_cos(a);
-            if (!fits(want, px, pz, &fy)
+            /* The game's own test first: it costs no gather. */
+            if ((want->allow && !want->allow(px, pz))
+                || !fits(want, px, pz, &fy)
                 || crowded(scene, px, fy, pz, want->radius, want->height)
                 || ((want->flags & SPAWN_DRY) && scene_water_body(scene, px, fy + WALK_EYE, pz) != WATER_DRY)
                 || ((want->flags & SPAWN_UNSEEN) && !out_of_sight(cam, want, px, fy, pz))) {

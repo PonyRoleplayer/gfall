@@ -620,7 +620,7 @@ static int street_restore(const StreetRoll *row)
     move_camera(&cam);
     mem_zero(&spot, sizeof(spot));
     spot.x = row->x; spot.y = row->y; spot.z = row->z; spot.outer = ENC_AT_OUTER; spot.climb = ENC_SLOPE_CLIMB;
-    spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY;
+    spot.radius = FOE_BODY_RADIUS; spot.height = FOE_BODY_HEIGHT_MIN; spot.flags = SPAWN_DRY; spot.allow = wild_walkable;
     if (!spawn_find(&seam_level()->scene, &cam, &spot, &x, &y, &z)) { return 0; }
     index = people_put(&cam, row->archive, row->kind - ENEMY_FIRST_CLASS, x, y, z);
     if (index < 0) { return 0; }

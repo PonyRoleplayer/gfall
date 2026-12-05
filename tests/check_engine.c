@@ -3581,6 +3581,9 @@ static void check_kept_entities(void)
     ent_clear();
 }
 
+/* spawn_find's allow, for check_spawn: east of the origin only, and nowhere. */
+static int spawn_east_only(float x, float z) { (void)z; return x > 0.0f; }
+static int spawn_nowhere(float x, float z) { (void)x; (void)z; return 0; }
 static void check_spawn(void)
 {
     static Scene sc;
@@ -3724,6 +3727,23 @@ static void check_spawn(void)
     check_expect(ok && n == 16, "spawn_find stood one in water, or found no dry spot");
     sc.water = 0;
     sc.nwater = 0;
+    want.flags = 0;
+
+    /* The game's own test (allow): every spot found passes it, and one that passes nothing finds nowhere. */
+    want.allow = spawn_east_only;
+    ok = 1;
+    n = 0;
+    for (i = 0; i < 16; i++) {
+        want.seed = (df_u32)i;
+        if (spawn_find(&sc, 0, &want, &x, &y, &z)) {
+            ok = ok && x > 0.0f;
+            n++;
+        }
+    }
+    check_expect(ok && n == 16, "spawn_find stood one where the game's test refused it, or found nowhere it allowed");
+    want.allow = spawn_nowhere;
+    check_expect(!spawn_find(&sc, 0, &want, &x, &y, &z), "spawn_find stood one where the game's test refused every spot");
+    want.allow = 0;
 
     /*
      * Unseen, from a camera at the origin looking along +z: every spot

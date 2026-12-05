@@ -63,6 +63,8 @@ static int ench_spawn_at(int kind, int team, const float *at)
     if (spot.height < 24) { spot.height = 24; }
     if (spot.height > 128) { spot.height = 128; }
     spot.radius = 12; spot.flags = SPAWN_DRY;
+    /* Under the open sky, in a town only on its walking cells (wild_walkable): a soul let out stood inside a shop, shut in behind its door. */
+    if (hold_level.streamed) { spot.allow = wild_walkable; }
     if (!spawn_find(&hold_level.scene,&cam,&spot,&entity.x,&entity.y,&entity.z)) { return 0; }
     entity.live = 1; entity.flags |= ENT_MOVES;
     id = spawn_add(&hold_level.scene,&entity,0);

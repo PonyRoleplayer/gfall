@@ -491,7 +491,11 @@ int wild_town(double wx, double wz, double *x0, double *z0, double *x1, double *
     return 1;
 }
 
-int wild_nav(double wx, double wz)
+/*
+ * The town block's chunk under world point (wx, wz) and the point's automap cell there (row * 64 + col, row 0 north), when the point is within a town's blocks and its chunk is
+ * read; *in_town says whether it is within them at all. 0 otherwise.
+ */
+static const Chunk *town_cell(double wx, double wz, int *cell, int *in_town)
 {
     double x0, z0, x1, z1;
     double bx;
@@ -503,8 +507,8 @@ int wild_nav(double wx, double wz)
     int col;
     int row;
 
-    if (!wild_town(wx, wz, &x0, &z0, &x1, &z1, &blocks, &climate, &type)
-        || wx < x0 || wx >= x1 || wz < z0 || wz >= z1) {
+    *in_town = wild_town(wx, wz, &x0, &z0, &x1, &z1, &blocks, &climate, &type) && wx >= x0 && wx < x1 && wz >= z0 && wz < z1;
+    if (!*in_town) {
         return 0;
     }
     /* The block's corner, and the chunk that holds it (a block's corner is its chunk's). */
@@ -518,7 +522,42 @@ int wild_nav(double wx, double wz)
     row = 63 - (int)((wz - bz) / 64.0);
     col = col < 0 ? 0 : (col > 63 ? 63 : col);
     row = row < 0 ? 0 : (row > 63 ? 63 : row);
-    return c->nav[row * 64 + col];
+    *cell = row * 64 + col;
+    return c;
+}
+
+int wild_nav(double wx, double wz)
+{
+    const Chunk *c;
+    int cell, in_town;
+
+    c = town_cell(wx, wz, &cell, &in_town);
+    return c ? c->nav[cell] : 0;
+}
+
+int wild_clear(double wx, double wz)
+{
+    const Chunk *c;
+    int cell, in_town;
+
+    c = town_cell(wx, wz, &cell, &in_town);
+    return c && c->clear ? (c->clear[cell / 8] >> (cell % 8)) & 1 : 0;
+}
+
+int wild_walkable(float x, float z)
+{
+    const Chunk *c;
+    double wx, wz;
+    int cell, in_town, row, col;
+
+    stream_world(x, z, &wx, &wz);
+    c = town_cell(wx, wz, &cell, &in_town);
+    if (!in_town) { return 1; }
+    /* A block still to be read: nowhere yet. */
+    if (!c || !c->clear) { return 0; }
+    /* pedestrian_spawn_spot_ok: the town's map clear there and its ground tile no water (ground_tile_at's low six bits not 0). Outside the walls the tiles are the grass put there. */
+    row = cell / 64; col = cell % 64;
+    return (c->clear[cell / 8] >> (cell % 8) & 1) && (c->tiles[(row / 4) * 16 + col / 4] & 0x3f) != WILD_TILE_WATER;
 }
 
 int wild_tile(double wx, double wz, float *ground)

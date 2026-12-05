@@ -39,6 +39,8 @@
 /* Where an RMB's 16 x 16 ground tiles start (rmb.c's FLD_GROUND), and its 64 x 64 automap. */
 #define RMB_GROUND 1739
 #define RMB_AUTOMAP 2251
+/* A block's 64 x 64 automap cells, a bit each (Chunk.clear). */
+#define WILD_CLEAR_BYTES (64 * 64 / 8)
 #define FAMILIES 4
 /* The eye above the ground at the start: the walker's. */
 #define START_EYE 68.4f
@@ -124,6 +126,11 @@ typedef struct Chunk {
      * walkable). 0 until the block's bytes are read.
      */
     df_u8 *nav;
+    /*
+     * The same cells, a bit each (WILD_CLEAR_BYTES): 1 where the automap is clear, nothing standing there, outside the walls too. FALL.EXE's town map
+     * (town_map_area_clear), which a creature's spot asks (wild_walkable). 0 until the block's bytes are read.
+     */
+    df_u8 *clear;
     /* The ARCH3D ids its models use, parsed into the cache one a call; where the steps have got to. */
     df_u32 ids[CHUNK_MESHES];
     int nids;

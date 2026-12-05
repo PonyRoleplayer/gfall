@@ -194,7 +194,12 @@ static void make_nav(Chunk *c, const df_u8 *bytes, df_u32 size)
     }
     was = mem_heap_use(c->heap);
     c->nav = (df_u8 *)mem_alloc(64u * 64u);
+    c->clear = (df_u8 *)mem_alloc(WILD_CLEAR_BYTES);
     mem_heap_use(was);
+    if (c->clear) { mem_zero(c->clear, WILD_CLEAR_BYTES); }
+    for (i = 0; c->clear && i < 64 * 64; i++) {
+        if (!bytes[RMB_AUTOMAP + i]) { c->clear[i / 8] |= (df_u8)(1 << (i % 8)); }
+    }
     for (i = 0; c->nav && i < 64 * 64; i++) {
         int row;
         int col;

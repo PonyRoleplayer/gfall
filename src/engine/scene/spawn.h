@@ -95,13 +95,19 @@ typedef struct SpawnSpot {
     int flags;
     /* Where round the ring the tries start: the game's own roll. */
     df_u32 seed;
+    /*
+     * Optional, 0 for none: the game's own test of a spot across the ground (a town's walking cells, which the engine does not know), asked of each spot first, before its floor
+     * is looked for; 0 passes the spot over. A creature put on any free floor out of sight stood inside a town's buildings, whose shells hold the land as a floor.
+     */
+    int (*allow)(float x, float z);
 } SpawnSpot;
 
 /*
  * Where something of want's size may stand: on a floor within climb of
  * want->y, the floor under its middle and round it, its body from a
  * third of its height up caught in nothing, no solid entity (nor the
- * player's body) where it stands, and want's flags met. 16 directions at
+ * player's body) where it stands, want's flags met, and want's allow
+ * (when it has one) passing it. 16 directions at
  * 3 radii, near first. 1 and the feet in *x, *y, *z; 0 when none fits.
  * cam is only read for SPAWN_UNSEEN. Uses collide's gather: call it
  * between body steps. For an event, not every frame: up to 48 gathers.
