@@ -40,4 +40,9 @@ void journey_plan(int sx, int sy, int ex, int ey, int reckless, int camp,
 int journey_transport(void);
 int journey_warning(void);
 int journey_begin(int region, int index, int reckless, int camp, int ship);
+/*
+ * No travel while a creature is about: FALL.EXE's travel map does not open while its creature_count is not 0, a creature of any side alive in the place (travel_map_open, objcode.c
+ * 329..331; dungeon_alive), and says FALL.EXE's own line (D_0018507B, a string of the program's, not TEXT.RSC). maps_open asks it, and journey_begin again.
+ */
+#define TRAVEL_FOES_TEXT "You cannot travel with enemies nearby."
 #endif

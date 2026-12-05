@@ -103,7 +103,12 @@ static int frame_maps(const PlayIn *input)
             int region, index, cautious, reckless, camp, ship;
             Journey journey;
             travelmap_chosen(&region,&index,&journey,&cautious); travelmap_options(&reckless,&camp,&ship);
-            if (g_teleport ? teleport(region,index) : journey_begin(region,index,reckless,camp,ship)) { return 1; }
+            /*
+             * Made or refused, the map closes: a refusal says why (TRAVEL_FOES_TEXT, not outside, not on the map). The map stayed open on its finished count and asked again every
+             * frame, the world stopped behind it, and nothing ended it: the game locked (a playtest: the map opened while chased, docs/fixed-bugs.md).
+             */
+            if (g_teleport) { (void)teleport(region,index); } else { (void)journey_begin(region,index,reckless,camp,ship); }
+            return 1;
         }
         return result == TRAVELMAP_LEAVE;
     }

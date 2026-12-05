@@ -1668,6 +1668,15 @@ GFALL's original map entry delegates to `travelmap_player.c`, retaining its
 own atlas, ride, bank and journey behavior. GFALL's executable links the
 presenters, canvas and widgets, rather than GFALL's gameplay implementation.
 
+The travel map follows `travel_map_open`: no fast travel by day for a vampire
+or a sun-hurt class, then no map at all while a creature of any side is alive
+about (`dungeon_alive`, FALL.EXE's `creature_count`), with FALL.EXE's line
+"You cannot travel with enemies nearby." (`TRAVEL_FOES_TEXT`); `journey_begin`
+asks the same again. When the count of days ends the trip is begun, and the
+map closes whether it was made or refused, a refusal saying why (`frame_maps`).
+Until 2026-12-05 a refused trip left the map on its finished count, asking
+again every frame with the world stopped behind it: the game locked.
+
 The placement adapter adds an opt-in whole-dungeon policy, leaving GFALL's
 streamed-dungeon default unchanged. GFALL currently retains its whole-place
 creature/action pipeline indoors; outdoors it uses `wild`/`stream` and `wres`.

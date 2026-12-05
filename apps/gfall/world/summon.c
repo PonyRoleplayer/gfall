@@ -75,8 +75,11 @@ static int ench_spawn_at(int kind, int team, const float *at)
     dungeon_loaded(foe);
     dungeon_set_team(foe,team);
     dungeon_wake(foe);
-    /* Under the open sky it joins the encounters' own, so a save keeps it (encounter.h, EncounterRoll): its pictures stay the place's cache's. */
-    if (hold_level.streamed) { encounter_adopt(id,foe,kind,foe_archive(kind)); }
+    /*
+     * Under the open sky it joins the encounters' own, so a save keeps it (encounter.h, EncounterRoll): its pictures stay the place's cache's. With their ENCOUNTERS full it is not
+     * made: one left out of them was never let go past the leash nor saved, and stood about for good (and with it no map to travel by, TRAVEL_FOES_TEXT).
+     */
+    if (hold_level.streamed && !encounter_adopt(id,foe,kind,foe_archive(kind))) { dungeon_remove(foe); return 0; }
     return 1;
 }
 

@@ -700,6 +700,80 @@ static void map_picture(const char *name)
     if (file && pixels) { fprintf(file,"P6\n320 200\n255\n"); for (i = 0; i < 64000; i++) { fwrite(palette+pixels[i]*3,1,3,file); } }
     if (file) { fclose(file); }
 }
+/*
+ * No travel with a creature about (2026-12-05, a playtest: the travel map opened while the player was chased, and a trip chosen locked the game). FALL.EXE's travel map does not open
+ * while a creature of any side is alive about (travel_map_open), and says its own line (TRAVEL_FOES_TEXT). A creature let out keeps the map shut; with it gone the map opens, a trip to
+ * Daggerfall is chosen and begun, and a creature that comes before the count ends refuses it: the map closes with the line, no time passed and no travel asked. The map stayed open
+ * on its finished count, asking again every frame with the world stopped behind it.
+ */
+#define FOES_TRIP_STEPS_MOST 100
+static void travel_with_foes(void)
+{
+    const df_u8 *mask;
+    const char *name;
+    /* The game's dice as they were: the suites after this one are run on them. */
+    df_u32 stream = game_state()->random, before, size;
+    int foe, i;
+
+    gfall_release_soul(ENEMY_RAT);
+    foe = dungeon_last_added();
+    check_expect(foe >= 0 && dungeon_alive() && !maps_open(1) && !strcmp(message_line(), TRAVEL_FOES_TEXT),
+                 "travel with foes: the travel map opened with a creature about, or did not say why");
+    if (foe >= 0) { dungeon_remove(foe); encounter_update(&seam_level()->scene, &g_camera); }
+    ailments_cure(-1,0); ailments_cure(-1,1);
+    character_state()->health = character_state()->max_health; before = game_state()->minutes;
+    check_expect(!dungeon_alive() && maps_open(1), "travel with foes: the travel map did not open with no creature about");
+    if (!maps_up()) { random_seed(stream); return; }
+    mask = vfs_read("TRAV0I01.IMG", &size);
+    if (mask && size == CANVAS_BYTES) {
+        for (i = 0; i < 172 * CANVAS_W && mask[i] != 128 + 17; i++) { }
+        if (i < 172 * CANVAS_W) { map_click(i % CANVAS_W, i / CANVAS_W); }
+    }
+    map_click(10,179);
+    for (name = "daggerfall"; *name; name++) { map_key(*name); }
+    map_key(13); map_step(2);
+    map_click(110,116); map_click(240,102);
+    gfall_release_soul(ENEMY_RAT);
+    foe = dungeon_last_added();
+    for (i = 0; maps_up() && i < FOES_TRIP_STEPS_MOST; i++) { map_step(1); }
+    check_expect(foe >= 0 && !maps_up() && !play_travel_asked() && game_state()->minutes == before && !strcmp(message_line(), TRAVEL_FOES_TEXT),
+                 "travel with foes: a trip refused at the count's end left the map up (the game locked), or travelled, or passed time");
+    if (maps_up()) { maps_close(); }
+    if (foe >= 0) { dungeon_remove(foe); encounter_update(&seam_level()->scene, &g_camera); }
+    random_seed(stream);
+}
+/*
+ * Souls let out past the open sky's room (2026-12-05): each one it has no room for among its ENCOUNTERS is not made. One left out of them was never let go past the leash, nor
+ * saved, nor retired: thirteen rats of an earlier test stood round the player for good, and with them no map to travel by. ORPHAN_RELEASES are let out, each one made slain at once
+ * (a corpse keeps its place among the ENCOUNTERS until the player leaves it, as the earlier test's did, and stands in nobody's way): none is left out of the open sky's own, dead or
+ * alive.
+ */
+#define ORPHAN_RELEASES (ENCOUNTERS + 4)
+#define ORPHAN_KILL 100000
+static void no_orphans(void)
+{
+    const Scene *scene = &seam_level()->scene;
+    df_u32 stream = game_state()->random;
+    int k, made = 0, orphans = 0;
+
+    for (k = 0; k < ORPHAN_RELEASES; k++) {
+        int n;
+
+        gfall_release_soul(ENEMY_RAT);
+        n = dungeon_last_added();
+        if (n >= 0 && dungeon_entity(n)->live && !dungeon_entity(n)->dead) { made++; dg_hit_foe(scene, n, ORPHAN_KILL, 0.0f); }
+    }
+    for (k = 0; k < dungeon_count(); k++) {
+        Entity *e = dungeon_entity(k);
+
+        if (e && e->live && people_index(e) < 0 && !encounter_outdoor_actor(e)) { orphans++; }
+    }
+    printf("orphans: %d souls let out, %d made, %d left out of the open sky's own\n", ORPHAN_RELEASES, made, orphans);
+    check_expect(made > 0 && !orphans, "orphans: a soul let out past the open sky's room was made and left out of it, never to go");
+    for (k = dungeon_count() - 1; k >= 0; k--) { Entity *e = dungeon_entity(k); if (e && e->live && people_index(e) < 0) { dungeon_remove(k); } }
+    encounter_update(scene, &g_camera);
+    random_seed(stream);
+}
 static void maps_and_trip(void)
 {
     static df_u8 before_find[CANVAS_BYTES];
@@ -4847,6 +4921,8 @@ void check_world(const char *root)
                      "tavern: the outdoor automap shows the visited tavern's sign on hover");
     }
     check_page_art();
+    travel_with_foes();
+    no_orphans();
     maps_and_trip();
     check_south_gate_arrival();
     /* Save a little past a rebase: reopening centres the stream on a

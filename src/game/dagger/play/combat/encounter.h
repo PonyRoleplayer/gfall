@@ -156,7 +156,8 @@ void encounter_shift(float dx, float dz);
 int encounter_owed(void);
 /*
  * A creature made under the open sky by something other than an encounter (apps/gfall/world/summon.c: a soul let out, an artifact's ally, the Wabbajack's) joins the open sky's own:
- * saved with them, gone past ENC_OUTDOOR_RETIRE as they are. Its pictures stay its maker's (they are not released with it). 0 when there is no room: it stays as it was, not kept.
+ * saved with them, gone past ENC_OUTDOOR_RETIRE as they are. Its pictures stay its maker's (they are not released with it). 0 when there is no room: not kept, and the maker takes it
+ * away again (summon.c), since one not among them would never go.
  */
 int encounter_adopt(SpawnId id, int foe, int kind, int archive);
 void encounter_update(const Scene *scene, const Camera *camera);
