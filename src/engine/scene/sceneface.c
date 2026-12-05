@@ -357,7 +357,9 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     float wox, woy;
     int gx0, gy0, gx1, gy1;
     int tx0, ty0, tx1, ty1;
-    float *row;
+    OccCellBits *row;
+    OccFloat far;
+    df_i32 far_bits;
     int base;
     int lx0, lx1;
     int gy;
@@ -431,6 +433,8 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     if (occ_covered(wa, wb, wc, wfar, tx0, ty0, tx1, ty1)) {
         return;
     }
+    far.f = wfar;
+    far_bits = far.i;
     wox = wa > 0.0f ? 0.0f : (float)OCC_CELL;
     woy = wb > 0.0f ? 0.0f : (float)OCC_CELL;
     for (gy = ty0; gy <= ty1; gy++) {
@@ -502,38 +506,49 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
          * written; the cells right of it, listed. With no full run (s past
          * e, s at te + 1) the left part is the whole touched run. Only a
          * face nearer than a cell's own cover can improve it.
+         *
+         * The compares are of the floats' bits (OccCellBits): w against the
+         * far bound, a cell's value against its cover. A cell and the far
+         * bound are never negative, and non-negative floats order as their
+         * bits do; a negative w reads as a negative number, below the far
+         * bound, as it is. Each float compare was an fcom and an fnstsw.
+         * The render passes run the x87 at 24 bits (df_fpu_single), where
+         * a float stored is the register's own value.
          */
-        row = &sc_occ[gy * OCC_W];
+        row = (OccCellBits *)&sc_occ[gy * OCC_W];
         base = gy * OCC_W;
         lx0 = OCC_W;
         lx1 = -1;
         for (gx = ts; gx <= te && gx < s; gx++) {
-            float v;
+            OccFloat v;
 
-            v = w < wfar ? wfar : w;
+            v.f = w;
+            v.i = v.i < far_bits ? far_bits : v.i;
             w += dw;
-            if (v > row[gx]) {
-                occ_part(base + gx, f, v);
+            if (v.i > row[gx]) {
+                occ_part(base + gx, f, v.f);
                 lx0 = gx < lx0 ? gx : lx0;
                 lx1 = gx;
             }
         }
         for (; gx <= e; gx++) {
-            float v;
+            OccFloat v;
 
-            v = w < wfar ? wfar : w;
+            v.f = w;
+            v.i = v.i < far_bits ? far_bits : v.i;
             w += dw;
-            if (v > row[gx]) {
-                row[gx] = v;
+            if (v.i > row[gx]) {
+                row[gx] = v.i;
             }
         }
         for (; gx <= te; gx++) {
-            float v;
+            OccFloat v;
 
-            v = w < wfar ? wfar : w;
+            v.f = w;
+            v.i = v.i < far_bits ? far_bits : v.i;
             w += dw;
-            if (v > row[gx]) {
-                occ_part(base + gx, f, v);
+            if (v.i > row[gx]) {
+                occ_part(base + gx, f, v.f);
                 lx0 = gx < lx0 ? gx : lx0;
                 lx1 = gx;
             }

@@ -225,7 +225,7 @@ static int box_screen(const View *v, float cx, float cy, float cz,
     float vx, vy, vz;
     float hx, hy, hz;
     float i0, i1;
-    float a, b;
+    float a, b, t;
 
     dx = cx - v->ex;
     dy = cy - v->ey;
@@ -241,18 +241,29 @@ static int box_screen(const View *v, float cx, float cy, float cz,
     hy = ex * df_absf(v->ux) + ey * df_absf(v->uy) + ez * df_absf(v->uz);
     i0 = v->focal / (vz - hz);
     i1 = v->focal / (vz + hz);
-    a = (vx - hx) * i0;
-    b = (vx - hx) * i1;
-    *sx0 = df_view_cx() + (a < b ? a : b);
-    a = (vx + hx) * i0;
-    b = (vx + hx) * i1;
-    *sx1 = df_view_cx() + (a > b ? a : b);
-    a = (vy - hy) * i0;
-    b = (vy - hy) * i1;
-    *sy0 = df_view_cy() + (a < b ? a : b);
-    a = (vy + hy) * i0;
-    b = (vy + hy) * i1;
-    *sy1 = df_view_cy() + (a > b ? a : b);
+    /*
+     * Each pair is one sum t times i0 and times i1, and i0 >= i1 > 0, so
+     * the less of the two is t * i1 when t is not negative and t * i0
+     * when it is: the sign of t picks it (df_negative, a store and a
+     * shift), where a < b was an fcom and an fnstsw. The same value as
+     * the compare's, including when the two are equal.
+     */
+    t = vx - hx;
+    a = t * i0;
+    b = t * i1;
+    *sx0 = df_view_cx() + (df_negative(t) ? a : b);
+    t = vx + hx;
+    a = t * i0;
+    b = t * i1;
+    *sx1 = df_view_cx() + (df_negative(t) ? b : a);
+    t = vy - hy;
+    a = t * i0;
+    b = t * i1;
+    *sy0 = df_view_cy() + (df_negative(t) ? a : b);
+    t = vy + hy;
+    a = t * i0;
+    b = t * i1;
+    *sy1 = df_view_cy() + (df_negative(t) ? b : a);
     *znear = vz - hz;
     return 1;
 }
@@ -413,6 +424,7 @@ int occ_hides(const View *v, float cx, float cy, float cz,
 {
     float sx0, sy0, sx1, sy1, z;
     float wt;
+    OccFloat wt_bits;
     int gx0, gy0, gx1, gy1;
     int gx, gy;
 
@@ -428,14 +440,16 @@ int occ_hides(const View *v, float cx, float cy, float cz,
         return 0;
     }
     wt = OCC_SLACK / z;
+    /* As the fill's (sceneface.c): the cover and the box's depth are never negative, so their bits compare as they do. */
+    wt_bits.f = wt;
     for (gy = gy0; gy <= gy1; gy++) {
-        const float *row;
+        const OccCellBits *row;
 
-        row = &sc_occ[gy * OCC_W];
+        row = (const OccCellBits *)&sc_occ[gy * OCC_W];
         for (gx = gx0; gx <= gx1; gx++) {
             int c;
 
-            if (row[gx] > wt) {
+            if (row[gx] > wt_bits.i) {
                 continue;
             }
             /* Not covered yet. Faces that share it may still be. */
@@ -444,7 +458,7 @@ int occ_hides(const View *v, float cx, float cy, float cz,
                 return 0;
             }
             occ_seam(c);
-            if (row[gx] <= wt) {
+            if (row[gx] <= wt_bits.i) {
                 return 0;
             }
         }

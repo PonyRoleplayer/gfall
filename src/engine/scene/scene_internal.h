@@ -174,6 +174,18 @@ int sc_flat_box(const Flat *fl, float *cx, float *cy, float *cz, float *ex, floa
 
 /* sceneocc.c */
 extern float sc_occ[OCC_W * OCC_H];
+/*
+ * A cell's float as its bits, for the compares of the fill (sceneface.c)
+ * and occ_hides: a cell and the depths it is compared with are never
+ * negative, and non-negative floats order as their bits do, where a float
+ * compare is an fcom and an fnstsw. The cells are floats, so the integer
+ * view may alias them; OccFloat turns one value between the two.
+ */
+typedef df_i32 OccCellBits __attribute__((may_alias));
+typedef union OccFloat {
+    float f;
+    df_i32 i;
+} OccFloat;
 extern OccFace sc_face[OCC_FACES];
 extern unsigned char sc_npart[OCC_W * OCC_H];
 extern unsigned char sc_part_f[OCC_W * OCC_H][OCC_PART];
