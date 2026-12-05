@@ -8,6 +8,8 @@
 /* The script op that sets the picture's record, and the record a creature stands on (monster pictures: stand). */
 #define ANIM_OP_RECORD 11
 #define ANIM_RECORD_STAND 15
+/* The wait of a frame held for good: op 3 with a wait of 0 holds its frame until the monster picks another action (the interpreter's 255). */
+#define ANIM_WAIT_HOLD 255
 
 typedef struct Anim {
     const AnimScript *script;

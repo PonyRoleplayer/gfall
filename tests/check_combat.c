@@ -311,19 +311,25 @@ static void melee(df_u32 sword)
     check_expect(dungeon_container(0) != 0,"a dead creature has one persistent loot container");
 }
 
-/* A bow's script ends on a loop that holds the standing picture; the archer stood frozen for ever after its shot. Every shooting type's shot and swing ends. */
-static void shot_ends(void)
+/*
+ * A bow's script ends on a loop that holds the standing picture; the archer stood frozen for ever after its shot. Seven spells end on a frame held for good (the stand, action 48):
+ * the Ghost, the Frost Daedra, the Daedra Seducer, the Vampire Ancient, the Daedra Lord and the two Liches stood frozen after their first spell (2026-12-04, a playtest's ghost).
+ * Every type's swing, shot and spell ends.
+ */
+static void actions_end(void)
 {
-    int type, action, t;
+    static const int actions[] = { ANIM_ACTION_ATTACK, ANIM_ACTION_SHOOT, ANIM_ACTION_CAST };
+    int type, k, t;
 
     for (type = 0; type < 60; type++) {
-        if (!(foe_type_flags(type) & FOE_TYPE_SHOOTS)) { continue; }
-        for (action = ANIM_ACTION_ATTACK; action <= ANIM_ACTION_SHOOT; action += ANIM_ACTION_SHOOT-ANIM_ACTION_ATTACK) {
+        if (!foe_type_script(type) || !foe_type_script(type)->size) { continue; }
+        for (k = 0; k < (int)(sizeof(actions)/sizeof(actions[0])); k++) {
             Anim a;
 
-            anim_start(&a,foe_type_script(type),action);
+            anim_start(&a,foe_type_script(type),actions[k]);
             for (t = 0; t < 600 && !a.ended; t++) { anim_tick(&a); }
-            check_expect(a.ended,"a shooting creature's swing or shot never ends");
+            if (!a.ended) { printf("actions: type %d action %d never ends (record %d frame %d)\n", type, actions[k], a.record, a.frame); }
+            check_expect(a.ended,"a creature's swing, shot or spell never ends: it stands frozen in its last frame");
         }
     }
 }
@@ -1531,7 +1537,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); shot_ends(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); dead_ailments(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); actions_end(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); dead_ailments(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

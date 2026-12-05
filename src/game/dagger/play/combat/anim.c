@@ -19,7 +19,7 @@ int anim_tick(Anim *a)
     const df_u8 *s;
     int op, pc, budget, target;
     a->events = 0;
-    if (a->ended || a->wait == 255 || !a->script) { return 0; }
+    if (a->ended || a->wait == ANIM_WAIT_HOLD || !a->script) { return 0; }
     if (a->wait) { a->wait--; return 0; }
     s = a->script->bytes;
     for (budget = 0; budget < 64; budget++) {
@@ -31,8 +31,15 @@ int anim_tick(Anim *a)
         switch (op) {
         case 2: a->events |= df_ru16(s+pc+1); a->pc += 3; break;
         case 3:
-            a->frame = s[pc+1]; a->wait = s[pc+2] ? s[pc+2] : 255;
-            a->pc += 3; return a->events;
+            a->frame = s[pc+1]; a->wait = s[pc+2] ? s[pc+2] : ANIM_WAIT_HOLD;
+            a->pc += 3;
+            /*
+             * A frame held for good is the action's end: FALL.EXE holds it until the monster's next think picks another action (monster_set_action), and ours picks one once the
+             * action has ended. Seven spells end so, on the stand (action 48): the Ghost's, the Frost Daedra's, the Daedra Seducer's, the Vampire Ancient's, the Daedra Lord's, the
+             * Lich's and the Ancient Lich's. Each stood frozen in that frame for good after its first spell, neither striking nor following (docs/fixed-bugs.md).
+             */
+            if (a->wait == ANIM_WAIT_HOLD) { a->ended = 1; }
+            return a->events;
         case 4:
             target = df_ru16(s+pc+1);
             if (target >= a->script->size) { a->ended = 1; return a->events; }
