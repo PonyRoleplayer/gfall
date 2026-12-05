@@ -146,7 +146,13 @@ static int clip_view(const Vtx *in, int n, Vtx buf[2][CLIP_MAX], df_u32 crossed,
 /* A corner projected past this many pixels from the screen's origin, either way, is not sent: Glide's range, far past the glass. */
 #define DRAW_SCREEN_LIMIT 2048.0f
 
-static int project_vert(DrawVert *dv, const Vtx *v, float inv_w, float inv_h,
+/*
+ * su and sv are the picture's texel scales with GLIDE_TEXEL (and
+ * TEX_V_SIGN) in them, made once a polygon (texel_scales): a power of two
+ * and a sign scale a product without changing its rounding, so u * su is
+ * u * inv_w * GLIDE_TEXEL to the bit, one multiply a corner fewer each.
+ */
+static int project_vert(DrawVert *dv, const Vtx *v, float su, float sv,
                         float cr, float cg, float cb)
 {
     float sx, sy, oow, ooz;
@@ -177,12 +183,19 @@ static int project_vert(DrawVert *dv, const Vtx *v, float inv_w, float inv_h,
     dv->y = sy;
     dv->oow = oow;
     dv->ooz = ooz;
-    dv->sow = v->u * inv_w * GLIDE_TEXEL * oow;
-    dv->tow = TEX_V_SIGN * v->v * inv_h * GLIDE_TEXEL * oow;
+    dv->sow = v->u * su * oow;
+    dv->tow = v->v * sv * oow;
     dv->r = cr;
     dv->g = cg;
     dv->b = cb;
     return 1;
+}
+
+/* project_vert's su and sv from a picture's inv_w and inv_h: exact, GLIDE_TEXEL a power of two, TEX_V_SIGN 1 or -1. */
+static void texel_scales(float inv_w, float inv_h, float *su, float *sv)
+{
+    *su = inv_w * GLIDE_TEXEL;
+    *sv = TEX_V_SIGN * inv_h * GLIDE_TEXEL;
 }
 
 /* span/pot is the fraction of the square that holds one copy. */
@@ -277,15 +290,17 @@ static void submit(const Vtx *poly, int n, float inv_w, float inv_h,
                    float cr, float cg, float cb)
 {
     DrawVert dv[CLIP_MAX];
+    float su, sv;
     int i;
     int ok;
 
     if (n < 3 || n > CLIP_MAX) {
         return;
     }
+    texel_scales(inv_w, inv_h, &su, &sv);
     ok = 1;
     for (i = 0; i < n; i++) {
-        if (!project_vert(&dv[i], &poly[i], inv_w, inv_h, cr, cg, cb)) {
+        if (!project_vert(&dv[i], &poly[i], su, sv, cr, cg, cb)) {
             ok = 0;
             break;
         }
@@ -512,7 +527,9 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
     }
     if (!any) {
         DrawVert dv[FACE_MAX];
+        float su, sv;
 
+        texel_scales(inv_w, inv_h, &su, &sv);
         for (i = 0; i < n; i++) {
             ViewVert *v;
 
@@ -522,8 +539,8 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
             dv[i].y = v->sy;
             dv[i].oow = v->oow;
             dv[i].ooz = (65535.0f * DF_NEAR) * v->oow;
-            dv[i].sow = tu[i] * inv_w * GLIDE_TEXEL * v->oow;
-            dv[i].tow = TEX_V_SIGN * tv[i] * inv_h * GLIDE_TEXEL * v->oow;
+            dv[i].sow = tu[i] * su * v->oow;
+            dv[i].tow = tv[i] * sv * v->oow;
             dv[i].r = 255.0f;
             dv[i].g = flat ? 0.0f : 255.0f;
             dv[i].b = 255.0f;
