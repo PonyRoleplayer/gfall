@@ -143,13 +143,16 @@ static void plane_through(Plane *p, float nx, float ny, float nz,
         p->ny = 1.0f;
         p->nz = 0.0f;
         p->d = -py;
-        return;
+    } else {
+        inv = 1.0f / len;
+        p->nx = nx * inv;
+        p->ny = ny * inv;
+        p->nz = nz * inv;
+        p->d = -(p->nx * px + p->ny * py + p->nz * pz);
     }
-    inv = 1.0f / len;
-    p->nx = nx * inv;
-    p->ny = ny * inv;
-    p->nz = nz * inv;
-    p->d = -(p->nx * px + p->ny * py + p->nz * pz);
+    p->ax = df_absf(p->nx);
+    p->ay = df_absf(p->ny);
+    p->az = df_absf(p->nz);
 }
 
 /* The view's roll, radians (scene_set_roll): the cull's and the occlusion cells' view turn with it. */
@@ -220,7 +223,7 @@ static int box_out(const Plane *p, float cx, float cy, float cz,
     float rad;
 
     dist = p->nx * cx + p->ny * cy + p->nz * cz + p->d;
-    rad = ex * df_absf(p->nx) + ey * df_absf(p->ny) + ez * df_absf(p->nz);
+    rad = ex * p->ax + ey * p->ay + ez * p->az;
     /* Below 0 by the sign of the sum plus 0 (a -0 becomes +0): the compare's answer, without its fcom and fnstsw. */
     return (int)df_negative(dist + rad + 0.0f);
 }
@@ -267,7 +270,7 @@ static int box_crosses(const Plane *planes, int ask, float cx, float cy, float c
         }
         p = &planes[i];
         dist = p->nx * cx + p->ny * cy + p->nz * cz + p->d;
-        rad = ex * df_absf(p->nx) + ey * df_absf(p->ny) + ez * df_absf(p->nz);
+        rad = ex * p->ax + ey * p->ay + ez * p->az;
         /* As box_out: signs of the sums plus 0, each exactly < 0, no fcom and fnstsw. */
         if (df_negative(dist + rad + 0.0f)) {
             return -1;

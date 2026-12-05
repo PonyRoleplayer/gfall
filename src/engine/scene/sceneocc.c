@@ -306,8 +306,9 @@ static void xf_build(Xf *x, const Instance *in, const View *v)
 void occ_build(const Scene *scene, const View *v, const int *idx, int n)
 {
     int cand[OCC_MODELS];
-    float cz[OCC_MODELS];
-    float carea[OCC_MODELS];
+    df_i32 cz[OCC_MODELS];
+    df_i32 carea[OCC_MODELS];
+    df_i32 abits;
     float hx, hy;
     int nc;
     int i;
@@ -332,13 +333,13 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
             float w;
             float h;
 
-            if (z >= OCC_NEAR) {
+            if (df_bits(z) >= df_bits(OCC_NEAR)) {
                 continue;
             }
             w = clamp0(sx1, (float)df_view_w()) - clamp0(sx0, (float)df_view_w());
             h = clamp0(sy1, (float)df_view_h()) - clamp0(sy0, (float)df_view_h());
             area = w * h;
-            if (area < OCC_MODEL_AREA) {
+            if (df_bits(area) < df_bits(OCC_MODEL_AREA)) {
                 continue;
             }
         } else {
@@ -346,28 +347,34 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
             z = 0.0f;
             area = (float)(df_view_w() * df_view_h()) * 2.0f;
         }
-        /* Kept largest first; a smaller one than the last of a full list waits. */
-        if (nc == OCC_MODELS && area <= carea[nc - 1]) {
+        /*
+         * Kept largest first; a smaller one than the last of a full list
+         * waits. The areas and depths (z) are never negative, so they are
+         * kept and compared as their bits (df_bits), where each compare
+         * was an fcom and an fnstsw, some five a model in view.
+         */
+        abits = df_bits(area);
+        if (nc == OCC_MODELS && abits <= carea[nc - 1]) {
             continue;
         }
         if (nc < OCC_MODELS) {
             nc++;
         }
         j = nc - 1;
-        while (j > 0 && carea[j - 1] < area) {
+        while (j > 0 && carea[j - 1] < abits) {
             cand[j] = cand[j - 1];
             cz[j] = cz[j - 1];
             carea[j] = carea[j - 1];
             j--;
         }
         cand[j] = idx[i];
-        cz[j] = z;
-        carea[j] = area;
+        cz[j] = df_bits(z);
+        carea[j] = abits;
     }
     /* Written nearest first. At most 48: an insertion sort is enough. */
     for (i = 1; i < nc; i++) {
         int c0;
-        float z0;
+        df_i32 z0;
 
         c0 = cand[i];
         z0 = cz[i];

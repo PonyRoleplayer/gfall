@@ -14,8 +14,14 @@
 #include "engine/core/mem.h"
 
 /* Inward normal. dot(n, point) + d >= 0 is inside. n is unit length. */
+/*
+ * A plane, and its normal's absolute values (ax, ay, az), worked out once
+ * when the plane is: the box tests' radius (box_out, box_crosses) took
+ * three fabs a plane a box from them.
+ */
 typedef struct Plane {
     float nx, ny, nz, d;
+    float ax, ay, az;
 } Plane;
 
 /*
