@@ -79,10 +79,39 @@ void glide_triangle(const DrawVert *a, const DrawVert *b, const DrawVert *c)
  * round the polygon wraps with a compare, never `% n`: a divide is 46
  * cycles on the Pentium, and there were three a corner.
  */
+/*
+ * A corner's fields that change, into a vertex whose constant fields
+ * (z, a, the second TMU's s and t) polygon set once: fill_vertex less
+ * those, with x and y snapped already.
+ */
+static void fill_corner(GrVertex *g, const DrawVert *s, float x, float y)
+{
+    g->x = x;
+    g->y = y;
+    g->r = s->r;
+    g->g = s->g;
+    g->b = s->b;
+    g->ooz = s->ooz;
+    g->oow = s->oow;
+    g->tmuvtx[0].sow = s->sow;
+    g->tmuvtx[0].tow = s->tow;
+    g->tmuvtx[0].oow = s->oow;
+    g->tmuvtx[1].oow = s->oow;
+}
+
 static void polygon(const DrawVert *v, int n)
 {
-    /* Static: 3.8 KB, and one polygon at a time. */
-    static GrVertex g[2 * GLIDE_POLY_MAX];
+    /*
+     * Static: one polygon at a time. Its constant fields are written once
+     * (fill_corner leaves them); the corners are snapped first, the start
+     * found from the snapped corners, and the vertices filled once in the
+     * order Glide is given them, from the start round: the corners before
+     * the start were copied whole after the end, 60 bytes each.
+     */
+    static GrVertex g[GLIDE_POLY_MAX];
+    static int ready;
+    float sx[GLIDE_POLY_MAX];
+    float sy[GLIDE_POLY_MAX];
     df_i32 best;
     int start;
     int i;
@@ -90,14 +119,28 @@ static void polygon(const DrawVert *v, int n)
     if (!gld_opened || n < 3 || n > GLIDE_POLY_MAX) {
         return;
     }
+    if (!ready) {
+        for (i = 0; i < GLIDE_POLY_MAX; i++) {
+            g[i].z = 0.0f;
+            /* Unused: alpha is a constant or the texture's. See gld_cut. */
+            g[i].a = 255.0f;
+            g[i].tmuvtx[1].sow = 0.0f;
+            g[i].tmuvtx[1].tow = 0.0f;
+        }
+        ready = 1;
+    }
     for (i = 0; i < n; i++) {
-        fill_vertex(&g[i], &v[i]);
+        sx[i] = df_snap16(v[i].x);
+        sy[i] = df_snap16(v[i].y);
     }
-    if (n == 3) {
-        gld_api.triangle(&g[0], &g[1], &g[2]);
-        return;
-    }
-    if (!gld_planar_on || !gld_api.planar) {
+    if (n == 3 || !gld_planar_on || !gld_api.planar) {
+        for (i = 0; i < n; i++) {
+            fill_corner(&g[i], &v[i], sx[i], sy[i]);
+        }
+        if (n == 3) {
+            gld_api.triangle(&g[0], &g[1], &g[2]);
+            return;
+        }
         for (i = 1; i < n - 1; i++) {
             gld_api.triangle(&g[0], &g[i], &g[i + 1]);
         }
@@ -111,24 +154,25 @@ static void polygon(const DrawVert *v, int n)
     best = df_bits(-1.0f);
     start = 0;
     for (i = 0; i < n; i++) {
-        const GrVertex *a;
-        const GrVertex *b;
-        const GrVertex *c;
+        int b;
+        int c;
         df_i32 area;
 
-        a = &g[i];
-        b = i + 1 < n ? &g[i + 1] : &g[i + 1 - n];
-        c = i + 2 < n ? &g[i + 2] : &g[i + 2 - n];
-        area = df_bits(df_absf((b->x - a->x) * (c->y - a->y) - (b->y - a->y) * (c->x - a->x)));
+        b = i + 1 < n ? i + 1 : i + 1 - n;
+        c = i + 2 < n ? i + 2 : i + 2 - n;
+        area = df_bits(df_absf((sx[b] - sx[i]) * (sy[c] - sy[i]) - (sy[b] - sy[i]) * (sx[c] - sx[i])));
         if (area > best) {
             best = area;
             start = i;
         }
     }
-    for (i = 0; i < start; i++) {
-        g[n + i] = g[i];
+    for (i = 0; i < n; i++) {
+        int k;
+
+        k = start + i < n ? start + i : start + i - n;
+        fill_corner(&g[i], &v[k], sx[k], sy[k]);
     }
-    gld_api.planar(n, &g[start]);
+    gld_api.planar(n, g);
 }
 
 void glide_polygon(const DrawVert *v, int n)
