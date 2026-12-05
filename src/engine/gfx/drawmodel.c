@@ -23,6 +23,9 @@
 #define TEX_V_SIGN 1.0f
 #define GLIDE_TEXEL 256.0f
 
+/* Two corners' distances this close cut no edge: the edge runs along the plane. */
+#define CLIP_FLAT_DENOM 1.0e-8f
+
 static int clip_plane(const Vtx *in, int n, Vtx *out, int plane)
 {
     int i;
@@ -42,8 +45,9 @@ static int clip_plane(const Vtx *in, int n, Vtx *out, int plane)
         Vtx hit;
 
         j = i + 1 < n ? i + 1 : 0;
-        ain = dist[i] >= 0.0f;
-        bin = dist[j] >= 0.0f;
+        /* Not below 0 by the sign of the distance plus 0 (a -0 becomes +0): >= 0's answer, no fcom and fnstsw. */
+        ain = !df_negative(dist[i] + 0.0f);
+        bin = !df_negative(dist[j] + 0.0f);
         if (ain && bin) {
             if (nout < CLIP_MAX) {
                 out[nout++] = in[j];
@@ -51,7 +55,8 @@ static int clip_plane(const Vtx *in, int n, Vtx *out, int plane)
             continue;
         }
         denom = dist[i] - dist[j];
-        if (df_absf(denom) < 1.0e-8f) {
+        /* |denom|, never negative, below the bar by their bits. */
+        if (df_bits(df_absf(denom)) < df_bits(CLIP_FLAT_DENOM)) {
             continue;
         }
         /*
@@ -91,22 +96,23 @@ static int clip_plane(const Vtx *in, int n, Vtx *out, int plane)
  * crossed is corners_out's "any": only the planes some corner is beyond
  * are looked at. A cut makes corners on the polygon's own edges, inside
  * every plane the old corners were inside, so the others stay skipped.
+ *
+ * The first cut reads in itself and each cut writes the other of the
+ * caller's two buffers; *res is left on the last one written, or on in
+ * when no plane cut it. The corners were copied into a buffer first and
+ * out of one last, 20 bytes a corner each way (a memcpy a polygon).
  */
-static int clip_view(const Vtx *in, int n, Vtx *out, df_u32 crossed)
+static int clip_view(const Vtx *in, int n, Vtx buf[2][CLIP_MAX], df_u32 crossed, const Vtx **res)
 {
-    Vtx buf[2][CLIP_MAX];
-    int src;
-    int nsrc;
+    const Vtx *cur;
+    int ncur;
+    int dst;
     int plane;
-    int i;
 
-    for (i = 0; i < n; i++) {
-        buf[0][i] = in[i];
-    }
-    src = 0;
-    nsrc = n;
+    cur = in;
+    ncur = n;
+    dst = 0;
     for (plane = 0; plane < 6; plane++) {
-        int dst;
         int ndst;
         int inside;
         int k;
@@ -114,10 +120,10 @@ static int clip_view(const Vtx *in, int n, Vtx *out, df_u32 crossed)
         if (!(crossed & (1u << plane))) {
             continue;
         }
-        /* An earlier cut may have taken off all that was beyond this one. */
+        /* An earlier cut may have taken off all that was beyond this one. Below 0 by the sign, as clip_plane's. */
         inside = 1;
-        for (k = 0; k < nsrc; k++) {
-            if (plane_side(plane, &buf[src][k]) < 0.0f) {
+        for (k = 0; k < ncur; k++) {
+            if (df_negative(plane_side(plane, &cur[k]) + 0.0f)) {
                 inside = 0;
                 break;
             }
@@ -125,18 +131,16 @@ static int clip_view(const Vtx *in, int n, Vtx *out, df_u32 crossed)
         if (inside) {
             continue;
         }
-        dst = src ^ 1;
-        ndst = clip_plane(buf[src], nsrc, buf[dst], plane);
+        ndst = clip_plane(cur, ncur, buf[dst], plane);
         if (ndst < 3) {
             return 0;
         }
-        src = dst;
-        nsrc = ndst;
+        cur = buf[dst];
+        dst ^= 1;
+        ncur = ndst;
     }
-    for (i = 0; i < nsrc; i++) {
-        out[i] = buf[src][i];
-    }
-    return nsrc;
+    *res = cur;
+    return ncur;
 }
 
 /* A corner projected past this many pixels from the screen's origin, either way, is not sent: Glide's range, far past the glass. */
@@ -230,7 +234,8 @@ static void submit(const Vtx *poly, int n, float inv_w, float inv_h,
 static void emit_poly(const Vtx *view, int n, float inv_w, float inv_h,
                       float cr, float cg, float cb)
 {
-    Vtx clipped[CLIP_MAX];
+    Vtx buf[2][CLIP_MAX];
+    const Vtx *clipped;
     df_u32 any;
     df_u32 all;
     int nout;
@@ -243,7 +248,7 @@ static void emit_poly(const Vtx *view, int n, float inv_w, float inv_h,
     if (all) {
         return;
     }
-    nout = clip_view(view, n, clipped, any);
+    nout = clip_view(view, n, buf, any, &clipped);
     if (nout < 3) {
         return;
     }
@@ -526,7 +531,8 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
         glide_polygon(dv, n);
     } else {
         Vtx poly[FACE_MAX];
-        Vtx clipped[CLIP_MAX];
+        Vtx buf[2][CLIP_MAX];
+        const Vtx *clipped;
         int nout;
 
         for (i = 0; i < n; i++) {
@@ -536,7 +542,7 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
             poly[i].u = tu[i];
             poly[i].v = tv[i];
         }
-        nout = clip_view(poly, n, clipped, any);
+        nout = clip_view(poly, n, buf, any, &clipped);
         if (nout >= 3) {
             submit(clipped, nout, inv_w, inv_h, 255.0f, flat ? 0.0f : 255.0f, 255.0f);
         }

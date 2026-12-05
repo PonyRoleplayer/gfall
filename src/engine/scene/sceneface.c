@@ -681,8 +681,8 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     const Tri *tris;
     const Tri *t0;
     Cv poly[2][CV_MAX];
-    float px[CV_MAX];
-    float py[CV_MAX];
+    float *px;
+    float *py;
     float nx, ny, nz, d, side;
     float zfar, area;
     float wa, wb, wc;
@@ -823,6 +823,13 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         }
     }
 
+    /*
+     * The outline goes straight into the face's slot, the next one free:
+     * a face turned down below leaves it to the next face, which writes
+     * it again (it was built here and copied there, a memcpy a face).
+     */
+    px = sc_face[slot].x;
+    py = sc_face[slot].y;
     zfar = 0.0f;
     np = 0;
     for (k = 0; k < n; k++) {
@@ -876,10 +883,6 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     wb = -ny / (d * focal);
     wc = -(nz - nx * (df_view_cx()) / focal -
            ny * (df_view_cy()) / focal) / d;
-    for (k = 0; k < np; k++) {
-        sc_face[slot].x[k] = px[k];
-        sc_face[slot].y[k] = py[k];
-    }
     sc_face[slot].n = np;
     occ_fill(slot, wa, wb, wc, 1.0f / zfar);
     return 1;
