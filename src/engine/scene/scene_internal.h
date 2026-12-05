@@ -235,6 +235,20 @@ void occ_seam(int c);
  * or a box. A -0 gives +0 where the compares kept -0: every caller floors
  * the result to a cell or takes a width from it, the same either way.
  */
+/*
+ * A float's bits made to order as the float does, of either sign (a
+ * negative's magnitude bits turned over); 0 is added first, so -0 and +0
+ * are one key, as they compare equal. For min and max over coordinates
+ * done many times a frame, where each < was an fcom and an fnstsw.
+ */
+static df_i32 occ_key(float v)
+{
+    df_i32 b;
+
+    b = df_bits(v + 0.0f);
+    return b ^ ((b >> 31) & 0x7fffffff);
+}
+
 static float clamp0(float x, float hi)
 {
     df_i32 b;

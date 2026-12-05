@@ -25,22 +25,25 @@ typedef struct Pc {
 static void pc_cut(const Pc *in, float a, float b, float c, float sign, Pc *out)
 {
     float d[OCC_PV];
+    unsigned char keep[OCC_PV];
     int i;
 
     out->n = 0;
     for (i = 0; i < in->n; i++) {
         d[i] = sign * (a * in->x[i] + b * in->y[i] + c);
+        /* Kept: d >= 0, as the sign of d plus 0 (a -0 is +0), no fcom and fnstsw. */
+        keep[i] = !df_negative(d[i] + 0.0f);
     }
     for (i = 0; i < in->n; i++) {
         int j;
 
         j = i + 1 < in->n ? i + 1 : 0;
-        if (d[i] >= 0.0f && out->n < OCC_PV) {
+        if (keep[i] && out->n < OCC_PV) {
             out->x[out->n] = in->x[i];
             out->y[out->n] = in->y[i];
             out->n++;
         }
-        if ((d[i] >= 0.0f) != (d[j] >= 0.0f) && out->n < OCC_PV) {
+        if (keep[i] != keep[j] && out->n < OCC_PV) {
             float t;
 
             t = d[i] / (d[i] - d[j]);
@@ -61,31 +64,51 @@ static void pc_cut(const Pc *in, float a, float b, float c, float sign, Pc *out)
  */
 static int pc_thin(const Pc *p)
 {
-    float minx, miny, maxx, maxy, side;
+    float minx, miny, maxx, maxy, side, w, h;
+    df_i32 kminx, kmaxx, kminy, kmaxy;
     int i;
 
     if (p->n < 3) {
         return 1;
     }
+    /*
+     * The box by occ_key, the coordinates' bits made to order as they do,
+     * keeping the first of equals as the compares did; then the side and
+     * the area, never negative, by their bits. Each < was an fcom and an
+     * fnstsw, six a corner of every piece a cut makes.
+     */
     minx = maxx = p->x[0];
     miny = maxy = p->y[0];
+    kminx = kmaxx = occ_key(minx);
+    kminy = kmaxy = occ_key(miny);
     for (i = 1; i < p->n; i++) {
-        if (p->x[i] < minx) {
+        df_i32 kx;
+        df_i32 ky;
+
+        kx = occ_key(p->x[i]);
+        ky = occ_key(p->y[i]);
+        if (kx < kminx) {
+            kminx = kx;
             minx = p->x[i];
         }
-        if (p->x[i] > maxx) {
+        if (kx > kmaxx) {
+            kmaxx = kx;
             maxx = p->x[i];
         }
-        if (p->y[i] < miny) {
+        if (ky < kminy) {
+            kminy = ky;
             miny = p->y[i];
         }
-        if (p->y[i] > maxy) {
+        if (ky > kmaxy) {
+            kmaxy = ky;
             maxy = p->y[i];
         }
     }
-    side = maxx - minx > maxy - miny ? maxx - minx : maxy - miny;
-    return side < OCC_NOISE ||
-           df_absf(poly_area2(p->x, p->y, p->n)) <= OCC_NOISE * side;
+    w = maxx - minx;
+    h = maxy - miny;
+    side = df_bits(w) > df_bits(h) ? w : h;
+    return df_bits(side) < df_bits(OCC_NOISE) ||
+           df_bits(df_absf(poly_area2(p->x, p->y, p->n))) <= df_bits(OCC_NOISE * side);
 }
 
 /*
@@ -260,12 +283,13 @@ static int pc_subtract(Pc *pieces, int *np, int f, float ox, float oy, int *used
             c = -(a * (fc->x[i] - ox) + b * (fc->y[i] - oy));
             in = 0;
             out = 0;
+            /* Inside the edge: the sign of the sum plus 0, exactly >= 0, no fcom and fnstsw. */
             for (k = 0; k < cur->n; k++) {
-                if (a * cur->x[k] + b * cur->y[k] + c >= 0.0f) {
-                    in++;
-                } else {
-                    out++;
-                }
+                unsigned beyond;
+
+                beyond = df_negative(a * cur->x[k] + b * cur->y[k] + c + 0.0f);
+                out += (int)beyond;
+                in += (int)(beyond ^ 1u);
             }
             if (out == 0) {
                 continue;
@@ -343,7 +367,8 @@ void occ_seam(int c)
         int j;
 
         j = k;
-        while (j > 0 && wo[j - 1] < sc_part_w[c][k]) {
+        /* The depths and the covers are never negative: their bits compare as they do (df_bits), here and below. */
+        while (j > 0 && df_bits(wo[j - 1]) < df_bits(sc_part_w[c][k])) {
             wo[j] = wo[j - 1];
             fo[j] = fo[j - 1];
             j--;
@@ -352,7 +377,7 @@ void occ_seam(int c)
         fo[j] = sc_part_f[c][k];
     }
     /* None of them can beat the cover the cell already has. */
-    if (wo[0] <= sc_occ[c]) {
+    if (df_bits(wo[0]) <= df_bits(sc_occ[c])) {
         return;
     }
     pieces[0].n = 4;
@@ -377,11 +402,11 @@ void occ_seam(int c)
             ok = 0;
             break;
         }
-        if (used && wo[k] < w) {
+        if (used && df_bits(wo[k]) < df_bits(w)) {
             w = wo[k];
         }
     }
-    if (!ok || w <= sc_occ[c]) {
+    if (!ok || df_bits(w) <= df_bits(sc_occ[c])) {
         return;
     }
     if (np > 0) {
