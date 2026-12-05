@@ -2412,7 +2412,7 @@ The decomp's rules (`guards_summon`, `guard_spawn`, `people_check_witnesses`, `p
   give-up three times a creature's (`dungeon_wake`). A full summons also turns a quarter of nearby civilians outside the player's forward arc (at least 600 of 2048 round from where the player faces) into armored guards where they stand. If none came, two to five are made near.
   A guard witness brings only the guards. A killed guard shows the human corpse and leaves loot (`people_lay_corpse`); the court sends the watch away (`dungeon_release_actor`, `people_fell`). A streamed town opens GFALL's creatures
   with none of its own (`dungeon_open_street`), and their bodies move with the stream's origin (`dungeon_shift`).
-- **Banishment** keeps Classic's timed chance of a report within the region. In GFALL, a nearby patrol can also recognize a banished player within line of sight or join a pursuit already underway.
+- **Banishment** keeps Classic's timed chance of a report within the region. In GFALL, a nearby patrol can also recognize a banished player within line of sight or join a pursuit already underway. No service refuses a banished player, as in FALL.EXE (the user's word, 2026-12-05; `docs/gaps-to-fix.md` 1).
 - Tests: `tests/check_world.c`, `street_checks` (the last test of that file).
 
 Fixed: a guard taken from the street's people has no keep key (0, 0), and `store_health` wrote a keep row for it all the same (`keep_get` does not refuse an unkeyed key); the row was
