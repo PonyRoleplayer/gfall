@@ -849,7 +849,7 @@ pictures stream in; adding treasure does not freeze the copied image table.
 
 ### Dungeon loot and persistence
 
-Which modes open loot follow `click.c` (`loot_opens`, `play/input/activate.h`): a treasure heap or a dropped pile (`click_loot_container`) opens in all four modes, Info too; a corpse (`click_corpse`) and a house's chest or cupboard (`click_interior_model`) in Grab, Steal and Talk, Info naming it. A corpse's usable is told from a heap's by having no sprite of its own (its creature's entity is drawn). Until 2026-12-02 every one of them opened in Grab mode alone.
+Which modes open loot follow `click.c` (`loot_opens`, `play/input/activate.h`): a treasure heap or a dropped pile (`click_loot_container`) opens in all four modes, Info too; a corpse (`click_corpse`) and a house's chest or cupboard (`click_interior_model`) in Grab, Steal and Talk, Info naming it. A corpse's usable is told from a heap's by having no sprite of its own (its creature's entity is drawn). Until 2026-12-02 every one of them opened in Grab mode alone. Under the open sky a slain creature's things lie in a ground pile under its body: while the body lies there the pile is not drawn and is a corpse to the use key (`ground_aim`'s corpse), and once the body is gone it is a dropped pile again (`ground_cover`, `docs/entities.md`).
 
 #### Taking part of a stack (ours)
 
@@ -1044,7 +1044,12 @@ sound, input and performance still need the target playtest.
 and bow draw/release/reload. `combat.c` owns hit chance, damage, equipment wear
 and injury feedback; `dungeon.c` owns creature combat, health and swept arrows.
 `anim.c` interprets the original ASCR frame, branch, wait, record and event
-opcodes used by MONSTER.BSA. `foegear.c` builds `monster_give_equipment`'s three
+opcodes used by MONSTER.BSA. An action ends where FALL.EXE hands the monster
+back to its think: a jump back to the walk loop, a bow's loop on its standing
+picture, or a frame held for good (op 3 with a wait of 0, `ANIM_WAIT_HOLD`),
+which seven spells end on: the Ghost's, the Frost Daedra's, the Daedra
+Seducer's, the Vampire Ancient's, the Daedra Lord's and the two Liches' (until
+2026-12-04 those stood frozen after their first spell). `foegear.c` builds `monster_give_equipment`'s three
 tiers as persistent items on each eventual corpse. No GFALL combat code is
 linked into GFALL.
 

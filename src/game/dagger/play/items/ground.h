@@ -24,7 +24,17 @@ void ground_pictures(const unsigned char *have);
 /* Which of the TREASURE_ICONS pictures a pile shows: the one drawn when it was made and kept on it (dropped_image, as FALL.EXE keeps a pile's image; a save keeps it), the first for a
  * pile made before piles had one. */
 int ground_picture(const ObjectInfo *container);
+/*
+ * A pile under a body: the things a creature slain under the open sky had (street_died) lie in a ground pile where it fell, and its corpse lies there too. FALL.EXE has no pile then: the
+ * creature itself becomes the corpse and holds its things (func_0002ECBE.c turns it into a record of type 44 with the corpse's picture; click.c click_corpse opens them). So while the
+ * body lies there the pile is not drawn, and the use key opens it from the body, as a corpse (ground_aim's corpse). Once the body is gone (the street let it go, the place was left,
+ * a load: bodies are not kept) the pile shows its own picture, so nothing it holds is lost from sight. Until 2026-12-04 the pile was drawn beside the body.
+ */
+void ground_cover(df_u32 pile, const Entity *corpse);
 void ground_close(void);
 void ground_frame(const Camera *camera);
-df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float reach);
+/* The pile the ray from x, y, z along dx, dy, dz meets first within reach, 0 for none; corpse, when not 0, is set to 1 when it was met at the body it lies under (ground_cover), 0 at its own picture. */
+df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float reach, int *corpse);
+/* 1 when the pile is among those shown and is drawn as its own picture now: one under a body is not (ground_cover). */
+int ground_drawn(df_u32 pile);
 #endif

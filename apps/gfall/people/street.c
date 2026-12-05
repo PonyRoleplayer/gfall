@@ -520,13 +520,14 @@ static void street_died(int kind, Entity *e)
         if (bits && kind != ENEMY_CITY_WATCH) { gfall_overheard_killing(e); }
         if (bits) { guards_summon(1); }
         if (!people_lay_corpse(e)) { e->live = 0; }
-        /* The body's things lie on the ground there, a pile the use key opens (the street has no corpse usables). */
+        /* The body's things lie on the ground there, a pile the use key opens from the body while it lies there (ground_cover: the street has no corpse usables). */
         {
             df_u32 pile;
 
             /* The watch has no loot table (class creatures carry their gear): the pile is made empty and the guard's gear made into it. */
             pile = ground_pile(e->x,e->y,e->z,dungeon_loot_list(dungeon_index(e)));
             dungeon_gear_to(dungeon_index(e),pile);
+            ground_cover(pile,e);
         }
     } else if (encounter_outdoor_actor(e)) {
         df_u32 pile;
@@ -548,8 +549,10 @@ static void street_died(int kind, Entity *e)
 
             (void)foe_share_to(kind, at->place_key, at->thing_key, pile);
             /* A pile made only for the share, and the roll lost: nothing is kept for it, not an empty row in the objects (a ground pile with nothing is not shown). */
-            if (!inventory_rows(pile,-1,0,0)) { object_delete(pile); }
+            if (!inventory_rows(pile,-1,0,0)) { object_delete(pile); pile = 0; }
         }
+        /* Its corpse lies over its things: the pile is opened from the body while it lies there (ground_cover). */
+        ground_cover(pile,e);
     }
 }
 

@@ -197,6 +197,8 @@ A flyer (an imp, a bat, a harpy, a dragonling) or a ghost or wraith hangs where 
 
 In a dungeon streamed by block, a slot's entities are more than its creatures: its heaps of treasure (random markers and TEXTURE.216 flats), and `DUNSTREAM_SPARES` spare entities, not drawn until the game puts one down as a dropped pile. They are one picture facing every viewer, with no radius, so nothing stops at them. `dunstream_kind` is -1 for them, so what looks for creatures passes them by. What they mean is the game's: `docs/game.md`, Loot and the inventory.
 
+Under the open sky (`play/items/ground.c`) a dropped pile is a spawned entity, the nearest `GROUND_VISIBLE` drawn. A creature slain in the street or the wilds lays its things in a ground pile where it fell (`street_died`), and its corpse lies there too: FALL.EXE has the corpse alone, the creature itself holding its things (`func_0002ECBE.c`, `click_corpse`). So `ground_cover` names the body a pile lies under, and while that body lies within `GROUND_COVER_REACH` of the pile, dead and drawn, the pile has no picture of its own and the use key meets it at the body (half the dead picture's width, from its middle), as a corpse: Info names it. Once the body is gone (the street let it go, the place was left, a load: bodies are not kept, nor the covers, `GROUND_COVERS` at most) the pile is drawn again, so nothing is lost from sight. Until 2026-12-04 the pile was drawn beside the body, an urn of gold beside a ghost's bones. Tested in `check_world.c` (`check_open_sky_body`).
+
 ## Creature pose archives
 
 `world_entity_archive` exposes the exact archive reserved for a creature's walk,

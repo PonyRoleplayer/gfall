@@ -74,7 +74,7 @@ for now. Each line names where to look.
 - A crouched player's blows and aim started 35 units under the eye, inside the floor: `dg_chest()` in `play/combat/blows.c` now takes the middle of the body (test in `check_combat.c`).
 - Looking down turned sprites upside down: the lean's sign in the engine's `flat_facing` (`scenecull.c`) was wrong; the camera-facing up is `(fx*sin, cos, fz*sin)` for the engine's pitch (tests in `check_engine.c`). An engine file, edited because no engine session was listed.
 
-- A killed town guard leaves a ground pile (`ground_pile` with the watch's loot table) the use key opens; emptied static treasure piles and corpses of the Hold and dungeons are hidden and unusable once their container has no rows (`container_emptied` in `apps/gfall/world/piles.c`).
+- A killed town guard, or any creature slain under the open sky, leaves a ground pile (`ground_pile` with its loot table) the use key opens, from the body while it lies there (`ground_cover`; FALL.EXE's corpse holds the things itself, ours are a pile under it, shown once the body is gone); emptied static treasure piles and corpses of the Hold and dungeons are hidden and unusable once their container has no rows (`container_emptied` in `apps/gfall/world/piles.c`).
 - A citizen struck down gets a second of blood (TEXTURE.380 record 0, in the people pool) and the death sound before they go. The original kills a citizen at once and they never fight back: the counterattack is the watch summoned by a witnessed murder.
 
 ## Still open from the same report

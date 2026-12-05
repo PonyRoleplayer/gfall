@@ -185,12 +185,17 @@ int activate(const Scene *scene, const Camera *cam, int mode,
     if (world_where()->where.kind == WHERE_WORLD) {
         df_u32 pile;
         float reach;
+        int corpse;
         interact_cast(scene,x,y,z,dx,dy,dz,128,&hit);
         reach = hit.wall < 128 ? hit.wall : 128;
         if (hit.usable >= 0 && hit.dist < reach) { reach = hit.dist; }
-        pile = ground_aim(x,y,z,dx,dy,dz,reach);
-        /* A dropped pile is a loot container (click_loot_container): it opens in every mode, Info too. */
-        if (pile) { return possessions_open(VIEW_INVENTORY,pile); }
+        pile = ground_aim(x,y,z,dx,dy,dz,reach,&corpse);
+        /* A dropped pile is a loot container (click_loot_container): it opens in every mode, Info too. One under a body is the corpse's (click_corpse): Info names it, as a dungeon's corpse. */
+        if (pile) {
+            if (loot_opens(mode, !corpse)) { return possessions_open(VIEW_INVENTORY,pile); }
+            interact_say("Corpse");
+            return 1;
+        }
     }
     /* click_creature in Steal mode (pickpocket_attempt on a creature, steal.c): a creature in reach of the view is robbed, at its level against the player's; failing wakes every sleeper of the place. */
     if (mode == MODE_STEAL && world_where()->where.kind == WHERE_DUNGEON) {

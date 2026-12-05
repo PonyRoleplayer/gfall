@@ -41,6 +41,7 @@
 #include "game/dagger/play/character/rest.h"
 #include "game/dagger/play/items/possessions.h"
 #include "game/dagger/play/items/ground.h"
+#include "game/dagger/tables/combatdefs.h"
 #include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/ui/canvas.h"
 #include "game/dagger/play/magic/spellmaker.h"
@@ -1941,6 +1942,61 @@ static void check_open_sky_share(void)
 }
 
 /*
+ * A body over its things under the open sky (2026-12-04, a playtest: a spectre slain in Daggerfall's streets left its bones and an urn of gold side by side). In FALL.EXE the creature
+ * itself becomes the corpse and holds its things (func_0002ECBE.c, click.c click_corpse); ours lays them in a ground pile where it fell, not drawn while the body lies over it and
+ * opened from the body (ground_cover). Once the body is gone the pile shows its own picture and is met there. A ghost (the playtest's spectre; it has a loot table) is let out
+ * OPEN_SKY_BODY_AHEAD before the player and slain; a pile its roll left empty is given an item, so it is one shown.
+ */
+#define OPEN_SKY_BODY_KIND ENEMY_GHOST
+#define OPEN_SKY_BODY_AHEAD 64.0f
+/* Where the aim at a pile's own picture is tried, up its height (the pictures are 21 to 53 high). */
+#define OPEN_SKY_BODY_RISE 6.0f
+#define OPEN_SKY_BODY_RISE_MOST 48.0f
+static void check_open_sky_body(void)
+{
+    const Scene *scene = &seam_level()->scene;
+    /* The game's dice as they were: the suites after this one (the street's talk) are run on them. */
+    df_u32 stream = game_state()->random;
+    int foe, corpse = 1, hit = 0;
+    Entity *body = 0;
+    df_u32 pile = 0;
+    float px, py, pz, dx, dy, dz, length, rise;
+
+    check_expect(foe_loot(OPEN_SKY_BODY_KIND) >= 0, "open sky body: the creature let out has no loot table");
+    /* The creature let out takes the first free row (the rats' before it), not the last. */
+    gfall_release_soul(OPEN_SKY_BODY_KIND);
+    foe = dungeon_last_added();
+    if (foe >= 0 && dungeon_kind(foe) == OPEN_SKY_BODY_KIND && encounter_outdoor_actor(dungeon_entity(foe)) && !dungeon_entity(foe)->dead) { body = dungeon_entity(foe); }
+    check_expect(body != 0, "open sky body: no creature was let out on the street");
+    if (!body) { random_seed(stream); return; }
+    body->x = g_camera.x; body->z = g_camera.z + OPEN_SKY_BODY_AHEAD;
+    dg_hit_foe(scene, foe, OPEN_SKY_SHARE_KILL, 0.0f);
+    pile = ground_container(body->x, body->y, body->z);
+    if (pile && !inventory_rows(pile, -1, 0, 0)) { item_create(pile, 3, 0, 1); }
+    seam_creatures(&g_camera);
+    check_expect(body->dead && pile && inventory_rows(pile, -1, 0, 0) > 0 && !ground_drawn(pile),
+                 "open sky body: the things of a creature slain on the street are drawn as a pile beside its body");
+    dx = body->x - g_camera.x; dy = body->y + body->pose[ENTITY_DEAD].h[0] * 0.5f - g_camera.y; dz = body->z - g_camera.z; length = df_sqrt(dx * dx + dy * dy + dz * dz);
+    check_expect(ground_aim(g_camera.x, g_camera.y, g_camera.z, dx / length, dy / length, dz / length, OPEN_SKY_BODY_AHEAD * 2, &corpse) == pile && corpse,
+                 "open sky body: the use key at the body does not open the things it lies over");
+    /* The body taken away: the pile is drawn as its own picture, and met there as a pile. */
+    dungeon_remove(foe);
+    encounter_update(scene, &g_camera);
+    seam_creatures(&g_camera);
+    check_expect(ground_drawn(pile), "open sky body: the pile was not drawn once the body over it was gone");
+    if (ground_position(object_at(pile), &px, &py, &pz)) {
+        for (rise = OPEN_SKY_BODY_RISE; rise <= OPEN_SKY_BODY_RISE_MOST && !hit; rise += OPEN_SKY_BODY_RISE) {
+            dx = px - g_camera.x; dy = py + rise - g_camera.y; dz = pz - g_camera.z; length = df_sqrt(dx * dx + dy * dy + dz * dz);
+            hit = ground_aim(g_camera.x, g_camera.y, g_camera.z, dx / length, dy / length, dz / length, OPEN_SKY_BODY_AHEAD * 2, &corpse) == pile && !corpse;
+        }
+    }
+    check_expect(hit, "open sky body: the pile left once its body was gone is not met as a pile");
+    object_purge(pile);
+    seam_creatures(&g_camera);
+    random_seed(stream);
+}
+
+/*
  * The hours rung across a whole town (docs/game-additions.md 65, 2026-12-04): BUGFIXER walked Daggerfall's 64 blocks and found a temple within the bell's reach of only 9. In the
  * streets the peal comes from a loaded temple, or faint from somewhere about; at a point past every loaded block (the stream's span twice over) Daggerfall, which has temples by
  * the map's services, is still heard faint; a town of the region with none in its services is not heard there.
@@ -2415,6 +2471,7 @@ static void check_daggerfall_shop(void)
         check_haunting(0);
         check_open_sky_save();
         check_open_sky_share();
+        check_open_sky_body();
         check_hour_bell_town();
         check_same_street();
     }
@@ -4801,7 +4858,7 @@ void check_world(const char *root)
         seam_creatures(&g_camera);
         ground_position(object_at(g_dropped),&px,&py,&pz);
         dx = px-g_camera.x; dy = py+12-g_camera.y; dz = pz-g_camera.z; length = df_sqrt(dx*dx+dy*dy+dz*dz);
-        check_expect(ground_aim(g_camera.x,g_camera.y,g_camera.z,dx/length,dy/length,dz/length,128) == g_dropped,
+        check_expect(ground_aim(g_camera.x,g_camera.y,g_camera.z,dx/length,dy/length,dz/length,128,0) == g_dropped,
                      "a revisited outdoor pile is visible and pickable at its saved world position");
     }
     {
@@ -4825,7 +4882,7 @@ void check_world(const char *root)
             /* A heap is picked near the middle of its picture, and the pictures are 21 to 53 high: the aim is tried up its height. */
             for (rise = HEAPS_TEST_RISE, hit = 0; rise <= HEAPS_TEST_RISE_MOST && !hit; rise += HEAPS_TEST_RISE) {
                 dx = px - g_camera.x; dy = py + rise - g_camera.y; dz = pz - g_camera.z; length = df_sqrt(dx * dx + dy * dy + dz * dz);
-                hit = ground_aim(g_camera.x, g_camera.y, g_camera.z, dx / length, dy / length, dz / length, HEAPS_TEST_RING * 2) == heap[k];
+                hit = ground_aim(g_camera.x, g_camera.y, g_camera.z, dx / length, dy / length, dz / length, HEAPS_TEST_RING * 2, 0) == heap[k];
             }
             seen += hit;
         }

@@ -33,6 +33,18 @@ static unsigned char g_may[TREASURE_ICONS];
 static int g_may_set;
 static SpawnId g_picture[GROUND_VISIBLE];
 static df_u32 g_container[GROUND_VISIBLE];
+/*
+ * The piles under a body (ground_cover): each pile and the entity of the corpse on it, GROUND_COVERS at most, the oldest given up for a new one (its pile then shows its picture
+ * beside the body, as every pile did before). Twice the piles shown: a fight with the watch leaves ten bodies. Not saved: a load has no bodies. A body counts while it lies within
+ * GROUND_COVER_REACH of its pile, dead and drawn (entity_pose's dead picture has a size): the registry's slot of a townsperson is used again by the next walker.
+ */
+#define GROUND_COVERS (2*GROUND_VISIBLE)
+#define GROUND_COVER_REACH GROUND_CELL
+typedef struct GroundCover { df_u32 pile; EntId corpse; } GroundCover;
+static GroundCover g_cover[GROUND_COVERS];
+static int g_cover_next;
+/* The body each pile shown lies under, 0 for one drawn as its own picture (ground_frame). */
+static EntId g_under[GROUND_VISIBLE];
 /* When the piles shown were last chosen (ground_stale): the objects' serial and the camera's place then. */
 static df_u32 g_chosen_serial;
 static float g_chosen_at[3];
@@ -99,11 +111,49 @@ int ground_position(const ObjectInfo *container, float *x, float *y, float *z)
     *z = container->z+(pixel/WORLDMAP_W*GROUND_PIXEL_CHUNKS-where->origin_z)*STREAM_CHUNK;
     return 1;
 }
+/* The body pile lies under, if it still lies there: dead, drawn, within GROUND_COVER_REACH of the pile at x, z. 0 for none. */
+static const Entity *cover_body(EntId id, float x, float z)
+{
+    const Entity *body = id ? ent_get(id) : 0;
+    float dx, dz;
+
+    if (!body || !body->live || !body->dead || !body->pose[ENTITY_DEAD].w[0] || !body->pose[ENTITY_DEAD].h[0]) { return 0; }
+    dx = body->x-x; dz = body->z-z;
+    return dx*dx+dz*dz <= (float)GROUND_COVER_REACH*GROUND_COVER_REACH ? body : 0;
+}
+
+void ground_cover(df_u32 pile, const Entity *corpse)
+{
+    EntId id = corpse ? ent_id(corpse) : 0;
+    int k;
+
+    if (!pile || !id) { return; }
+    /* A second body in the pile's cell: the newer lies over it. */
+    for (k = 0; k < GROUND_COVERS && g_cover[k].pile != pile; k++) { }
+    if (k == GROUND_COVERS) { k = g_cover_next; g_cover_next = (g_cover_next+1)%GROUND_COVERS; }
+    g_cover[k].pile = pile; g_cover[k].corpse = id;
+    /* The piles shown are chosen again at the next frame. */
+    g_chosen_known = 0;
+}
+
+/* The body the pile at x, z lies under (ground_cover), 0 for none. */
+static EntId cover_of(df_u32 pile, float x, float z)
+{
+    int k;
+
+    for (k = 0; k < GROUND_COVERS; k++) {
+        if (g_cover[k].pile == pile && cover_body(g_cover[k].corpse,x,z)) { return g_cover[k].corpse; }
+    }
+    return 0;
+}
+
 void ground_close(void)
 {
     int i;
     for (i = 0; i < GROUND_VISIBLE; i++) { if (g_picture[i]) { spawn_remove(g_picture[i]); } }
     mem_zero(g_picture,sizeof(g_picture)); mem_zero(g_container,sizeof(g_container));
+    /* The place's bodies go with it. */
+    mem_zero(g_cover,sizeof(g_cover)); mem_zero(g_under,sizeof(g_under)); g_cover_next = 0;
     g_scene = 0; g_slot = -1; g_chosen_known = 0; g_may_set = 0;
 }
 void ground_open(const Scene *scene, const int *slots, const int *w, const int *h)
@@ -145,16 +195,23 @@ static void ground_choose(const Camera *camera, df_u32 chosen[GROUND_VISIBLE])
 }
 
 /* 1 when the piles shown must be chosen again: an object may have changed (object_serial), the camera has gone GROUND_RESCAN_MOVE from where they were chosen (the stream's origin moving
- * takes it a chunk at once, and the piles' positions with it), or the engine took one of their sprites back. On every other frame nothing is walked. */
+ * takes it a chunk at once, and the piles' positions with it), the engine took one of their sprites back, or the body a pile lies under is gone. On every other frame nothing is walked. */
 static int ground_stale(const Camera *camera)
 {
-    float dx, dy, dz;
+    float dx, dy, dz, x, y, z;
     int i;
 
     if (!g_chosen_known || g_chosen_serial != object_serial()) { return 1; }
     dx = camera->x-g_chosen_at[0]; dy = camera->y-g_chosen_at[1]; dz = camera->z-g_chosen_at[2];
     if (dx*dx+dy*dy+dz*dz > GROUND_RESCAN_MOVE*GROUND_RESCAN_MOVE) { return 1; }
-    for (i = 0; i < GROUND_VISIBLE; i++) { if (g_container[i] && !spawn_get(g_picture[i])) { return 1; } }
+    for (i = 0; i < GROUND_VISIBLE; i++) {
+        if (!g_container[i]) { continue; }
+        if (g_under[i]) {
+            if (!ground_position(object_at(g_container[i]),&x,&y,&z) || !cover_body(g_under[i],x,z)) { return 1; }
+        } else if (!spawn_get(g_picture[i])) {
+            return 1;
+        }
+    }
     return 0;
 }
 
@@ -171,8 +228,10 @@ void ground_frame(const Camera *camera)
     g_chosen_known = 1; g_chosen_serial = object_serial();
     g_chosen_at[0] = camera->x; g_chosen_at[1] = camera->y; g_chosen_at[2] = camera->z;
     for (i = 0; i < GROUND_VISIBLE; i++) {
-        live = spawn_get(g_picture[i]); g_container[i] = chosen[i];
-        if (!chosen[i]) { if (live) { spawn_remove(g_picture[i]); } g_picture[i] = 0; continue; }
+        live = spawn_get(g_picture[i]); g_container[i] = chosen[i]; g_under[i] = 0;
+        if (chosen[i] && ground_position(object_at(chosen[i]),&x,&y,&z)) { g_under[i] = cover_of(chosen[i],x,z); }
+        /* None, or one under a body: no picture of its own (the body is drawn). */
+        if (!chosen[i] || g_under[i]) { if (live) { spawn_remove(g_picture[i]); } g_picture[i] = 0; continue; }
         if (!live) {
             entity_init(&entity); entity.live = 1;
             entity.pose[ENTITY_IDLE].slot[0] = (df_u16)g_slot;
@@ -193,22 +252,36 @@ void ground_frame(const Camera *camera)
         if (live && ground_position(item,&x,&y,&z)) { live->x = x; live->y = y; live->z = z; }
     }
 }
-df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float reach)
+df_u32 ground_aim(float x, float y, float z, float dx, float dy, float dz, float reach, int *corpse)
 {
     const Entity *entity;
-    float ex, ey, ez, along, off;
-    int i;
+    float ex, ey, ez, along, off, radius, h;
+    int i, at_body = 0;
     df_u32 chosen;
     chosen = 0;
     for (i = 0; i < GROUND_VISIBLE; i++) {
-        entity = spawn_get(g_picture[i]);
-        if (!entity || !g_container[i]) { continue; }
-        ex = entity->x-x; ey = entity->y+entity->pose[ENTITY_IDLE].h[0]*0.5f-y; ez = entity->z-z;
+        if (!g_container[i]) { continue; }
+        /* One under a body is met at the body: the middle of its dead picture, as wide as half the picture (the bodies are wider than high), no less than a pile's. */
+        entity = g_under[i] ? ent_get(g_under[i]) : spawn_get(g_picture[i]);
+        if (!entity) { continue; }
+        h = g_under[i] ? entity->pose[ENTITY_DEAD].h[0] : entity->pose[ENTITY_IDLE].h[0];
+        radius = g_under[i] ? entity->pose[ENTITY_DEAD].w[0]*0.5f : GROUND_PICK_RADIUS;
+        if (radius < GROUND_PICK_RADIUS) { radius = GROUND_PICK_RADIUS; }
+        ex = entity->x-x; ey = entity->y+h*0.5f-y; ez = entity->z-z;
         along = ex*dx+ey*dy+ez*dz; off = ex*ex+ey*ey+ez*ez-along*along;
-        if (along < 0 || off > GROUND_PICK_RADIUS*GROUND_PICK_RADIUS) { continue; }
-        along -= df_sqrt(GROUND_PICK_RADIUS*GROUND_PICK_RADIUS-(off > 0 ? off : 0));
+        if (along < 0 || off > radius*radius) { continue; }
+        along -= df_sqrt(radius*radius-(off > 0 ? off : 0));
         if (along < 0) { along = 0; }
-        if (along <= reach) { chosen = g_container[i]; reach = along; }
+        if (along <= reach) { chosen = g_container[i]; reach = along; at_body = g_under[i] != 0; }
     }
+    if (corpse) { *corpse = at_body; }
     return chosen;
+}
+
+int ground_drawn(df_u32 pile)
+{
+    int i;
+
+    for (i = 0; pile && i < GROUND_VISIBLE; i++) { if (g_container[i] == pile) { return !g_under[i] && spawn_get(g_picture[i]) != 0; } }
+    return 0;
 }
