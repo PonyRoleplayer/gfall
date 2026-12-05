@@ -65,42 +65,25 @@ static void pc_cut(const Pc *in, float a, float b, float c, float sign, Pc *out)
 static int pc_thin(const Pc *p)
 {
     float minx, miny, maxx, maxy, side, w, h;
-    df_i32 kminx, kmaxx, kminy, kmaxy;
     int i;
 
     if (p->n < 3) {
         return 1;
     }
-    /*
-     * The box by occ_key, the coordinates' bits made to order as they do,
-     * keeping the first of equals as the compares did; then the side and
-     * the area, never negative, by their bits. Each < was an fcom and an
-     * fnstsw, six a corner of every piece a cut makes.
-     */
+    /* The box by compares; the side and the area, never negative, by their bits. */
     minx = maxx = p->x[0];
     miny = maxy = p->y[0];
-    kminx = kmaxx = occ_key(minx);
-    kminy = kmaxy = occ_key(miny);
     for (i = 1; i < p->n; i++) {
-        df_i32 kx;
-        df_i32 ky;
-
-        kx = occ_key(p->x[i]);
-        ky = occ_key(p->y[i]);
-        if (kx < kminx) {
-            kminx = kx;
+        if (p->x[i] < minx) {
             minx = p->x[i];
         }
-        if (kx > kmaxx) {
-            kmaxx = kx;
+        if (p->x[i] > maxx) {
             maxx = p->x[i];
         }
-        if (ky < kminy) {
-            kminy = ky;
+        if (p->y[i] < miny) {
             miny = p->y[i];
         }
-        if (ky > kmaxy) {
-            kmaxy = ky;
+        if (p->y[i] > maxy) {
             maxy = p->y[i];
         }
     }

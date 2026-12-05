@@ -642,7 +642,6 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     float wa, wb, wc;
     unsigned char code[CV_MAX];
     unsigned all_out, any_out;
-    df_i32 kd;
     int t, tend;
     int n, np, k;
     int src, plane;
@@ -726,17 +725,12 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         ny = -ny;
         nz = -nz;
     }
-    /* The farthest by occ_key, the bits made to order as the floats do, the first of equals kept. */
     d = -1.0e30f;
-    kd = occ_key(d);
     for (k = 0; k < n; k++) {
         float e;
-        df_i32 ke;
 
         e = -(nx * poly[0][k].x + ny * poly[0][k].y + nz * poly[0][k].z);
-        ke = occ_key(e);
-        if (ke > kd) {
-            kd = ke;
+        if (e > d) {
             d = e;
         }
     }
