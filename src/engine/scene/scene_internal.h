@@ -75,6 +75,8 @@ typedef struct Plane {
  * x87 a cast switches the rounding mode, about 30 cycles a time.
  */
 #define OCC_INV (1.0f / (float)OCC_CELL)
+/* OCC_CELL is 1 << OCC_CELL_SHIFT: a pixel's cell by a float's bits shifted (sceneface.c, occ_cell_floor). */
+#define OCC_CELL_SHIFT 4
 /*
  * The grid holds the largest view (DF_VIEW_MAX_W x DF_VIEW_MAX_H, 50 x
  * 38 cells, 7.6 KB of floats); OCC_W is its row stride. A smaller view

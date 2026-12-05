@@ -528,6 +528,17 @@ int scene_visible_sprites(const Scene *scene, const Camera *cam, int *out, int c
 int scene_box_visible(float cx, float cy, float cz, float ex, float ey, float ez);
 
 /*
+ * scene_box_visible asked only about some of the frustum's planes (bit i
+ * plane i, SCENE_PLANES_ALL for every one): -1 when the box is wholly
+ * outside one of them or behind the cells; otherwise the planes of ask it
+ * crosses. A box that lies inside another (a light's decals inside the
+ * light's box) is asked only about the planes the outer box came back
+ * crossing: the rest it is inside of already. 0 when culling is off.
+ */
+#define SCENE_PLANES_ALL 63
+int scene_box_ask(int ask, float cx, float cy, float cz, float ex, float ey, float ez);
+
+/*
  * The game's own models in view (Scene.extra_models): their indices into
  * out and their world boxes into bounds, side by side, at most cap. A
  * model is kept when it has a mesh and its box passes the frustum of

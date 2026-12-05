@@ -216,6 +216,15 @@ static df_i32 df_bits(float v)
 
 /* A float's bits less its sign: |v| as an integer, for a bound tested either side at once. */
 #define DF_ABS_BITS 0x7fffffffu
+/*
+ * An IEEE single's fields: 23 bits of mantissa below 8 of exponent, the
+ * exponent biased by 127, and the leading 1 of a normal number not
+ * stored (its hidden bit, put back to read the mantissa as an integer).
+ */
+#define DF_FLOAT_MANT_BITS 23
+#define DF_FLOAT_MANT_MASK 0x007fffffu
+#define DF_FLOAT_HIDDEN 0x00800000u
+#define DF_FLOAT_EXP_BIAS 127
 
 /*
  * 1 when v is below zero, by its sign bit: a store and a shift, where a

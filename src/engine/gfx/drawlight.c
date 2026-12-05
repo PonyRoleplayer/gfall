@@ -128,14 +128,22 @@ void draw_lights(const Camera *cam, const Basis *basis)
         float cx, cy, cz, ex, ey, ez;
         int n;
         int k;
+        int ask;
         df_u32 flame;
 
         /* A light with no decals: a place's light whose pools are not cut yet, or cut away. */
         if (!light_box(i, &cx, &cy, &cz, &ex, &ey, &ez)) {
             continue;
         }
-        /* Out of view or behind a wall: before its flame and its colour are worked out. */
-        if (!scene_box_visible(cx, cy, cz, ex, ey, ez)) {
+        /*
+         * Out of view or behind a wall: before its flame and its colour are
+         * worked out. Its box holds every decal's (light_box, the decals'
+         * corners), so a decal is asked only about the planes this box
+         * crosses: none for a light wholly in view, whose decals then go
+         * to the cells alone.
+         */
+        ask = scene_box_ask(SCENE_PLANES_ALL, cx, cy, cz, ex, ey, ez);
+        if (ask < 0) {
             continue;
         }
         /* A flame wavers: its pool dims and brightens on its own (docs/lighting.md). */
@@ -185,13 +193,16 @@ void draw_lights(const Camera *cam, const Basis *basis)
             int q;
 
             dc = &d[k];
-            if (dc->nx * cam->x + dc->ny * cam->y + dc->nz * cam->z + dc->d <= 0.0f
+            /*
+             * The eye in front of its plane: above 0 is 0 less it below 0,
+             * by the sign (0 - x makes a -0 +0), no fcom and fnstsw. A
+             * lamp's core has a picture only when the lamps' pictures are
+             * the ones up. Both before the box, which costs the most.
+             */
+            if (!df_negative(0.0f - (dc->nx * cam->x + dc->ny * cam->y + dc->nz * cam->z + dc->d))
                 || dc->n > FACE_MAX
-                || !scene_box_visible(dc->cx, dc->cy, dc->cz, dc->ex, dc->ey, dc->ez)) {
-                continue;
-            }
-            /* A lamp's core has a picture only when the lamps' pictures are the ones up. */
-            if (dc->variant >= LIGHT_VARIANTS && !g_light_lamp) {
+                || (dc->variant >= LIGHT_VARIANTS && !g_light_lamp)
+                || scene_box_ask(ask, dc->cx, dc->cy, dc->cz, dc->ex, dc->ey, dc->ez) < 0) {
                 continue;
             }
             for (q = 0; q < dc->n; q++) {

@@ -251,7 +251,7 @@ static int box_visible(const Plane *planes, float cx, float cy, float cz,
  * crosses: one or two for most blocks in view, none for a block in the
  * middle of the glass, whose models are then taken untested.
  */
-#define PLANES_ALL 63
+#define PLANES_ALL SCENE_PLANES_ALL
 
 static int box_crosses(const Plane *planes, int ask, float cx, float cy, float cz,
                        float ex, float ey, float ez)
@@ -567,6 +567,27 @@ int scene_box_visible(float cx, float cy, float cz, float ex, float ey, float ez
         return 1;
     }
     return !occ_hides(&sc_last_view, cx, cy, cz, ex, ey, ez);
+}
+
+int scene_box_ask(int ask, float cx, float cy, float cz, float ex, float ey, float ez)
+{
+    int cross;
+
+    if (!sc_last_ok) {
+        return 0;
+    }
+    /* No planes to ask (a box inside one already inside them all): the cells alone. */
+    cross = 0;
+    if (ask) {
+        cross = box_crosses(sc_last_planes, ask, cx, cy, cz, ex, ey, ez);
+        if (cross < 0) {
+            return -1;
+        }
+    }
+    if (sc_occ_on && sc_occ_x0 <= sc_occ_x1 && occ_hides(&sc_last_view, cx, cy, cz, ex, ey, ez)) {
+        return -1;
+    }
+    return cross;
 }
 
 int scene_visible_extras(const Scene *scene, const Camera *cam, int *out, Bound *bounds, int cap)

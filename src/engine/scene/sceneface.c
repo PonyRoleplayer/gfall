@@ -255,6 +255,52 @@ static void occ_part(int c, int f, float w)
 }
 
 /*
+ * A run's ends to cells (occ_fill): floor(v / OCC_CELL), the cell v lies
+ * in, and ceil(v / OCC_CELL), the first cell whose left edge is not left
+ * of v. For v from 0 to below OCC_CELL << 23, in practice to the view's
+ * width: a run's ends never leave the box of cells it started as
+ * (occ_run only narrows lo and hi), and those cells are on the glass.
+ *
+ * By the float's own bits: v below OCC_CELL is cell 0 (for the ceiling,
+ * 1 when v is above 0); otherwise v / OCC_CELL's integer part is the
+ * mantissa with its hidden bit, shifted down by 23 less the exponent
+ * plus OCC_CELL_SHIFT, and any bit shifted out is a part, which the
+ * ceiling rounds up. Integer steps only, where df_ifloor's add, store,
+ * reload, two subtracts and sign were a chain of dependent x87 steps,
+ * four a row. v arrives a float stored: inside the render passes
+ * (df_fpu_single) that is the value df_ifloor was given.
+ */
+static int occ_cell_floor(float v)
+{
+    OccFloat u;
+    int e;
+
+    u.f = v;
+    e = (int)(u.i >> DF_FLOAT_MANT_BITS) - DF_FLOAT_EXP_BIAS - OCC_CELL_SHIFT;
+    if (e < 0) {
+        return 0;
+    }
+    return (int)(((df_u32)u.i & DF_FLOAT_MANT_MASK) | DF_FLOAT_HIDDEN) >> (DF_FLOAT_MANT_BITS - e);
+}
+
+static int occ_cell_ceil(float v)
+{
+    OccFloat u;
+    df_u32 m;
+    int e;
+    int sh;
+
+    u.f = v;
+    e = (int)(u.i >> DF_FLOAT_MANT_BITS) - DF_FLOAT_EXP_BIAS - OCC_CELL_SHIFT;
+    if (e < 0) {
+        return ((df_u32)u.i & DF_ABS_BITS) != 0;
+    }
+    m = ((df_u32)u.i & DF_FLOAT_MANT_MASK) | DF_FLOAT_HIDDEN;
+    sh = DF_FLOAT_MANT_BITS - e;
+    return (int)(m >> sh) + ((m & ((1u << sh) - 1u)) != 0);
+}
+
+/*
  * One row's run between an outline's edges (occ_fill): lo and hi in,
  * narrowed by each edge at height y, e[] its constant. Empty when lo >
  * hi comes out, as it may at any edge; the rest are then not asked.
@@ -490,14 +536,14 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
             continue;
         }
         /*
-         * The first cell whose left edge is not left of lo: ceil(lo / 16),
-         * the negated floor of its negation (OCC_INV is a power of two, so
-         * the product is exact). It was the floor and, when that cell
-         * started left of lo, one more: an int turned to a float and an
-         * fcom and an fnstsw.
+         * The first cell whose left edge is not left of lo, ceil(lo / 16),
+         * and the cell hi lies in: lo and hi are inside the touched box,
+         * so from 0 to the view's width (occ_cell_floor). It was the floor
+         * and, when that cell started left of lo, one more: an int turned
+         * to a float and an fcom and an fnstsw; then df_ifloor's x87 chain.
          */
-        ts = -df_ifloor(-(lo * OCC_INV));
-        te = df_ifloor(hi * OCC_INV);
+        ts = occ_cell_ceil(lo);
+        te = occ_cell_floor(hi);
         if (ts < tx0) {
             ts = tx0;
         }
@@ -515,8 +561,8 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
             hi = (float)(gx1 * OCC_CELL);
             occ_run(left, nleft, right, nright, flat, nflat, eb, ec, ia, y, &lo, &hi);
             if (lo <= hi) {
-                s = -df_ifloor(-(lo * OCC_INV));
-                e = df_ifloor(hi * OCC_INV);
+                s = occ_cell_ceil(lo);
+                e = occ_cell_floor(hi);
                 if (s < gx0) {
                     s = gx0;
                 }
@@ -665,7 +711,15 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
             return 0;
         }
     }
-    for (t = face->first; t < tend; t++) {
+    /*
+     * The model pass's note (Face.fan, drawmodel.c) of 1 is this fan and
+     * more (one picture, the same texels): its triangles need no compare,
+     * and the first one's picture is every one's.
+     */
+    if (face->fan == 1 && t0->slot == SLOT_NONE) {
+        return 0;
+    }
+    for (t = face->fan == 1 ? tend : face->first; t < tend; t++) {
         const Tri *tri;
 
         tri = &tris[t];
