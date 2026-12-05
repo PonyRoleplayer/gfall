@@ -17,6 +17,8 @@
  * rounding by 2^-24 of the sum, well under 1e-5 of it.
  */
 #define OCC_COVER_SLACK 1.0e-5f
+/* cv_code's five planes' bits, all set. */
+#define CV_PLANES 0x1fu
 /* Corners closer than this, in pixels, after clipping are one corner. */
 #define OCC_DUP 0.01f
 /*
@@ -58,6 +60,21 @@ static float cv_dist(int plane, float hx, float hy, const Cv *v)
     }
 }
 
+/*
+ * Which of cv_dist's five planes corner v is beyond, a bit a plane: the
+ * sign of each distance, with 0 added so a -0 is +0, which is exactly
+ * cv_dist < 0 (df_negative: a store and a shift, where < was an fcom and
+ * an fnstsw). The same five sums as cv_dist's, in its order of planes.
+ */
+static unsigned cv_code(float hx, float hy, const Cv *v)
+{
+    return df_negative(v->z - DF_NEAR + 0.0f)
+        | (df_negative(v->z * hx + v->x + 0.0f) << 1)
+        | (df_negative(v->z * hx - v->x + 0.0f) << 2)
+        | (df_negative(v->z * hy + v->y + 0.0f) << 3)
+        | (df_negative(v->z * hy - v->y + 0.0f) << 4);
+}
+
 static int cv_clip(const Cv *in, int n, Cv *out, int plane, float hx, float hy)
 {
     float dist[CV_MAX];
@@ -80,8 +97,9 @@ static int cv_clip(const Cv *in, int n, Cv *out, int plane, float hx, float hy)
         Cv hit;
 
         j = i + 1 < n ? i + 1 : 0;
-        ain = dist[i] >= 0.0f;
-        bin = dist[j] >= 0.0f;
+        /* Not beyond: the sign of the distance plus 0, as cv_code. */
+        ain = !df_negative(dist[i] + 0.0f);
+        bin = !df_negative(dist[j] + 0.0f);
         if (ain && bin) {
             if (nout < CV_MAX) {
                 out[nout++] = in[j];
@@ -603,6 +621,8 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     float nx, ny, nz, d, side;
     float zfar, area;
     float wa, wb, wc;
+    unsigned char code[CV_MAX];
+    unsigned all_out, any_out;
     int t, tend;
     int n, np, k;
     int src, plane;
@@ -646,16 +666,20 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     for (t = face->first; t < tend; t++) {
         xf_point(xf, tris[t].x[2], tris[t].y[2], tris[t].z[2], &poly[0][n++]);
     }
-    /* Wholly behind the eye or off one side: no normal, no clip. */
-    for (plane = 0; plane < 5; plane++) {
-        for (k = 0; k < n; k++) {
-            if (cv_dist(plane, hx, hy, &poly[0][k]) >= 0.0f) {
-                break;
-            }
-        }
-        if (k == n) {
-            return 0;
-        }
+    /*
+     * Each corner's planes once (cv_code): wholly behind the eye or off
+     * one side is a plane every corner is beyond (no normal, no clip),
+     * and until the first cut the clip below counts from the same bits.
+     */
+    all_out = CV_PLANES;
+    any_out = 0;
+    for (k = 0; k < n; k++) {
+        code[k] = (unsigned char)cv_code(hx, hy, &poly[0][k]);
+        all_out &= code[k];
+        any_out |= code[k];
+    }
+    if (all_out) {
+        return 0;
     }
     nx = ny = nz = 0.0f;
     side = 0.0f;
@@ -695,16 +719,17 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         return 0;
     }
 
-    /* Only a plane the polygon crosses cuts it. */
+    /* Only a plane the polygon crosses cuts it; after a cut the new corners' bits are worked out again. */
     src = 0;
     for (plane = 0; plane < 5; plane++) {
         int out;
 
+        if (!(any_out & (1u << plane))) {
+            continue;
+        }
         out = 0;
         for (k = 0; k < n; k++) {
-            if (cv_dist(plane, hx, hy, &poly[src][k]) < 0.0f) {
-                out++;
-            }
+            out += (code[k] >> plane) & 1u;
         }
         if (out == 0) {
             continue;
@@ -717,6 +742,11 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         if (n < 3) {
             return 0;
         }
+        any_out = 0;
+        for (k = 0; k < n; k++) {
+            code[k] = (unsigned char)cv_code(hx, hy, &poly[src][k]);
+            any_out |= code[k];
+        }
     }
 
     zfar = 0.0f;
@@ -724,7 +754,8 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     for (k = 0; k < n; k++) {
         float iz, x, y;
 
-        if (poly[src][k].z > zfar) {
+        /* In front of the near plane, so above 0, as zfar is: their bits compare as they do. */
+        if (df_bits(poly[src][k].z) > df_bits(zfar)) {
             zfar = poly[src][k].z;
         }
         /* Where the card will put the corner: camera_project's sums,
@@ -732,7 +763,8 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         iz = 1.0f / poly[src][k].z;
         x = df_snap16(df_view_cx() + poly[src][k].x * focal * iz);
         y = df_snap16(df_view_cy() + poly[src][k].y * focal * iz);
-        if (np > 0 && df_absf(x - px[np - 1]) < OCC_DUP && df_absf(y - py[np - 1]) < OCC_DUP) {
+        if (np > 0 && df_bits(df_absf(x - px[np - 1])) < df_bits(OCC_DUP)
+            && df_bits(df_absf(y - py[np - 1])) < df_bits(OCC_DUP)) {
             continue;
         }
         px[np] = x;
