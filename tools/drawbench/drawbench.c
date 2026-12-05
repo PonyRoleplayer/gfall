@@ -23,7 +23,9 @@
  * Environment: BENCH_REPEAT=n turns n times; BENCH_OCC=0 turns occlusion
  * off, BENCH_REST=0 builds its cells every frame (docs/culling.md, When
  * occlusion does not pay); BENCH_CELLS=1 checksums the occlusion cells
- * after every frame, for a change that must leave them to the bit;
+ * after every frame, and every vertex the card is sent (stubglide.c's
+ * stub_hash), for a change that must leave them to the bit (a pass whose
+ * animation follows the real clock differs from run to run);
  * BENCH_FAR=units sets the far clip for all; BENCH_MESHES=1
  * parses every model (BENCH_MESH_RECORD=r one, many times); BENCH_SPRITE=1
  * stops after the sprite's copy; BENCH_SAMPLE=1 samples the main thread
@@ -86,6 +88,10 @@ static void game_far(int streamed)
 
 typedef void (*counts_fn)(unsigned *out);
 static counts_fn g_counts;
+/* The stub's hash of every vertex sent (stub_hash), summed a pass with BENCH_CELLS. */
+typedef unsigned (*hash_fn)(void);
+static hash_fn g_hash;
+static df_u32 g_card_sum;
 
 static void out(const char *s)
 {
@@ -144,6 +150,7 @@ static void cells_take(void)
 static void stage_take(void)
 {
     if (g_cells) { cells_take(); }
+    if (g_cells && g_hash) { g_card_sum = g_card_sum * 31u + g_hash(); }
     unsigned c[CARD_COUNTS];
     int i;
     for (i = 0; i < PROF_STAGES; i++) {
@@ -188,9 +195,10 @@ static void stage_print_us(const char *label, int frames)
                (int)(g_csum[7] / (unsigned)frames), 0);
     out(line);
     if (g_cells) {
-        log_format(line, (int)sizeof(line), "  cells checksum %x\n", (int)g_cell_sum, 0, 0, 0);
+        log_format(line, (int)sizeof(line), "  cells checksum %x, card checksum %x\n", (int)g_cell_sum, (int)g_card_sum, 0, 0);
         out(line);
         g_cell_sum = 0;
+        g_card_sum = 0;
     }
     log_format(line, (int)sizeof(line), "  occlusion a frame: faces %d, hidden %d (%d faces), resting %d%%\n",
                (int)(g_occ_faces / frames), (int)(g_occ_hidden / frames), (int)(g_occ_hf / frames),
@@ -817,6 +825,7 @@ static int bench_main(void *instance)
     if (!gfx_startup(0)) { out("gfx_startup: "); out(gfx_error()); out("\n"); return 1; }
     stub = GetModuleHandleA("glide2x.dll");
     g_counts = stub ? (counts_fn)(void *)GetProcAddress(stub, "stub_counts") : 0;
+    g_hash = stub ? (hash_fn)(void *)GetProcAddress(stub, "stub_hash") : 0;
     outf("cycles a ms %d\n", (int)prof_per_ms(), 0, 0, 0);
     floor_check();
 

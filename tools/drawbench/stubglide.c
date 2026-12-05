@@ -12,6 +12,22 @@
 #define TMU_BYTES (2u * 1024u * 1024u)
 
 static unsigned g_tris, g_polys, g_poly_verts, g_lines, g_downloads, g_download_bytes, g_swaps, g_states;
+/* Every vertex's bytes hashed, for a change that must send the card the same (stub_hash). */
+static unsigned g_hash;
+
+static void hash_verts(const GrVertex *v, int n)
+{
+    const unsigned *w = (const unsigned *)v;
+    int i, words = n * (int)(sizeof(GrVertex) / sizeof(unsigned));
+    for (i = 0; i < words; i++) { g_hash = g_hash * 1000003u + w[i]; }
+}
+
+__declspec(dllexport) unsigned stub_hash(void)
+{
+    unsigned h = g_hash;
+    g_hash = 0;
+    return h;
+}
 
 __declspec(dllexport) void stub_counts(unsigned *out)
 {
@@ -64,7 +80,7 @@ X void grColorCombine(GrCombineFunction_t f, GrCombineFactor_t a, GrCombineLocal
 { (void)f; (void)a; (void)l; (void)o; (void)i; g_states++; }
 X void grBufferClear(GrColor_t c, GrAlpha_t a, FxU16 d) { (void)c; (void)a; (void)d; }
 X void grBufferSwap(int i) { (void)i; g_swaps++; }
-X void grDrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c) { (void)a; (void)b; (void)c; g_tris++; }
+X void grDrawTriangle(const GrVertex *a, const GrVertex *b, const GrVertex *c) { hash_verts(a, 1); hash_verts(b, 1); hash_verts(c, 1); g_tris++; }
 X FxU32 grTexCalcMemRequired(GrLOD_t lmin, GrLOD_t lmax, GrAspectRatio_t asp, GrTextureFormat_t fmt)
 { return mip_bytes(lmin, lmax, asp, fmt); }
 X FxU32 grTexTextureMemRequired(FxU32 eo, GrTexInfo *info)
@@ -91,7 +107,7 @@ X void grAlphaBlendFunction(GrAlphaBlendFnc_t a, GrAlphaBlendFnc_t b, GrAlphaBle
 { (void)a; (void)b; (void)c; (void)d; g_states++; }
 X void grDrawLine(const GrVertex *a, const GrVertex *b) { (void)a; (void)b; g_lines++; }
 X void grConstantColorValue(GrColor_t v) { (void)v; g_states++; }
-X void grDrawPlanarPolygonVertexList(int n, const GrVertex v[]) { (void)v; g_polys++; g_poly_verts += (unsigned)n; }
+X void grDrawPlanarPolygonVertexList(int n, const GrVertex v[]) { hash_verts(v, n); g_polys++; g_poly_verts += (unsigned)n; }
 X int grBufferNumPending(void) { return 0; }
 X FxBool grSstControl(FxU32 c) { (void)c; return FXTRUE; }
 X FxBool grLfbReadRegion(GrBuffer_t s, FxU32 x, FxU32 y, FxU32 w, FxU32 h, FxU32 st, void *d)

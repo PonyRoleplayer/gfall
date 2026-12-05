@@ -95,13 +95,22 @@ static __inline__ void modelview_point(const ModelView *mv, float lx, float ly, 
  * front to the camera: instance_faces' answer, in the model's frame. A
  * face with no normal to speak of is kept, as there.
  */
+/* A normal shorter than this, squared, is no normal to speak of. */
+#define MODELVIEW_FLAT_NORMAL2 1.0e-8f
+
 static __inline__ int modelview_faces(const ModelView *mv, float nx, float ny, float nz,
                                       float px, float py, float pz)
 {
-    if (nx * (px - mv->ex) + ny * (py - mv->ey) + nz * (pz - mv->ez) < 0.0f) {
+    /*
+     * The sign of the sum, with 0 added so a -0 is +0: exactly sum < 0,
+     * a store and a shift where the compare was an fcom and an fnstsw,
+     * once a face. The length's square is never negative, so its bits
+     * compare as it does.
+     */
+    if (df_negative(nx * (px - mv->ex) + ny * (py - mv->ey) + nz * (pz - mv->ez) + 0.0f)) {
         return 1;
     }
-    return nx * nx + ny * ny + nz * nz < 1.0e-8f;
+    return df_bits(nx * nx + ny * ny + nz * nz) < df_bits(MODELVIEW_FLAT_NORMAL2);
 }
 
 #pragma GCC diagnostic pop

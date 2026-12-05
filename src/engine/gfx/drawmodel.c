@@ -139,6 +139,9 @@ static int clip_view(const Vtx *in, int n, Vtx *out, df_u32 crossed)
     return nsrc;
 }
 
+/* A corner projected past this many pixels from the screen's origin, either way, is not sent: Glide's range, far past the glass. */
+#define DRAW_SCREEN_LIMIT 2048.0f
+
 static int project_vert(DrawVert *dv, const Vtx *v, float inv_w, float inv_h,
                         float cr, float cg, float cb)
 {
@@ -149,14 +152,21 @@ static int project_vert(DrawVert *dv, const Vtx *v, float inv_w, float inv_h,
      * vertex was some twenty cycles of pushes on the 233. dr_focal is
      * camera_focal(), set each frame by clip_slopes before anything is drawn.
      */
-    if (v->z < DF_NEAR) {
+    /*
+     * By the floats' bits (df_bits), not compares: DF_NEAR is above 0, so
+     * a depth below it, of either sign, has the lesser bits; |sx| and |sy|
+     * are their bits less the sign, against the bound's. Each compare was
+     * an fcom and an fnstsw, five a corner.
+     */
+    if (df_bits(v->z) < df_bits(DF_NEAR)) {
         return 0;
     }
     oow = 1.0f / v->z;
     ooz = (65535.0f * DF_NEAR) * oow;
     sx = dr_proj_cx + v->x * dr_focal * oow;
     sy = dr_proj_cy + v->y * dr_focal * oow;
-    if (sx < -2048.0f || sx > 2048.0f || sy < -2048.0f || sy > 2048.0f) {
+    if ((df_u32)(df_bits(sx) & DF_ABS_BITS) > (df_u32)df_bits(DRAW_SCREEN_LIMIT)
+        || (df_u32)(df_bits(sy) & DF_ABS_BITS) > (df_u32)df_bits(DRAW_SCREEN_LIMIT)) {
         return 0;
     }
     dv->x = sx;

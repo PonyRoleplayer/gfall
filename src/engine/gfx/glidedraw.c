@@ -83,7 +83,7 @@ static void polygon(const DrawVert *v, int n)
 {
     /* Static: 3.8 KB, and one polygon at a time. */
     static GrVertex g[2 * GLIDE_POLY_MAX];
-    float best;
+    df_i32 best;
     int start;
     int i;
 
@@ -103,21 +103,23 @@ static void polygon(const DrawVert *v, int n)
         }
         return;
     }
-    best = -1.0f;
+    /*
+     * The areas are |...| (fabs) and so never negative, and their bits
+     * compare as they do (df_bits); best starts below any of them. Each
+     * corner's two compares were an fcom and an fnstsw each.
+     */
+    best = df_bits(-1.0f);
     start = 0;
     for (i = 0; i < n; i++) {
         const GrVertex *a;
         const GrVertex *b;
         const GrVertex *c;
-        float area;
+        df_i32 area;
 
         a = &g[i];
         b = i + 1 < n ? &g[i + 1] : &g[i + 1 - n];
         c = i + 2 < n ? &g[i + 2] : &g[i + 2 - n];
-        area = (b->x - a->x) * (c->y - a->y) - (b->y - a->y) * (c->x - a->x);
-        if (area < 0.0f) {
-            area = -area;
-        }
+        area = df_bits(df_absf((b->x - a->x) * (c->y - a->y) - (b->y - a->y) * (c->x - a->x)));
         if (area > best) {
             best = area;
             start = i;

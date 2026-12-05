@@ -196,6 +196,28 @@ static int df_iround(float v)
 }
 
 /*
+ * A float's bits as an integer: a store and a load. Non-negative floats
+ * order as their bits do, any float's sign bit masked off is |v|'s, and a
+ * negative one reads as a negative number: compares done many times a
+ * frame read these, where a float compare on the x87 is an fcom and an
+ * fnstsw (docs/glide.md). Inside the render passes (df_fpu_single) a float
+ * stored is its register's own value.
+ */
+static df_i32 df_bits(float v)
+{
+    union {
+        float f;
+        df_i32 i;
+    } u;
+
+    u.f = v;
+    return u.i;
+}
+
+/* A float's bits less its sign: |v| as an integer, for a bound tested either side at once. */
+#define DF_ABS_BITS 0x7fffffffu
+
+/*
  * 1 when v is below zero, by its sign bit: a store and a shift, where a
  * compare on the x87 is fcom, fnstsw, sahf and a jump (fcomi is a P6's).
  * For tests done many times a corner, and gathered into a mask. -0.0
