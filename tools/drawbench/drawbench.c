@@ -17,9 +17,12 @@
  * them: df_ifloord on the x87 at both precisions, the land's sampler,
  * the mixer, a 256 sprite's sharp copy, and every ARCH3D model parsed.
  *
+ * Each place gets the far clip GFALL gives it (4096 a stream, the
+ * engine's DF_FAR a place loaded whole, apps/gfall/main.c).
+ *
  * Environment: BENCH_REPEAT=n turns n times; BENCH_OCC=0 turns occlusion
  * off, BENCH_REST=0 builds its cells every frame (docs/culling.md, When
- * occlusion does not pay); BENCH_FAR=units sets the far clip; BENCH_MESHES=1
+ * occlusion does not pay); BENCH_FAR=units sets the far clip for all; BENCH_MESHES=1
  * parses every model (BENCH_MESH_RECORD=r one, many times); BENCH_SPRITE=1
  * stops after the sprite's copy; BENCH_SAMPLE=1 samples the main thread
  * about every millisecond into samples.txt, for names.py (the profile
@@ -62,6 +65,14 @@
 #define WARM_FRAMES 60
 /* The stream's and the creatures' budget a frame, as LEVELFALL gives when the spare time is unknown. */
 #define STREAM_FALLBACK_MS 2.0f
+/* GFALL's far clip for a streamed level, its dungeons by block among them (apps/gfall/main.c); a place loaded whole keeps DF_FAR. */
+#define GAME_STREAM_FAR 4096.0f
+static int g_far_forced;
+/* The far clip as GFALL sets it for the place opening, unless BENCH_FAR forced one. */
+static void game_far(int streamed)
+{
+    if (!g_far_forced) { gfx_set_far(streamed ? GAME_STREAM_FAR : DF_FAR); }
+}
 /* 23:00, the lamps lit (docs/daylight.md). */
 #define NIGHT_MINUTE (23 * 60)
 /* Daggerfall's region in the map files, and its castle's location id (docs/culling.md's interior case). */
@@ -751,7 +762,7 @@ static int bench_main(void *instance)
     hud_set(0);
     build_set_draw(0);
     /* BENCH_FAR=units: the far clip (LEVELFALL's 8192, the game's 1400 default). */
-    if (env_int("BENCH_FAR", 0) > 0) { gfx_set_far((float)env_int("BENCH_FAR", 0)); }
+    if (env_int("BENCH_FAR", 0) > 0) { gfx_set_far((float)env_int("BENCH_FAR", 0)); g_far_forced = 1; }
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main, 0, FALSE, DUPLICATE_SAME_ACCESS);
     g_sample_us = env_int("BENCH_SAMPLE_US", 1000);
     if (env_int("BENCH_SAMPLE", 0)) { CreateThread(0, 0, sampler, 0, 0, 0); }
@@ -782,6 +793,7 @@ static int bench_main(void *instance)
     /* Privateer's Hold. */
     if (mem_temp_begin()) {
         world = world_load();
+        game_far(0);
         if (world) {
             world_as_level(world, &level);
             if (gfx_prepare(&level)) {
@@ -805,6 +817,7 @@ static int bench_main(void *instance)
 
     /* The hold again, streamed by block as the game opens a dungeon. */
     if (mem_temp_begin()) {
+        game_far(1);
         if (dungeon_load(&dun) && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
             camera_set(&cam, x, y, z, yaw, 0.0f);
             dunstream_fill(&cam);
@@ -842,6 +855,7 @@ static int bench_main(void *instance)
         }
         if (castle >= 0 && mem_temp_begin()) {
             df_u32 t_load = prof_now();
+            game_far(0);
             if (dungeon_load_at(rows[castle].region, rows[castle].index, &dun) && (world = world_load_dungeon(&dun)) != 0) {
                 load_times("castle", prof_now() - t_load);
                 world_as_level(world, &level);
@@ -859,6 +873,7 @@ static int bench_main(void *instance)
         }
         /* The castle again, streamed by block and walked across. */
         if (castle >= 0 && mem_temp_begin()) {
+            game_far(1);
             if (dungeon_load_at(rows[castle].region, rows[castle].index, &dun)
                 && dunstream_open(&dun, &level, &x, &y, &z, &yaw, &pitch) && gfx_prepare(&level)) {
                 camera_set(&cam, x, y, z, yaw, 0.0f);
@@ -875,6 +890,7 @@ static int bench_main(void *instance)
     /* Daggerfall loaded whole. */
     if (row >= 0 && mem_temp_begin()) {
         df_u32 t_load = prof_now();
+        game_far(0);
         if (exterior_load_at(rows[row].region, rows[row].index, &dun) && (world = world_load_dungeon(&dun)) != 0) {
             load_times("Daggerfall whole", prof_now() - t_load);
             world_as_level(world, &level);
@@ -896,7 +912,9 @@ static int bench_main(void *instance)
         double start_wx = 0.0, start_wz = 0.0;
         int px, py;
         if (worldmap_pixel_of(rows[row].region, rows[row].index, &px, &py) && mem_temp_begin()) {
-            int radius = travel_radius(gfx_far());
+            int radius;
+            game_far(1);
+            radius = travel_radius(gfx_far());
             if (wild_open(px, py, radius, &level, &x, &y, &z) && gfx_prepare(&level)) {
                 camera_set(&cam, x, y, z, 0.0f, 0.0f);
                 stream_set_radius(radius);
