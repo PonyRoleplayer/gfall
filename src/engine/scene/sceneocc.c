@@ -290,6 +290,14 @@ static void xf_build(Xf *x, const Instance *in, const View *v)
     x->t[0] = v->rx * dx + v->ry * dy + v->rz * dz;
     x->t[1] = v->ux * dx + v->uy * dy + v->uz * dz;
     x->t[2] = v->fx * dx + v->fy * dy + v->fz * dz;
+    /*
+     * The eye in mesh space: modelview_build's sums on the same numbers
+     * (v->ex is the camera's x, as cam->x is there), so occ_face asks a
+     * face's back exactly as the model pass will.
+     */
+    x->e[0] = -(in->m[0] * dx + in->m[3] * dy + in->m[6] * dz);
+    x->e[1] = -(in->m[1] * dx + in->m[4] * dy + in->m[7] * dz);
+    x->e[2] = -(in->m[2] * dx + in->m[5] * dy + in->m[8] * dz);
 }
 
 /*

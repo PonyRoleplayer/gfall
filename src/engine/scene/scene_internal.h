@@ -168,6 +168,8 @@ typedef struct View {
 typedef struct Xf {
     float m[9];
     float t[3];
+    /* The eye in mesh space, as modelview_build works out its ex, ey, ez: occ_face's back test is the draw's own. */
+    float e[3];
 } Xf;
 
 /* What the parts share, under the part that defines it. */

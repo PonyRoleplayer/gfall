@@ -699,18 +699,21 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         return 0;
     }
     t0 = &tris[face->first];
-    xf_point(xf, t0->x[0], t0->y[0], t0->z[0], &poly[0][0]);
-    if (face->ntris >= 2) {
-        float vx, vy, vz;
-
-        vx = xf->m[0] * face->nx + xf->m[1] * face->ny + xf->m[2] * face->nz;
-        vy = xf->m[3] * face->nx + xf->m[4] * face->ny + xf->m[5] * face->nz;
-        vz = xf->m[6] * face->nx + xf->m[7] * face->ny + xf->m[8] * face->nz;
-        /* Not below 0: the sign of the sum plus 0, exactly >= 0. */
-        if (!df_negative(vx * poly[0][0].x + vy * poly[0][0].y + vz * poly[0][0].z + 0.0f)) {
-            return 0;
-        }
+    /*
+     * A face's back, in mesh space before any corner is turned: the model
+     * pass's own sum (modelview_faces) on the same numbers, the eye in mesh
+     * space from xf_build as modelview_build has it, so a face hides only
+     * when the model pass will draw it. Not below 0 by the sign of the sum
+     * plus 0, exactly >= 0. It turned the normal and corner 0 to the view
+     * first, 33 multiplies and adds where this is 8, half the faces a model
+     * being backs.
+     */
+    if (face->ntris >= 2
+        && !df_negative(face->nx * (t0->x[0] - xf->e[0]) + face->ny * (t0->y[0] - xf->e[1])
+                        + face->nz * (t0->z[0] - xf->e[2]) + 0.0f)) {
+        return 0;
     }
+    xf_point(xf, t0->x[0], t0->y[0], t0->z[0], &poly[0][0]);
     /*
      * The model pass's note (Face.fan, drawmodel.c) of 1 is this fan and
      * more (one picture, the same texels): its triangles need no compare,
