@@ -264,6 +264,42 @@ static void check_modelview(void)
             }
             check_expect(same, "df_ifloord is not the floor of a double");
         }
+        /*
+         * df_ifloor, the float floor by the sign of v less its rounding,
+         * against the compare it replaced: -0, halves either way, a hair
+         * either side of integers, and a sweep through the range's ends.
+         */
+        {
+            static const float v[] = {
+                0.0f, -0.0f, 0.5f, -0.5f, 1.5f, -1.5f, 2.5f, -2.5f, 0.999999f, -0.999999f,
+                1.000001f, -1.000001f, 4194303.5f, -4194303.5f, 4194304.0f, -4194304.0f, 1.0e-30f, -1.0e-30f
+            };
+            int k;
+            int same;
+
+            same = 1;
+            for (k = 0; k < (int)(sizeof(v) / sizeof(v[0])); k++) {
+                int want;
+
+                want = df_iround(v[k]);
+                if ((float)want > v[k]) {
+                    want--;
+                }
+                same &= df_ifloor(v[k]) == want;
+            }
+            for (k = -100000; k <= 100000; k++) {
+                float x;
+                int want;
+
+                x = (float)k * 41.937f + 0.25f;
+                want = df_iround(x);
+                if ((float)want > x) {
+                    want--;
+                }
+                same &= df_ifloor(x) == want;
+            }
+            check_expect(same, "df_ifloor is not the floor of a float");
+        }
     }
 }
 

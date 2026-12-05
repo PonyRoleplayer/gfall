@@ -118,9 +118,14 @@ static void df_copy(char *dst, const char *src, int n)
     dst[i] = 0;
 }
 
+/*
+ * |v|: the x87's fabs, one cycle, where (v < 0 ? -v : v) was an fcom, an
+ * fnstsw and a jump (the compare's -0.0 stayed -0.0, which GCC had to
+ * keep; fabs gives +0.0, a magnitude either way).
+ */
 static float df_absf(float v)
 {
-    return (v < 0.0f) ? -v : v;
+    return __builtin_fabsf(v);
 }
 
 static float df_wrap_tau(float a)
@@ -314,16 +319,31 @@ static float df_fog_below(float limit)
     return best;
 }
 
-/* Largest integer not above v, for |v| below 2^22. No mode switch. */
+/*
+ * Largest integer not above v, for |v| below 2^22. No mode switch, and no
+ * compare: df_iround's sum rounds v to the nearest integer r, and v - r,
+ * exact, is negative exactly when r is above v, so its sign bit takes one
+ * off. Adding 0 turns a -0 (v = -0) into +0. The compare it replaces,
+ * (float)i > v, was a store, an fild, an fcom and an fnstsw, which waits
+ * for the x87 to drain and pairs with nothing on a Pentium. The sum is
+ * read back from memory (volatile) so r is the stored float at any
+ * precision. Checked against the compare over every float of the range
+ * at the x87's 24-bit and 53-bit precision, and with SSE.
+ */
 static int df_ifloor(float v)
 {
-    int i;
+    volatile union {
+        float f;
+        df_i32 i;
+    } u;
+    union {
+        float f;
+        df_i32 i;
+    } d;
 
-    i = df_iround(v);
-    if ((float)i > v) {
-        i--;
-    }
-    return i;
+    u.f = v + 12582912.0f;
+    d.f = (v - (u.f - 12582912.0f)) + 0.0f;
+    return (int)(u.i - 0x4B400000) + (int)(d.i >> 31);
 }
 
 /*

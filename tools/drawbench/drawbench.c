@@ -22,7 +22,9 @@
  *
  * Environment: BENCH_REPEAT=n turns n times; BENCH_OCC=0 turns occlusion
  * off, BENCH_REST=0 builds its cells every frame (docs/culling.md, When
- * occlusion does not pay); BENCH_FAR=units sets the far clip for all; BENCH_MESHES=1
+ * occlusion does not pay); BENCH_CELLS=1 checksums the occlusion cells
+ * after every frame, for a change that must leave them to the bit;
+ * BENCH_FAR=units sets the far clip for all; BENCH_MESHES=1
  * parses every model (BENCH_MESH_RECORD=r one, many times); BENCH_SPRITE=1
  * stops after the sprite's copy; BENCH_SAMPLE=1 samples the main thread
  * about every millisecond into samples.txt, for names.py (the profile
@@ -118,8 +120,30 @@ static void stage_reset(void)
     g_occ_resting = 0.0;
 }
 
+/*
+ * BENCH_CELLS=1: a checksum of the occlusion cells (sceneocc.c's sc_occ
+ * and each cell's count of partial faces) after every frame, for a change
+ * that must leave them to the bit (the scene layer's globals, read here).
+ */
+#define CELLS_W 50
+#define CELLS_H 38
+extern float sc_occ[CELLS_W * CELLS_H];
+extern unsigned char sc_npart[CELLS_W * CELLS_H];
+static int g_cells;
+static df_u32 g_cell_sum;
+static void cells_take(void)
+{
+    const df_u32 *w = (const df_u32 *)sc_occ;
+    int i;
+    for (i = 0; i < CELLS_W * CELLS_H; i++) {
+        g_cell_sum = g_cell_sum * 1000003u + w[i];
+        g_cell_sum = g_cell_sum * 31u + sc_npart[i];
+    }
+}
+
 static void stage_take(void)
 {
+    if (g_cells) { cells_take(); }
     unsigned c[CARD_COUNTS];
     int i;
     for (i = 0; i < PROF_STAGES; i++) {
@@ -163,6 +187,11 @@ static void stage_print_us(const char *label, int frames)
                (int)(g_csum[4] / (unsigned)frames), (int)(g_csum[5] / (unsigned)frames),
                (int)(g_csum[7] / (unsigned)frames), 0);
     out(line);
+    if (g_cells) {
+        log_format(line, (int)sizeof(line), "  cells checksum %x\n", (int)g_cell_sum, 0, 0, 0);
+        out(line);
+        g_cell_sum = 0;
+    }
     log_format(line, (int)sizeof(line), "  occlusion a frame: faces %d, hidden %d (%d faces), resting %d%%\n",
                (int)(g_occ_faces / frames), (int)(g_occ_hidden / frames), (int)(g_occ_hf / frames),
                (int)(100.0 * g_occ_resting / frames));
@@ -752,6 +781,7 @@ static int bench_main(void *instance)
 
     mem_init();
     g_repeat = env_int("BENCH_REPEAT", 1);
+    g_cells = env_int("BENCH_CELLS", 0);
     scene_set_occlude(env_int("BENCH_OCC", 1));
     scene_set_occlude_rest(env_int("BENCH_REST", 1));
     /*

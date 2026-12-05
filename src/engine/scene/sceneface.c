@@ -11,6 +11,12 @@
  * cell, but a door jamb or a beam end still closes a seam.
  */
 #define OCC_FACE_AREA (0.125f * OCC_CELL * OCC_CELL)
+/*
+ * occ_covered's allowance for float error, as a share of the plane's
+ * largest term: a run's w is stepped some 50 times (OCC_W), each step
+ * rounding by 2^-24 of the sum, well under 1e-5 of it.
+ */
+#define OCC_COVER_SLACK 1.0e-5f
 /* Corners closer than this, in pixels, after clipping are one corner. */
 #define OCC_DUP 0.01f
 /*
@@ -188,27 +194,15 @@ static int cell_in(const float *ea, const float *eb, const float *ec, int n,
 }
 
 /* Lists face f on cell c, which it only partly covers. A full list keeps the nearest: the farthest (least w) gives way. */
+/*
+ * The caller widens the box of listed cells (sc_part_x0..) once a row,
+ * from the row's first and last listed cell: a cell's own column and row
+ * were a division and a remainder by OCC_W (50, no power of two) a cell.
+ */
 static void occ_part(int c, int f, float w)
 {
     int k;
     int farthest;
-    int gx;
-    int gy;
-
-    gx = c % OCC_W;
-    gy = c / OCC_W;
-    if (gx < sc_part_x0) {
-        sc_part_x0 = gx;
-    }
-    if (gx > sc_part_x1) {
-        sc_part_x1 = gx;
-    }
-    if (gy < sc_part_y0) {
-        sc_part_y0 = gy;
-    }
-    if (gy > sc_part_y1) {
-        sc_part_y1 = gy;
-    }
 
     if (sc_npart[c] < OCC_PART) {
         sc_part_f[c][sc_npart[c]] = (unsigned char)f;
@@ -267,6 +261,56 @@ static void occ_run(const int *left, int nleft, const int *right, int nright, co
 }
 
 /*
+ * 1 when the face can change no cell of its touched box: every cell there
+ * already holds a cover at least as near as the most the face could give
+ * one. A cell is given at most the larger of wfar and the plane's w at
+ * one of its corners, which all lie in the box from (tx0, ty0) to the far
+ * side of (tx1, ty1); the plane is linear, so its most there is at one of
+ * the box's four corners. OCC_COVER_SLACK of the plane's largest term over
+ * the box allows for the run's w being stepped (w += dw), not worked out.
+ * Then the fill would write no cell and list no part, and the region it
+ * marks is the covered cells' own: it is skipped and nothing differs. A
+ * quarter to half of the faces written in a dungeon change nothing, being
+ * behind nearer covers already (tools/drawbench).
+ */
+static int occ_covered(float wa, float wb, float wc, float wfar, int tx0, int ty0, int tx1, int ty1)
+{
+    float x0, y0, x1, y1;
+    float most, w, slack;
+    int gx, gy;
+
+    if (tx0 > tx1 || ty0 > ty1) {
+        return 0;
+    }
+    x0 = (float)(tx0 * OCC_CELL);
+    y0 = (float)(ty0 * OCC_CELL);
+    x1 = (float)((tx1 + 1) * OCC_CELL);
+    y1 = (float)((ty1 + 1) * OCC_CELL);
+    most = wfar;
+    w = wa * x0 + wb * y0 + wc;
+    most = w > most ? w : most;
+    w = wa * x1 + wb * y0 + wc;
+    most = w > most ? w : most;
+    w = wa * x0 + wb * y1 + wc;
+    most = w > most ? w : most;
+    w = wa * x1 + wb * y1 + wc;
+    most = w > most ? w : most;
+    slack = OCC_COVER_SLACK * (df_absf(wa) * x1 + df_absf(wb) * y1 + df_absf(wc));
+    most += slack;
+    for (gy = ty0; gy <= ty1; gy++) {
+        const float *row;
+
+        row = &sc_occ[gy * OCC_W];
+        for (gx = tx0; gx <= tx1; gx++) {
+            if (row[gx] < most) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+/*
  * Writes face f into the cells. The outline turns left.
  * w(sx, sy) = wa * sx + wb * sy + wc is 1/z of the plane the face sits
  * on or in front of, and wfar is 1/z of its farthest clipped vertex.
@@ -313,6 +357,9 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     float wox, woy;
     int gx0, gy0, gx1, gy1;
     int tx0, ty0, tx1, ty1;
+    float *row;
+    int base;
+    int lx0, lx1;
     int gy;
     int i;
     int n;
@@ -381,6 +428,9 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     ty0 = df_ifloor(clampf(miny - OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
     tx1 = df_ifloor(clampf(maxx + OCC_EDGE, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
     ty1 = df_ifloor(clampf(maxy + OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
+    if (occ_covered(wa, wb, wc, wfar, tx0, ty0, tx1, ty1)) {
+        return;
+    }
     wox = wa > 0.0f ? 0.0f : (float)OCC_CELL;
     woy = wb > 0.0f ? 0.0f : (float)OCC_CELL;
     for (gy = ty0; gy <= ty1; gy++) {
@@ -446,23 +496,53 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         }
         w = wa * ((float)(ts * OCC_CELL) + wox) + wb * (y + woy) + wc;
         dw = wa * (float)OCC_CELL;
-        for (gx = ts; gx <= te; gx++) {
+        /*
+         * The touched run in its three parts, in order, so w steps as one
+         * walk did: the cells left of the full run, listed; the full run,
+         * written; the cells right of it, listed. With no full run (s past
+         * e, s at te + 1) the left part is the whole touched run. Only a
+         * face nearer than a cell's own cover can improve it.
+         */
+        row = &sc_occ[gy * OCC_W];
+        base = gy * OCC_W;
+        lx0 = OCC_W;
+        lx1 = -1;
+        for (gx = ts; gx <= te && gx < s; gx++) {
             float v;
-            int c;
 
             v = w < wfar ? wfar : w;
             w += dw;
-            c = gy * OCC_W + gx;
-            if (gx >= s && gx <= e) {
-                if (v > sc_occ[c]) {
-                    sc_occ[c] = v;
-                }
-                continue;
+            if (v > row[gx]) {
+                occ_part(base + gx, f, v);
+                lx0 = gx < lx0 ? gx : lx0;
+                lx1 = gx;
             }
-            /* Only a face nearer than the cell's own cover can improve it. */
-            if (v > sc_occ[c]) {
-                occ_part(c, f, v);
+        }
+        for (; gx <= e; gx++) {
+            float v;
+
+            v = w < wfar ? wfar : w;
+            w += dw;
+            if (v > row[gx]) {
+                row[gx] = v;
             }
+        }
+        for (; gx <= te; gx++) {
+            float v;
+
+            v = w < wfar ? wfar : w;
+            w += dw;
+            if (v > row[gx]) {
+                occ_part(base + gx, f, v);
+                lx0 = gx < lx0 ? gx : lx0;
+                lx1 = gx;
+            }
+        }
+        if (lx0 <= lx1) {
+            sc_part_x0 = lx0 < sc_part_x0 ? lx0 : sc_part_x0;
+            sc_part_x1 = lx1 > sc_part_x1 ? lx1 : sc_part_x1;
+            sc_part_y0 = gy < sc_part_y0 ? gy : sc_part_y0;
+            sc_part_y1 = gy > sc_part_y1 ? gy : sc_part_y1;
         }
         if (s <= e) {
             occ_mark(s, gy);
