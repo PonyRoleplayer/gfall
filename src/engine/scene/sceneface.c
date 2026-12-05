@@ -17,6 +17,12 @@
  * rounding by 2^-24 of the sum, well under 1e-5 of it.
  */
 #define OCC_COVER_SLACK 1.0e-5f
+/*
+ * A face normal shorter than this, squared, is none (a sliver); and the
+ * eye's offset from the plane has to be more than its square root times
+ * the normal's length.
+ */
+#define OCC_FLAT_NORMAL2 1.0e-6f
 /* cv_code's five planes' bits, all set. */
 #define CV_PLANES 0x1fu
 /* Corners closer than this, in pixels, after clipping are one corner. */
@@ -158,6 +164,7 @@ static int poly_convex(const float *px, const float *py, int n)
         int j;
         int k;
         int sx;
+        df_i32 abits;
 
         j = i + 1 < n ? i + 1 : 0;
         k = i + 2 < n ? i + 2 : i + 2 - n;
@@ -174,13 +181,19 @@ static int poly_convex(const float *px, const float *py, int n)
          * edges' half-planes, which for such a dent is the dented face,
          * never more. A real notch is far deeper and is still refused.
          */
-        if (cross < 0.0f &&
-            cross * cross > OCC_BEND * (ax * ax + ay * ay) * (bx * bx + by * by) &&
-            cross * cross > OCC_SNAP * OCC_SNAP *
-                ((ax + bx) * (ax + bx) + (ay + by) * (ay + by))) {
+        /*
+         * As compares' answers without them: the sign of cross plus 0, the
+         * squares and products (never negative) by their bits, and ax's
+         * direction by its magnitude's bits and its sign.
+         */
+        if (df_negative(cross + 0.0f) &&
+            df_bits(cross * cross) > df_bits(OCC_BEND * (ax * ax + ay * ay) * (bx * bx + by * by)) &&
+            df_bits(cross * cross) > df_bits(OCC_SNAP * OCC_SNAP *
+                ((ax + bx) * (ax + bx) + (ay + by) * (ay + by)))) {
             return 0;
         }
-        sx = ax > OCC_DUP ? 1 : (ax < -OCC_DUP ? -1 : 0);
+        abits = df_bits(ax);
+        sx = (df_u32)(abits & DF_ABS_BITS) > (df_u32)df_bits(OCC_DUP) ? (abits < 0 ? -1 : 1) : 0;
         if (sx == 0) {
             continue;
         }
@@ -203,8 +216,9 @@ static int cell_in(const float *ea, const float *eb, const float *ec, int n,
 {
     int i;
 
+    /* Below 0 by the sign of the sum plus 0, exactly the compare. */
     for (i = 0; i < n; i++) {
-        if (ea[i] * x + eb[i] * y + ec[i] < 0.0f) {
+        if (df_negative(ea[i] * x + eb[i] * y + ec[i] + 0.0f)) {
             return 0;
         }
     }
@@ -475,10 +489,14 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         if (lo > hi) {
             continue;
         }
-        ts = df_ifloor(lo * OCC_INV);
-        if ((float)(ts * OCC_CELL) < lo) {
-            ts++;
-        }
+        /*
+         * The first cell whose left edge is not left of lo: ceil(lo / 16),
+         * the negated floor of its negation (OCC_INV is a power of two, so
+         * the product is exact). It was the floor and, when that cell
+         * started left of lo, one more: an int turned to a float and an
+         * fcom and an fnstsw.
+         */
+        ts = -df_ifloor(-(lo * OCC_INV));
         te = df_ifloor(hi * OCC_INV);
         if (ts < tx0) {
             ts = tx0;
@@ -497,10 +515,7 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
             hi = (float)(gx1 * OCC_CELL);
             occ_run(left, nleft, right, nright, flat, nflat, eb, ec, ia, y, &lo, &hi);
             if (lo <= hi) {
-                s = df_ifloor(lo * OCC_INV);
-                if ((float)(s * OCC_CELL) < lo) {
-                    s++;
-                }
+                s = -df_ifloor(-(lo * OCC_INV));
                 e = df_ifloor(hi * OCC_INV);
                 if (s < gx0) {
                     s = gx0;
@@ -627,6 +642,7 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
     float wa, wb, wc;
     unsigned char code[CV_MAX];
     unsigned all_out, any_out;
+    df_i32 kd;
     int t, tend;
     int n, np, k;
     int src, plane;
@@ -645,7 +661,8 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         vx = xf->m[0] * face->nx + xf->m[1] * face->ny + xf->m[2] * face->nz;
         vy = xf->m[3] * face->nx + xf->m[4] * face->ny + xf->m[5] * face->nz;
         vz = xf->m[6] * face->nx + xf->m[7] * face->ny + xf->m[8] * face->nz;
-        if (vx * poly[0][0].x + vy * poly[0][0].y + vz * poly[0][0].z >= 0.0f) {
+        /* Not below 0: the sign of the sum plus 0, exactly >= 0. */
+        if (!df_negative(vx * poly[0][0].x + vy * poly[0][0].y + vz * poly[0][0].z + 0.0f)) {
             return 0;
         }
     }
@@ -697,7 +714,7 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         ny += (p->z - q->z) * (p->x + q->x);
         nz += (p->x - q->x) * (p->y + q->y);
     }
-    if (nx * nx + ny * ny + nz * nz < 1.0e-6f) {
+    if (df_bits(nx * nx + ny * ny + nz * nz) < df_bits(OCC_FLAT_NORMAL2)) {
         return 0;
     }
     /* Point the normal at the eye, the view origin, then find the back. */
@@ -709,17 +726,22 @@ int occ_face(const Mesh *mesh, const Face *face, const Xf *xf,
         ny = -ny;
         nz = -nz;
     }
+    /* The farthest by occ_key, the bits made to order as the floats do, the first of equals kept. */
     d = -1.0e30f;
+    kd = occ_key(d);
     for (k = 0; k < n; k++) {
         float e;
+        df_i32 ke;
 
         e = -(nx * poly[0][k].x + ny * poly[0][k].y + nz * poly[0][k].z);
-        if (e > d) {
+        ke = occ_key(e);
+        if (ke > kd) {
+            kd = ke;
             d = e;
         }
     }
-    /* The eye has to be clearly in front of the plane. */
-    if (d * d <= 1.0e-6f * (nx * nx + ny * ny + nz * nz)) {
+    /* The eye has to be clearly in front of the plane: two squares, never negative, by their bits. */
+    if (df_bits(d * d) <= df_bits(OCC_FLAT_NORMAL2 * (nx * nx + ny * ny + nz * nz))) {
         return 0;
     }
 
