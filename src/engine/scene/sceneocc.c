@@ -335,8 +335,8 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
             if (z >= OCC_NEAR) {
                 continue;
             }
-            w = clampf(sx1, 0.0f, (float)df_view_w()) - clampf(sx0, 0.0f, (float)df_view_w());
-            h = clampf(sy1, 0.0f, (float)df_view_h()) - clampf(sy0, 0.0f, (float)df_view_h());
+            w = clamp0(sx1, (float)df_view_w()) - clamp0(sx0, (float)df_view_w());
+            h = clamp0(sy1, (float)df_view_h()) - clamp0(sy0, (float)df_view_h());
             area = w * h;
             if (area < OCC_MODEL_AREA) {
                 continue;
@@ -432,10 +432,10 @@ int occ_hides(const View *v, float cx, float cy, float cz,
         return 0;
     }
     /* Off the glass is not a view past the wall. */
-    gx0 = df_ifloor(clampf(sx0, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
-    gy0 = df_ifloor(clampf(sy0, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
-    gx1 = df_ifloor(clampf(sx1, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
-    gy1 = df_ifloor(clampf(sy1, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
+    gx0 = df_ifloor(clamp0(sx0, (float)df_view_w() - 0.5f) * OCC_INV);
+    gy0 = df_ifloor(clamp0(sy0, (float)df_view_h() - 0.5f) * OCC_INV);
+    gx1 = df_ifloor(clamp0(sx1, (float)df_view_w() - 0.5f) * OCC_INV);
+    gy1 = df_ifloor(clamp0(sy1, (float)df_view_h() - 0.5f) * OCC_INV);
     if (gx0 < sc_occ_x0 || gy0 < sc_occ_y0 || gx1 > sc_occ_x1 || gy1 > sc_occ_y1) {
         return 0;
     }

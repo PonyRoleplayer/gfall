@@ -228,12 +228,22 @@ void occ_seam(int c);
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 
-static float clampf(float x, float lo, float hi)
+/*
+ * x clamped to 0..hi (hi above 0), by its bits (df_bits): a negative x,
+ * its sign bit set, gives 0, and bits above hi's give hi; where a float
+ * compare was an fcom and an fnstsw, two a call and up to twelve a face
+ * or a box. A -0 gives +0 where the compares kept -0: every caller floors
+ * the result to a cell or takes a width from it, the same either way.
+ */
+static float clamp0(float x, float hi)
 {
-    if (x < lo) {
-        return lo;
+    df_i32 b;
+
+    b = df_bits(x);
+    if (b < 0) {
+        return 0.0f;
     }
-    if (x > hi) {
+    if (b > df_bits(hi)) {
         return hi;
     }
     return x;

@@ -407,17 +407,17 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         return;
     }
     /* Cells wholly inside the outline's box can be covered. */
-    gx0 = df_ifloor((clampf(minx, 0.0f, (float)df_view_w()) + (float)OCC_CELL - 0.001f) * OCC_INV);
-    gy0 = df_ifloor((clampf(miny, 0.0f, (float)df_view_h()) + (float)OCC_CELL - 0.001f) * OCC_INV);
-    gx1 = df_ifloor(clampf(maxx, 0.0f, (float)df_view_w()) * OCC_INV) - 1;
-    gy1 = df_ifloor(clampf(maxy, 0.0f, (float)df_view_h()) * OCC_INV) - 1;
+    gx0 = df_ifloor((clamp0(minx, (float)df_view_w()) + (float)OCC_CELL - 0.001f) * OCC_INV);
+    gy0 = df_ifloor((clamp0(miny, (float)df_view_h()) + (float)OCC_CELL - 0.001f) * OCC_INV);
+    gx1 = df_ifloor(clamp0(maxx, (float)df_view_w()) * OCC_INV) - 1;
+    gy1 = df_ifloor(clamp0(maxy, (float)df_view_h()) * OCC_INV) - 1;
     /* Cells that overlap the box can be touched. */
     /* Grown like the cells are, or a face that stops just short of a
        row would never list itself on it. */
-    tx0 = df_ifloor(clampf(minx - OCC_EDGE, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
-    ty0 = df_ifloor(clampf(miny - OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
-    tx1 = df_ifloor(clampf(maxx + OCC_EDGE, 0.0f, (float)df_view_w() - 0.5f) * OCC_INV);
-    ty1 = df_ifloor(clampf(maxy + OCC_EDGE, 0.0f, (float)df_view_h() - 0.5f) * OCC_INV);
+    tx0 = df_ifloor(clamp0(minx - OCC_EDGE, (float)df_view_w() - 0.5f) * OCC_INV);
+    ty0 = df_ifloor(clamp0(miny - OCC_EDGE, (float)df_view_h() - 0.5f) * OCC_INV);
+    tx1 = df_ifloor(clamp0(maxx + OCC_EDGE, (float)df_view_w() - 0.5f) * OCC_INV);
+    ty1 = df_ifloor(clamp0(maxy + OCC_EDGE, (float)df_view_h() - 0.5f) * OCC_INV);
     if (occ_covered(wa, wb, wc, wfar, tx0, ty0, tx1, ty1)) {
         return;
     }
