@@ -39,8 +39,18 @@
 /* Where an RMB's 16 x 16 ground tiles start (rmb.c's FLD_GROUND), and its 64 x 64 automap. */
 #define RMB_GROUND 1739
 #define RMB_AUTOMAP 2251
-/* A block's 64 x 64 automap cells, a bit each (Chunk.clear). */
-#define WILD_CLEAR_BYTES (64 * 64 / 8)
+/*
+ * A block's automap: WILD_CELLS cells a side, each WILD_CELL_UNITS across, row 0 north; WILD_TILE_CELLS of them a side of one of its TERRAIN_TILES x TERRAIN_TILES ground tiles
+ * (WILD_CELL_TILE: the tile a cell lies on, an index into Chunk.tiles).
+ */
+#define WILD_CELLS 64
+#define WILD_CELL_UNITS (STREAM_CHUNK / WILD_CELLS)
+#define WILD_TILE_CELLS (WILD_CELLS / TERRAIN_TILES)
+#define WILD_CELL_TILE(row, col) (((row) / WILD_TILE_CELLS) * TERRAIN_TILES + (col) / WILD_TILE_CELLS)
+/* Chunk.clear: the automap's cells a bit each, WILD_CLEAR_BITS to a byte. */
+#define WILD_CLEAR_BITS 8
+#define WILD_CLEAR_BYTES (WILD_CELLS * WILD_CELLS / WILD_CLEAR_BITS)
+#define WILD_CLEAR_AT(clear, cell) (((clear)[(cell) / WILD_CLEAR_BITS] >> ((cell) % WILD_CLEAR_BITS)) & 1)
 #define FAMILIES 4
 /* The eye above the ground at the start: the walker's. */
 #define START_EYE 68.4f

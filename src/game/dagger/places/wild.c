@@ -492,7 +492,7 @@ int wild_town(double wx, double wz, double *x0, double *z0, double *x1, double *
 }
 
 /*
- * The town block's chunk under world point (wx, wz) and the point's automap cell there (row * 64 + col, row 0 north), when the point is within a town's blocks and its chunk is
+ * The town block's chunk under world point (wx, wz) and the point's automap cell there (row * WILD_CELLS + col, row 0 north), when the point is within a town's blocks and its chunk is
  * read; *in_town says whether it is within them at all. 0 otherwise.
  */
 static const Chunk *town_cell(double wx, double wz, int *cell, int *in_town)
@@ -518,11 +518,11 @@ static const Chunk *town_cell(double wx, double wz, int *cell, int *in_town)
     if (!c || !c->nav) {
         return 0;
     }
-    col = (int)((wx - bx) / 64.0);
-    row = 63 - (int)((wz - bz) / 64.0);
-    col = col < 0 ? 0 : (col > 63 ? 63 : col);
-    row = row < 0 ? 0 : (row > 63 ? 63 : row);
-    *cell = row * 64 + col;
+    col = (int)((wx - bx) / WILD_CELL_UNITS);
+    row = WILD_CELLS - 1 - (int)((wz - bz) / WILD_CELL_UNITS);
+    col = col < 0 ? 0 : (col > WILD_CELLS - 1 ? WILD_CELLS - 1 : col);
+    row = row < 0 ? 0 : (row > WILD_CELLS - 1 ? WILD_CELLS - 1 : row);
+    *cell = row * WILD_CELLS + col;
     return c;
 }
 
@@ -541,7 +541,7 @@ int wild_clear(double wx, double wz)
     int cell, in_town;
 
     c = town_cell(wx, wz, &cell, &in_town);
-    return c && c->clear ? (c->clear[cell / 8] >> (cell % 8)) & 1 : 0;
+    return c && c->clear ? WILD_CLEAR_AT(c->clear, cell) : 0;
 }
 
 int wild_walkable(float x, float z)
@@ -556,8 +556,8 @@ int wild_walkable(float x, float z)
     /* A block still to be read: nowhere yet. */
     if (!c || !c->clear) { return 0; }
     /* pedestrian_spawn_spot_ok: the town's map clear there and its ground tile no water (ground_tile_at's low six bits not 0). Outside the walls the tiles are the grass put there. */
-    row = cell / 64; col = cell % 64;
-    return (c->clear[cell / 8] >> (cell % 8) & 1) && (c->tiles[(row / 4) * 16 + col / 4] & 0x3f) != WILD_TILE_WATER;
+    row = cell / WILD_CELLS; col = cell % WILD_CELLS;
+    return WILD_CLEAR_AT(c->clear, cell) && (c->tiles[WILD_CELL_TILE(row, col)] & WILD_TILE_RECORD) != WILD_TILE_WATER;
 }
 
 int wild_tile(double wx, double wz, float *ground)

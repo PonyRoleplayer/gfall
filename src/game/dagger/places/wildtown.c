@@ -189,26 +189,26 @@ static void make_nav(Chunk *c, const df_u8 *bytes, df_u32 size)
     MemHeap *was;
     int i;
 
-    if (size < RMB_AUTOMAP + 64u * 64u) {
+    if (size < (df_u32)(RMB_AUTOMAP + WILD_CELLS * WILD_CELLS)) {
         return;
     }
     was = mem_heap_use(c->heap);
-    c->nav = (df_u8 *)mem_alloc(64u * 64u);
+    c->nav = (df_u8 *)mem_alloc(WILD_CELLS * WILD_CELLS);
     c->clear = (df_u8 *)mem_alloc(WILD_CLEAR_BYTES);
     mem_heap_use(was);
     if (c->clear) { mem_zero(c->clear, WILD_CLEAR_BYTES); }
-    for (i = 0; c->clear && i < 64 * 64; i++) {
-        if (!bytes[RMB_AUTOMAP + i]) { c->clear[i / 8] |= (df_u8)(1 << (i % 8)); }
+    for (i = 0; c->clear && i < WILD_CELLS * WILD_CELLS; i++) {
+        if (!bytes[RMB_AUTOMAP + i]) { c->clear[i / WILD_CLEAR_BITS] |= (df_u8)(1 << (i % WILD_CLEAR_BITS)); }
     }
-    for (i = 0; c->nav && i < 64 * 64; i++) {
+    for (i = 0; c->nav && i < WILD_CELLS * WILD_CELLS; i++) {
         int row;
         int col;
 
-        row = i / 64;
-        col = i % 64;
+        row = i / WILD_CELLS;
+        col = i % WILD_CELLS;
         /* Not where something stands, and not outside the walls: the city's own ground only (a wall block's far side has the wilderness's tile, which is no tile of the city's). */
-        c->nav[i] = bytes[RMB_AUTOMAP + i] != 0 || c->outside[(row / 4) * 16 + col / 4]
-            ? 0 : (df_u8)tile_weight((int)c->tiles[(row / 4) * 16 + col / 4] & 0x3f);
+        c->nav[i] = bytes[RMB_AUTOMAP + i] != 0 || c->outside[WILD_CELL_TILE(row, col)]
+            ? 0 : (df_u8)tile_weight((int)c->tiles[WILD_CELL_TILE(row, col)] & WILD_TILE_RECORD);
     }
 }
 
