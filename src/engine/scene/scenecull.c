@@ -360,6 +360,26 @@ static int take_visible(const Scene *scene, const Plane *planes, int ask,
     if (end > scene->nmodels) {
         end = scene->nmodels;
     }
+    if (scene->bounds) {
+        /*
+         * The stored boxes read where they lie: sc_model_box's answer when
+         * a scene has them (always 1, the box as stored), without a call
+         * into scene.c and six stores a model in view.
+         */
+        for (i = first; i < end; i++) {
+            const Bound *b;
+
+            b = &scene->bounds[i];
+            if (ask && box_crosses(planes, ask, b->cx, b->cy, b->cz, b->ex, b->ey, b->ez) < 0) {
+                continue;
+            }
+            if (n >= cap) {
+                return n;
+            }
+            out[n++] = i;
+        }
+        return n;
+    }
     for (i = first; i < end; i++) {
         float cx, cy, cz, ex, ey, ez;
 
