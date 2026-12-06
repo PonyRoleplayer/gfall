@@ -321,6 +321,22 @@ static void xf_build(Xf *x, const Instance *in, const View *v)
  * are then written nearest first, so a candidate already behind the
  * cells is skipped and the face cap drops the far ones.
  */
+/*
+ * The visible models' rectangles on the glass, by their place in the
+ * list, as occ_build worked them out to rank its candidates: occ_filter,
+ * called next on the same list with the same view, takes them where it
+ * worked each out again (box_screen, two divides a box). The same sums on
+ * the same numbers, so the same rectangles. Kept for the first
+ * OCC_RECTS of the list; a model occ_build passed over before its box
+ * (no faces, the ground) is worked out by occ_filter as before.
+ * g_rects_n is the list's length they are for, 0 when there are none.
+ */
+#define OCC_RECTS 1024
+static float g_rect[OCC_RECTS][5];
+/* 0 not worked out, 1 on the glass (g_rect holds it), 2 reaching the eye (box_screen's 0: never hidden). */
+static unsigned char g_rect_is[OCC_RECTS];
+static int g_rects_n;
+
 void occ_build(const Scene *scene, const View *v, const int *idx, int n)
 {
     int cand[OCC_MODELS];
@@ -333,12 +349,17 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
     int j;
 
     nc = 0;
+    g_rects_n = n;
     for (i = 0; i < n; i++) {
         const Instance *in;
         float cx, cy, czz, ex, ey, ez;
         float sx0, sy0, sx1, sy1, z;
         float area;
+        int on;
 
+        if (i < OCC_RECTS) {
+            g_rect_is[i] = 0;
+        }
         in = &scene->models[idx[i]];
         if (!in->mesh || in->mesh->id == 0 || in->mesh->nfaces < 1 ||
             !in->mesh->faces || !in->mesh->tris) {
@@ -347,7 +368,16 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
         if (!sc_model_box(scene, idx[i], &cx, &cy, &czz, &ex, &ey, &ez)) {
             continue;
         }
-        if (box_screen(v, cx, cy, czz, ex, ey, ez, &sx0, &sy0, &sx1, &sy1, &z)) {
+        on = box_screen(v, cx, cy, czz, ex, ey, ez, &sx0, &sy0, &sx1, &sy1, &z);
+        if (i < OCC_RECTS) {
+            g_rect_is[i] = on ? 1 : 2;
+            g_rect[i][0] = sx0;
+            g_rect[i][1] = sy0;
+            g_rect[i][2] = sx1;
+            g_rect[i][3] = sy1;
+            g_rect[i][4] = z;
+        }
+        if (on) {
             float w;
             float h;
 
@@ -443,19 +473,14 @@ void occ_build(const Scene *scene, const View *v, const int *idx, int n)
     }
 }
 
-/* 1 when every cell under the box is nearer than the box. */
-int occ_hides(const View *v, float cx, float cy, float cz,
-              float ex, float ey, float ez)
+/* occ_hides for a box already on the glass (box_screen's rectangle and nearest depth). */
+static int occ_rect_hides(float sx0, float sy0, float sx1, float sy1, float z)
 {
-    float sx0, sy0, sx1, sy1, z;
     float wt;
     OccFloat wt_bits;
     int gx0, gy0, gx1, gy1;
     int gx, gy;
 
-    if (!box_screen(v, cx, cy, cz, ex, ey, ez, &sx0, &sy0, &sx1, &sy1, &z)) {
-        return 0;
-    }
     /* Off the glass is not a view past the wall. */
     gx0 = df_ifloor(clamp0(sx0, (float)df_view_w() - 0.5f) * OCC_INV);
     gy0 = df_ifloor(clamp0(sy0, (float)df_view_h() - 0.5f) * OCC_INV);
@@ -491,6 +516,18 @@ int occ_hides(const View *v, float cx, float cy, float cz,
     return 1;
 }
 
+/* 1 when every cell under the box is nearer than the box. */
+int occ_hides(const View *v, float cx, float cy, float cz,
+              float ex, float ey, float ez)
+{
+    float sx0, sy0, sx1, sy1, z;
+
+    if (!box_screen(v, cx, cy, cz, ex, ey, ez, &sx0, &sy0, &sx1, &sy1, &z)) {
+        return 0;
+    }
+    return occ_rect_hides(sx0, sy0, sx1, sy1, z);
+}
+
 /*
  * What a hidden entry would have cost to draw, for occ_judge: a model's
  * faces, or its triangles when it has no face list, and 1 a sprite.
@@ -518,17 +555,27 @@ int occ_filter(const Scene *scene, const View *v, int *idx, int n, int sprites)
     int i;
     int w;
 
+    int rects;
+
+    /* occ_build's rectangles, when this is the model list it just ranked (g_rect). */
+    rects = !sprites && g_rects_n == n;
+    g_rects_n = 0;
     w = 0;
     for (i = 0; i < n; i++) {
         float cx, cy, cz, ex, ey, ez;
-        int ok;
+        int hid;
 
-        if (sprites) {
-            ok = sc_flat_box(&scene->sprites[idx[i]], &cx, &cy, &cz, &ex, &ey, &ez);
+        if (rects && i < OCC_RECTS && g_rect_is[i]) {
+            hid = g_rect_is[i] == 1
+                && occ_rect_hides(g_rect[i][0], g_rect[i][1], g_rect[i][2], g_rect[i][3], g_rect[i][4]);
+        } else if (sprites) {
+            hid = sc_flat_box(&scene->sprites[idx[i]], &cx, &cy, &cz, &ex, &ey, &ez)
+                && occ_hides(v, cx, cy, cz, ex, ey, ez);
         } else {
-            ok = sc_model_box(scene, idx[i], &cx, &cy, &cz, &ex, &ey, &ez);
+            hid = sc_model_box(scene, idx[i], &cx, &cy, &cz, &ex, &ey, &ez)
+                && occ_hides(v, cx, cy, cz, ex, ey, ez);
         }
-        if (ok && occ_hides(v, cx, cy, cz, ex, ey, ez)) {
+        if (hid) {
             sc_occ_hidden++;
             sc_occ_hidden_faces += hidden_worth(scene, idx[i], sprites);
             continue;
