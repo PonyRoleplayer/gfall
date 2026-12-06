@@ -234,9 +234,8 @@ static void pc_copy(Pc *dst, const Pc *src)
     dst->n = src->n;
 }
 
-static int pc_subtract(Pc *pieces, int *np, int f, float ox, float oy, int *used)
+static int pc_subtract(const Pc *pieces, int np, Pc *next, int *nnp, int f, float ox, float oy, int *used)
 {
-    static Pc next[OCC_PIECES];
     static Pc work[2];
     const OccFace *fc;
     int nn;
@@ -244,7 +243,7 @@ static int pc_subtract(Pc *pieces, int *np, int f, float ox, float oy, int *used
 
     fc = &sc_face[f];
     nn = 0;
-    for (p = 0; p < *np; p++) {
+    for (p = 0; p < np; p++) {
         const Pc *cur;
         int side;
         int i;
@@ -308,10 +307,7 @@ static int pc_subtract(Pc *pieces, int *np, int f, float ox, float oy, int *used
             *used = 1;
         }
     }
-    for (p = 0; p < nn; p++) {
-        pc_copy(&pieces[p], &next[p]);
-    }
-    *np = nn;
+    *nnp = nn;
     return 1;
 }
 
@@ -330,7 +326,14 @@ static int pc_subtract(Pc *pieces, int *np, int f, float ox, float oy, int *used
  */
 void occ_seam(int c)
 {
-    Pc pieces[OCC_PIECES];
+    /*
+     * The pieces left and the pieces the next face leaves, swapped after
+     * each face: pc_subtract cut into a static list and its pieces were
+     * copied back into these, corner by corner (a memcpy each).
+     */
+    static Pc lists[2][OCC_PIECES];
+    Pc *pieces;
+    Pc *next;
     unsigned char fo[OCC_PART];
     float wo[OCC_PART];
     float ox, oy;
@@ -363,6 +366,8 @@ void occ_seam(int c)
     if (df_bits(wo[0]) <= df_bits(sc_occ[c])) {
         return;
     }
+    pieces = lists[0];
+    next = lists[1];
     pieces[0].n = 4;
     pieces[0].x[0] = -OCC_EDGE;
     pieces[0].y[0] = -OCC_EDGE;
@@ -378,13 +383,17 @@ void occ_seam(int c)
     w = 1.0e30f;
     ok = 1;
     for (k = 0; k < m && np > 0; k++) {
+        Pc *was;
         int used;
 
         used = 0;
-        if (!pc_subtract(pieces, &np, fo[k], ox, oy, &used)) {
+        if (!pc_subtract(pieces, np, next, &np, fo[k], ox, oy, &used)) {
             ok = 0;
             break;
         }
+        was = pieces;
+        pieces = next;
+        next = was;
         if (used && df_bits(wo[k]) < df_bits(w)) {
             w = wo[k];
         }
