@@ -456,8 +456,27 @@ void draw_corner_stats(int *asked, int *made)
     }
 }
 
+/*
+ * The picture emit_cached last bound, for the next polygon on the same
+ * slot: a land chunk's triangles and a wall's faces come in runs of one
+ * picture, and each looked it up again (level_image, wall_frame, the
+ * bind, image_scale). key is the slot asked for, slot the frame it drew
+ * (wall_frame), -1 for none. Forgotten at each model and at any other
+ * bind in this file, so it only stands for the texture still bound;
+ * within a model nothing else binds, and none of the four changes its
+ * answer during a frame.
+ */
+static struct {
+    int key;
+    int slot;
+    const Image *img;
+    float inv_w;
+    float inv_h;
+} g_pick = { -1, 0, 0, 0.0f, 0.0f };
+
 static void model_view(ModelView *mv, const Instance *in, const Camera *cam, const Basis *basis)
 {
+    g_pick.key = -1;
     modelview_build(mv, in, cam, basis);
     view_begin(g_vert, &g_vert_stamp);
 }
@@ -513,17 +532,35 @@ static void emit_cached(const Level *level, int slot, ViewVert *const *pv,
     if (all) {
         return;
     }
-    img = level_image(level, slot);
-    slot = wall_frame(level, slot, &img);
-    /* A null image is a texture the loader could not read: flat magenta, so the face is not silently dropped. */
-    flat = !img || img->width < 1 || img->height < 1;
-    if (flat) {
-        inv_w = 1.0f;
-        inv_h = 1.0f;
-        glide_flat(1);
+    if (slot == g_pick.key) {
+        /* Still bound: the same picture as the last polygon (g_pick). */
+        slot = g_pick.slot;
+        img = g_pick.img;
+        inv_w = g_pick.inv_w;
+        inv_h = g_pick.inv_h;
+        flat = 0;
     } else {
-        texcache_bind(slot);
-        image_scale(img, slot, &inv_w, &inv_h);
+        int key;
+
+        key = slot;
+        img = level_image(level, slot);
+        slot = wall_frame(level, slot, &img);
+        /* A null image is a texture the loader could not read: flat magenta, so the face is not silently dropped. */
+        flat = !img || img->width < 1 || img->height < 1;
+        if (flat) {
+            inv_w = 1.0f;
+            inv_h = 1.0f;
+            glide_flat(1);
+            g_pick.key = -1;
+        } else {
+            texcache_bind(slot);
+            image_scale(img, slot, &inv_w, &inv_h);
+            g_pick.key = key;
+            g_pick.slot = slot;
+            g_pick.img = img;
+            g_pick.inv_w = inv_w;
+            g_pick.inv_h = inv_h;
+        }
     }
     if (!any) {
         DrawVert dv[FACE_MAX];
@@ -628,6 +665,7 @@ static void draw_tris(const Level *level, const Instance *in, const ModelView *m
             continue;
         }
         texcache_bind(slot);
+        g_pick.key = -1;
         image_scale(img, slot, &inv_w, &inv_h);
         emit_tri(view, inv_w, inv_h, 255.0f, 255.0f, 255.0f);
     }
@@ -739,6 +777,7 @@ static void draw_face(const Level *level, const Instance *in, const ModelView *m
         return;
     }
     texcache_bind(slot);
+    g_pick.key = -1;
     image_scale(img, slot, &inv_w, &inv_h);
     emit_poly(poly, n, inv_w, inv_h, 255.0f, 255.0f, 255.0f);
 }
@@ -905,6 +944,7 @@ void draw_model_view(const Mesh *mesh, const ModelPicture *pics, int npics, int 
                     continue;
                 }
                 glide_bind(handle);
+                g_pick.key = -1;
                 bound = pics[slot].pic;
             }
             for (k = 0; k < 3; k++) {
