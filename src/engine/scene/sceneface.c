@@ -339,6 +339,71 @@ static void occ_run(const int *left, int nleft, const int *right, int nright, co
 }
 
 /*
+ * occ_run for the touched run (et) and the full run (ec) of one row at
+ * once, for a row that has both: one walk of the edges, each edge's
+ * eb * y worked out once for the two, where two calls walked them twice.
+ * The same sums on the same numbers (at 24 bits a product held is the
+ * product stored), each run the same most and least. A flat edge that
+ * empties the touched run returns at once, as occ_run does, and the
+ * caller then asks nothing of the full run; one that empties only the
+ * full run leaves it empty at the end.
+ */
+static void occ_run2(const int *left, int nleft, const int *right, int nright, const int *flat, int nflat,
+                     const float *eb, const float *et, const float *ec, const float *ia, float y,
+                     float *tlo, float *thi, float *flo, float *fhi)
+{
+    int k;
+    int fempty;
+
+    fempty = 0;
+    for (k = 0; k < nflat; k++) {
+        float r;
+
+        r = eb[flat[k]] * y;
+        if (r + et[flat[k]] < 0.0f) {
+            *tlo = *thi + 1.0f;
+            return;
+        }
+        if (r + ec[flat[k]] < 0.0f) {
+            fempty = 1;
+        }
+    }
+    for (k = 0; k < nleft; k++) {
+        float r, x;
+        int i;
+
+        i = left[k];
+        r = eb[i] * y;
+        x = -(r + et[i]) * ia[i];
+        if (x > *tlo) {
+            *tlo = x;
+        }
+        x = -(r + ec[i]) * ia[i];
+        if (x > *flo) {
+            *flo = x;
+        }
+    }
+    for (k = 0; k < nright; k++) {
+        float r, x;
+        int i;
+
+        i = right[k];
+        r = eb[i] * y;
+        x = -(r + et[i]) * ia[i];
+        if (x < *thi) {
+            *thi = x;
+        }
+        x = -(r + ec[i]) * ia[i];
+        if (x < *fhi) {
+            *fhi = x;
+        }
+    }
+    if (fempty) {
+        *flo = *fhi + 1.0f;
+    }
+}
+
+/*
  * 1 when the face can change no cell of its touched box: every cell there
  * already holds a cover at least as near as the most the face could give
  * one. A cell is given at most the larger of wfar and the plane's w at
@@ -522,16 +587,25 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
     for (gy = ty0; gy <= ty1; gy++) {
         float y;
         float lo, hi;
+        float flo, fhi;
         float w, dw;
+        int full;
         int s, e;
         int ts, te;
         int gx;
 
         y = (float)(gy * OCC_CELL);
-        /* The touched run. */
+        /* The touched run, and on a row that has one the full run with it (occ_run2). */
         lo = (float)(tx0 * OCC_CELL);
         hi = (float)(tx1 * OCC_CELL);
-        occ_run(left, nleft, right, nright, flat, nflat, eb, et, ia, y, &lo, &hi);
+        full = gy >= gy0 && gy <= gy1 && gx0 <= gx1;
+        if (full) {
+            flo = (float)(gx0 * OCC_CELL);
+            fhi = (float)(gx1 * OCC_CELL);
+            occ_run2(left, nleft, right, nright, flat, nflat, eb, et, ec, ia, y, &lo, &hi, &flo, &fhi);
+        } else {
+            occ_run(left, nleft, right, nright, flat, nflat, eb, et, ia, y, &lo, &hi);
+        }
         if (lo > hi) {
             continue;
         }
@@ -556,13 +630,10 @@ static void occ_fill(int f, float wa, float wb, float wc, float wfar)
         /* The full run, inside the touched one. */
         s = te + 1;
         e = te;
-        if (gy >= gy0 && gy <= gy1 && gx0 <= gx1) {
-            lo = (float)(gx0 * OCC_CELL);
-            hi = (float)(gx1 * OCC_CELL);
-            occ_run(left, nleft, right, nright, flat, nflat, eb, ec, ia, y, &lo, &hi);
-            if (lo <= hi) {
-                s = occ_cell_ceil(lo);
-                e = occ_cell_floor(hi);
+        if (full) {
+            if (flo <= fhi) {
+                s = occ_cell_ceil(flo);
+                e = occ_cell_floor(fhi);
                 if (s < gx0) {
                     s = gx0;
                 }
