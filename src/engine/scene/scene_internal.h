@@ -158,6 +158,10 @@ typedef struct View {
     float ux, uy, uz;
     float fx, fy, fz;
     float focal;
+    /* The rows' absolute values, once a view (sc_view_build): box_screen's half-sizes took nine fabs a box. */
+    float arx, ary, arz;
+    float aux, auy, auz;
+    float afx, afy, afz;
 } View;
 
 /*

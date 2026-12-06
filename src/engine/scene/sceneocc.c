@@ -206,6 +206,15 @@ void sc_view_build(View *v, const Camera *cam)
     v->fy = rows[7];
     v->fz = rows[8];
     v->focal = camera_focal();
+    v->arx = df_absf(v->rx);
+    v->ary = df_absf(v->ry);
+    v->arz = df_absf(v->rz);
+    v->aux = df_absf(v->ux);
+    v->auy = df_absf(v->uy);
+    v->auz = df_absf(v->uz);
+    v->afx = df_absf(v->fx);
+    v->afy = df_absf(v->fy);
+    v->afz = df_absf(v->fz);
 }
 
 /*
@@ -231,14 +240,15 @@ static int box_screen(const View *v, float cx, float cy, float cz,
     dy = cy - v->ey;
     dz = cz - v->ez;
     vz = dx * v->fx + dy * v->fy + dz * v->fz;
-    hz = ex * df_absf(v->fx) + ey * df_absf(v->fy) + ez * df_absf(v->fz);
-    if (vz - hz < DF_NEAR) {
+    hz = ex * v->afx + ey * v->afy + ez * v->afz;
+    /* Below the near plane, by the bits: DF_NEAR is above 0, so a depth of either sign below it has the lesser bits (no fcom and fnstsw). */
+    if (df_bits(vz - hz) < df_bits(DF_NEAR)) {
         return 0;
     }
     vx = dx * v->rx + dy * v->ry + dz * v->rz;
     vy = dx * v->ux + dy * v->uy + dz * v->uz;
-    hx = ex * df_absf(v->rx) + ey * df_absf(v->ry) + ez * df_absf(v->rz);
-    hy = ex * df_absf(v->ux) + ey * df_absf(v->uy) + ez * df_absf(v->uz);
+    hx = ex * v->arx + ey * v->ary + ez * v->arz;
+    hy = ex * v->aux + ey * v->auy + ez * v->auz;
     i0 = v->focal / (vz - hz);
     i1 = v->focal / (vz + hz);
     /*
