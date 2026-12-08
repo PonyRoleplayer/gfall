@@ -34,7 +34,7 @@ void survival_step(const Scene *scene, float seconds)
     { const Membership *kynareth = guild_find_kind(TEMPLE_KYNARETH); if (kynareth) { limit += BREATH_PER_TEMPLE_RANK * kynareth->rank; } }
     if (god_mode()) { survival->breath = limit; survival->last_tick = survival->ticks; return; }
     if (!survival->breath) { survival->breath = limit; }
-    if (survival->ticks-survival->last_tick > BREATH_TICKS) {
+    if (survival->ticks-survival->last_tick > (df_u32)BREATH_TICKS) {
         survival->last_tick = survival->ticks;
         if (curse_race() != PLAYER_RACE_ARGONIAN || !(survival->ticks & 1)) { survival->breath--; }
     }

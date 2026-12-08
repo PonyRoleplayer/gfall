@@ -35,8 +35,8 @@
 #define GAME_MINUTE_TICKS 90u
 /* The year: DAYS_PER_YEAR days of MINUTES_PER_DAY (tamriel.c). */
 #define MINUTES_PER_YEAR 518400u
-#define DAWN_MINUTE 360
-#define DUSK_MINUTE 1080
+#define DAWN_MINUTE GSI(DAWN_MINUTE)
+#define DUSK_MINUTE GSI(DUSK_MINUTE)
 /* FALL.EXE's is_daytime (time_pass_minutes, tamriel.c 150..175): the minute of the day strictly between dawn and dusk, 06:01 to 17:59; 06:00 and 18:00 are night. A pure clock rule, not the sky's (Daggerfall Unity counts 06:00 as day). */
 #define IS_DAYTIME(minute_of_day) ((minute_of_day) > DAWN_MINUTE && (minute_of_day) < DUSK_MINUTE)
 #define MINUTES_PER_WEEK 10080u

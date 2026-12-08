@@ -415,7 +415,7 @@ void events_day(df_u32 day)
             day_off(region, kind, day);
         }
     }
-    if (day - ES->last_roll >= EVENTS_ROLL_DAYS) {
+    if (day - ES->last_roll >= (df_u32)EVENTS_ROLL_DAYS) {
         ES->last_roll = day;
         month_roll(day);
     }

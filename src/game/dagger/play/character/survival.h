@@ -14,7 +14,7 @@
 #define BREATH_PER_TEMPLE_RANK GSI(BREATH_PER_TEMPLE_RANK)
 /* A save holds at most this much breath (50 plus 3 for each of 9 ranks, with room). */
 #define BREATH_SAVE_MOST 80
-#define BREATH_TICKS 18
+#define BREATH_TICKS GSI(BREATH_TICKS)
 #define FATIGUE_MOVE GSI(FATIGUE_MOVE)
 #define FATIGUE_SWIM_FAIL GSI(FATIGUE_SWIM_FAIL)
 #define FATIGUE_RUN GSI(FATIGUE_RUN)

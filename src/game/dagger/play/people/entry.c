@@ -148,7 +148,7 @@ int building_try_enter(const EntryBuilding *b, const EntryPlayer *p, df_u32 now,
     }
     if (b->faction == FACTION_DARK_BROTHERHOOD && p->brotherhood >= 0) { out->allow = 1; return 1; }
     if (b->faction == FACTION_THIEVES_GUILD && p->thieves >= 0) { out->allow = 1; return 1; }
-    if (b->type >= BUILDING_HOUSE1 && b->type <= BUILDING_HOUSE4 && p->daytime && (b->id & 65535u) % (unsigned)PERCENT < HOUSE_OPEN_CHANCE) {
+    if (b->type >= BUILDING_HOUSE1 && b->type <= BUILDING_HOUSE4 && p->daytime && (b->id & 65535u) % (unsigned)PERCENT < (unsigned)HOUSE_OPEN_CHANCE) {
         out->text = TEXT_HOUSE_OPEN;
         out->allow = 1;
         return 1;

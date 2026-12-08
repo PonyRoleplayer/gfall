@@ -47,25 +47,25 @@
 #define NOISE_ID_FANFARE 345
 
 /* Seconds between two of a noise, on average: 30, 50, 80 and 100 in 32768 a frame at 20 frames a second. */
-#define NOISE_GRAVEYARD_EVERY 55.0f
-#define NOISE_WATER_EVERY 33.0f
-#define NOISE_BUBBLES_EVERY 16.0f
-#define NOISE_BELLS_EVERY 16.0f
-#define NOISE_WHINNY_EVERY 20.0f
-#define NOISE_BEAST_EVERY 33.0f
+#define NOISE_GRAVEYARD_EVERY GSF(NOISE_GRAVEYARD_EVERY)
+#define NOISE_WATER_EVERY GSF(NOISE_WATER_EVERY)
+#define NOISE_BUBBLES_EVERY GSF(NOISE_BUBBLES_EVERY)
+#define NOISE_BELLS_EVERY GSF(NOISE_BELLS_EVERY)
+#define NOISE_WHINNY_EVERY GSF(NOISE_WHINNY_EVERY)
+#define NOISE_BEAST_EVERY GSF(NOISE_BEAST_EVERY)
 /* A town in trouble's, seconds apart on average (7, proposals to tune on the VM). */
-#define NOISE_EVENT_BELLS_EVERY 45.0f
-#define NOISE_EVENT_CREEPY_CALL_EVERY 40.0f
-#define NOISE_EVENT_SPOOKY_EVERY 60.0f
-#define NOISE_EVENT_DRUMS_EVERY 30.0f
-#define NOISE_EVENT_FANFARE_EVERY 120.0f
-#define NOISE_EVENT_CROWS_EVERY 50.0f
+#define NOISE_EVENT_BELLS_EVERY GSF(NOISE_EVENT_BELLS_EVERY)
+#define NOISE_EVENT_CREEPY_CALL_EVERY GSF(NOISE_EVENT_CREEPY_CALL_EVERY)
+#define NOISE_EVENT_SPOOKY_EVERY GSF(NOISE_EVENT_SPOOKY_EVERY)
+#define NOISE_EVENT_DRUMS_EVERY GSF(NOISE_EVENT_DRUMS_EVERY)
+#define NOISE_EVENT_FANFARE_EVERY GSF(NOISE_EVENT_FANFARE_EVERY)
+#define NOISE_EVENT_CROWS_EVERY GSF(NOISE_EVENT_CROWS_EVERY)
 /* Their volumes at the source, 0..1 (7, proposals): "in the distance" 0.6 and 0.5, the fanfare "dimmed" 0.35, the crows "really low" 0.25; the distance's fall-off is on top. The
  * other noises play full (SOUND_VOLUME_FULL, play.h). */
-#define NOISE_EVENT_BELLS_VOLUME 0.6f
-#define NOISE_EVENT_DISTANT_VOLUME 0.5f
-#define NOISE_EVENT_FANFARE_VOLUME 0.35f
-#define NOISE_EVENT_CROWS_VOLUME 0.25f
+#define NOISE_EVENT_BELLS_VOLUME GSF(NOISE_EVENT_BELLS_VOLUME)
+#define NOISE_EVENT_DISTANT_VOLUME GSF(NOISE_EVENT_DISTANT_VOLUME)
+#define NOISE_EVENT_FANFARE_VOLUME GSF(NOISE_EVENT_FANFARE_VOLUME)
+#define NOISE_EVENT_CROWS_VOLUME GSF(NOISE_EVENT_CROWS_VOLUME)
 /*
  * Ours, the user's choices of 2026-12-03 (docs/game-additions.md):
  *   - the hours rung (65): outdoors in a town, each game hour the clock passes while the world runs (not one a rest or a journey skips), one peal of the bells (376); not in a
@@ -80,8 +80,8 @@
 #define NOISE_HOUR_BELL_FAINT GSF(NOISE_HOUR_BELL_FAINT)
 /* How far the temple is looked for among the loaded blocks: the stream's whole span, every slot it can hold (engine/scene/stream.h). */
 #define NOISE_HOUR_BELL_SEEK ((double)STREAM_CHUNK * (double)(2 * (STREAM_RADIUS_MAX + STREAM_KEEP) + 1))
-#define NOISE_WILD_HOWL_EVERY 180.0f
-#define NOISE_WILD_HOWL_VOLUME 0.5f
+#define NOISE_WILD_HOWL_EVERY GSF(NOISE_WILD_HOWL_EVERY)
+#define NOISE_WILD_HOWL_VOLUME GSF(NOISE_WILD_HOWL_VOLUME)
 #define NOISE_WAIT_LEAST GSI(NOISE_WAIT_LEAST)
 #define NOISE_WAIT_MOST 150
 #define NOISE_NEAR GSI(NOISE_NEAR)

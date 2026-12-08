@@ -95,7 +95,7 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 ## Extending the game (2026-12-08, `docs/extending.md`)
 
-Built: settings (`GSET`, 524: 23 by hand, 501 by `tools/settings-migrate.py`), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), every other table of plain numbers as a list (`LIST`, 145 arrays), the tables of words (`TXTS`, 49 arrays, 1,204 strings), the creatures' and diseases' definitions (`FOED`, `DISD`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting`, `rec` and `modsave`, the save's list of mods (save version 32). Open, in order:
+Built: settings (`GSET`, 547: 46 by hand, 501 by `tools/settings-migrate.py`; of the named rule numbers only two stay constants, both array sizes), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), every other table of plain numbers as a list (`LIST`, 145 arrays), the tables of words (`TXTS`, 49 arrays, 1,204 strings), the creatures' and diseases' definitions (`FOED`, `DISD`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting`, `rec` and `modsave`, the save's list of mods (save version 32). Open, in order:
 - The limits of the migrated settings are guessed from their names: tighten the ones a rule is known to need (`tables/settings.def`). A list's numbers have no limits at all.
 - The rule numbers that have no name yet (`docs/magic-numbers-gap.md`): name them, then run the tool again.
 - The tables written by hand inside `play/` files (not generated from the exe) as lists or tables.

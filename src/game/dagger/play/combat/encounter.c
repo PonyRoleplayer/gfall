@@ -609,7 +609,7 @@ int encounter_minute(const Scene *scene, const Camera *camera, df_u32 minute, in
     if (move_wading()) { return 0; }
     climate = g_outdoors->site(camera,&settlement);
     minute %= MINUTES_PER_DAY;
-    night = minute < DAWN_MINUTE || minute > DUSK_MINUTE;
+    night = minute < (df_u32)DAWN_MINUTE || minute > (df_u32)DUSK_MINUTE;
     if (climate == CLIMATE_OCEAN || (settlement && !night)) { return 0; }
     /*
      * Graveyards by night (encounter.h, ours): the crypt's dead among the stones, three times as often. Inside the graveyard's own blocks the

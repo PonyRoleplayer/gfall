@@ -847,7 +847,7 @@ static void check_moon_sky(void)
 
         for (minute = night; minute < night+MINUTES_PER_DAY && !low; minute++) {
             moon_direction(MOON_MASSER,minute,d);
-            if (d[1] > 0.1f && d[1] < 0.4f && (minute%MINUTES_PER_DAY >= DUSK_MINUTE || minute%MINUTES_PER_DAY < DAWN_MINUTE)) { moonsky_frame(minute); low = 1; check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: Masser is drawn low over the painted land"); }
+            if (d[1] > 0.1f && d[1] < 0.4f && (minute%MINUTES_PER_DAY >= (unsigned long)DUSK_MINUTE || minute%MINUTES_PER_DAY < (unsigned long)DAWN_MINUTE)) { moonsky_frame(minute); low = 1; check_expect(!g_host_body_shown[MOON_MASSER], "moon sky: Masser is drawn low over the painted land"); }
         }
         check_expect(low, "moon sky: no night minute with Masser low, to test the treeline with");
     }

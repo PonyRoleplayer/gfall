@@ -107,10 +107,15 @@ static void number_put(const ListDef *d, int i, df_i32 v)
     else { mem_copy(p, &v, 4); }
 }
 
+/* Rows are written a batch a chunk: a chunk's header and field list are over a hundred bytes, which a chunk a row would repeat for every row. */
+#define LIST_BATCH 8
+#define TEXT_BATCH 32
+
 int lists_put(RecPut put, void *ctx)
 {
-    static ListRow row;
-    int i, p, k, n;
+    static ListRow rows[LIST_BATCH];
+    ListRow *row;
+    int i, p, k, n, held = 0;
 
     for (i = 0; i < g_lists; i++) {
         const ListDef *d = g_list[i];
@@ -118,14 +123,15 @@ int lists_put(RecPut put, void *ctx)
         if (earlier(i)) { continue; }
         n = count_of(d);
         for (p = 0; p < parts_of(d); p++) {
-            mem_zero(&row, sizeof(row));
-            row.id = list_id(d->name) + (df_u32)p; df_copy(row.name, d->name, LIST_NAME);
-            row.part = (df_u16)p; row.count = (df_u16)n;
-            for (k = 0; k < LIST_PART && p * LIST_PART + k < n; k++) { row.value[k] = number_at(d, g_classic[i], p * LIST_PART + k); }
-            if (!rec_put_rows(put, ctx, &list_schema, &row, 1, 0, 0)) { return 0; }
+            row = &rows[held++];
+            mem_zero(row, sizeof(*row));
+            row->id = list_id(d->name) + (df_u32)p; df_copy(row->name, d->name, LIST_NAME);
+            row->part = (df_u16)p; row->count = (df_u16)n;
+            for (k = 0; k < LIST_PART && p * LIST_PART + k < n; k++) { row->value[k] = number_at(d, g_classic[i], p * LIST_PART + k); }
+            if (held == LIST_BATCH) { if (!rec_put_rows(put, ctx, &list_schema, rows, held, 0, 0)) { return 0; } held = 0; }
         }
     }
-    return 1;
+    return !held || rec_put_rows(put, ctx, &list_schema, rows, held, 0, 0);
 }
 
 int lists_bind(void)
@@ -221,20 +227,22 @@ int texts_rows_expected(void)
 
 int texts_put(RecPut put, void *ctx)
 {
-    static TextRow row;
-    int i, k;
+    static TextRow rows[TEXT_BATCH];
+    TextRow *row;
+    int i, k, held = 0;
 
     for (i = 0; i < g_ntext; i++) {
         if (text_earlier(i)) { continue; }
         for (k = 0; k < g_text[i]->count; k++) {
             if (!g_text_classic[i][k]) { continue; }
-            mem_zero(&row, sizeof(row));
-            row.id = text_id(g_text[i]->name) + (df_u32)k; df_copy(row.name, g_text[i]->name, LIST_NAME);
-            row.place = (df_u16)k; df_copy(row.value, g_text_classic[i][k], TEXT_VALUE);
-            if (!rec_put_rows(put, ctx, &text_schema, &row, 1, 0, 0)) { return 0; }
+            row = &rows[held++];
+            mem_zero(row, sizeof(*row));
+            row->id = text_id(g_text[i]->name) + (df_u32)k; df_copy(row->name, g_text[i]->name, LIST_NAME);
+            row->place = (df_u16)k; df_copy(row->value, g_text_classic[i][k], TEXT_VALUE);
+            if (held == TEXT_BATCH) { if (!rec_put_rows(put, ctx, &text_schema, rows, held, 0, 0)) { return 0; } held = 0; }
         }
     }
-    return 1;
+    return !held || rec_put_rows(put, ctx, &text_schema, rows, held, 0, 0);
 }
 
 void texts_bind(void)

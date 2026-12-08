@@ -39,7 +39,7 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
 /* Days an event that cleared waits before it can start again in that region (6.1, proposal). */
 #define EVENTS_REST_DAYS GSI(EVENTS_REST_DAYS)
 /* Days between the months' rolls (6.2, proposal). */
-#define EVENTS_ROLL_DAYS 30
+#define EVENTS_ROLL_DAYS GSI(EVENTS_ROLL_DAYS)
 /* The plague's and the famine's first gate, in 100 a month (FALL.EXE: 2 in 100 a round of 266 days). Tuned to the user's 1 town in 10. */
 #define EVENTS_GATE GSI(EVENTS_GATE)
 /* Added to the witch burnings', the crime wave's and the persecution's FALL.EXE rolls, in 100 a month. Tuned with the gate. */

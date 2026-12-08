@@ -609,6 +609,7 @@ static void check_extension(void)
     check_expect(maindat_merge(later.bytes, later.n, "LATER.DAT") && extra->count == 2 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT_LATER &&
                  extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0,
                  "extra tables: a later file's one field did not change that field alone");
+    printf("extension: MAIN.DAT with the game's lists, texts and definitions is %u bytes: %d lists in %d rows, %d strings\n", g_main.n, lists_count(), lists_rows_expected(), texts_rows_expected());
     printf("extension: %d settings, %d templates and a mod's, %d places in men's clothing, a mod's own table of %d records\n", GS_COUNT, template_table()->count - 1,
            item_kinds(ITEM_GROUP_MENS_CLOTHING), extra ? extra->count : 0);
     free(mod.bytes); free(later.bytes);

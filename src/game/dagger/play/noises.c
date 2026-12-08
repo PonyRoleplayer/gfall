@@ -21,21 +21,25 @@
 
 /* See noises.h. */
 
-static const float g_every[NOISE_KINDS] = {
-    NOISE_GRAVEYARD_EVERY, NOISE_GRAVEYARD_EVERY, NOISE_WATER_EVERY, NOISE_BUBBLES_EVERY, NOISE_BELLS_EVERY, NOISE_WHINNY_EVERY, NOISE_BEAST_EVERY,
-    NOISE_EVENT_BELLS_EVERY, NOISE_EVENT_CREEPY_CALL_EVERY, NOISE_EVENT_SPOOKY_EVERY, NOISE_EVENT_DRUMS_EVERY, NOISE_EVENT_FANFARE_EVERY, NOISE_EVENT_CROWS_EVERY,
-    NOISE_WILD_HOWL_EVERY
+/* Each kind's mean wait, as the setting that holds it (tables/settings.def): a mod can change one, so the table names the settings and the wait is read when it is drawn. */
+static const int g_every[NOISE_KINDS] = {
+    GS_NOISE_GRAVEYARD_EVERY, GS_NOISE_GRAVEYARD_EVERY, GS_NOISE_WATER_EVERY, GS_NOISE_BUBBLES_EVERY, GS_NOISE_BELLS_EVERY, GS_NOISE_WHINNY_EVERY, GS_NOISE_BEAST_EVERY,
+    GS_NOISE_EVENT_BELLS_EVERY, GS_NOISE_EVENT_CREEPY_CALL_EVERY, GS_NOISE_EVENT_SPOOKY_EVERY, GS_NOISE_EVENT_DRUMS_EVERY, GS_NOISE_EVENT_FANFARE_EVERY, GS_NOISE_EVENT_CROWS_EVERY,
+    GS_NOISE_WILD_HOWL_EVERY
 };
 static const int g_sound_of[NOISE_KINDS] = {
     NOISE_ID_CREEPY_BIRD, NOISE_ID_DISTANT_HOWL, NOISE_ID_WATER_GENTLE, NOISE_ID_WATER_BUBBLES, NOISE_ID_BELLS, NOISE_ID_HORSE_WHINNY, NOISE_ID_BEAST_MOVE,
     NOISE_ID_BELLS, NOISE_ID_CREEPY_BIRD, NOISE_ID_SPOOKY_MID, NOISE_ID_DRUMS, NOISE_ID_FANFARE, NOISE_ID_CREEPY_LAUGHS,
     NOISE_ID_DISTANT_HOWL
 };
-static const float g_volume[NOISE_KINDS] = {
-    SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL, SOUND_VOLUME_FULL,
-    NOISE_EVENT_BELLS_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_DISTANT_VOLUME, NOISE_EVENT_FANFARE_VOLUME, NOISE_EVENT_CROWS_VOLUME,
-    NOISE_WILD_HOWL_VOLUME
+/* Each kind's volume: the setting that holds it, or NOISE_VOLUME_FULL for one played at the full volume. */
+#define NOISE_VOLUME_FULL -1
+static const int g_volume[NOISE_KINDS] = {
+    NOISE_VOLUME_FULL, NOISE_VOLUME_FULL, NOISE_VOLUME_FULL, NOISE_VOLUME_FULL, NOISE_VOLUME_FULL, NOISE_VOLUME_FULL, NOISE_VOLUME_FULL,
+    GS_NOISE_EVENT_BELLS_VOLUME, GS_NOISE_EVENT_DISTANT_VOLUME, GS_NOISE_EVENT_DISTANT_VOLUME, GS_NOISE_EVENT_DISTANT_VOLUME, GS_NOISE_EVENT_FANFARE_VOLUME, GS_NOISE_EVENT_CROWS_VOLUME,
+    GS_NOISE_WILD_HOWL_VOLUME
 };
+static float volume_of(int kind) { return g_volume[kind] == NOISE_VOLUME_FULL ? SOUND_VOLUME_FULL : gs_float[g_volume[kind]]; }
 
 /* Seconds until each kind is due, drawn when g_armed is clear. */
 static float g_wait[NOISE_KINDS];
@@ -56,7 +60,7 @@ static int noise_range(int least, int most)
 /* The next wait of a kind: its average, half to half again. */
 static float next_wait(int kind)
 {
-    return g_every[kind] * (float)noise_range(NOISE_WAIT_LEAST, NOISE_WAIT_MOST) / (float)PERCENT;
+    return gs_float[g_every[kind]] * (float)noise_range(NOISE_WAIT_LEAST, NOISE_WAIT_MOST) / (float)PERCENT;
 }
 
 int noise_allowed(int kind, const NoisePlace *place)
@@ -91,7 +95,7 @@ int noise_hour_rung(unsigned long was, unsigned long now)
 }
 
 int noise_sound(int kind) { return kind >= 0 && kind < NOISE_KINDS ? g_sound_of[kind] : 0; }
-float noise_volume(int kind) { return kind >= 0 && kind < NOISE_KINDS ? g_volume[kind] : 0.0f; }
+float noise_volume(int kind) { return kind >= 0 && kind < NOISE_KINDS ? volume_of(kind) : 0.0f; }
 
 int noise_clop(int mount, float speed, float top)
 {
@@ -153,7 +157,7 @@ static void sound_noise(int kind, const NoisePlace *place)
     if (kind == NOISE_EVENT_SPOOKY && noise_range(0, 1)) { id = NOISE_ID_SPOOKY_LOW; }
     bearing = (float)noise_range(0, ANGLE_FULL - 1) * (DF_TAU / (float)ANGLE_FULL);
     far = (float)noise_range(NOISE_NEAR, NOISE_FAR);
-    sound_at_volume(id, body->feet[0] + far * df_sin(bearing), body->feet[1] + body->eye_now, body->feet[2] + far * df_cos(bearing), g_volume[kind]);
+    sound_at_volume(id, body->feet[0] + far * df_sin(bearing), body->feet[1] + body->eye_now, body->feet[2] + far * df_cos(bearing), volume_of(kind));
 }
 
 /* Whether the town at region, index has a temple: the map's services, read when another town is first asked about. */
