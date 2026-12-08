@@ -418,14 +418,10 @@ GS_INT(TRAINING_PRICE_PER_LEVEL, 100, 1, 10000, "A rule number of play/people/gu
 GS_INT(TRAINING_USES_MIN, 10, 0, 1000, "A rule number of play/people/guild.h")
 GS_INT(TRAINING_USES_MAX, 20, 0, 2000, "A rule number of play/people/guild.h")
 GS_INT(TRAINING_MINUTES, 180, 1, 18000, "A rule number of play/people/guild.h")
-GS_INT(DAEDRA_DAYS, 16, 1, 1600, "A rule number of play/people/guild.h")
 GS_INT(SUMMON_PRICE_PER_REP, 1000, 1, 100000, "A rule number of play/people/guild.h")
 GS_INT(SUMMON_WEATHER_BONUS, 30, 0, 3000, "A rule number of play/people/guild.h")
 
 /* play/people/law.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_INT(CRIME_FINE_MUL, 0, 0, 1000000, "A rule number of play/people/law.h")
-GS_INT(CRIME_FINE_MIN, 2, 0, 1000, "A rule number of play/people/law.h")
-GS_INT(CRIME_FINE_MAX, 3, 0, 1000, "A rule number of play/people/law.h")
 GS_INT(COURT_FINE_STEP, 40, 1, 4000, "A rule number of play/people/law.h") /* divided by: never 0 */
 GS_INT(COURT_STEP_DAYS, 3, 1, 1000, "A rule number of play/people/law.h")
 GS_INT(COURT_GUILD_ROLL, 19, 0, 19, "A rule number of play/people/law.h")
@@ -506,7 +502,6 @@ GS_INT(STEAL_TOTAL_DIVISOR, 32, 1, 3200, "A rule number of play/people/trade.h")
 GS_INT(STEAL_WEIGHT_DIVISOR, 4, 1, 1000, "A rule number of play/people/trade.h")
 
 /* play/quests/internal.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_INT(QARG_SPAWN_CHANCE, 3, 0, 100, "A rule number of play/quests/internal.h")
 
 /* play/quests/machine.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_INT(COURIER_CHANCE, 10, 0, 100, "A rule number of play/quests/machine.c")

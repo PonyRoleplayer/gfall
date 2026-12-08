@@ -87,7 +87,7 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
 #define KNIGHT_HOUSE_RANK GSI(KNIGHT_HOUSE_RANK)
 #define TEXT_HOUSE_RANK 460
 /* The summoning day (daedra_offer): DAEDRA_DAYS princes' days, the entry DAEDRA_DAY_NONE is the "none" sentinel (TEXT_NO_SUMMONING); a price (100 - reputation) * SUMMON_PRICE_PER_REP + SUMMON_PRICE_BASE, at most SUMMON_PRICE_MOST (asked by TEXT_SUMMON_PRICE). */
-#define DAEDRA_DAYS GSI(DAEDRA_DAYS)
+#define DAEDRA_DAYS 16
 #define DAEDRA_DAY_NONE 3
 #define TEXT_NO_SUMMONING 480
 #define TEXT_SUMMON_PRICE 481

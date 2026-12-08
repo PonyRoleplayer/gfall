@@ -1,6 +1,6 @@
 # Unnamed rule numbers in the game layer
 
-**Since 2026-12-08 a named rule number that a modder could want to change goes one step further and becomes a setting** (`docs/extending.md`, 1: a line in `tables/settings.def`, the name kept in its owner's header as `GSI(NAME)`). Naming a number, the work this note lists, comes first; 547 named rule numbers are settings (46 by hand, 501 by `tools/settings-migrate.py`), and 145 tables of numbers are lists; a number named after this goes through the tool again.
+**Since 2026-12-08 a named rule number that a modder could want to change goes one step further and becomes a setting** (`docs/extending.md`, 1: a line in `tables/settings.def`, the name kept in its owner's header as `GSI(NAME)`). Naming a number, the work this note lists, comes first; 542 named rule numbers are settings, and 145 tables of numbers are lists; a number named after this goes through the tool again.
 
 ## Status (branch `magic-numbers`, 2026-11-17)
 

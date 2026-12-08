@@ -172,9 +172,21 @@ def main():
             m = DEFINE.match(line)
             if m:
                 seen[m.group(1)].append((path, number, m.group(2)))
+    # A name used inside an index, as a for loop's bound or as a shift's count is a place in a table or a count, whatever it is called: a mod's value could run past what
+    # the code holds. Those stay constants (audited 2026-12-08: five of the names first migrated were such, and were put back).
+    structural = set()
+    for path in list(sources(ROOTS)) + list(sources(['src/game/dagger/places'])):
+        text = re.sub(r'/\*.*?\*/', '', open(path, errors='replace').read(), flags=re.S)
+        for line in text.split('\n'):
+            if line.lstrip().startswith('#define'):
+                continue
+            for inner in re.findall(r'\[([^\[\]]*)\]', line):
+                structural.update(re.findall(r'\b[A-Z][A-Z0-9_]+\b', inner))
+            structural.update(re.findall(r'for\s*\([^;]*;[^;]*[<>]=?\s*\(?\s*([A-Z][A-Z0-9_]+)\b', line))
+            structural.update(m[1] for m in re.findall(r'(<<|>>)\s*\(?\s*([A-Z][A-Z0-9_]+)\b', line))
     chosen = {}
     for name, places in sorted(seen.items()):
-        if len(places) != 1 or name in already or name in undefs or len(name) > NAME_MOST or not is_rule(name):
+        if len(places) != 1 or name in already or name in undefs or len(name) > NAME_MOST or not is_rule(name) or name in structural:
             continue
         chosen[name] = places[0]
     print('settings-migrate: %d rule numbers to try, %d settings already' % (len(chosen), len(already)))

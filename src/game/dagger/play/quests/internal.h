@@ -74,7 +74,7 @@ extern const QuestWorld *quest_world;
  * same), between its two places, or to the first and on to the second. */
 enum { QTIMER_KIND_RANDOM = 0, QTIMER_KIND_FIXED = 1, QTIMER_KIND_TO_PLACE = 2, QTIMER_KIND_BETWEEN = 3, QTIMER_KIND_TO_PLACE_AGAIN = 4, QTIMER_KIND_THERE_AND_ON = 5 };
 /* The operands of the spawn ops (QOP_SPAWN_REPEAT and its kin): the chance in a hundred at each period, and how many more are to come (-1 without end). */
-#define QARG_SPAWN_CHANCE GSI(QARG_SPAWN_CHANCE)
+#define QARG_SPAWN_CHANCE 3
 #define QARG_SPAWN_COUNT 4
 /* A QBN person of kind -8 is a faction with no body (quest_init_person, quest-machine.md 2.4): nobody to stand anywhere. */
 #define QBN_PERSON_KIND_FACTION (-8)
