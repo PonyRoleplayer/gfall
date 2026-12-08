@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "edit.h"
 #include "atlas.h"
 #include "beast.h"
 #include "books.h"
@@ -337,6 +338,71 @@ int main(void)
                 }
                 k = dat_find_tag(merged, "NOTE");
                 expect(k >= 0 && dat_rows(merged, k) == 1, "the mod's new table is missing");
+                /*
+                 * Edits (edit.h): three fields of the rat set as the grid's edit box sets them (a number, a text, the first of an array), a bad one refused, one set
+                 * again, the grid's overlay, and the mod they are written as merged over MAIN.DAT alone: the three values, and the array's second as it was.
+                 */
+                {
+                    static df_u8 written[8192];
+                    const char *names2[2];
+                    const df_u8 *bytes2[2];
+                    df_u32 sizes2[2];
+                    Books *again;
+                    DatFile *m2;
+                    char second[32];
+                    int e = dat_find_tag(merged, "ENEM");
+                    int name_f = field_of(merged, e, "name");
+                    int health_f = field_of(merged, e, "health_min");
+                    int damage_f = field_of(merged, e, "damage_max");
+                    df_u32 n;
+
+                    edits_clear();
+                    second[0] = 0;
+                    dat_value(merged, e, 0, damage_f, 1, second, (int)sizeof(second));
+                    expect(e >= 0 && name_f > 0 && health_f > 0 && damage_f > 0 && edits_set(merged, e, 0, health_f, "33") && edits_set(merged, e, 0, name_f, "Mouse")
+                               && edits_set(merged, e, 0, damage_f, " 9 ") && edits_count() == 3,
+                           "edits: three fields of the rat were not taken");
+                    expect(!edits_set(merged, e, 0, 0, "5") && !edits_set(merged, e, 0, health_f, "many") && !edits_set(merged, e, 0, health_f, "1, 2")
+                               && !edits_set(merged, e, 0, health_f, "-4") && edits_count() == 3,
+                           "edits: the id, a word for a number, two values for one, or a negative for an unsigned was taken");
+                    expect(edits_set(merged, e, 0, health_f, "34") && edits_count() == 3, "edits: a field set again was not the same edit");
+                    text[0] = 0;
+                    expect(edits_value("ENEM", "0", "health_min", text, (int)sizeof(text)) && df_eq(text, "34")
+                               && !edits_value("ENEM", "1", "health_min", text, (int)sizeof(text)),
+                           "edits: the grid does not show an edited field's value, or shows it on another record");
+                    n = edits_bytes(written, (df_u32)sizeof(written), EDITS_FILE);
+                    names2[0] = "MAIN.DAT";
+                    bytes2[0] = bytes[0];
+                    sizes2[0] = sizes[0];
+                    names2[1] = EDITS_FILE;
+                    bytes2[1] = written;
+                    sizes2[1] = n;
+                    again = n ? books_open(names2, bytes2, sizes2, 2) : 0;
+                    m2 = again ? books_merged(again) : 0;
+                    expect(n > 0 && m2 && books_ok(again, 1), "edits: the written mod did not merge over MAIN.DAT");
+                    if (m2) {
+                        int e2 = dat_find_tag(m2, "ENEM");
+                        char got[64];
+
+                        dat_row_label(m2, e2, 0, id, (int)sizeof(id), label, (int)sizeof(label));
+                        got[0] = 0;
+                        dat_value(m2, e2, 0, field_of(m2, e2, "health_min"), 0, got, (int)sizeof(got));
+                        expect(df_eq(label, "Mouse") && df_eq(got, "34"), "edits: the mod's name and health are not what was set");
+                        got[0] = 0;
+                        dat_value(m2, e2, 0, field_of(m2, e2, "damage_max"), 0, got, (int)sizeof(got));
+                        expect(df_eq(got, "9"), "edits: the array's first value is not what was set");
+                        got[0] = 0;
+                        dat_value(m2, e2, 0, field_of(m2, e2, "damage_max"), 1, got, (int)sizeof(got));
+                        expect(df_eq(got, second), "edits: the array's second value changed");
+                        dat_row_label(m2, e2, 1, id, (int)sizeof(id), label, (int)sizeof(label));
+                        expect(!df_eq(label, "Mouse"), "edits: another record was changed");
+                        printf("datfall: %d edits written as %u bytes of %s and merged\n", edits_count(), (unsigned)n, EDITS_FILE);
+                    }
+                    if (again) {
+                        books_close(again);
+                    }
+                    edits_clear();
+                }
                 k = dat_find_tag(alone, "ITEM");
                 ek = dat_find_tag(merged, "ITEM");
                 if (k >= 0 && ek >= 0) {
@@ -440,6 +506,52 @@ int main(void)
                 expect(made_of(merged, 120, 1, &made) && made.quarters == 22
                            && made.value == 90 && made.condition == 1200,
                        "a steel longsword is not 5.50 kg, value 90, condition 1200");
+                /*
+                 * The view's numbers are the game's own tables': the longsword's template made worth more and steel made heavier, by edits written as a mod, change the
+                 * made sword; the legacy ITEM row is not what is read.
+                 */
+                {
+                    static df_u8 written[4096];
+                    const char *names2[2];
+                    const df_u8 *bytes2[2];
+                    df_u32 sizes2[2];
+                    Books *again;
+                    MadeItem tuned;
+                    char number[16];
+                    int groups = dat_find_tag(merged, "IGRP"), templates = dat_find_tag(merged, "TMPL"), metals = dat_find_tag(merged, "METL");
+                    int place = -1, row = -1, r, id = -1;
+                    df_u32 n;
+
+                    /* The longsword is the legacy weapon 120: the eighth of the weapons (120 - 113), group 3. */
+                    for (r = 0; groups >= 0 && r < dat_rows(merged, groups) && place < 0; r++) {
+                        dat_value(merged, groups, r, 0, 0, number, (int)sizeof(number));
+                        if (atoi(number) == 3 * 256 + 7) { place = r; }
+                    }
+                    if (place >= 0) {
+                        dat_value(merged, groups, place, field_of(merged, groups, "template"), 0, number, (int)sizeof(number));
+                        id = atoi(number);
+                    }
+                    for (r = 0; templates >= 0 && r < dat_rows(merged, templates) && row < 0; r++) {
+                        dat_value(merged, templates, r, 0, 0, number, (int)sizeof(number));
+                        if (atoi(number) == id) { row = r; }
+                    }
+                    edits_clear();
+                    expect(row >= 0 && metals >= 0 && edits_set(merged, templates, row, field_of(merged, templates, "value"), "20")
+                               && edits_set(merged, metals, 1, field_of(merged, metals, "weight"), "8"),
+                           "made: the game's template and metal tables are not in the book to edit");
+                    n = edits_bytes(written, (df_u32)sizeof(written), EDITS_FILE);
+                    names2[0] = "MAIN.DAT"; bytes2[0] = bytes[0]; sizes2[0] = sizes[0];
+                    names2[1] = EDITS_FILE; bytes2[1] = written; sizes2[1] = n;
+                    again = n ? books_open(names2, bytes2, sizes2, 2) : 0;
+                    expect(again && made_of(books_merged(again), 120, 1, &tuned) && tuned.value == 20 * 3 * 2 && tuned.quarters == 36
+                               && tuned.condition == 1200,
+                           "made: a mod's template value and metal weight are not what the Items view makes the sword from");
+                    if (again) {
+                        printf("datfall: the longsword with its template worth 20 and steel's weight 8: %d quarters, value %d, condition %d\n", tuned.quarters, tuned.value, tuned.condition);
+                        books_close(again);
+                    }
+                    edits_clear();
+                }
                 expect(made_cif(merged, 120) == 4, "the longsword's CIF is not WEAPON04.CIF");
             }
             {

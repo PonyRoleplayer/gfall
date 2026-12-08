@@ -549,6 +549,7 @@ build/pony97.iso: build/PONY97.EXE docs/pony97.md | pony97-check
 DAT_SRC := \
 	apps/datfall/view.c \
 	apps/datfall/books.c \
+	apps/datfall/edit.c \
 	apps/datfall/pics.c \
 	apps/datfall/paper.c \
 	apps/datfall/beast.c \

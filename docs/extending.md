@@ -85,7 +85,9 @@ slot = 17
 - **What is not a setting, by the rule above:** the other numeric `#define`s are ids (texts, sounds, records, items), sizes and counts, bits, layout and file formats: names for things, not rules' numbers.
 - **Numbers still written inline** (counted 2026-12-08: 4,186 literals other than 0, 1 and 2 in `play/*.c` outside `#define`s) are almost all screen layout: `chargen.c` 466, `travelmap.c` 315, `controls.c` 208, the possessions pages, `ui.c`, `talkwin.c`. The rule files hold few and those are the arithmetic's own (`vitals.c` 1, `survival.c` 0, `law.c` 13, `trade.c` 29: the `<< 8`, `/ 256` and `100 -` of FALL.EXE's fixed point): the cleanup of 2026-11-17 and 18 named the rules' numbers (`docs/magic-numbers-gap.md`, Status), which is why the tool found them. What that note still lists as open is screen rectangles, the quest machine's op numbers, the save's bounds and the guilds' person-faction tables: layout, ids and format, not tunable rules. A rule number found inline later is named as `AGENTS.md` asks and the tool takes it at its next run.
 
-**Editing in the game.** The console has two commands (`play/cheats.c`):
+**Three ways to edit:** in the game by the console (below), in DATFALL's window (F2 on a field of its Data grid, Ctrl+S; `docs/data.md`), and as text built by dfrec. All three write the same thing: a `.DAT` whose records carry only the fields changed.
+
+**Editing in the game.** The console has three commands (`play/cheats.c`):
 - `setting` lists the settings that are off their defaults; `setting text` those whose names hold the text; `setting name` reads one; `setting name value` sets it now, held to its limits, until the program ends. The rule reads the new value from the next use on.
 - `rec table id` shows a record of any table (`rec template 141`, `rec metal 1`, `rec list guild_rank_primary`, `rec enemy 0`); `rec table id field value` sets one field now: a number, numbers with commas between for an array, or text to the end of the line (`maindat_edit`). The lookups are bound again at once, so the next item made, shop stocked or blow struck uses it. A new id adds a record, as a mod's does. Up to `EDITS_MOST` (256) edits are remembered.
 - `modsave name` writes every changed setting and every edited field as `DATA\NAME.DAT` (`maindat_write_settings`): a mod like any other, each record carrying the one field that was changed, needing MAIN.DAT. Its name goes into `LOADORDR.TXT` by hand to play with it. So the tables and the numbers are edited while playing and kept as a file; the text way (dump, edit, `dfrec build`) is for a mod made outside the game.
@@ -191,7 +193,7 @@ Later, the same way: `DATA\MESHES` over ARCH3D.BSA (by the model's id), `DATA\SO
 - Namespaced ids, so two mods cannot take the same new id.
 - The rule numbers that have no name yet, and the tables written by hand inside `play/` files.
 - A mod's meshes, sounds, songs, quests and text (`TEXT.RSC` strings by id).
-- A construction set that writes. DATFALL's Data tab shows every table and every merged mod, the new ones included (it merges whatever chunks the files carry), read-only; its Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables. Today a mod is written as text and built by dfrec, and settings are tuned in the console and saved by `modsave`.
+- Seeing DATFALL's edit box on a screen. DATFALL writes since 2026-12-08 (`docs/data.md`, The viewer, Editing): F2 on a field in its Data grid, Ctrl+S for `DATA\EDITS.DAT`; its Items view makes an item from the game's own `TMPL`, `IGRP` and `METL`. The edit's core and the written mod are tested on the host; the box and the keys are not (no screen to open the window on).
 
 ## Built on 2026-12-08, and what it changed
 

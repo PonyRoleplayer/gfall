@@ -24,6 +24,8 @@
 
 #include "atlas.h"
 #include "beast.h"
+#include "edit.h"
+#include "engine/platform/fs.h"
 #include "books.h"
 #include "look.h"
 #include "made.h"
@@ -587,8 +589,27 @@ static void select_row(HWND list, int index)
     SendMessageA(list, LVM_SETITEMA, 0, (LPARAM)&item);
 }
 
+/*
+ * Editing (edit.h; docs/data.md, The viewer): the record the Data grid shows now (show_fields), so F2 can set one of its fields; the edit box while one is open, and the
+ * field it edits. The grid being cleared for another view ends both.
+ */
+#define ID_EDIT 31
+#define EDIT_BOX_HEIGHT 22
+#define EDITS_SAVE_BYTES 131072
+static HWND g_edit_box;
+static DatFile *g_shown_f;
+static int g_shown_kind;
+static int g_shown_row;
+static int g_shown_values;
+static int g_edit_field;
+
 static void props_clear(void)
 {
+    if (g_edit_box) {
+        DestroyWindow(g_edit_box);
+        g_edit_box = 0;
+    }
+    g_shown_f = 0;
     SendMessageA(g_props, LVM_DELETEALLITEMS, 0, 0);
 }
 
@@ -672,6 +693,8 @@ static void show_fields(DatFile *f, int kind, int row, int with_values)
     char name[32];
     char value[192];
     char means[480];
+    char edit_tag[8];
+    char edit_id[16];
     int type;
     int size;
     int count;
@@ -689,6 +712,14 @@ static void show_fields(DatFile *f, int kind, int row, int with_values)
         return;
     }
     n = dat_fields(f, kind);
+    edit_tag[0] = 0;
+    edit_id[0] = 0;
+    if (with_values) {
+        char table[32];
+
+        dat_kind(f, kind, edit_tag, (int)sizeof(edit_tag), table, (int)sizeof(table));
+        dat_value(f, kind, row, 0, 0, edit_id, (int)sizeof(edit_id));
+    }
     for (i = 0; i < n; i++) {
         if (!dat_field(f, kind, i, name, (int)sizeof(name), &type, &size, &count)) {
             break;
@@ -696,6 +727,8 @@ static void show_fields(DatFile *f, int kind, int row, int with_values)
         value[0] = 0;
         if (with_values) {
             dat_values(f, kind, row, i, value, (int)sizeof(value));
+            /* A field edited here shows the edit's value, not the book's (edit.h). */
+            edits_value(edit_tag, edit_id, name, value, (int)sizeof(value));
         } else {
             wsprintfA(value, "%c  %d x %d", type ? type : '?', size, count);
         }
@@ -705,6 +738,10 @@ static void show_fields(DatFile *f, int kind, int row, int with_values)
         }
         prop_add3(i, name, value, means);
     }
+    g_shown_f = f;
+    g_shown_kind = kind;
+    g_shown_row = row;
+    g_shown_values = with_values;
 }
 
 static void drop_frames(void);
@@ -4287,6 +4324,102 @@ static void copy_text(const char *text)
     CloseClipboard();
 }
 
+/* F2: an edit box over the grid's top with the selected field's value, for a field (not the id) of a record the Data grid shows. */
+static void edit_begin(void)
+{
+    RECT r;
+    POINT p;
+    HWND parent;
+    char value[EDIT_TEXT];
+    int sel;
+
+    if (g_edit_box) {
+        DestroyWindow(g_edit_box);
+        g_edit_box = 0;
+    }
+    sel = g_props ? (int)SendMessageA(g_props, LVM_GETNEXTITEM, (WPARAM)-1, (LPARAM)LVNI_SELECTED) : -1;
+    if (!g_shown_f || !g_shown_values || sel < 1) {
+        status_set(EDITS_FILE, "F2 edits a field (not the id) of a record shown in Data");
+        return;
+    }
+    parent = GetParent(g_props);
+    if (!GetWindowRect(g_props, &r)) {
+        return;
+    }
+    p.x = r.left;
+    p.y = r.top;
+    ScreenToClient(parent, &p);
+    value[0] = 0;
+    prop_text(sel, 1, value, (int)sizeof(value));
+    g_edit_box = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", value, WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, p.x, p.y, r.right - r.left, EDIT_BOX_HEIGHT,
+                                 parent, (HMENU)ID_EDIT, GetModuleHandleA(0), 0);
+    if (!g_edit_box) {
+        return;
+    }
+    if (g_font) {
+        SendMessageA(g_edit_box, WM_SETFONT, (WPARAM)g_font, 1);
+    }
+    SendMessageA(g_edit_box, EM_SETSEL, 0, (LPARAM)-1);
+    SetWindowPos(g_edit_box, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetFocus(g_edit_box);
+    g_edit_field = sel;
+    status_set(EDITS_FILE, "Enter sets the field, Escape leaves it as it was");
+}
+
+/* Enter or Escape in the edit box: the field takes what was typed (edits_set), or nothing changes. */
+static void edit_end(int apply)
+{
+    DatFile *f;
+    HWND box;
+    char text[EDIT_TEXT];
+    char note[96];
+    int kind;
+    int row;
+
+    box = g_edit_box;
+    if (!box) {
+        return;
+    }
+    text[0] = 0;
+    GetWindowTextA(box, text, (int)sizeof(text));
+    g_edit_box = 0;
+    DestroyWindow(box);
+    SetFocus(g_props);
+    if (!apply || !g_shown_f) {
+        return;
+    }
+    if (!edits_set(g_shown_f, g_shown_kind, g_shown_row, g_edit_field, text)) {
+        status_set(EDITS_FILE, "not set: not a value that field takes");
+        return;
+    }
+    f = g_shown_f;
+    kind = g_shown_kind;
+    row = g_shown_row;
+    show_fields(f, kind, row, 1);
+    wsprintfA(note, "%d edits; Ctrl+S writes DATA\\" EDITS_FILE, edits_count());
+    status_set(EDITS_FILE, note);
+}
+
+/* Ctrl+S: the edits written as a mod beside the program, DATA\EDITS.DAT, for the player to name in LOADORDR.TXT. */
+static void edits_save(void)
+{
+    static df_u8 bytes[EDITS_SAVE_BYTES];
+    char note[96];
+    df_u32 n;
+
+    n = edits_bytes(bytes, (df_u32)sizeof(bytes), EDITS_FILE);
+    if (!n) {
+        status_set(EDITS_FILE, "no edits to write");
+        return;
+    }
+    if (!fs_make_dir("DATA") || !fs_create("DATA\\" EDITS_FILE) || !fs_append(bytes, n) || !fs_finish()) {
+        status_set(EDITS_FILE, "could not be written beside the program");
+        return;
+    }
+    wsprintfA(note, "%d edits written; add " EDITS_FILE " to DATA\\LOADORDR.TXT", edits_count());
+    status_set(EDITS_FILE, note);
+}
+
 static void copy_selection(void)
 {
     int sel;
@@ -4810,6 +4943,15 @@ static int win_main(HINSTANCE inst)
     SetTimer(hwnd, ID_TIMER, 160, 0);
     SetFocus(g_find);
     while (GetMessageA(&msg, 0, 0, 0) > 0) {
+        /* The edit box first: its Enter and Escape are its own, not the list's or the program's. */
+        if (msg.message == WM_KEYDOWN && g_edit_box && GetFocus() == g_edit_box && (msg.wParam == VK_RETURN || msg.wParam == VK_ESCAPE)) {
+            edit_end(msg.wParam == VK_RETURN);
+            continue;
+        }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F2 && g_tab_i != TAB_WORLD) {
+            edit_begin();
+            continue;
+        }
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
             if (g_look_on) {
                 look_escape();
@@ -4849,8 +4991,12 @@ static int win_main(HINSTANCE inst)
                 SetFocus(g_find);
                 continue;
             }
-            if (msg.wParam == 'C') {
+            if (msg.wParam == 'C' && !(g_edit_box && GetFocus() == g_edit_box)) {
                 copy_selection();
+                continue;
+            }
+            if (msg.wParam == 'S') {
+                edits_save();
                 continue;
             }
         }

@@ -99,6 +99,6 @@ Built: settings (`GSET`, 542; an audit of every use put back the five that were 
 - A list's numbers have no limits (they may be places in another table): a mod that changes one is trusted. The settings' limits say what range makes sense; narrow one where a rule wants it.
 - Inline literals: counted 2026-12-08, the rule files hold almost none (the 2026-11 cleanup named them); what is inline is screen layout, fixed-point arithmetic and ids (`docs/extending.md`, Migration). Nothing to migrate until a new rule number is written.
 - Namespaced ids for mods; removing a record; a mod's meshes, sounds, songs, quests and text.
-- DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables (TOOLMAKER's). A construction set with windows that writes; today the console's `rec` and `modsave` and dfrec's text are the editors.
+- DATFALL writes its Data grid's edits as `DATA\EDITS.DAT` and its Items view reads the game's templates and metals (2026-12-08). Not seen: the edit box and its keys (checklist row 212).
 - Run under wine in the target's code (`tools/modcheck`, every line ok on 2026-12-08); still to see on the 233:
 - VM, checklist row 211: a mod's `.DAT` loaded on the 233, a setting and a record changed in the console and saved with `modsave`; the first start's cook of the larger MAIN.DAT timed.

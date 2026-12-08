@@ -124,6 +124,54 @@ static int find_row(const DatFile *f, const char *tag, int id, int *kind_out)
     return -1;
 }
 
+/*
+ * The game's own tables (docs/extending.md, 2), when the book has them: the numbers the game makes an item from are TMPL's (the template listed at a place of a group by IGRP)
+ * and METL's (one of the ten metals), which a mod changes. The legacy rows this view walks (ITEM, WEAP, ARMR, MATL: the retired first game's, by Daggerfall Unity's ids) keep
+ * what the game's tables have no field for: the CIF, the paper doll's records and variants, leather and chain. A legacy weapon id is LEGACY_WEAPON_FIRST + its place among
+ * the weapons, an armour id LEGACY_ARMOUR_FIRST + its place; a metal's id is the same in both.
+ */
+#define LEGACY_WEAPON_FIRST 113
+#define LEGACY_ARMOUR_FIRST 102
+#define GAME_GROUP_ARMOUR 2
+#define GAME_GROUP_WEAPON 3
+#define GAME_GROUP_STRIDE 256
+#define GAME_METALS 10
+
+/* A number field of a row, 0 when it is not there. */
+static int number_at(const DatFile *f, int kind, int row, const char *field, int *out)
+{
+    char text[32];
+
+    text[0] = 0;
+    return field_at(f, kind, row, field, text, (int)sizeof(text)) && parse_i(text, out);
+}
+
+/* The template at a place of a group: its weight in quarter-kilograms, its value and its condition. 0 when the book has not the game's tables or the place is empty. */
+static int game_template(const DatFile *f, int group, int index, int *weight, int *value, int *condition)
+{
+    int place_kind, template_kind, place, row, id;
+
+    place_kind = -1;
+    template_kind = -1;
+    place = index >= 0 ? find_row(f, "IGRP", group * GAME_GROUP_STRIDE + index, &place_kind) : -1;
+    if (place < 0 || !number_at(f, place_kind, place, "template", &id)) {
+        return 0;
+    }
+    row = find_row(f, "TMPL", id, &template_kind);
+    return row >= 0 && number_at(f, template_kind, row, "weight", weight) && number_at(f, template_kind, row, "value", value)
+        && number_at(f, template_kind, row, "condition", condition);
+}
+
+/* A metal's weight, value and condition numbers. 0 for leather and chain (not metals of the game's ten) or a book without the table. */
+static int game_metal(const DatFile *f, int material_id, int *weight, int *value, int *condition)
+{
+    int kind, row;
+
+    kind = -1;
+    row = material_id >= 0 && material_id < GAME_METALS ? find_row(f, "METL", material_id, &kind) : -1;
+    return row >= 0 && number_at(f, kind, row, "weight", weight) && number_at(f, kind, row, "value", value) && number_at(f, kind, row, "condition", condition);
+}
+
 int made_weapon_at(const DatFile *f, int index, int *id, char *name, int namecap)
 {
     int kind;
@@ -219,6 +267,7 @@ int made_of(const DatFile *f, int weapon_id, int material_id, MadeItem *out)
     int q;
     int r;
     char text[32];
+    int game_item, game_mat, game_weight, game_value, game_condition, metal_weight, metal_value, metal_condition;
 
     if (!out) {
         return 0;
@@ -244,6 +293,15 @@ int made_of(const DatFile *f, int weapon_id, int material_id, MadeItem *out)
     if (!field_at(f, mat_kind, mat, "weight_q", text, (int)sizeof(text)) || !parse_i(text, &weight_q)) {
         return 0;
     }
+    /* The game's own numbers where the book has them (game_template, game_metal). */
+    game_item = game_template(f, GAME_GROUP_WEAPON, weapon_id - LEGACY_WEAPON_FIRST, &game_weight, &game_value, &game_condition);
+    game_mat = game_metal(f, material_id, &metal_weight, &metal_value, &metal_condition);
+    if (game_item) {
+        quarters = game_weight;
+    }
+    if (game_mat) {
+        weight_q = metal_weight;
+    }
     n = quarters * weight_q;
     q = n / 4;
     r = n % 4;
@@ -264,6 +322,12 @@ int made_of(const DatFile *f, int weapon_id, int material_id, MadeItem *out)
     if (field_at(f, mat_kind, mat, "value_q", text, (int)sizeof(text))) {
         parse_i(text, &value_q);
     }
+    if (game_item) {
+        price = game_value;
+    }
+    if (game_mat) {
+        value_q = metal_value;
+    }
     out->value = price * 3 * value_q;
     text[0] = 0;
     hits = 0;
@@ -274,6 +338,12 @@ int made_of(const DatFile *f, int weapon_id, int material_id, MadeItem *out)
     text[0] = 0;
     if (field_at(f, mat_kind, mat, "condition_q", text, (int)sizeof(text))) {
         parse_i(text, &condition_q);
+    }
+    if (game_item) {
+        hits = game_condition;
+    }
+    if (game_mat) {
+        condition_q = metal_condition;
     }
     out->condition = hits * condition_q / 4;
     return 1;
@@ -331,6 +401,7 @@ int made_armour(const DatFile *f, int armour_id, int material_id, MadeItem *out)
     int q;
     int r;
     char text[32];
+    int game_item, game_mat, game_weight, game_value, game_condition, metal_weight, metal_value, metal_condition;
 
     if (!out) {
         return 0;
@@ -354,6 +425,14 @@ int made_armour(const DatFile *f, int armour_id, int material_id, MadeItem *out)
     text[0] = 0;
     if (!field_at(f, mat_kind, mat, "weight_q", text, (int)sizeof(text)) || !parse_i(text, &weight_q)) {
         return 0;
+    }
+    game_item = game_template(f, GAME_GROUP_ARMOUR, armour_id - LEGACY_ARMOUR_FIRST, &game_weight, &game_value, &game_condition);
+    game_mat = game_metal(f, material_id, &metal_weight, &metal_value, &metal_condition);
+    if (game_item) {
+        quarters = game_weight;
+    }
+    if (game_mat) {
+        weight_q = metal_weight;
     }
     n = quarters * weight_q;
     q = n / 4;
@@ -380,6 +459,12 @@ int made_armour(const DatFile *f, int armour_id, int material_id, MadeItem *out)
     if (field_at(f, mat_kind, mat, "value_mul", text, (int)sizeof(text))) {
         parse_i(text, &value_mul);
     }
+    if (game_item) {
+        price = game_value;
+    }
+    if (game_mat) {
+        value_q = metal_value;
+    }
     out->value = price * value_mul * value_q;
     text[0] = 0;
     hits = 0;
@@ -390,6 +475,12 @@ int made_armour(const DatFile *f, int armour_id, int material_id, MadeItem *out)
     text[0] = 0;
     if (field_at(f, mat_kind, mat, "condition_q", text, (int)sizeof(text))) {
         parse_i(text, &condition_q);
+    }
+    if (game_item) {
+        hits = game_condition;
+    }
+    if (game_mat) {
+        condition_q = metal_condition;
     }
     out->condition = hits * condition_q / 4;
     return 1;

@@ -4,7 +4,9 @@
 #include "view.h"
 
 /*
- * A weapon made in a material, from the merged ITEM, WEAP and MATL
+ * A weapon made in a material. Its numbers are the game's own tables'
+ * where the book has them (TMPL through IGRP, and METL: what a mod
+ * changes; docs/extending.md), else the merged ITEM, WEAP and MATL
  * rows (docs/game.md, "Weapons and the pack"). The sums are the game's:
  * value × 3 × value_q; weight in whole quarter-kilograms × weight_q / 4,
  * half rounded to even; condition × condition_q / 4. Done here so the
