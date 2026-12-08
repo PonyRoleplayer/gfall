@@ -74,6 +74,63 @@ int swing_damage(int sector) { return g_swing_damage[sector & 15]; }
 int swing_sound(int index) { return index >= 0 && index < 18 ? g_swing_sound[index] : 374; }
 int struck_part(int roll) { return g_body_part[roll >= 0 && roll < 20 ? roll : 0]; }
 
+/* ---- The creatures' definitions as records (combatdefs.h) ---- */
+#include "game/dagger/tables/maindat.h"
+#include "engine/core/mem.h"
+typedef struct FoeRow { df_u32 id; FoeDef def; } FoeRow;
+static const RecField g_foe_fields[] = {
+    REC_FIELD("id", REC_UINT, FoeRow, id),
+    REC_FIELD("name", REC_TEXT, FoeRow, def.name),
+    REC_FIELD("dice", REC_INT, FoeRow, def.dice),
+    REC_FIELD("hp_bonus", REC_INT, FoeRow, def.hp_bonus),
+    REC_FIELD("armor", REC_INT, FoeRow, def.armor),
+    REC_FIELD("loot", REC_INT, FoeRow, def.loot),
+    REC_FIELD("metal", REC_INT, FoeRow, def.metal),
+    REC_FIELD("flags", REC_INT, FoeRow, def.flags),
+    REC_FIELD("level", REC_INT, FoeRow, def.level),
+    REC_ARRAY("attribute", REC_INT, FoeRow, def.attribute),
+    REC_ARRAY("minimum", REC_INT, FoeRow, def.minimum),
+    REC_ARRAY("maximum", REC_INT, FoeRow, def.maximum)
+};
+static const RecSchema g_foe_schema = { "FOED", "foedef", g_foe_fields, 12, (df_u16)sizeof(FoeRow), 0 };
+static RecTable g_foe_table;
+static FoeDef g_foe_classic[FOE_DEFS];
+static int g_foe_kept;
+
+static RecTable *foe_def_table(void)
+{
+    if (!g_foe_table.schema) { rec_table_init(&g_foe_table, &g_foe_schema, FOE_DEFS + 5); }
+    return &g_foe_table;
+}
+
+static int foe_defs_put(RecPut put, void *ctx)
+{
+    static FoeRow rows[FOE_DEFS];
+    int i;
+
+    for (i = 0; i < FOE_DEFS; i++) { rows[i].id = (df_u32)i; rows[i].def = g_foe_classic[i]; }
+    return rec_put_rows(put, ctx, &g_foe_schema, rows, FOE_DEFS, 0, 0);
+}
+
+static void foe_defs_bind(void)
+{
+    const RecTable *t = foe_def_table();
+    int i;
+
+    mem_copy(g_foe, g_foe_classic, sizeof(g_foe_classic));
+    for (i = 0; i < t->count; i++) {
+        const FoeRow *row = (const FoeRow *)(t->rows + (df_u32)i * t->schema->row_size);
+
+        if (row->id < FOE_DEFS) { g_foe[row->id] = row->def; }
+    }
+}
+
+void foe_defs_register(void)
+{
+    if (!g_foe_kept) { mem_copy(g_foe_classic, g_foe, sizeof(g_foe_classic)); g_foe_kept = 1; }
+    maindat_register(foe_def_table, foe_defs_put, foe_defs_bind);
+}
+
 /*
  * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
  * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).

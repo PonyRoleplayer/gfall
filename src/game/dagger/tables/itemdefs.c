@@ -463,3 +463,11 @@ static const ListDef g_lists_here[] = {
     { "item_effect_text", g_effect_text, 2, 1, (df_u32)sizeof(g_effect_text) }
 };
 void lists_of_itemdefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "item_condition_name", (const char **)g_condition_name, (int)(sizeof(g_condition_name) / sizeof(const char *)) },
+    { "item_effect_subtype", (const char **)g_effect_subtype, (int)(sizeof(g_effect_subtype) / sizeof(const char *)) },
+    { "item_effect_name", (const char **)g_effect_name, (int)(sizeof(g_effect_name) / sizeof(const char *)) }
+};
+void texts_of_itemdefs(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

@@ -149,3 +149,104 @@ int lists_bind(void)
     }
     return changed;
 }
+
+/* ---- Texts (lists.h) ---- */
+
+#define TEXT_ID_MASK 0x7ffff000u
+/* The most arrays of strings the game registers. */
+#define TEXTS_MOST 96
+
+static const RecField g_text_fields[] = {
+    REC_FIELD("id", REC_UINT, TextRow, id),
+    REC_FIELD("name", REC_TEXT, TextRow, name),
+    REC_FIELD("place", REC_UINT, TextRow, place),
+    REC_FIELD("value", REC_TEXT, TextRow, value)
+};
+const RecSchema text_schema = { "TXTS", "text", g_text_fields, 4, (df_u16)sizeof(TextRow), 0 };
+
+static RecTable g_texts_table;
+static const TextDef *g_text[TEXTS_MOST];
+/* Each registered array's pointers as they were registered: FALL.EXE's words. */
+static const char **g_text_classic[TEXTS_MOST];
+static int g_ntext;
+
+RecTable *text_table(void)
+{
+    if (!g_texts_table.schema) { rec_table_init(&g_texts_table, &text_schema, 256); }
+    return &g_texts_table;
+}
+
+df_u32 text_id(const char *name)
+{
+    df_u32 id = setting_id(name) & TEXT_ID_MASK;
+
+    return id ? id : TEXT_PLACES;
+}
+
+void texts_register(const TextDef *defs, int n)
+{
+    int i, k;
+
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < g_ntext && g_text[k] != &defs[i]; k++) { }
+        if (k < g_ntext) { continue; }
+        if (g_ntext == TEXTS_MOST || defs[i].count > TEXT_PLACES) { log_print(LOG_WARN, "data: text %s could not be registered", defs[i].name); continue; }
+        g_text_classic[g_ntext] = (const char **)mem_keep((df_u32)defs[i].count * (df_u32)sizeof(const char *));
+        if (!g_text_classic[g_ntext]) { continue; }
+        mem_copy(g_text_classic[g_ntext], defs[i].data, (df_u32)defs[i].count * (df_u32)sizeof(const char *));
+        g_text[g_ntext++] = &defs[i];
+    }
+}
+
+int texts_count(void) { return g_ntext; }
+
+static int text_earlier(int i)
+{
+    int k;
+
+    for (k = 0; k < i; k++) { if (df_eq(g_text[k]->name, g_text[i]->name)) { return 1; } }
+    return 0;
+}
+
+int texts_rows_expected(void)
+{
+    int i, k, n = 0;
+
+    for (i = 0; i < g_ntext; i++) {
+        if (text_earlier(i)) { continue; }
+        for (k = 0; k < g_text[i]->count; k++) { n += g_text_classic[i][k] != 0; }
+    }
+    return n;
+}
+
+int texts_put(RecPut put, void *ctx)
+{
+    static TextRow row;
+    int i, k;
+
+    for (i = 0; i < g_ntext; i++) {
+        if (text_earlier(i)) { continue; }
+        for (k = 0; k < g_text[i]->count; k++) {
+            if (!g_text_classic[i][k]) { continue; }
+            mem_zero(&row, sizeof(row));
+            row.id = text_id(g_text[i]->name) + (df_u32)k; df_copy(row.name, g_text[i]->name, LIST_NAME);
+            row.place = (df_u16)k; df_copy(row.value, g_text_classic[i][k], TEXT_VALUE);
+            if (!rec_put_rows(put, ctx, &text_schema, &row, 1, 0, 0)) { return 0; }
+        }
+    }
+    return 1;
+}
+
+void texts_bind(void)
+{
+    const TextRow *row;
+    int i, k;
+
+    for (i = 0; i < g_ntext; i++) {
+        for (k = 0; k < g_text[i]->count; k++) {
+            row = (const TextRow *)rec_row(text_table(), (df_i32)(text_id(g_text[i]->name) + (df_u32)k));
+            /* The row's own bytes: they stay where they are until the next merge or edit, which binds again. */
+            g_text[i]->data[k] = row ? row->value : g_text_classic[i][k];
+        }
+    }
+}

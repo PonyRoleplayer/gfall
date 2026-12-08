@@ -13,6 +13,13 @@ typedef struct FoeDef {
 typedef struct AnimScript { const df_u8 *bytes; int size; } AnimScript;
 
 const FoeDef *foe_def(int kind);
+/*
+ * The creatures' definitions as records (docs/extending.md, 2): FOED (foedef), a row a classic creature kind (FOE_DEFS of them, FALL.EXE's monster table): its name, hit
+ * dice and bonus, armour, loot list, the metal that hurts it, flags, level, attributes and its attacks' damage ranges. Cooked into MAIN.DAT and written back into the table
+ * foe_def reads, so a mod retunes a creature; the count is the code's. foe_defs_register is called by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+#define FOE_DEFS 43
+void foe_defs_register(void);
 const AnimScript *foe_script(int kind);
 const AnimScript *foe_type_script(int texture_kind);
 /* A creature type's flag for the ranged attack: it shoots from beyond its reach (monster flag 32). */

@@ -752,3 +752,11 @@ static const ListDef g_lists_here[] = {
     { "guild_daedra_kind", g_daedra_kind, 1, 0, (df_u32)sizeof(g_daedra_kind) }
 };
 void lists_of_guild(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "guild_service_label", (const char **)g_service_label, (int)(sizeof(g_service_label) / sizeof(const char *)) },
+    { "guild_prince_flc", (const char **)g_prince_flc, (int)(sizeof(g_prince_flc) / sizeof(const char *)) },
+    { "guild_rank_name", (const char **)g_rank_name, (int)(sizeof(g_rank_name) / sizeof(const char *)) }
+};
+void texts_of_guild(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

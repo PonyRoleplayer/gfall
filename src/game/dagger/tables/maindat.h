@@ -24,7 +24,7 @@
 #define MAINDAT_NAME "MAIN.DAT"
 #define MAINDAT_ORDER "LOADORDR.TXT"
 /* The importer's version. A change makes every MAIN.DAT stale, so the next start cooks it again. */
-#define MAINDAT_VERSION 24
+#define MAINDAT_VERSION 25
 
 /* The tables a .DAT can carry, in the order the importer writes them. */
 int maindat_table_count(void);
@@ -45,6 +45,15 @@ int maindat_extra_count(void);
 /* A number or a text of an extra table's record, by the field's name: 1 and the value when the record and the field are there and of that kind (a float is rounded). */
 int extra_int(const RecTable *t, df_i32 id, const char *field, int element, df_i32 *out);
 int extra_text(const RecTable *t, df_i32 id, const char *field, char *out, int cap);
+
+/*
+ * A table the game registers (docs/extending.md, 3: a new table of the program's own in one call): its RecTable, the function that writes FALL.EXE's rows of it when
+ * MAIN.DAT is cooked, and the one that binds the merged rows into what the code reads (either may be 0). From then on it is a table like the built-in ones: found by tag and
+ * name, merged, cooked, bound by maindat_apply, shown and edited by the console's rec. Registered before MAIN.DAT is read (play/gamelists.c); at most GAME_TABLES; the same
+ * table twice is once.
+ */
+#define GAME_TABLES 16
+int maindat_register(RecTable *(*table)(void), int (*put)(RecPut put, void *ctx), void (*bind)(void));
 
 /* Writes MAIN.DAT's bytes: its HEAD, then each table classic's data fills. */
 int maindat_import(RecPut put, void *ctx);

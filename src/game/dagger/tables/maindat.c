@@ -132,17 +132,34 @@ static RecTable *(*const g_tables[])(void) = {
     item_table, weapon_table, material_table, armor_table, loot_table, dungeon_loot_table,
     building_table, crime_table, holiday_table, disease_table, guild_table, name_table, quest_table,
     effect_table, spell_table, foe_spell_table,
-    setting_table, template_table, item_group_table, weapon_stat_table, metal_table, loot_list_table, list_table
+    setting_table, template_table, item_group_table, weapon_stat_table, metal_table, loot_list_table, list_table, text_table
 };
+
+/* The tables the game registered (maindat.h, maindat_register), after the built-in ones. */
+static struct { RecTable *(*table)(void); int (*put)(RecPut put, void *ctx); void (*bind)(void); } g_game_table[GAME_TABLES];
+static int g_game_tables;
+#define BUILT_IN_TABLES ((int)(sizeof(g_tables) / sizeof(g_tables[0])))
+
+int maindat_register(RecTable *(*table)(void), int (*put)(RecPut put, void *ctx), void (*bind)(void))
+{
+    int i;
+
+    for (i = 0; i < g_game_tables; i++) { if (g_game_table[i].table == table) { return 1; } }
+    if (g_game_tables == GAME_TABLES) { return 0; }
+    g_game_table[g_game_tables].table = table; g_game_table[g_game_tables].put = put; g_game_table[g_game_tables].bind = bind;
+    g_game_tables++;
+    return 1;
+}
 
 static RecTable *table_at(int i)
 {
-    return i >= 0 && i < maindat_table_count() ? g_tables[i]() : 0;
+    if (i >= 0 && i < BUILT_IN_TABLES) { return g_tables[i](); }
+    return i >= BUILT_IN_TABLES && i < maindat_table_count() ? g_game_table[i - BUILT_IN_TABLES].table() : 0;
 }
 
 int maindat_table_count(void)
 {
-    return (int)(sizeof(g_tables) / sizeof(g_tables[0]));
+    return BUILT_IN_TABLES + g_game_tables;
 }
 
 RecTable *maindat_table(int i)
@@ -422,7 +439,10 @@ static int put_extension(RecPut put, void *ctx)
         if (!rec_put_rows(put, ctx, &metal_schema, metals, n, 0, 0)) { return 0; }
         n = loot_lists_classic(loots, LOOT_LISTS);
         /* Then the game's tables of numbers, as many as were registered (tables/lists.h). */
-        return rec_put_rows(put, ctx, &loot_list_schema, loots, n, 0, 0) && lists_put(put, ctx);
+        if (!rec_put_rows(put, ctx, &loot_list_schema, loots, n, 0, 0) || !lists_put(put, ctx) || !texts_put(put, ctx)) { return 0; }
+        /* And the tables the game registered, each by its own writer. */
+        for (n = 0; n < g_game_tables; n++) { if (g_game_table[n].put && !g_game_table[n].put(put, ctx)) { return 0; } }
+        return 1;
     }
 }
 
@@ -707,7 +727,7 @@ int maindat_whole(void)
         && material_table()->count == MATERIAL_COUNT && effect_table()->count > 0 && spell_table()->count > 0 && foe_spell_table()->count > 0
         && setting_table()->count >= GS_COUNT && template_table()->count >= ITEM_TEMPLATES_BASE && item_group_table()->count > 0
         && weapon_stat_table()->count > 0 && metal_table()->count >= MATERIALS && loot_list_table()->count >= LOOT_LISTS
-        && list_table()->count >= lists_rows_expected();
+        && list_table()->count >= lists_rows_expected() && text_table()->count >= texts_rows_expected();
 }
 
 const char *maindat_error(void)
@@ -788,12 +808,21 @@ const char *maindat_merged_name(int i)
     return i >= 0 && i < g_nmerged ? g_merged[i] : "";
 }
 
+static void game_tables_bind(void)
+{
+    int i;
+
+    for (i = 0; i < g_game_tables; i++) { if (g_game_table[i].bind) { g_game_table[i].bind(); } }
+}
+
 void maindat_apply(void)
 {
     /* The game's own first (docs/extending.md, The order of a start): the settings' values into the arrays the rules read, the item templates and groups into the lookups'. */
     settings_bind();
     templates_bind();
     lists_bind();
+    texts_bind();
+    game_tables_bind();
     forecast_looks();
     calendar_apply();
 }
@@ -956,6 +985,8 @@ int maindat_edit(const char *table, df_i32 id, const char *field, const char *va
     /* The lookups again, all but the settings (theirs are set live, and a bind would put them back to the tables'). */
     templates_bind();
     lists_bind();
+    texts_bind();
+    game_tables_bind();
     forecast_looks();
     calendar_apply();
     return 1;

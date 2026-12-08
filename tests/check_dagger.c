@@ -37,6 +37,7 @@
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/lists.h"
+#include "game/dagger/tables/magicdefs.h"
 #include "game/dagger/tables/tables.h"
 #include "game/dagger/play/gamelists.h"
 #include "game/dagger/tables/calendar.h"
@@ -433,6 +434,10 @@ static void check_data(void)
 /* What the mod adds to the first body shape's number, and fewer lists than the game registers. */
 #define EXT_SHAPE_MORE 1
 #define EXT_LISTS_LEAST 100
+#define EXT_TEXTS_LEAST 30
+/* What the mod adds to the rat's hit point bonus and to the second disease's days. */
+#define EXT_RAT_BONUS 5
+#define EXT_DISEASE_DAYS 2
 /* The mod's own table: a tag no table of the program has, two records. */
 typedef struct ExtNote { df_u32 id; char words[32]; df_i16 weight[3]; float share; } ExtNote;
 #define EXT_NOTE_WEIGHT 7
@@ -455,7 +460,7 @@ static void check_extension(void)
     RecTable *extra;
     char words[32];
     df_i32 number;
-    int fields[4], i, k, mens, gems, same, unique, weapons, steel_weight, loot_second, shape, shape_of_second;
+    int fields[4], i, k, mens, gems, same, unique, weapons, steel_weight, loot_second, shape, shape_of_second, rat_bonus, rat_level, disease_days;
 
     /* The game's tables of numbers are registered and MAIN.DAT cooked again with them in it, as the game's start does (tables/lists.h). */
     game_lists_register();
@@ -465,6 +470,10 @@ static void check_extension(void)
     maindat_merge(g_main.bytes, g_main.n, MAINDAT_NAME);
     maindat_apply();
     shape = body_shape(0);
+    check_expect(texts_count() > EXT_TEXTS_LEAST && text_table()->count == texts_rows_expected() && foe_def(0) && strcmp(foe_def(0)->name, "Rat") == 0 &&
+                 maindat_find("foedef") && maindat_find("foedef")->count == FOE_DEFS && maindat_find("diseasedef") && maindat_find("diseasedef")->count == DISEASE_DEFS,
+                 "tables: the game's words, creature and disease definitions are not all in MAIN.DAT");
+    rat_bonus = foe_def(0)->hp_bonus; rat_level = foe_def(0)->level; disease_days = disease_def(1)->days;
     check_expect(lists_count() > EXT_LISTS_LEAST && !lists_clash() && list_table()->count == lists_rows_expected() && maindat_whole() && lists_bind() == 0,
                  "lists: the game's tables of numbers are not all in MAIN.DAT as FALL.EXE has them, or two names clash");
     /* MAIN.DAT's settings are the program's defaults, a row each, and no two names hash alike. */
@@ -536,6 +545,27 @@ static void check_extension(void)
         for (i = 1; i < PLAYER_RACES; i++) { list.value[i] = body_shape(i); }
         rec_put_rows(put_mem, &mod, &list_schema, &list, 1, fields, 2);
     }
+    /* The rat's hit point bonus alone, the first condition's name, the second disease's days alone: through a .DAT built as dfrec builds one, by the tables' own schemas. */
+    {
+        TextRow text;
+        RecTable *foes = maindat_find("foedef"), *diseases = maindat_find("diseasedef");
+        static df_u8 row[512];
+
+        memset(&text, 0, sizeof(text));
+        text.id = text_id("item_condition_name"); df_copy(text.value, "Ruined", TEXT_VALUE);
+        fields[0] = 0; fields[1] = field_of(&text_schema, "value");
+        rec_put_rows(put_mem, &mod, &text_schema, &text, 1, fields, 2);
+        memset(row, 0, sizeof(row));
+        memcpy(row, rec_row(foes, 0), foes->schema->row_size);
+        ((df_i32 *)(row + foes->schema->field[field_of(foes->schema, "hp_bonus")].offset))[0] = rat_bonus + EXT_RAT_BONUS;
+        fields[1] = field_of(foes->schema, "hp_bonus");
+        rec_put_rows(put_mem, &mod, foes->schema, row, 1, fields, 2);
+        memset(row, 0, sizeof(row));
+        memcpy(row, rec_row(diseases, 1), diseases->schema->row_size);
+        ((df_i32 *)(row + diseases->schema->field[field_of(diseases->schema, "days")].offset))[0] = disease_days + EXT_DISEASE_DAYS;
+        fields[1] = field_of(diseases->schema, "days");
+        rec_put_rows(put_mem, &mod, diseases->schema, row, 1, fields, 2);
+    }
     /* A table of its own. */
     memset(note, 0, sizeof(note));
     note[0].id = 1; df_copy(note[0].words, "Hello", (int)sizeof(note[0].words)); note[0].weight[1] = EXT_NOTE_WEIGHT; note[0].share = 0.5f;
@@ -560,6 +590,9 @@ static void check_extension(void)
                  strcmp(material_name(0), "Iron") == 0, "metals: a mod's value for steel changed more than that, or did not reach the lookup");
     check_expect(item_loot_list(0)[0] == EXT_LOOT_CHANCE && item_loot_list(0)[1] == loot_second, "loot lists: a mod's chance did not reach the list");
     check_expect(body_shape(0) == shape + EXT_SHAPE_MORE && body_shape(1) == shape_of_second, "lists: a mod's number did not reach the array the code reads, or changed its neighbours");
+    check_expect(foe_def(0)->hp_bonus == rat_bonus + EXT_RAT_BONUS && foe_def(0)->level == rat_level && strcmp(foe_def(0)->name, "Rat") == 0 &&
+                 disease_def(1)->days == disease_days + EXT_DISEASE_DAYS && strcmp(condition_name(0, 100), "Ruined") == 0 && strcmp(condition_name(100, 100), "Ruined") != 0,
+                 "tables: a mod's creature, disease and word did not reach what the code reads, or changed more than they said");
     extra = maindat_extra("NOTE");
     check_expect(extra && extra->count == 2 && maindat_extra_count() == 1 && maindat_find("NOTE") == extra, "extra tables: a mod's own table was not kept");
     check_expect(extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT &&
@@ -586,7 +619,8 @@ static void check_extension(void)
     maindat_apply();
     check_expect(DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE) && ARMOR_LEATHER_CHANCE == settings_default(GS_ARMOR_LEATHER_CHANCE) &&
                  item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens && !maindat_extra("NOTE") && maindat_extra_count() == 0 &&
-                 material_value(EXT_STEEL) != EXT_STEEL_VALUE && weapon_damage(weapons, 1) == 0 && item_loot_list(0)[0] != EXT_LOOT_CHANCE && body_shape(0) == shape,
+                 material_value(EXT_STEEL) != EXT_STEEL_VALUE && weapon_damage(weapons, 1) == 0 && item_loot_list(0)[0] != EXT_LOOT_CHANCE && body_shape(0) == shape &&
+                 foe_def(0)->hp_bonus == rat_bonus && disease_def(1)->days == disease_days && strcmp(condition_name(0, 100), "Ruined") != 0,
                  "extension: MAIN.DAT alone did not put the settings, the groups and the tables back");
 }
 

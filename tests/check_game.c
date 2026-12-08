@@ -1600,6 +1600,8 @@ static void events_off(void)
 #define MOD_PICTURE_NEW 499
 #define MOD_PICTURE_OVER 401
 #define MOD_PICTURE_FROM 255
+/* An archive number past the reader's 512. */
+#define MOD_PICTURE_PAST 617
 /* Room for a picture file's own name, TEXTURE.###. */
 #define MOD_PICTURE_NAME 12
 static int mod_picture_put(int file, const df_u8 *bytes, df_u32 n)
@@ -1631,6 +1633,10 @@ static void check_mod_pictures(void)
     check_expect(bytes && was_new == 0 && was_over > 0 && from > 0 && from != was_over && texture_size(MOD_PICTURE_FROM, 0, &fw, &fh),
                  "mod pictures: ARENA2 is not as the check takes it (no archive 499, the rat's and the corpses' of different sizes)");
     if (!bytes) { return; }
+    /* A picture no file has (a mod's item whose archive was not shipped, or a number past the reader's): no picture, and no fault. The inventory and the paper doll draw
+     * an item through this call and leave the item's place empty when it answers none (apps/gfall/screen/doll.c). */
+    check_expect(texture_load_frame(MOD_PICTURE_NEW, 0, 0) == 0 && texture_load_frame(MOD_PICTURE_PAST, 0, 0) == 0 && texture_record_count(MOD_PICTURE_PAST) == 0,
+                 "mod pictures: a picture of an archive no file has is not simply none");
     check_expect(fs_make_dirs(TEXTURE_MODS_DIR) && mod_picture_put(MOD_PICTURE_NEW, bytes, n) && mod_picture_put(MOD_PICTURE_OVER, bytes, n),
                  "mod pictures: the files could not be written beside the suites' root");
     found = texture_mods_scan();

@@ -659,3 +659,24 @@ static const ListDef g_lists_here[] = {
     { "soul_soul_value", g_soul_value, 4, 1, (df_u32)sizeof(g_soul_value) }
 };
 void lists_of_itemmaker(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "itemmaker_ench_power_name", (const char **)g_ench_power_name, (int)(sizeof(g_ench_power_name) / sizeof(const char *)) },
+    { "itemmaker_ench_side_name", (const char **)g_ench_side_name, (int)(sizeof(g_ench_side_name) / sizeof(const char *)) },
+    { "itemmaker_ench_labels0", (const char **)g_ench_labels0, (int)(sizeof(g_ench_labels0) / sizeof(const char *)) },
+    { "itemmaker_ench_labels1", (const char **)g_ench_labels1, (int)(sizeof(g_ench_labels1) / sizeof(const char *)) },
+    { "itemmaker_ench_labels2", (const char **)g_ench_labels2, (int)(sizeof(g_ench_labels2) / sizeof(const char *)) },
+    { "itemmaker_ench_labels3", (const char **)g_ench_labels3, (int)(sizeof(g_ench_labels3) / sizeof(const char *)) },
+    { "itemmaker_ench_labels4", (const char **)g_ench_labels4, (int)(sizeof(g_ench_labels4) / sizeof(const char *)) },
+    { "itemmaker_ench_labels5", (const char **)g_ench_labels5, (int)(sizeof(g_ench_labels5) / sizeof(const char *)) },
+    { "itemmaker_ench_labels6", (const char **)g_ench_labels6, (int)(sizeof(g_ench_labels6) / sizeof(const char *)) },
+    { "itemmaker_ench_labels7", (const char **)g_ench_labels7, (int)(sizeof(g_ench_labels7) / sizeof(const char *)) },
+    { "itemmaker_ench_labels8", (const char **)g_ench_labels8, (int)(sizeof(g_ench_labels8) / sizeof(const char *)) },
+    { "itemmaker_ench_labels9", (const char **)g_ench_labels9, (int)(sizeof(g_ench_labels9) / sizeof(const char *)) },
+    { "itemmaker_ench_labels10", (const char **)g_ench_labels10, (int)(sizeof(g_ench_labels10) / sizeof(const char *)) },
+    { "itemmaker_ench_labels11", (const char **)g_ench_labels11, (int)(sizeof(g_ench_labels11) / sizeof(const char *)) },
+    { "itemmaker_ench_labels12", (const char **)g_ench_labels12, (int)(sizeof(g_ench_labels12) / sizeof(const char *)) },
+    { "itemmaker_ench_labels13", (const char **)g_ench_labels13, (int)(sizeof(g_ench_labels13) / sizeof(const char *)) }
+};
+void texts_of_itemmaker(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

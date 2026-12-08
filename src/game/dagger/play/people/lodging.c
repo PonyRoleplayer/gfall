@@ -227,3 +227,9 @@ static const ListDef g_lists_here[] = {
     { "lodging_food_price", g_food_price, 1, 0, (df_u32)sizeof(g_food_price) }
 };
 void lists_of_lodging(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "lodging_food_name", (const char **)g_food_name, (int)(sizeof(g_food_name) / sizeof(const char *)) }
+};
+void texts_of_lodging(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

@@ -158,7 +158,7 @@ static void setting_command(int argc, char **argv)
 
 /*
  * A record in the console (docs/extending.md, Editing in the game): `rec table id` shows the record's fields; `rec table id field value` sets one (numbers with commas
- * between for an array, text to the end of the line), bound at once and remembered for modsave. The id is a number; a list's is its name, with +N for a later part.
+ * between for an array, text to the end of the line), bound at once and remembered for modsave. The id is a number; a list's is its name, with +N for a later part, and a text's its name with +N for the string's place.
  */
 /* The most elements of an array a line shows, and the room of a line of them. */
 #define REC_SHOWN 12
@@ -169,12 +169,12 @@ static int rec_id(const RecTable *t, const char *text, df_i32 *id)
     int k, part = 0, value;
 
     if (cmd_parse_int(text, &value)) { *id = value; return 1; }
-    if (t != list_table()) { return 0; }
+    if (t != list_table() && t != text_table()) { return 0; }
     for (k = 0; k < LIST_NAME - 1 && text[k] && text[k] != '+'; k++) { name[k] = text[k]; }
     name[k] = 0;
     if (text[k] == '+' && !cmd_parse_int(text + k + 1, &part)) { return 0; }
     if (text[k] && text[k] != '+') { return 0; }
-    *id = (df_i32)(list_id(name) + (df_u32)part);
+    *id = (df_i32)((t == list_table() ? list_id(name) : text_id(name)) + (df_u32)part);
     return 1;
 }
 

@@ -107,9 +107,11 @@ The game's own rule tables are still mostly C arrays generated from FALL.EXE (`t
 
 - **`LIST` (`list`): every other table of plain numbers.** FALL.EXE's tables that are arrays of numbers (145 of them in `tables/*data.h`: a shop's stock by quality, the clothing's styles and dyes, the books, a guild's rank thresholds and messages, the hours buildings open, crime's losses and fines, the spell effects' costs, the enchantments' points, the creatures' corpses and weights, the encounter tables...) are each registered under a name (`shop_takes`, `guild_rank_primary`, `law_crime_fine`: the data header's stem, then the array's own), cooked into `LIST` rows of `LIST_PART` 64 values (id = the name's hash with its low byte clear, plus the part), and after the last merge written back into the arrays themselves (`lists_bind`). The code that reads `g_rank_primary[rank]` is unchanged. A mod changes a list's numbers; it cannot make one longer. In text: `[list guild_rank_primary]`, `[list combat_encounter+3]` for a later part, `value = ...` from the row's first value.
   - **How they are registered:** each `.c` that includes a data header ends with a block naming its arrays and a `lists_of_<file>()`; `game_lists_register` (`play/gamelists.c`) calls them all, before MAIN.DAT is read (`apps/gfall/boot.c`). The arrays are no longer `const` (the generators `tools/gfall-*.py` write them so). A program without the game in it (dfrec, DATFALL, LEVELFALL) registers none and cooks a MAIN.DAT without lists; the game, finding fewer `LIST` rows than it registered, cooks it again.
-  - **Not lists:** the tables of structs and text (the creatures' definitions, the animation scripts, the diseases, effect and condition names) are still compiled in; and a table's meaning is still the code's: the list is the numbers, not what they index.
+  - A table's meaning is still the code's: the list is the numbers, not what they index.
+- **`TXTS` (`text`): the tables of words.** The 49 arrays of strings in the data headers (1,204 strings: a condition's name, the pieces of shop and tavern names, guild rank titles, crime names, the item maker's labels, the days and months, the foods) are registered the same way (`texts_of_<file>()`), a row a string, id = the name's hash with its low twelve bits clear, plus the string's place; after the merge each pointer of the array points at its row's words (`texts_bind`). `[text item_condition_name+3]`, `value = ...`, under 64 characters.
+- **`FOED` (`foedef`) and `DISD` (`diseasedef`): the creatures' and the diseases' definitions**, a schema each over the game's own struct (a creature's name, hit dice, armour, loot list, the metal that hurts it, flags, level, attributes and attack ranges; a disease's eleven drains, damage, days and stage), written back into the tables `foe_def` and `disease_def` read. These two are tables the game registers by `maindat_register(table, put, bind)`: one call makes any table of the game's own a table of MAIN.DAT, cooked, merged, bound and editable like the built-in ones, which is how a new table is added from code.
 
-What is left as C arrays after this: those struct and text tables, and the `static const` tables written by hand inside `play/` files (not generated from the exe). They move the same way when wanted: a struct table gets its own schema as `TMPL` did, a hand-written number array one line in its file's list block. The legacy tables `ITEM`, `WEAP`, `ARMR`, `MATL`, `LOOT` and `LDUN` are the retired first game's, by Daggerfall Unity's ids; only DATFALL's Items view reads them. They are replaced as the game's own tables arrive, and DATFALL moved to those.
+What is left compiled in after this: the creatures' animation scripts (byte code, not rules), and the `static const` tables written by hand inside `play/` files (not generated from the exe). The second kind moves the same way when wanted: a number array gets one line in its file's list block, a struct table a schema and a `maindat_register` call. The legacy tables `ITEM`, `WEAP`, `ARMR`, `MATL`, `LOOT` and `LDUN` are the retired first game's, by Daggerfall Unity's ids; only DATFALL's Items view reads them. They are replaced as the game's own tables arrive, and DATFALL moved to those.
 
 **Ids.** A record's id is an integer. In dfrec's text an id may be:
 - a number: `[enemy 200]`;
@@ -146,7 +148,7 @@ The types are `i1 i2 i4 u1 u2 u4 f4` and `sN`. A dump of a file that carries suc
 - **Scanned once:** `texture_mods_scan` (`formats/texture.c`) lists the folder at start (`maindat_start`) and keeps a bit a number. Opening a picture asks the bits, never the disk: a game with no mods pays nothing, and no open is tried twice. The names are matched whatever their case.
 - **Numbers:** the reader takes archives 0..511 (`FILE_CACHE`), and ARENA2 uses 472 of them. A mod's new archives go where ARENA2 has none, 40 numbers in the shipped game: 21, 32, 34, 51, 52, 78, 187..189, 191..193, 196, 219..232, 243, 244, 294, 367, 373, 421, 441, 471, 472, 496..499. Raising `FILE_CACHE` gives more (a table of that many entries, and three-digit names end at 999).
 - **Which picture an item shows** is its template's `dropped_image` and `inventory_image`, archive × 128 + record. For clothing and armour the worn picture is the first body shape's: the game adds one archive a body shape (0..3, `body_shape`), and four more for a man in armour, as FALL.EXE lays its archives out. A mod with worn pictures of its own ships an archive a shape, in a row of free numbers.
-- **Not verified:** a template whose picture names an archive no file has. Nothing in the tables refuses it; what the inventory screen draws for it has not been looked at on the host or the VM. The example mod uses FALL.EXE's own pictures for that reason.
+- **A picture no file has** (a mod's item whose archive was not shipped, or a number past the reader's 512) is no picture: `texture_load_frame` answers none, and the inventory and the paper doll leave the item's place empty (`apps/gfall/screen/doll.c`; `check_mod_pictures` holds the reader's side). The example mod uses FALL.EXE's own pictures so that it shows something.
 - **The card:** a mod's picture obeys the same limits as the game's (`AGENTS.md`, Textures): the 2 MB card's budget does not grow. hostcheck's sum is over the base game alone; a mod that fills a place's budget loses detail there first (`docs/memory.md`, Detail).
 - **Format:** Daggerfall's own `TEXTURE.###` layout, so the original tools and Daggerfall Unity's exporters work. A plainer format (a BMP a record) is a tool's job: `dfrec pack` (planned) builds the archive from pictures.
 
@@ -164,7 +166,7 @@ Later, the same way: `DATA\MESHES` over ARCH3D.BSA (by the model's id), `DATA\SO
 4. `texture_mods_scan`: the pictures a mod brought.
 5. The game starts. Nothing above runs again, but for an edit made in the console.
 
-**What it costs the 233 (not measured there).** MAIN.DAT is 147 KB as dfrec cooks it (measured: 524 settings, 288 templates and the older tables) and some 200 KB with the game's 145 lists (reckoned from their rows, not measured); cooking it is one pass of writes at the first start of a build, and reading and merging it at every start is a linear pass with a search by id for each row of a mod. The tables stay in memory for the program's life (about the file's size again), which the 64 MB machine has. Nothing of it runs in a frame: a setting is an array read, a list is the array it always was.
+**What it costs the 233 (not measured there).** MAIN.DAT is 147 KB as dfrec cooks it (measured: 524 settings, 288 templates and the older tables) and some 330 KB with the game's 145 lists and 1,204 strings (reckoned from their rows, not measured); cooking it is one pass of writes at the first start of a build, and reading and merging it at every start is a linear pass with a search by id for each row of a mod. The tables stay in memory for the program's life (about the file's size again), which the 64 MB machine has. Nothing of it runs in a frame: a setting is an array read, a list is the array it always was.
 
 ## Tests
 
@@ -175,23 +177,24 @@ Later, the same way: `DATA\MESHES` over ARCH3D.BSA (by the model's id), `DATA\SO
 - `check_combat.c`, `mod_clothing` also: a setting set live is what the rule reads, held to its limits; the changed settings written by `maindat_write_settings` merge back to the same values.
 - `check_state.c`: the save's list of mods, and the warning at a load under another list.
 - Lists and edits: `check_extension` registers the game's lists, finds every one in the cooked MAIN.DAT with no two names alike, and a mod's number reaching the array the code reads; `mod_clothing` edits a template and a list with `maindat_edit`, runs the console's `setting` and `rec`, and finds all of it in the written mod.
+- `check_extension` also: the words, the creature and the disease definitions are all in the cooked MAIN.DAT, and a mod's rat, disease and condition name reach what the code reads alone.
 - `datacheck` (dfrec, `make hostcheck`): `tests/data/finery.txt`, the example above with a declared table, builds; its dump shows the setting by name and the product id as its number, and builds again to the same text.
 
 ## Not yet
 
 - Removing a record (a mod can add and change, not delete).
 - Namespaced ids, so two mods cannot take the same new id.
-- The tables of structs and text as records (the creatures' definitions, the diseases, names), and the rule numbers that have no name yet.
+- The rule numbers that have no name yet, and the tables written by hand inside `play/` files.
 - A mod's meshes, sounds, songs, quests and text (`TEXT.RSC` strings by id).
 - A construction set that writes. DATFALL's Data tab shows every table and every merged mod, the new ones included (it merges whatever chunks the files carry), read-only; its Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables. Today a mod is written as text and built by dfrec, and settings are tuned in the console and saved by `modsave`.
 
 ## Built on 2026-12-08, and what it changed
 
 - `tables/settings.def`, `settings.h`, `settings.c`: the settings; `GSET` in MAIN.DAT. `tools/settings-migrate.py`: the migration of 401 named rule numbers.
-- `tables/lists.c`, `lists.h`, `play/gamelists.c` and a list block in 19 files: the `LIST` table; the console's `rec`, `maindat_edit`.
+- `tables/lists.c`, `lists.h`, `play/gamelists.c` and a list block in 19 files: the `LIST` table; the texts (`TXTS`, a block in 12 files); `FOED` and `DISD` by `maindat_register`; the console's `rec`, `maindat_edit`.
 - `WPNS`, `METL`, `LTBL` in `itemdefs.c`; the console's `setting` and `modsave` (`play/cheats.c`, `maindat_write_settings`); the save's list of mods (`state.c`, save version 32).
 - `tables/itemdefs.c`, `itemdefs.h`: `TMPL` and `IGRP`, `templates_bind`; `itemdata.h` (generated from FALL.EXE) is the importer's source only. `itemdefs.c` moved to the tables every program links (`TABLES_SRC`), since `maindat.c` names its tables.
-- `tables/maindat.c`: the table list as one array, the extra tables, `maindat_apply` binding the settings and the templates, the picture scan at the end of `maindat_start`. `MAINDAT_VERSION` 24: every MAIN.DAT is cooked again at the next start.
+- `tables/maindat.c`: the table list as one array, the extra tables, `maindat_apply` binding the settings and the templates, the picture scan at the end of `maindat_start`. `MAINDAT_VERSION` 25: every MAIN.DAT is cooked again at the next start.
 - `formats/texture.c`: a mod's picture files.
 - `apps/dfrec`: ids as names and as products, a declared table, a dump that names settings and declares a mod's own table.
 - The game plays the same with no mod: every setting's default is the number its `#define` had, and the 288 templates and their groups come through the records unchanged (the suites pass unchanged).

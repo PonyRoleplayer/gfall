@@ -365,3 +365,22 @@ static const ListDef g_lists_here[] = {
     { "name_region_bank", g_region_bank, 1, 0, (df_u32)sizeof(g_region_bank) }
 };
 void lists_of_names(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "name_shop_first", (const char **)g_shop_first, (int)(sizeof(g_shop_first) / sizeof(const char *)) },
+    { "name_tavern_first", (const char **)g_tavern_first, (int)(sizeof(g_tavern_first) / sizeof(const char *)) },
+    { "name_tavern_last", (const char **)g_tavern_last, (int)(sizeof(g_tavern_last) / sizeof(const char *)) },
+    { "name_shop_last0", (const char **)g_shop_last0, (int)(sizeof(g_shop_last0) / sizeof(const char *)) },
+    { "name_shop_last1", (const char **)g_shop_last1, (int)(sizeof(g_shop_last1) / sizeof(const char *)) },
+    { "name_shop_last2", (const char **)g_shop_last2, (int)(sizeof(g_shop_last2) / sizeof(const char *)) },
+    { "name_shop_last5", (const char **)g_shop_last5, (int)(sizeof(g_shop_last5) / sizeof(const char *)) },
+    { "name_shop_last6", (const char **)g_shop_last6, (int)(sizeof(g_shop_last6) / sizeof(const char *)) },
+    { "name_shop_last7", (const char **)g_shop_last7, (int)(sizeof(g_shop_last7) / sizeof(const char *)) },
+    { "name_shop_last8", (const char **)g_shop_last8, (int)(sizeof(g_shop_last8) / sizeof(const char *)) },
+    { "name_shop_last9", (const char **)g_shop_last9, (int)(sizeof(g_shop_last9) / sizeof(const char *)) },
+    { "name_shop_last10", (const char **)g_shop_last10, (int)(sizeof(g_shop_last10) / sizeof(const char *)) },
+    { "name_shop_last12", (const char **)g_shop_last12, (int)(sizeof(g_shop_last12) / sizeof(const char *)) },
+    { "name_shop_last13", (const char **)g_shop_last13, (int)(sizeof(g_shop_last13) / sizeof(const char *)) }
+};
+void texts_of_names(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

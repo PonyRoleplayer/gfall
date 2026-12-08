@@ -82,7 +82,7 @@ sub_rows = []
 for t in range(51):
     pointers = read(symbols['spell_effect_subtype_names']+t*48,'12I')
     sub_rows.append('    {' + ', '.join('0' if p == 0 else text(p) for p in pointers) + '},\n')
-out.append('static const char *const g_effect_sub_name[51][12] = {\n' + ''.join(sub_rows) + '};\n')
+out.append('static const char *g_effect_sub_name[51][12] = {\n' + ''.join(sub_rows) + '};\n')
 out.append(array('g_undead_daedra','undead_daedra_ids','14B','df_u8'))
 out.append('static const DiseaseDef g_disease[17] = {\n')
 for i in range(17):

@@ -33,3 +33,12 @@ static const ListDef g_lists_here[] = {
     { "date_legal_range", g_legal_range, 2, 1, (df_u32)sizeof(g_legal_range) }
 };
 void lists_of_datedefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "date_day_name", (const char **)g_day_name, (int)(sizeof(g_day_name) / sizeof(const char *)) },
+    { "date_month_name", (const char **)g_month_name, (int)(sizeof(g_month_name) / sizeof(const char *)) },
+    { "date_ordinal", (const char **)g_ordinal, (int)(sizeof(g_ordinal) / sizeof(const char *)) },
+    { "date_legal_name", (const char **)g_legal_name, (int)(sizeof(g_legal_name) / sizeof(const char *)) }
+};
+void texts_of_datedefs(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

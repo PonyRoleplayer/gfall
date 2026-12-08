@@ -4,6 +4,12 @@
 typedef struct DiseaseDef {
     int id, stat[11], minimum, maximum, days, stage;
 } DiseaseDef;
+/*
+ * The diseases' definitions as records (docs/extending.md, 2): DISD (diseasedef), a row a disease by FALL.EXE's number (DISEASE_DEFS): the eleven stats it drains, its
+ * damage range, its days and its stage. Cooked into MAIN.DAT and written back into the table disease_def reads. Registered by the game (play/gamelists.c).
+ */
+#define DISEASE_DEFS 17
+void disease_defs_register(void);
 int effect_flags(int group, int sub);
 int effect_school(int group);
 int effect_formula(int group);

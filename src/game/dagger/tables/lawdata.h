@@ -15,4 +15,4 @@ static df_i16 g_crime_fine[13][4] = {
     {6, 200, 5, 1000},
     {6, 200, 5, 1000},
 };
-static const char *const g_crime_name[14] = { "Attempted Breaking and Entering", "Trespassing", "Breaking and Entering", "Assault", "Murder", "Tax Evasion", "Criminal Conspiracy", "Vagrancy", "Smuggling", "Piracy", "High Treason", "Pickpocketing", "Theft", "Treason" };
+static const char *g_crime_name[14] = { "Attempted Breaking and Entering", "Trespassing", "Breaking and Entering", "Assault", "Murder", "Tax Evasion", "Criminal Conspiracy", "Vagrancy", "Smuggling", "Piracy", "High Treason", "Pickpocketing", "Theft", "Treason" };

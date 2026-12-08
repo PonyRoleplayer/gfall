@@ -38,6 +38,61 @@ int effect_target_class(int group) { return group >= 0 && group < 51 ? g_target_
 int effect_element_level(int group) { return group >= 0 && group < 256 ? g_element_level[group] : 0; }
 const char *effect_sub_name(int group, int sub) { return group >= 0 && group < 51 && sub >= 0 && sub < 12 ? g_effect_sub_name[group][sub] : 0; }
 
+/* ---- The diseases' definitions as records (magicdefs.h) ---- */
+#include "game/dagger/tables/maindat.h"
+#include "engine/core/mem.h"
+static const RecField g_disease_def_fields[] = {
+    REC_FIELD("id", REC_INT, DiseaseDef, id),
+    REC_ARRAY("stat", REC_INT, DiseaseDef, stat),
+    REC_FIELD("minimum", REC_INT, DiseaseDef, minimum),
+    REC_FIELD("maximum", REC_INT, DiseaseDef, maximum),
+    REC_FIELD("days", REC_INT, DiseaseDef, days),
+    REC_FIELD("stage", REC_INT, DiseaseDef, stage)
+};
+static const RecSchema g_disease_def_schema = { "DISD", "diseasedef", g_disease_def_fields, 6, (df_u16)sizeof(DiseaseDef), 0 };
+static RecTable g_disease_def_table;
+static DiseaseDef g_disease_classic[DISEASE_DEFS];
+static int g_disease_kept;
+
+static RecTable *disease_def_table(void)
+{
+    if (!g_disease_def_table.schema) { rec_table_init(&g_disease_def_table, &g_disease_def_schema, DISEASE_DEFS + 3); }
+    return &g_disease_def_table;
+}
+
+/* A row's id is the disease's place in the table (the struct's own id field is FALL.EXE's number for it, written as the record's id). */
+static int disease_defs_put(RecPut put, void *ctx)
+{
+    static DiseaseDef rows[DISEASE_DEFS];
+    int i;
+
+    for (i = 0; i < DISEASE_DEFS; i++) { rows[i] = g_disease_classic[i]; rows[i].id = i; }
+    return rec_put_rows(put, ctx, &g_disease_def_schema, rows, DISEASE_DEFS, 0, 0);
+}
+
+static void disease_defs_bind(void)
+{
+    const RecTable *t = disease_def_table();
+    int i, id;
+
+    mem_copy(g_disease, g_disease_classic, sizeof(g_disease_classic));
+    for (i = 0; i < t->count; i++) {
+        const DiseaseDef *row = (const DiseaseDef *)(t->rows + (df_u32)i * t->schema->row_size);
+
+        if (row->id < 0 || row->id >= DISEASE_DEFS) { continue; }
+        /* The row's numbers, under the table's own id for that place. */
+        id = g_disease_classic[row->id].id;
+        g_disease[row->id] = *row;
+        g_disease[row->id].id = id;
+    }
+}
+
+void disease_defs_register(void)
+{
+    if (!g_disease_kept) { mem_copy(g_disease_classic, g_disease, sizeof(g_disease_classic)); g_disease_kept = 1; }
+    maindat_register(disease_def_table, disease_defs_put, disease_defs_bind);
+}
+
 /*
  * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
  * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
@@ -83,3 +138,9 @@ static const ListDef g_lists_here[] = {
     { "magic_undead_daedra", g_undead_daedra, 1, 0, (df_u32)sizeof(g_undead_daedra) }
 };
 void lists_of_magicdefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "magic_effect_sub_name", (const char **)g_effect_sub_name, (int)(sizeof(g_effect_sub_name) / sizeof(const char *)) }
+};
+void texts_of_magicdefs(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

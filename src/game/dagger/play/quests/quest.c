@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "internal.h"
 #include "game/dagger/play/state.h"
 #include "engine/ui/cmd.h"
@@ -268,3 +269,9 @@ void quest_commands(void)
 {
     cmd_add("quests", quests_command, "", "List the running quests, their states set and their timers.");
 }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "quest_quest_name", (const char **)g_quest_name, (int)(sizeof(g_quest_name) / sizeof(const char *)) }
+};
+void texts_of_quest(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

@@ -87,6 +87,9 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 | `METL` | `metal` | `MetalRow` | `itemdefs.c` | the ten metals: name, share of the material roll, value, weight, condition and to-hit numbers |
 | `LTBL` | `loottable` | `LootTableRow` | `itemdefs.c` | FALL.EXE's 21 loot lists, 15 chance numbers each |
 | `LIST` | `list` | `ListRow` | `lists.c` | every other table of plain numbers of the game, registered by name (`shop_takes`, `guild_rank_primary`...), 64 values a row, id = the name's hash + the part; written back into the game's own arrays. Only the game registers them. `docs/extending.md`, 2 |
+| `TXTS` | `text` | `TextRow` | `lists.c` | the game's tables of words, a row a string by its array's name and its place (`[text item_condition_name+3]`); the arrays' pointers point at the merged rows |
+| `FOED` | `foedef` | `FoeDef` | `combatdefs.c` | FALL.EXE's 43 creature definitions, the game's own (registered by the game with `maindat_register`; the legacy `ENEM` is the retired first game's kinds, still read for pictures) |
+| `DISD` | `diseasedef` | `DiseaseDef` | `magicdefs.c` | the 17 diseases' drains, damage and days, the game's own (registered by the game) |
 | `HOLI` | `holiday` | `Holiday` | `commerce.c` | a holiday every city keeps, by row id month × 30 + day (from 1): its name and flags (shops shut, prices halved, weapons halved, temple cure, temple half, free room, free drink) |
 
 `maindat.c`'s `g_tables` lists the tables a `.DAT` may carry, a function a table. A new table means:
@@ -95,7 +98,7 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 3. its rows in `maindat_import`;
 4. a test.
 
-A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 24.
+A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 25. A table of the game's own is added from code with `maindat_register(table, put, bind)` (`maindat.h`), with no edit here.
 
 **A field's name is under 16 characters**, or a chunk cuts it and it never matches; `check_data` checks every schema's names. The tables planned next, with their sources and order, are in `docs/game.md` (Data): the location index and world map, climates, items, weapons, spells, races, classes, factions, the calendar.
 

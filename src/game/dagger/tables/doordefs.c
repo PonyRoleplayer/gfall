@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/doordefs.h"
 #include "game/dagger/tables/doordata.h"
 
@@ -18,3 +19,9 @@ const char *lock_hint(int skill, int lock)
     if (index > 12) { index = 12; }
     return lock_text(index);
 }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "door_lock_text", (const char **)g_lock_text, (int)(sizeof(g_lock_text) / sizeof(const char *)) }
+};
+void texts_of_doordefs(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

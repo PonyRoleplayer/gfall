@@ -590,3 +590,9 @@ static const ListDef g_lists_here[] = {
     { "law_crime_fine", g_crime_fine, 2, 1, (df_u32)sizeof(g_crime_fine) }
 };
 void lists_of_law(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }
+
+/* This file's tables of words as texts (tables/lists.h; docs/extending.md, 2): each array of strings below is cooked into MAIN.DAT's TXTS table and pointed at the merged rows. */
+static const TextDef g_texts_here[] = {
+    { "law_crime_name", (const char **)g_crime_name, (int)(sizeof(g_crime_name) / sizeof(const char *)) }
+};
+void texts_of_law(void) { texts_register(g_texts_here, (int)(sizeof(g_texts_here) / sizeof(g_texts_here[0]))); }

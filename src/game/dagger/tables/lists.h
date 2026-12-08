@@ -48,6 +48,36 @@ int lists_rows_expected(void);
 int lists_put(RecPut put, void *ctx);
 /* After the last merge (maindat_apply): every registered array back at FALL.EXE's values, then the merged rows' values over them. How many numbers differ from FALL.EXE's. */
 int lists_bind(void);
+/*
+ * Texts: FALL.EXE's tables of words the same way (a condition's name, a shop's name pieces, a guild's rank titles, a crime's name): each array of strings is registered
+ * under a name and cooked into MAIN.DAT's TXTS table, a row a string, id = text_id(name) + its place in the array; after the last merge each pointer of the array points at
+ * its row's words. [text item_condition_name+3] in a mod's text, `value = ...` the words (under TEXT_VALUE characters). A string the exe leaves out (a null) has no row,
+ * and stays null unless a mod gives it one.
+ */
+#define TEXT_VALUE 64
+/* A text's id leaves its low twelve bits for the place: at most TEXT_PLACES strings an array. */
+#define TEXT_PLACES 4096
+typedef struct TextRow {
+    df_u32 id;
+    char name[LIST_NAME];
+    df_u16 place;
+    char value[TEXT_VALUE];
+} TextRow;
+extern const RecSchema text_schema;
+RecTable *text_table(void);
+typedef struct TextDef {
+    const char *name;
+    const char **data;
+    int count;
+} TextDef;
+void texts_register(const TextDef *defs, int n);
+df_u32 text_id(const char *name);
+int texts_rows_expected(void);
+int texts_put(RecPut put, void *ctx);
+/* After the last merge, and after any edit: every registered string back at FALL.EXE's, then each one that has a row pointing at the row's words. */
+void texts_bind(void);
+int texts_count(void);
+
 /* Lists registered, and the i-th's name ("" past the last), for the console and the tests. */
 int lists_count(void);
 const char *lists_name(int i);

@@ -238,7 +238,7 @@ static int cmd_dump(const char *path, const char *only)
                     }
                 }
                 /* A list's row is its name and its part. */
-                if (!named && t == list_table()) {
+                if (!named && (t == list_table() || t == text_table())) {
                     for (i = 1; i < v.nfield; i++) {
                         char fname[REC_NAME];
                         int type;
@@ -248,9 +248,11 @@ static int cmd_dump(const char *path, const char *only)
                         rec_view_field(&v, i, fname, &type, &fsize, &count);
                         if (type == REC_TEXT && strcmp(fname, "name") == 0) {
                             rec_view_value(&v, r, i, 0, &iv, &fv, text, (int)sizeof(text));
-                            if (text[0] && (df_u32)id - list_id(text) < LIST_PARTS_MOST) {
-                                if ((df_u32)id != list_id(text)) {
-                                    sprintf(text + strlen(text), "+%u", (unsigned)((df_u32)id - list_id(text)));
+                            df_u32 base = t == list_table() ? list_id(text) : text_id(text);
+
+                            if (text[0] && (df_u32)id - base < (df_u32)(t == list_table() ? LIST_PARTS_MOST : TEXT_PLACES)) {
+                                if ((df_u32)id != base) {
+                                    sprintf(text + strlen(text), "+%u", (unsigned)((df_u32)id - base));
                                 }
                                 named = 1;
                             }
@@ -496,19 +498,19 @@ static int parse_id(const char *s, df_i32 *id, const RecTable *table)
         return 0;
     }
     if (!(*s >= '0' && *s <= '9') && *s != '-') {
-        if (table == list_table()) {
-            /* A list's row: its name, and +N for a later part of a long list (tables/lists.h). */
+        if (table == list_table() || table == text_table()) {
+            /* A list's row: its name, and +N for a later part of a long list; a text's: its name and +N for its place in the array (tables/lists.h). */
             char name[LIST_NAME];
             const char *plus = strchr(s, '+');
             size_t len = plus ? (size_t)(plus - s) : strlen(s);
             long part = plus ? strtol(plus + 1, &end, 10) : 0;
 
-            if (len == 0 || len >= sizeof(name) || (plus && (end == plus + 1 || *end)) || part < 0 || part >= LIST_PARTS_MOST) {
+            if (len == 0 || len >= sizeof(name) || (plus && (end == plus + 1 || *end)) || part < 0 || part >= (table == list_table() ? LIST_PARTS_MOST : TEXT_PLACES)) {
                 return 0;
             }
             memcpy(name, s, len);
             name[len] = 0;
-            *id = (df_i32)(list_id(name) + (df_u32)part);
+            *id = (df_i32)((table == list_table() ? list_id(name) : text_id(name)) + (df_u32)part);
             return 1;
         }
         if (strpbrk(s, " \t*+")) {
