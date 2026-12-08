@@ -60,13 +60,13 @@
 #define ANIM_ACTION_CAST 32
 #define RECORD_CAST 20
 #define RECORD_SHOOT_2 25
-#define FOE_CAST_PAUSE 0.5f
+#define FOE_CAST_PAUSE GSF(FOE_CAST_PAUSE)
 #define FOE_ATTACK_WAIT_FLOOR GSF(FOE_ATTACK_WAIT_FLOOR)
 /* A creature in reach also needs rand() % SPD < SPD / FOE_SWING_SPEED_DIV + FOE_SWING_SPEED_ADD to swing (ai_creature_think, equip.c 996), rolled once a frame of the original, which we take as
  * FOE_THINK_HZ a second (its frame rate was not fixed; a Pentium 90 ran the game at some ten to twenty): a speed of 50 swings on one step in four. */
 #define FOE_SWING_SPEED_DIV GSI(FOE_SWING_SPEED_DIV)
 #define FOE_SWING_SPEED_ADD GSI(FOE_SWING_SPEED_ADD)
-#define FOE_THINK_HZ 20
+#define FOE_THINK_HZ GSI(FOE_THINK_HZ)
 /* How often a creature awake casts its sight ray at its target (ours: once a think of the original, not once a frame of ours). */
 #define FOE_SIGHT_PERIOD (1.0f / FOE_THINK_HZ)
 /*

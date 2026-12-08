@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/itemdata.h"
 #include "engine/core/mem.h"
@@ -436,3 +437,29 @@ int clothing_first(int group, int record)
     while (record > 0 && style[record-1] == style[record]) { record--; }
     return record;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "item_shape", g_shape, 1, 0, (df_u32)sizeof(g_shape) },
+    { "item_start_spell", g_start_spell, 1, 0, (df_u32)sizeof(g_start_spell) },
+    { "item_loot_group", g_loot_group, 1, 0, (df_u32)sizeof(g_loot_group) },
+    { "item_dungeon_loot", g_dungeon_loot, 1, 0, (df_u32)sizeof(g_dungeon_loot) },
+    { "item_book", g_book, 2, 0, (df_u32)sizeof(g_book) },
+    { "item_book_rarity", g_book_rarity, 2, 1, (df_u32)sizeof(g_book_rarity) },
+    { "item_dye_ranges", g_dye_ranges, 1, 0, (df_u32)sizeof(g_dye_ranges) },
+    { "item_dye_metal", g_dye_metal, 1, 0, (df_u32)sizeof(g_dye_metal) },
+    { "item_pants_dye", g_pants_dye, 1, 0, (df_u32)sizeof(g_pants_dye) },
+    { "item_sash_dye", g_sash_dye, 1, 0, (df_u32)sizeof(g_sash_dye) },
+    { "item_male_style", g_male_style, 1, 0, (df_u32)sizeof(g_male_style) },
+    { "item_female_style", g_female_style, 1, 0, (df_u32)sizeof(g_female_style) },
+    { "item_armor_base", g_armor_base, 2, 1, (df_u32)sizeof(g_armor_base) },
+    { "item_armor_slot", g_armor_slot, 1, 0, (df_u32)sizeof(g_armor_slot) },
+    { "item_shield_part", g_shield_part, 1, 0, (df_u32)sizeof(g_shield_part) },
+    { "item_group_tab", g_group_tab, 1, 0, (df_u32)sizeof(g_group_tab) },
+    { "item_condition_threshold", g_condition_threshold, 1, 0, (df_u32)sizeof(g_condition_threshold) },
+    { "item_effect_text", g_effect_text, 2, 1, (df_u32)sizeof(g_effect_text) }
+};
+void lists_of_itemdefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

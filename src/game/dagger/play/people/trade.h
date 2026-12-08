@@ -46,7 +46,7 @@ typedef struct Quote {
  * and SELL_ATTRIBUTE_WEIGHT. The region's adjustment is in thousandths. A repair costs REPAIR_PERCENT of a value, REPAIR_ENCHANTED_PERCENT when it is enchanted; identifying costs
  * IDENTIFY_NUMERATOR/256 of it. A purchase is offered as a bargain by how far the price is under the total (trade_offer_text).
  */
-#define QUALITY_NEUTRAL 10
+#define QUALITY_NEUTRAL GSI(QUALITY_NEUTRAL)
 #define QUALITY_STEP 5
 #define QUALITY_BASE 50
 #define SKILL_FACTOR_DIVISOR 200
@@ -58,7 +58,7 @@ typedef struct Quote {
 #define REGION_PRICE_ONE 1000
 #define REPAIR_PERCENT GSI(REPAIR_PERCENT)
 #define REPAIR_ENCHANTED_PERCENT GSI(REPAIR_ENCHANTED_PERCENT)
-#define IDENTIFY_NUMERATOR 25
+#define IDENTIFY_NUMERATOR GSI(IDENTIFY_NUMERATOR)
 /* A shop's building type and its holiday that halve a price: a weaponsmith's holiday the weapons, a temple's everything. */
 #define SHOP_TYPE_WEAPONSMITH 13
 #define SHOP_HOLIDAY_WEAPONSMITH 49

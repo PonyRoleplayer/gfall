@@ -33,7 +33,7 @@
 #define XSP_NEAR_FIRST 7
 #define XSP_NEAR_LAST 10
 #define XSP_NEAR_RANGE GSI(XSP_NEAR_RANGE)
-#define XSP_POINTS 75
+#define XSP_POINTS GSI(XSP_POINTS)
 #define XSP_WEAR_EVERY 4u
 #define XSP_MAGICKA_PER_STEP GSI(XSP_MAGICKA_PER_STEP)
 #define MOON_PHASE_MASK 31u
@@ -64,8 +64,8 @@
 #define RAZOR_CLASS_BIT 2
 #define RAZOR_WEAR_DIV GSI(RAZOR_WEAR_DIV)
 #define MACE_DRAIN_MOST 6
-#define MACE_FLOOR 10
-#define MACE_WEAR 2
+#define MACE_FLOOR GSI(MACE_FLOOR)
+#define MACE_WEAR GSI(MACE_WEAR)
 /* The Wabbajack (artifact 6, on a hit): a creature not yet its work becomes one of these kinds (monster_init), and the item wears by the change in most health (the original added condition when that was negative: the size is used). */
 #define WABBAJACK_KINDS 17
 #define ARTIFACT_SUMMON_WEAR 100

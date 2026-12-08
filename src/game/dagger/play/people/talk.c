@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/talk.h"
 #include "game/dagger/formats/factionfile.h"
 #include "game/dagger/tables/magic.h"
@@ -405,3 +406,18 @@ int talk_regional_pick(int index, const df_u32 *services, int count, int here)
     }
     return -1;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "talk_greeting", g_greeting, 2, 1, (df_u32)sizeof(g_greeting) },
+    { "talk_knows", g_knows, 2, 1, (df_u32)sizeof(g_knows) },
+    { "talk_attitude_mod", g_attitude_mod, 2, 1, (df_u32)sizeof(g_attitude_mod) },
+    { "talk_category_type", g_category_type, 1, 0, (df_u32)sizeof(g_category_type) },
+    { "talk_regional_id", g_regional_id, 2, 1, (df_u32)sizeof(g_regional_id) },
+    { "talk_regional_service", g_regional_service, 2, 1, (df_u32)sizeof(g_regional_service) },
+    { "talk_organisation", g_organisation, 2, 1, (df_u32)sizeof(g_organisation) }
+};
+void lists_of_talk(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

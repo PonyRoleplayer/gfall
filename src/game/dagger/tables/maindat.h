@@ -24,7 +24,7 @@
 #define MAINDAT_NAME "MAIN.DAT"
 #define MAINDAT_ORDER "LOADORDR.TXT"
 /* The importer's version. A change makes every MAIN.DAT stale, so the next start cooks it again. */
-#define MAINDAT_VERSION 23
+#define MAINDAT_VERSION 24
 
 /* The tables a .DAT can carry, in the order the importer writes them. */
 int maindat_table_count(void);
@@ -82,11 +82,21 @@ void maindat_apply(void);
 int maindat_start(void);
 const char *maindat_error(void);
 /*
- * The settings that are off their defaults now, written as a mod: DATA\<name>.DAT beside the program, needing MAIN.DAT, a record a setting with its value alone
- * (docs/extending.md, Editing in the game). name is 1..MOD_NAME_MOST letters and digits. How many settings it holds; 0 when none is changed (no file is written), -1 when the
+ * The settings that are off their defaults now, and the records edited in the game (maindat_edit), written as a mod: DATA\<name>.DAT beside the program, needing MAIN.DAT, a record a setting with its value alone
+ * (docs/extending.md, Editing in the game). name is 1..MOD_NAME_MOST letters and digits. How many settings and edited fields it holds; 0 when nothing is changed (no file is written), -1 when the
  * name is no such name or the file could not be written. The file plays only once its name is in LOADORDR.TXT.
  */
 #define MOD_NAME_MOST 8
 int maindat_write_settings(const char *name);
+/*
+ * A record edited in the game (the console's `rec`; docs/extending.md, Editing in the game): the field named of the record id of a table (its tag or its name in text)
+ * takes the value written as a mod's text has it (a number; numbers with commas between for an array, from its first; text to the end). A new id adds a record, as a mod's
+ * does. The lookups are bound again at once, and the edit is remembered (at most EDITS_MOST of them, until the tables are reset) for maindat_write_settings, which writes
+ * each as a record of that one field after the changed settings. 1 when done; 0 for no such table, field or number, a value out of the field's range, or no room.
+ * The settings' own table is not edited this way: `setting` changes those.
+ */
+#define EDITS_MOST 256
+int maindat_edit(const char *table, df_i32 id, const char *field, const char *value);
+int maindat_edits(void);
 
 #endif

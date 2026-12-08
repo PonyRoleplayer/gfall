@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/magic/spellbook.h"
@@ -627,3 +628,34 @@ void itemmaker_refresh_values(void)
         if (item) { item->value = itemmaker_value(row->item); }
     }
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "itemmaker_ench_power_kind", g_ench_power_kind, 1, 0, (df_u32)sizeof(g_ench_power_kind) },
+    { "itemmaker_ench_side_kind", g_ench_side_kind, 1, 0, (df_u32)sizeof(g_ench_side_kind) },
+    { "itemmaker_ench_label_count", g_ench_label_count, 1, 0, (df_u32)sizeof(g_ench_label_count) },
+    { "itemmaker_ench_spells0", g_ench_spells0, 1, 0, (df_u32)sizeof(g_ench_spells0) },
+    { "itemmaker_ench_spells1", g_ench_spells1, 1, 0, (df_u32)sizeof(g_ench_spells1) },
+    { "itemmaker_ench_spells2", g_ench_spells2, 1, 0, (df_u32)sizeof(g_ench_spells2) },
+    { "itemmaker_ench_side_code", g_ench_side_code, 2, 1, (df_u32)sizeof(g_ench_side_code) },
+    { "itemmaker_ench_side_by_param", g_ench_side_by_param, 2, 1, (df_u32)sizeof(g_ench_side_by_param) },
+    { "itemmaker_ench_power_row", g_ench_power_row, 1, 0, (df_u32)sizeof(g_ench_power_row) },
+    { "itemmaker_ench_power_pairs", g_ench_power_pairs, 1, 0, (df_u32)sizeof(g_ench_power_pairs) },
+    { "itemmaker_ench_side_row", g_ench_side_row, 1, 0, (df_u32)sizeof(g_ench_side_row) },
+    { "itemmaker_ench_side_pairs", g_ench_side_pairs, 1, 0, (df_u32)sizeof(g_ench_side_pairs) },
+    { "itemmaker_ench_soul_creature", g_ench_soul_creature, 1, 0, (df_u32)sizeof(g_ench_soul_creature) },
+    { "itemmaker_ench_soul_rule", g_ench_soul_rule, 1, 0, (df_u32)sizeof(g_ench_soul_rule) },
+    { "itemmaker_ench_soul_spells", g_ench_soul_spells, 1, 0, (df_u32)sizeof(g_ench_soul_spells) },
+    { "itemmaker_ench_material", g_ench_material, 2, 1, (df_u32)sizeof(g_ench_material) },
+    { "itemmaker_template_enchant", g_template_enchant, 2, 1, (df_u32)sizeof(g_template_enchant) },
+    { "enchant_enchant_code", g_enchant_code, 2, 1, (df_u32)sizeof(g_enchant_code) },
+    { "enchant_enchant_by_param", g_enchant_by_param, 2, 1, (df_u32)sizeof(g_enchant_by_param) },
+    { "enchant_enchant_fixed", g_enchant_fixed, 2, 1, (df_u32)sizeof(g_enchant_fixed) },
+    { "enchant_magic_kind0", g_magic_kind0, 1, 0, (df_u32)sizeof(g_magic_kind0) },
+    { "enchant_magic_kind1", g_magic_kind1, 1, 0, (df_u32)sizeof(g_magic_kind1) },
+    { "soul_soul_value", g_soul_value, 4, 1, (df_u32)sizeof(g_soul_value) }
+};
+void lists_of_itemmaker(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

@@ -43,7 +43,7 @@
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/tables.h"
 #include "engine/core/df.h"
-#define OGHMA_POINTS 30
+#define OGHMA_POINTS GSI(OGHMA_POINTS)
 
 typedef struct ProgressState {
     df_u32 checked, raised_lo, raised_hi;

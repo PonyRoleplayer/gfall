@@ -28,7 +28,7 @@ typedef struct EntryMemory {
 #define BUILDING_FLAG_OPEN 16
 #define HOUSE_OPEN_CHANCE 50
 #define TEXT_HOUSE_OPEN 256
-#define DOOR_LOCK_SPREAD 10
+#define DOOR_LOCK_SPREAD GSI(DOOR_LOCK_SPREAD)
 #define DOOR_LOCK_MIN GSI(DOOR_LOCK_MIN)
 #define ACCESS_OPEN 10
 #define LOCK_IMPOSSIBLE 20
@@ -86,7 +86,7 @@ void entry_reset(void);
  * in its hours and no longer to be picked) and the player goes in; else, if 1..100 is over Stealth and no guard is about, a crime of none (0) and the watch comes (the court
  * ignores crime 0). Kept while the town stays loaded.
  */
-#define BASH_OPEN_UNDER 10
+#define BASH_OPEN_UNDER GSI(BASH_OPEN_UNDER)
 /*
  * The access grant and trespass (building_enter and building_exit, maplogic.c 389..441; building_grant_access and building_access_level, run_0007E815.c; player_frame_update,
  * func_00010585.c 69..86). The player holds ACCESS_VISITOR until the building closes (a temple until 01:00 the next day), or until leaving a house that admitted them.

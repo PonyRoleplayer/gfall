@@ -42,18 +42,18 @@ enum { GUILD_DARK_BROTHERHOOD = 0, GUILD_MAGES = 1, GUILD_FIGHTERS = 2, GUILD_TH
 /* The guild lists end with this byte (g_guild_skills). */
 #define SKILL_LIST_END 255
 /* A rank is a byte; an expulsion takes it past RANK_EXPELLED_OVER. Thieves at rank 6 or 8 get the map of their halls (THIEVES_MAP_RANK_*), the Brotherhood at every promotion under RANK_EXPELLED_OVER. */
-#define RANK_EXPELLED_OVER 100
-#define THIEVES_MAP_RANK_1 6
-#define THIEVES_MAP_RANK_2 8
+#define RANK_EXPELLED_OVER GSI(RANK_EXPELLED_OVER)
+#define THIEVES_MAP_RANK_1 GSI(THIEVES_MAP_RANK_1)
+#define THIEVES_MAP_RANK_2 GSI(THIEVES_MAP_RANK_2)
 #define TEXT_GUILD_EXPELLED 668
 #define TEXT_GUILD_DEMOTED 667
 /* The messages a guild has: refused (no skill), reputation too low, ask, welcome, then one for each rank from GUILD_MSG_RANK0. */
 enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD_MSG_RANK0 = 3 };
 /* A knight from elsewhere counts as local at this rank. */
-#define KNIGHT_ANYWHERE_RANK 4
+#define KNIGHT_ANYWHERE_RANK GSI(KNIGHT_ANYWHERE_RANK)
 /* The invitation counters (guild_count_crime): THIEVES_INVITE_AT thefts, BROTHERHOOD_INVITE_AT kills, then GUILD_INVITE_DELAY minutes (3 days); GUILD_INVITED marks it taken. */
-#define THIEVES_INVITE_AT 6
-#define BROTHERHOOD_INVITE_AT 15
+#define THIEVES_INVITE_AT GSI(THIEVES_INVITE_AT)
+#define BROTHERHOOD_INVITE_AT GSI(BROTHERHOOD_INVITE_AT)
 #define GUILD_INVITE_DELAY 4320u
 #define GUILD_INVITED 100
 #define SERVICE_LABELS 89
@@ -75,7 +75,7 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
 /* A member's blessing lasts rank + BLESS_DAYS_BASE days and gives rank + BLESS_AMOUNT_MEMBER_BASE; a stranger (rank -1) BLESS_DAYS_BASE days and BLESS_AMOUNT_STRANGER. Temple 142's has none; one at a time (TEXT_BLESSED_ALREADY). */
 #define BLESS_DAYS_BASE 4
 #define BLESS_AMOUNT_MEMBER_BASE 10
-#define BLESS_AMOUNT_STRANGER 8
+#define BLESS_AMOUNT_STRANGER GSI(BLESS_AMOUNT_STRANGER)
 #define TEXT_BLESSED_ALREADY 454
 #define TEMPLE_AKATOSH 142
 /* A Mages Guild member whose class cannot regain magicka has it filled on entering (text TEXT_MAGICKA_FILLED). */
@@ -84,7 +84,7 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
 #define TEXT_ARMOR_GIVEN 461
 #define TEXT_ARMOR_GIFT 463
 #define KNIGHT_ARMOR_PIECES 6
-#define KNIGHT_HOUSE_RANK 9
+#define KNIGHT_HOUSE_RANK GSI(KNIGHT_HOUSE_RANK)
 #define TEXT_HOUSE_RANK 460
 /* The summoning day (daedra_offer): DAEDRA_DAYS princes' days, the entry DAEDRA_DAY_NONE is the "none" sentinel (TEXT_NO_SUMMONING); a price (100 - reputation) * SUMMON_PRICE_PER_REP + SUMMON_PRICE_BASE, at most SUMMON_PRICE_MOST (asked by TEXT_SUMMON_PRICE). */
 #define DAEDRA_DAYS GSI(DAEDRA_DAYS)

@@ -158,6 +158,7 @@ FORMATS_SRC := \
 TABLES_SRC := \
 	src/game/dagger/tables/maindat.c \
 	src/game/dagger/tables/settings.c \
+	src/game/dagger/tables/lists.c \
 	src/game/dagger/tables/itemdefs.c \
 	src/game/dagger/tables/classic.c \
 	src/game/dagger/tables/classic_enemies.c \
@@ -234,6 +235,7 @@ GFALL_GAME_SRC := \
 	src/game/dagger/tables/magicdefs.c \
 	src/game/dagger/places/place.c \
 	src/game/dagger/play/state.c \
+	src/game/dagger/play/gamelists.c \
 	src/game/dagger/play/objects.c \
 	src/game/dagger/play/people/standing.c \
 	src/game/dagger/play/people/trade.c \
@@ -570,6 +572,7 @@ DAT_SRC := \
 	src/game/dagger/formats/bsa.c \
 	src/game/dagger/tables/maindat.c \
 	src/game/dagger/tables/settings.c \
+	src/game/dagger/tables/lists.c \
 	src/game/dagger/tables/itemdefs.c \
 	src/game/dagger/tables/classic.c \
 	src/game/dagger/tables/classic_enemies.c \

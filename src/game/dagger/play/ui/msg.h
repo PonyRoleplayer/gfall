@@ -14,7 +14,7 @@
 #define MSG_TOP 2
 #define MSG_ROW 9
 #define MSG_LIFE GSF(MSG_LIFE)
-#define MSG_FADE 0.4f
+#define MSG_FADE GSF(MSG_FADE)
 
 /* Adds an entry; null clears the feed. */
 void msg_set(const char *text);

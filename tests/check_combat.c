@@ -22,6 +22,9 @@
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/tables.h"
 #include "game/dagger/play/people/law.h"
+#include "game/dagger/play/gamelists.h"
+#include "game/dagger/tables/lists.h"
+#include "engine/ui/cmd.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/tables/magic.h"
@@ -685,6 +688,12 @@ static int mod_put(void *ctx, const void *src, df_u32 n)
 #define MOD_TUNED_CHANCE 55
 #define MOD_TUNED_TOO_BIG 5000
 #define MOD_TUNED_MINUTES 720
+/* Records edited in the game: a template's worth, a body shape's number; and by the console's words a dye chance and template 141's weight. */
+#define MOD_EDIT_VALUE 77
+#define MOD_EDIT_SHAPE 3
+#define MOD_CONSOLE_CHANCE 33
+#define MOD_CONSOLE_TEMPLATE 141
+#define MOD_CONSOLE_WEIGHT 9
 static void mod_clothing(void)
 {
     ModBytes base, mod;
@@ -696,6 +705,7 @@ static void mod_clothing(void)
     int mens, slot;
 
     memset(&base, 0, sizeof(base)); memset(&mod, 0, sizeof(mod));
+    game_lists_register();
     check_expect(maindat_import(mod_put, &base), "mod clothing: MAIN.DAT was not cooked");
     maindat_reset();
     maindat_merge(base.bytes, base.n, MAINDAT_NAME);
@@ -737,7 +747,7 @@ static void mod_clothing(void)
     {
         df_u8 *saved;
         df_u32 saved_n = 0;
-        int chance = settings_find("armor_leather_chance"), wait = settings_find("WANTED_MINUTES"), written;
+        int chance = settings_find("armor_leather_chance"), wait = settings_find("WANTED_MINUTES"), written, was_value, was_shape, first_template, body_shape_second = body_shape(1);
 
         maindat_reset();
         maindat_merge(base.bytes, base.n, MAINDAT_NAME);
@@ -748,18 +758,34 @@ static void mod_clothing(void)
         settings_set(chance, (float)MOD_TUNED_TOO_BIG);
         check_expect(ARMOR_LEATHER_CHANCE == PERCENT, "settings: a value set live past its limit was not held");
         settings_set(chance, (float)MOD_TUNED_CHANCE);
+        /* Records edited in the game: the first men's clothing's worth, and the first body shape's number (a list). Both read at once; a bad field or number is refused. */
+        was_value = item_def(ITEM_GROUP_MENS_CLOTHING, 0)->value; was_shape = body_shape(0); first_template = template_index(ITEM_GROUP_MENS_CLOTHING, 0);
+        check_expect(maindat_edit("template", first_template, "value", "77") && item_def(ITEM_GROUP_MENS_CLOTHING, 0)->value == MOD_EDIT_VALUE &&
+                     maindat_edit("list", (df_i32)list_id("item_shape"), "value", "3") && body_shape(0) == MOD_EDIT_SHAPE && body_shape(1) == body_shape_second && maindat_edits() == 2,
+                     "record edits: a field set in the game is not what the lookups read");
+        check_expect(!maindat_edit("template", first_template, "no_such", "1") && !maindat_edit("template", first_template, "value", "many") &&
+                     !maindat_edit("setting", 1, "value", "1") && !maindat_edit("NOPE", 1, "value", "1") && maindat_edits() == 2, "record edits: a bad edit was taken");
+        /* The console's own words for the same. */
+        cmd_run("setting dye_keep_chance 33");
+        cmd_run("rec template 141 weight 9");
+        check_expect(DYE_KEEP_CHANCE == MOD_CONSOLE_CHANCE && rec_row(template_table(), MOD_CONSOLE_TEMPLATE) &&
+                     ((const TemplateRow *)rec_row(template_table(), MOD_CONSOLE_TEMPLATE))->weight == MOD_CONSOLE_WEIGHT && maindat_edits() == 3,
+                     "console: setting and rec did not set what they were told");
         written = maindat_write_settings("tuned");
         saved = vfs_read_beside(MAINDAT_DIR "\\TUNED.DAT", &saved_n);
-        check_expect(written == 2 && saved && saved_n > 0 && maindat_write_settings("no good") < 0 && maindat_write_settings("main") < 0, "settings: the changed settings were not written as a mod");
+        check_expect(written == 6 && saved && saved_n > 0 && maindat_write_settings("no good") < 0 && maindat_write_settings("main") < 0, "settings: the changed settings were not written as a mod");
         /* A program started afresh: the defaults, then MAIN.DAT and the mod. */
         maindat_reset();
         maindat_merge(base.bytes, base.n, MAINDAT_NAME);
         maindat_apply();
-        check_expect(ARMOR_LEATHER_CHANCE != MOD_TUNED_CHANCE && maindat_write_settings("tuned") == 0, "settings: MAIN.DAT alone did not put the settings back, or a mod of nothing was written");
+        check_expect(ARMOR_LEATHER_CHANCE != MOD_TUNED_CHANCE && maindat_write_settings("tuned") == 0 && item_def(ITEM_GROUP_MENS_CLOTHING, 0)->value == was_value &&
+                     body_shape(0) == was_shape && maindat_edits() == 0, "settings: MAIN.DAT alone did not put the settings and the records back, or a mod of nothing was written");
         check_expect(saved && maindat_merge(saved, saved_n, "TUNED.DAT"), "settings: the written mod did not merge");
         maindat_apply();
-        check_expect(ARMOR_LEATHER_CHANCE == MOD_TUNED_CHANCE && WANTED_MINUTES == MOD_TUNED_MINUTES && DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE),
-                     "settings: the written mod does not give the values that were set, and those alone");
+        check_expect(ARMOR_LEATHER_CHANCE == MOD_TUNED_CHANCE && WANTED_MINUTES == MOD_TUNED_MINUTES && DYE_KEEP_CHANCE == MOD_CONSOLE_CHANCE &&
+                     MATERIAL_SCALE == settings_default(GS_MATERIAL_SCALE), "settings: the written mod does not give the values that were set, and those alone");
+        check_expect(item_def(ITEM_GROUP_MENS_CLOTHING, 0)->value == MOD_EDIT_VALUE && body_shape(0) == MOD_EDIT_SHAPE && body_shape(1) == body_shape_second,
+                     "record edits: the written mod does not give the records' edited fields");
         fs_delete(MAINDAT_DIR "\\TUNED.DAT");
     }
     /* MAIN.DAT alone again. */

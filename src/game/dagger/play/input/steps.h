@@ -1,5 +1,6 @@
 #ifndef GFALL_STEPS_H
 #define GFALL_STEPS_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * The player's footsteps: footstep_sounds (src/lifted/click.c 1237..1276), called every frame of play.
@@ -18,7 +19,7 @@
  */
 #define FOOTSTEP_STRIDE 100.0f
 /* Ours: a way longer than any frame's walk (a door, a teleport, the stream's origin moved) is a new place to stride from, not a step. */
-#define FOOTSTEP_JUMP 1024.0f
+#define FOOTSTEP_JUMP GSF(FOOTSTEP_JUMP)
 
 enum {
     /* The first five are also a dungeon floor's kinds, in FALL.EXE's order (the plane's byte, click.c 1262). */

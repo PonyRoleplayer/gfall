@@ -61,10 +61,10 @@ static const Rect g_compass_rect = { 3, 172, 76, 17 };
  * view. High and steep, above where the slice cuts the ceilings away, so it looks
  * down into the rooms as DFU's 3D view does, not at a room's walls from within it.
  */
-#define BACK_DIST 700.0f
-#define BACK_RISE 1100.0f
-#define BACK_PITCH -1.0f
-#define BACK_FOV 45.0f
+#define BACK_DIST GSF(BACK_DIST)
+#define BACK_RISE GSF(BACK_RISE)
+#define BACK_PITCH GSF(BACK_PITCH)
+#define BACK_FOV GSF(BACK_FOV)
 /* The ground under the map: near classic's dark, ours. */
 #define GROUND_RGB 0x141418ul
 /* What the chrome's own index 0 becomes, so that 0 is clear only in the hole: a near black under ART_PAL.COL. */

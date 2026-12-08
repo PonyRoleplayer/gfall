@@ -21,7 +21,7 @@
 /* ai_stealth_check: a creature further than STEALTH_RANGE never notices; the player is unnoticed when a roll of 1..100 is over (stealth skill * distance / STEALTH_RANGE) * STEALTH_MULTIPLIER;
  * a player moving faster than 1/STEALTH_MOMENTUM_DIV of the walk speed is always noticed by one that has met them. */
 #define STEALTH_RANGE GSI(STEALTH_RANGE)
-#define STEALTH_MULTIPLIER 2
+#define STEALTH_MULTIPLIER GSI(STEALTH_MULTIPLIER)
 #define STEALTH_MOMENTUM_DIV GSI(STEALTH_MOMENTUM_DIV)
 /* monster_pacify_check: the chance is PACIFY_BASE (PACIFY_BASE_ARMED with a weapon drawn) plus Personality / PACIFY_PER_DIV, plus Etiquette / PACIFY_ETIQUETTE_DIV for a class enemy, and the
  * creature is calmed when a roll of 1..PACIFY_ROLL is not over it. The reseed's hash is ours. */

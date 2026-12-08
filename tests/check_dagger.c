@@ -36,6 +36,9 @@
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/tables/settings.h"
+#include "game/dagger/tables/lists.h"
+#include "game/dagger/tables/tables.h"
+#include "game/dagger/play/gamelists.h"
 #include "game/dagger/tables/calendar.h"
 #include "engine/scene/weather.h"
 #include "engine/scene/clock.h"
@@ -427,6 +430,9 @@ static void check_data(void)
 #define EXT_STEEL 1
 #define EXT_STEEL_VALUE 5
 #define EXT_LOOT_CHANCE 77
+/* What the mod adds to the first body shape's number, and fewer lists than the game registers. */
+#define EXT_SHAPE_MORE 1
+#define EXT_LISTS_LEAST 100
 /* The mod's own table: a tag no table of the program has, two records. */
 typedef struct ExtNote { df_u32 id; char words[32]; df_i16 weight[3]; float share; } ExtNote;
 #define EXT_NOTE_WEIGHT 7
@@ -449,8 +455,18 @@ static void check_extension(void)
     RecTable *extra;
     char words[32];
     df_i32 number;
-    int fields[4], i, k, mens, gems, same, unique, weapons, steel_weight, loot_second;
+    int fields[4], i, k, mens, gems, same, unique, weapons, steel_weight, loot_second, shape, shape_of_second;
 
+    /* The game's tables of numbers are registered and MAIN.DAT cooked again with them in it, as the game's start does (tables/lists.h). */
+    game_lists_register();
+    g_main.n = 0;
+    check_expect(maindat_import(put_mem, &g_main), "lists: MAIN.DAT was not cooked with the lists registered");
+    maindat_reset();
+    maindat_merge(g_main.bytes, g_main.n, MAINDAT_NAME);
+    maindat_apply();
+    shape = body_shape(0);
+    check_expect(lists_count() > EXT_LISTS_LEAST && !lists_clash() && list_table()->count == lists_rows_expected() && maindat_whole() && lists_bind() == 0,
+                 "lists: the game's tables of numbers are not all in MAIN.DAT as FALL.EXE has them, or two names clash");
     /* MAIN.DAT's settings are the program's defaults, a row each, and no two names hash alike. */
     same = setting_table()->count == GS_COUNT; unique = 1;
     for (i = 0; i < GS_COUNT; i++) {
@@ -464,7 +480,7 @@ static void check_extension(void)
     check_expect(unique, "settings: two settings' names hash to one id");
     check_expect(setting_id("dye_keep_chance") == setting_id("DYE_KEEP_CHANCE"), "settings: a name's id depends on its case");
     /* FALL.EXE's templates and groups came through the records unchanged. */
-    mens = item_kinds(ITEM_GROUP_MENS_CLOTHING); gems = item_kinds(ITEM_GROUP_GEM);
+    mens = item_kinds(ITEM_GROUP_MENS_CLOTHING); gems = item_kinds(ITEM_GROUP_GEM); shape_of_second = body_shape(1);
     def = item_def(ITEM_GROUP_GEM, 0);
     check_expect(template_table()->count == ITEM_TEMPLATES_BASE && def && strcmp(def->name, "Ruby") == 0 && template_index(ITEM_GROUP_GEM, 0) == 0 &&
                  item_def(ITEM_GROUP_MENS_CLOTHING, mens) == 0 && mens > 0 && item_slot(ITEM_GROUP_WEAPON, 0) >= 0 && item_slot(ITEM_GROUP_GEM, 0) >= 0,
@@ -508,6 +524,18 @@ static void check_extension(void)
         for (i = 1; i < LOOT_COLUMNS; i++) { loot.chance[i] = item_loot_list(0)[i]; }
         rec_put_rows(put_mem, &mod, &loot_list_schema, &loot, 1, 0, 0);
     }
+    /* A list: the first body shape's number (tables/itemdata.h's g_shape, "item_shape"), its first value alone. */
+    {
+        ListRow list;
+
+        memset(&list, 0, sizeof(list));
+        list.id = list_id("item_shape"); list.value[0] = shape + EXT_SHAPE_MORE;
+        for (i = 1; i < LIST_PART; i++) { list.value[i] = 0; }
+        fields[0] = 0; fields[1] = field_of(&list_schema, "value");
+        /* The whole row's values are carried, so the rest are written as FALL.EXE has them. */
+        for (i = 1; i < PLAYER_RACES; i++) { list.value[i] = body_shape(i); }
+        rec_put_rows(put_mem, &mod, &list_schema, &list, 1, fields, 2);
+    }
     /* A table of its own. */
     memset(note, 0, sizeof(note));
     note[0].id = 1; df_copy(note[0].words, "Hello", (int)sizeof(note[0].words)); note[0].weight[1] = EXT_NOTE_WEIGHT; note[0].share = 0.5f;
@@ -531,6 +559,7 @@ static void check_extension(void)
     check_expect(material_value(EXT_STEEL) == EXT_STEEL_VALUE && material_weight(EXT_STEEL) == steel_weight && strcmp(material_name(EXT_STEEL), "Steel") == 0 &&
                  strcmp(material_name(0), "Iron") == 0, "metals: a mod's value for steel changed more than that, or did not reach the lookup");
     check_expect(item_loot_list(0)[0] == EXT_LOOT_CHANCE && item_loot_list(0)[1] == loot_second, "loot lists: a mod's chance did not reach the list");
+    check_expect(body_shape(0) == shape + EXT_SHAPE_MORE && body_shape(1) == shape_of_second, "lists: a mod's number did not reach the array the code reads, or changed its neighbours");
     extra = maindat_extra("NOTE");
     check_expect(extra && extra->count == 2 && maindat_extra_count() == 1 && maindat_find("NOTE") == extra, "extra tables: a mod's own table was not kept");
     check_expect(extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT &&
@@ -557,7 +586,7 @@ static void check_extension(void)
     maindat_apply();
     check_expect(DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE) && ARMOR_LEATHER_CHANCE == settings_default(GS_ARMOR_LEATHER_CHANCE) &&
                  item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens && !maindat_extra("NOTE") && maindat_extra_count() == 0 &&
-                 material_value(EXT_STEEL) != EXT_STEEL_VALUE && weapon_damage(weapons, 1) == 0 && item_loot_list(0)[0] != EXT_LOOT_CHANCE,
+                 material_value(EXT_STEEL) != EXT_STEEL_VALUE && weapon_damage(weapons, 1) == 0 && item_loot_list(0)[0] != EXT_LOOT_CHANCE && body_shape(0) == shape,
                  "extension: MAIN.DAT alone did not put the settings, the groups and the tables back");
 }
 

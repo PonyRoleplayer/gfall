@@ -38,8 +38,8 @@
 #define INN_NIGHT_PRICE GSI(INN_NIGHT_PRICE)
 #define HOURS_PER_DAY GSI(HOURS_PER_DAY)
 #define SHIP_DAY_PRICE GSI(SHIP_DAY_PRICE)
-#define SUN_ARRIVAL_MINUTE 1090
-#define MORNING_ARRIVAL_MINUTE 370
+#define SUN_ARRIVAL_MINUTE GSI(SUN_ARRIVAL_MINUTE)
+#define MORNING_ARRIVAL_MINUTE GSI(MORNING_ARRIVAL_MINUTE)
 
 static int absolute(int n) { return n < 0 ? -n : n; }
 void journey_plan(int sx, int sy, int ex, int ey, int reckless, int camp,

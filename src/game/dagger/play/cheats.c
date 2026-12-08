@@ -9,6 +9,8 @@
 #include "engine/ui/cmd.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/maindat.h"
+#include "game/dagger/tables/lists.h"
+#include "engine/core/mem.h"
 #include "engine/core/log.h"
 
 static int g_god;
@@ -154,14 +156,81 @@ static void setting_command(int argc, char **argv)
     else if (!n) { log_text(LOG_PRINT, "No setting's name holds that."); }
 }
 
+/*
+ * A record in the console (docs/extending.md, Editing in the game): `rec table id` shows the record's fields; `rec table id field value` sets one (numbers with commas
+ * between for an array, text to the end of the line), bound at once and remembered for modsave. The id is a number; a list's is its name, with +N for a later part.
+ */
+/* The most elements of an array a line shows, and the room of a line of them. */
+#define REC_SHOWN 12
+#define REC_LINE 160
+static int rec_id(const RecTable *t, const char *text, df_i32 *id)
+{
+    char name[LIST_NAME];
+    int k, part = 0, value;
+
+    if (cmd_parse_int(text, &value)) { *id = value; return 1; }
+    if (t != list_table()) { return 0; }
+    for (k = 0; k < LIST_NAME - 1 && text[k] && text[k] != '+'; k++) { name[k] = text[k]; }
+    name[k] = 0;
+    if (text[k] == '+' && !cmd_parse_int(text + k + 1, &part)) { return 0; }
+    if (text[k] && text[k] != '+') { return 0; }
+    *id = (df_i32)(list_id(name) + (df_u32)part);
+    return 1;
+}
+
+static void rec_command(int argc, char **argv)
+{
+    char line[REC_LINE], value[REC_LINE];
+    RecTable *t;
+    const RecSchema *sc;
+    const df_u8 *row;
+    df_i32 id, number;
+    int i, e, k, n;
+
+    t = argc >= 3 ? maindat_find(argv[1]) : 0;
+    if (!t || !rec_id(t, argv[2], &id)) { log_text(LOG_PRINT, "rec table id [field [value]]: a table's tag or name (template, itemgroup, weaponstat, metal, loottable, list, enemy...) and a record's id."); return; }
+    sc = t->schema;
+    if (argc >= 5) {
+        /* The value as typed, the words joined again. */
+        for (i = 4, n = 0; i < argc; i++) {
+            for (k = 0; argv[i][k] && n < REC_LINE - 2; k++) { value[n++] = argv[i][k]; }
+            if (i + 1 < argc) { value[n++] = ' '; }
+        }
+        value[n] = 0;
+        if (!maindat_edit(argv[1], id, argv[3], value)) { log_text(LOG_PRINT, "Not set: no such field, a number out of the field's range, or the settings' table (use setting)."); return; }
+        log_print(LOG_PRINT, "%s %d: %s set. %d edits to save with modsave.", sc->table, (int)id, argv[3], maindat_edits());
+        return;
+    }
+    row = (const df_u8 *)rec_row(t, id);
+    if (!row) { log_text(LOG_PRINT, "No such record."); return; }
+    for (i = 1; i < sc->nfield; i++) {
+        const RecField *f = &sc->field[i];
+
+        if (argc == 4 && !df_eq(argv[3], f->name)) { continue; }
+        if (f->type == REC_TEXT) { log_print(LOG_PRINT, "%s = %s", f->name, (const char *)(row + f->offset)); continue; }
+        n = log_format(line, REC_LINE, "%s =", f->name);
+        for (e = 0; e < f->count && e < REC_SHOWN && n < REC_LINE - 16; e++) {
+            const df_u8 *p = row + f->offset + e * f->size;
+
+            if (f->type == REC_FLOAT) { float real; mem_copy(&real, p, sizeof(real)); number = df_iround(real * 1000.0f); n += log_format(line + n, REC_LINE - n, " %d.%03d", (int)(number / 1000), (int)(number < 0 ? -number % 1000 : number % 1000)); continue; }
+            if (f->size == 1) { number = f->type == REC_INT ? (df_i32)(signed char)p[0] : (df_i32)p[0]; }
+            else if (f->size == 2) { number = f->type == REC_INT ? (df_i32)df_ri16(p) : (df_i32)df_ru16(p); }
+            else { number = (df_i32)df_ru32(p); }
+            n += log_format(line + n, REC_LINE - n, " %d", (int)number);
+        }
+        if (f->count > REC_SHOWN) { log_format(line + n, REC_LINE - n, " ... (%d in all)", (int)f->count); }
+        log_text(LOG_PRINT, line);
+    }
+}
+
 static void modsave_command(int argc, char **argv)
 {
     int n;
 
     if (argc != 2) { log_text(LOG_PRINT, "modsave name: write the changed settings as DATA\\NAME.DAT (up to eight letters and digits)."); return; }
     n = maindat_write_settings(argv[1]);
-    if (n > 0) { log_print(LOG_PRINT, "%d settings written to DATA\\%s.DAT. Add that name to DATA\\LOADORDR.TXT to play with it.", n, argv[1]); }
-    else if (!n) { log_text(LOG_PRINT, "No setting is changed: nothing written."); }
+    if (n > 0) { log_print(LOG_PRINT, "%d settings and edited fields written to DATA\\%s.DAT. Add that name to DATA\\LOADORDR.TXT to play with it.", n, argv[1]); }
+    else if (!n) { log_text(LOG_PRINT, "No setting is changed and no record edited: nothing written."); }
     else { log_text(LOG_PRINT, "The mod could not be written (a name of up to eight letters and digits, in a folder the game may write to)."); }
 }
 
@@ -173,7 +242,8 @@ void cheats_startup(void)
     cmd_add("gold",gold_command,"amount","Add gold to the player (a negative amount takes it away).");
     cmd_add("wait",wait_command,"hh:mm [day month]","Pass the time to the next such hour, or that hour of a day of the year.");
     cmd_add("setting",setting_command,"[name [value]]","A rule's number (docs/extending.md): list the changed ones, find by name, read one, or set one now.");
-    cmd_add("modsave",modsave_command,"name","Write the changed settings as a mod, DATA\\NAME.DAT.");
+    cmd_add("rec",rec_command,"table id [field [value]]","A record of MAIN.DAT's tables (docs/extending.md): show it, or set one field now.");
+    cmd_add("modsave",modsave_command,"name","Write the changed settings and the edited records as a mod, DATA\\NAME.DAT.");
     curse_commands();
     events_commands();
     if (cmd_var("tgm",god_mode,god_set,0,1,"God mode: certain hits and protected vitals.")) {

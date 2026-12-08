@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "game/dagger/play/ui/screen.h"
 #include "game/dagger/play/quests/quest.h"
@@ -98,7 +99,7 @@ const df_u8 *seam_cast_screen(const df_u8 **palette)
  * engine's gfx_eye_light is the colour a sprite standing at the camera gets, white when unlit; each hand picture's palette is the art palette times HAND_LIGHT_FLOOR plus the rest of the way by that
  * colour, entry 0 (the cutout's key) untouched. The colour is held to HAND_LIGHT_STEP-bit steps so the palette is resent only when it moves enough to see.
  */
-#define HAND_LIGHT_FLOOR 40
+#define HAND_LIGHT_FLOOR GSI(HAND_LIGHT_FLOOR)
 #define HAND_LIGHT_FULL 256
 #define HAND_LIGHT_STEP 8
 #define HAND_PALETTE_BYTES 768

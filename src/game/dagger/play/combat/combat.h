@@ -43,7 +43,7 @@
 #define HURT_FADE_PER_SECOND GSI(HURT_FADE_PER_SECOND)
 /* item_wear: a blow wears an item by a tenth of its damage rounded, and about one time in five wears it by one when that came to nothing. */
 #define WEAR_PERCENT GSI(WEAR_PERCENT)
-#define WEAR_ROUND 50
+#define WEAR_ROUND GSI(WEAR_ROUND)
 #define WEAR_LAST_CHANCE 20
 
 /*
@@ -61,7 +61,7 @@
 #define MELEE_ARC GSI(MELEE_ARC)
 #define MELEE_ARC_SKIP GSI(MELEE_ARC_SKIP)
 #define BACKSTAB_ARC GSI(BACKSTAB_ARC)
-#define BACKSTAB_MULTIPLIER 3
+#define BACKSTAB_MULTIPLIER GSI(BACKSTAB_MULTIPLIER)
 /* The HUD's line when the player's weapon is of a lesser material than the creature can be hurt by (FALL.EXE's string at 0x170968, said in qkey.c's blow; the blow then misses). */
 #define TEXT_WEAPON_INEFFECTIVE "The material of the weapon you are using is ineffective."
 #define BODY_PART_ROLLS 20
@@ -101,7 +101,7 @@
 #define ARROW_START_DOWN 6.0f
 /* The nearest the player's arrow is aimed to cross the view's centre: a wall closer than this does not pull it harder. */
 #define ARROW_CONVERGE_MIN GSF(ARROW_CONVERGE_MIN)
-#define KNOCK_WALL_RATIO 0.5f
+#define KNOCK_WALL_RATIO GSF(KNOCK_WALL_RATIO)
 /* DAGGER.SND: a blow that hurts is one of SOUND_HIT_COUNT from SOUND_HIT_FIRST; a parry one of SOUND_PARRY_FIRST..SOUND_PARRY_LAST; a creature's blow SOUND_CLAW_HIT_FIRST or the next, or
  * SOUND_CLAW_MISS; a creature dying SOUND_DEATH. Watcom's rand() is 0..RAND_MAX_WATCOM. */
 #define SOUND_HIT_FIRST 378

@@ -86,6 +86,7 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 | `WPNS` | `weaponstat` | `WeaponStatRow` | `itemdefs.c` | a weapon's damage range, sound and skill, by its index among the weapons (the game's own; the legacy `WEAP` is the retired first game's) |
 | `METL` | `metal` | `MetalRow` | `itemdefs.c` | the ten metals: name, share of the material roll, value, weight, condition and to-hit numbers |
 | `LTBL` | `loottable` | `LootTableRow` | `itemdefs.c` | FALL.EXE's 21 loot lists, 15 chance numbers each |
+| `LIST` | `list` | `ListRow` | `lists.c` | every other table of plain numbers of the game, registered by name (`shop_takes`, `guild_rank_primary`...), 64 values a row, id = the name's hash + the part; written back into the game's own arrays. Only the game registers them. `docs/extending.md`, 2 |
 | `HOLI` | `holiday` | `Holiday` | `commerce.c` | a holiday every city keeps, by row id month × 30 + day (from 1): its name and flags (shops shut, prices halved, weapons halved, temple cure, temple half, free room, free drink) |
 
 `maindat.c`'s `g_tables` lists the tables a `.DAT` may carry, a function a table. A new table means:
@@ -94,7 +95,7 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 3. its rows in `maindat_import`;
 4. a test.
 
-A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 23.
+A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 24.
 
 **A field's name is under 16 characters**, or a chunk cuts it and it never matches; `check_data` checks every schema's names. The tables planned next, with their sources and order, are in `docs/game.md` (Data): the location index and world map, climates, items, weapons, spells, races, classes, factions, the calendar.
 
@@ -166,7 +167,7 @@ health_min = 30           # the rat: this field alone
 
 - `#` starts a comment line.
 - A section repeated for the same id adds to it.
-- An id is a number, a sum of products of numbers (`[itemgroup 6*256+41]`), or a name, hashed (`[setting dye_keep_chance]`); a dump prints a setting by its name.
+- An id is a number, a sum of products of numbers (`[itemgroup 6*256+41]`), or a name, hashed (`[setting dye_keep_chance]`, `[list item_shape]`, `[list combat_encounter+3]` for a list's later part); a dump prints a setting and a list by name.
 - A table the program has no schema for is declared first, `[table TAG name]` and a `field = name type [count]` line a field (`docs/extending.md`, 3); a dump prints the declaration.
 - `build` writes one chunk for each table and set of fields, so each record carries only what its text named.
 - An error names the file and line (`goblins.txt:4: no such field: helth_max`), and nothing is written.

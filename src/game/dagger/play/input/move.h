@@ -123,7 +123,7 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
 #define PITCH_LIMIT 455
 #define LOOK_KEY_SPEED 160.0f
 #define WALK_ADD GSI(WALK_ADD)
-#define ATTRIBUTE_NEUTRAL 50
+#define ATTRIBUTE_NEUTRAL GSI(ATTRIBUTE_NEUTRAL)
 #define WALK_SPEED_ADD (WALK_ADD - ATTRIBUTE_NEUTRAL)
 #define CROUCH_SPEED_ADD GSI(CROUCH_SPEED_ADD)
 #define RUN_BASE 320
@@ -166,7 +166,7 @@ int move_water_depth(void);
  *
  * Ours: the view eases down and up at WADE_EYE_SPEED (the original jumps), and never sinks under WADE_EYE_LEAST above the ground (the original puts a croucher's view under it).
  */
-#define WADE_EYE_DROP 50.0f
+#define WADE_EYE_DROP GSF(WADE_EYE_DROP)
 #define WADE_EYE_SPEED GSF(WADE_EYE_SPEED)
 #define WADE_EYE_LEAST 12.0f
 /* The feet are on the land when no higher over its level than this (a float's noise; a pier stands far over it). */

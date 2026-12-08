@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/people/trade.h"
 #include "game/dagger/tables/magic.h"
@@ -319,3 +320,16 @@ void magic_shop_stock(df_u32 container, int quality, int soul_traps)
 }
 
 int magic_item_artifact(df_u32 item) { int entry = magic_item_def(item); return entry >= 0 && magic_def_artifact(entry); }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "enchant_enchant_code", g_enchant_code, 2, 1, (df_u32)sizeof(g_enchant_code) },
+    { "enchant_enchant_by_param", g_enchant_by_param, 2, 1, (df_u32)sizeof(g_enchant_by_param) },
+    { "enchant_enchant_fixed", g_enchant_fixed, 2, 1, (df_u32)sizeof(g_enchant_fixed) },
+    { "enchant_magic_kind0", g_magic_kind0, 1, 0, (df_u32)sizeof(g_magic_kind0) },
+    { "enchant_magic_kind1", g_magic_kind1, 1, 0, (df_u32)sizeof(g_magic_kind1) }
+};
+void lists_of_magicitem(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

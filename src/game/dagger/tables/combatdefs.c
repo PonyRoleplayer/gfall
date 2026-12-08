@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/combatdefs.h"
 #include "game/dagger/tables/enemies.h"
@@ -72,3 +73,27 @@ int swing_hit(int sector) { return g_swing_hit[sector & 15]; }
 int swing_damage(int sector) { return g_swing_damage[sector & 15]; }
 int swing_sound(int index) { return index >= 0 && index < 18 ? g_swing_sound[index] : 374; }
 int struck_part(int roll) { return g_body_part[roll >= 0 && roll < 20 ? roll : 0]; }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "combat_nav_angle", g_nav_angle, 4, 1, (df_u32)sizeof(g_nav_angle) },
+    { "combat_encounter", g_encounter, 1, 0, (df_u32)sizeof(g_encounter) },
+    { "combat_cif", g_cif, 1, 0, (df_u32)sizeof(g_cif) },
+    { "combat_swing", g_swing, 1, 0, (df_u32)sizeof(g_swing) },
+    { "combat_swing_hit", g_swing_hit, 2, 1, (df_u32)sizeof(g_swing_hit) },
+    { "combat_swing_damage", g_swing_damage, 2, 1, (df_u32)sizeof(g_swing_damage) },
+    { "combat_weapon_skill", g_weapon_skill, 1, 0, (df_u32)sizeof(g_weapon_skill) },
+    { "combat_body_part", g_body_part, 1, 0, (df_u32)sizeof(g_body_part) },
+    { "combat_corpse", g_corpse, 2, 0, (df_u32)sizeof(g_corpse) },
+    { "combat_swing_sound", g_swing_sound, 2, 1, (df_u32)sizeof(g_swing_sound) },
+    { "combat_parry", g_parry, 1, 0, (df_u32)sizeof(g_parry) },
+    { "combat_weight", g_weight, 2, 1, (df_u32)sizeof(g_weight) },
+    { "combat_class_kind", g_class_kind, 1, 0, (df_u32)sizeof(g_class_kind) },
+    { "combat_category", g_category, 1, 0, (df_u32)sizeof(g_category) },
+    { "combat_language", g_language, 1, 0, (df_u32)sizeof(g_language) },
+    { "combat_monster", g_monster, 2, 0, (df_u32)sizeof(g_monster) }
+};
+void lists_of_combatdefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

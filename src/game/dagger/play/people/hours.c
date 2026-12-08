@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/hours.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/tables/hoursdata.h"
@@ -41,3 +42,13 @@ int building_hours(int type, int *open, int *close)
     *open = g_open_hour[type]; *close = g_close_hour[type];
     return 1;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "hours_open_hour", g_open_hour, 1, 0, (df_u32)sizeof(g_open_hour) },
+    { "hours_close_hour", g_close_hour, 1, 0, (df_u32)sizeof(g_close_hour) }
+};
+void lists_of_hours(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

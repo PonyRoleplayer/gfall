@@ -463,9 +463,9 @@ static void infection_tick(void)
 
 /* disease_start_cure_quest (9.3): every 84 days a vampire has 22 in 100 and a lycanthrope 29 in 100 of being offered the cure quest; every 266 days a vampire may be offered a clan quest (P0B once the first P0A was picked). */
 /* A roll under CURE_OFFER_BELOW offers the cure (a vampire rolls from VAMPIRE_CURE_LOW, so 20 in 91), and under CLAN_QUEST_BELOW the clan quest. */
-#define CURE_OFFER_BELOW 30
+#define CURE_OFFER_BELOW GSI(CURE_OFFER_BELOW)
 #define VAMPIRE_CURE_LOW 10
-#define CLAN_QUEST_BELOW 50
+#define CLAN_QUEST_BELOW GSI(CLAN_QUEST_BELOW)
 #define CURE_PERIOD 120960u
 #define CLAN_PERIOD 383040u
 

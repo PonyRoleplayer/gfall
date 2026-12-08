@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/formats/factionfile.h"
@@ -579,3 +580,13 @@ void guards_dismiss(void)
     }
     guards_reset();
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "law_crime_loss", g_crime_loss, 4, 1, (df_u32)sizeof(g_crime_loss) },
+    { "law_crime_fine", g_crime_fine, 2, 1, (df_u32)sizeof(g_crime_fine) }
+};
+void lists_of_law(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

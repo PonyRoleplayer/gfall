@@ -30,14 +30,14 @@ enum { DEATH_NONE, DEATH_STAGGER, DEATH_FALL, DEATH_DOWN, DEATH_FADE, DEATH_FUNE
 
 #define DEATH_STAGGER_SECONDS GSF(DEATH_STAGGER_SECONDS)
 #define DEATH_FALL_SECONDS GSF(DEATH_FALL_SECONDS)
-#define DEATH_DOWN_GRACE 0.75f
+#define DEATH_DOWN_GRACE GSF(DEATH_DOWN_GRACE)
 #define DEATH_FADE_SECONDS GSF(DEATH_FADE_SECONDS)
-#define DEATH_REEL_HZ 2.5f
+#define DEATH_REEL_HZ GSF(DEATH_REEL_HZ)
 #define DEATH_REEL_LEAST 0.02f
 #define DEATH_REEL_MOST 0.09f
-#define DEATH_REEL_SINK 0.15f
+#define DEATH_REEL_SINK GSF(DEATH_REEL_SINK)
 /* FALL.EXE's sink: the camera ends 20 units over the feet (main.c: player_object->y - 20). */
-#define DEATH_EYE_FLOOR 20.0f
+#define DEATH_EYE_FLOOR GSF(DEATH_EYE_FLOOR)
 /* A quarter turn: the view lying on its side. */
 #define DEATH_ROLL_DOWN 1.5707963f
 /* DAGGER.SND's body falling (BodyFall), the sound FALL.EXE plays as a creature dies. */

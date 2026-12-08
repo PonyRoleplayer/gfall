@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/guild.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/play/state.h"
@@ -733,3 +734,21 @@ const char *prince_flc_of(int prince)
 {
     return prince >= 1 && prince <= DAEDRA_PRINCES ? g_prince_flc[g_prince_index[prince]] : 0;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "guild_guild_message", g_guild_message, 2, 1, (df_u32)sizeof(g_guild_message) },
+    { "guild_rank_primary", g_rank_primary, 1, 0, (df_u32)sizeof(g_rank_primary) },
+    { "guild_rank_secondary", g_rank_secondary, 1, 0, (df_u32)sizeof(g_rank_secondary) },
+    { "guild_service_faction", g_service_faction, 2, 1, (df_u32)sizeof(g_service_faction) },
+    { "guild_trainer_faction", g_trainer_faction, 2, 1, (df_u32)sizeof(g_trainer_faction) },
+    { "guild_skill_advance", g_skill_advance, 2, 1, (df_u32)sizeof(g_skill_advance) },
+    { "guild_daedra_day", g_daedra_day, 2, 0, (df_u32)sizeof(g_daedra_day) },
+    { "guild_daedra_weather", g_daedra_weather, 1, 0, (df_u32)sizeof(g_daedra_weather) },
+    { "guild_prince_index", g_prince_index, 1, 0, (df_u32)sizeof(g_prince_index) },
+    { "guild_daedra_kind", g_daedra_kind, 1, 0, (df_u32)sizeof(g_daedra_kind) }
+};
+void lists_of_guild(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

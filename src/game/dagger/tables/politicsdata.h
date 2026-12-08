@@ -78,7 +78,7 @@ static const unsigned char g_region_neighbours[62][REGION_NEIGHBOURS] = {
  * original's entry for region 17 is 8, a Daedra prince (Hermaeus Mora, the only entry that is no temple order: a slip); it is 0 here, so Daggerfall's plague moves no temple.
  * %god in that region is Kynareth's on the user's word (politics_region_temple, politics.h).
  */
-static const short g_temple_by_region[62] = {
+static short g_temple_by_region[62] = {
 106, 82, 0, 0, 0, 98, 0, 0, 0, 92, 0, 106, 0, 0, 0, 84, 36, 0, 84, 88, 82, 88, 98, 92, 0, 0, 82, 0, 0, 0, 0, 0, 88, 94, 36, 94, 106, 84, 106, 106, 88, 98, 82, 98, 84, 94, 36, 88, 94, 36, 98, 84, 106, 88, 106, 88, 92, 84, 98, 88, 82, 94
 };
 /* region_event_flag_groups (0x178E58): the group of each of the 29 region flags; a flag set clears the others of its group. */

@@ -14,7 +14,7 @@
 #define BOW_RELOAD_SPEED_BASE 100
 #define BOW_RELOAD_PER_SPD GSI(BOW_RELOAD_PER_SPD)
 #define BOW_RELOAD_BASE 1000
-#define BOW_RELOAD_FLOOR 200
+#define BOW_RELOAD_FLOOR GSI(BOW_RELOAD_FLOOR)
 /* The swing's sector is the mouse angle >> SWING_SECTOR_SHIFT (16 sectors); a swing needs a mouse move of SWING_MOTION_MIN (the larger axis plus half the smaller, in CLASSIC_WIDTH pixels). */
 #define SWING_SECTOR_SHIFT 7
 #define SWING_MOTION_MIN GSI(SWING_MOTION_MIN)

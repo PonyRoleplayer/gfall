@@ -41,24 +41,24 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
 /* Days between the months' rolls (6.2, proposal). */
 #define EVENTS_ROLL_DAYS 30
 /* The plague's and the famine's first gate, in 100 a month (FALL.EXE: 2 in 100 a round of 266 days). Tuned to the user's 1 town in 10. */
-#define EVENTS_GATE 15
+#define EVENTS_GATE GSI(EVENTS_GATE)
 /* Added to the witch burnings', the crime wave's and the persecution's FALL.EXE rolls, in 100 a month. Tuned with the gate. */
 #define EVENTS_TROUBLE_BONUS GSI(EVENTS_TROUBLE_BONUS)
 /* Two bordering regional rulers already enemies, both at peace and resting from none, start a war 1 in this many months (ours; FALL.EXE starts one only when they newly become enemies). */
-#define EVENTS_WAR_ONE_IN 8
+#define EVENTS_WAR_ONE_IN GSI(EVENTS_WAR_ONE_IN)
 /* The chains (6.3, ours), added to a gate or a roll: famine ongoing to the plague; each bordering region with a plague ongoing to the plague; a war lost, until its rest ends, to the famine;
  * plague or famine to the witch burnings and the persecution (scapegoats); famine to the crime wave. */
-#define EVENTS_CHAIN_FAMINE_PLAGUE 10
-#define EVENTS_CHAIN_SPREAD 5
-#define EVENTS_CHAIN_WAR_FAMINE 10
-#define EVENTS_CHAIN_SCAPEGOAT 3
-#define EVENTS_CHAIN_HUNGER_CRIME 3
+#define EVENTS_CHAIN_FAMINE_PLAGUE GSI(EVENTS_CHAIN_FAMINE_PLAGUE)
+#define EVENTS_CHAIN_SPREAD GSI(EVENTS_CHAIN_SPREAD)
+#define EVENTS_CHAIN_WAR_FAMINE GSI(EVENTS_CHAIN_WAR_FAMINE)
+#define EVENTS_CHAIN_SCAPEGOAT GSI(EVENTS_CHAIN_SCAPEGOAT)
+#define EVENTS_CHAIN_HUNGER_CRIME GSI(EVENTS_CHAIN_HUNGER_CRIME)
 /* FALL.EXE's rolls (part D, func_00019676.c): rand_range(1, 100) for a gate, rand_range(0, 100) against a sum; a trouble's chance is (its power - the ruler's + EVENTS_TROUBLE_EDGE)
  * / EVENTS_TROUBLE_DIV; a temple is persecuted only while its power is under EVENTS_TEMPLE_RULER_TIMES the ruler's. */
 #define EVENTS_ROLL_TOP 100
-#define EVENTS_TROUBLE_EDGE 5
+#define EVENTS_TROUBLE_EDGE GSI(EVENTS_TROUBLE_EDGE)
 #define EVENTS_TROUBLE_DIV GSI(EVENTS_TROUBLE_DIV)
-#define EVENTS_TEMPLE_RULER_TIMES 2
+#define EVENTS_TEMPLE_RULER_TIMES GSI(EVENTS_TEMPLE_RULER_TIMES)
 /* The plague's and the famine's whole length cut in quarters (6.1): a quarter beginning (at least a day), the last quarter, rounded up, ending, the rest ongoing: 5 days are 1, 3 and 1, 30
  * are 7, 15 and 8. */
 #define EVENTS_QUARTERS 4
@@ -67,16 +67,16 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
  * The street's mood by event and stage (docs/game-events.md 7.2): of the usual count of walkers, how many in 100 are armed, how many of the armed are the watch. The war's 80 armed and
  * 20 civilians are the user's (2026-11-30), the half of the armed the watch a proposal; the rest proposals.
  */
-#define MOOD_PEOPLE_USUAL 100
-#define MOOD_WAR_BEGIN_ARMED 40
-#define MOOD_WAR_ARMED 80
-#define MOOD_WATCH_OF_ARMED 50
-#define MOOD_WAR_WON_PEOPLE 125
-#define MOOD_WAR_LOST_PEOPLE 60
-#define MOOD_WAR_LOST_ARMED 40
-#define MOOD_PLAGUE_EDGE_PEOPLE 70
-#define MOOD_PLAGUE_PEOPLE 40
-#define MOOD_FAMINE_PEOPLE 60
+#define MOOD_PEOPLE_USUAL GSI(MOOD_PEOPLE_USUAL)
+#define MOOD_WAR_BEGIN_ARMED GSI(MOOD_WAR_BEGIN_ARMED)
+#define MOOD_WAR_ARMED GSI(MOOD_WAR_ARMED)
+#define MOOD_WATCH_OF_ARMED GSI(MOOD_WATCH_OF_ARMED)
+#define MOOD_WAR_WON_PEOPLE GSI(MOOD_WAR_WON_PEOPLE)
+#define MOOD_WAR_LOST_PEOPLE GSI(MOOD_WAR_LOST_PEOPLE)
+#define MOOD_WAR_LOST_ARMED GSI(MOOD_WAR_LOST_ARMED)
+#define MOOD_PLAGUE_EDGE_PEOPLE GSI(MOOD_PLAGUE_EDGE_PEOPLE)
+#define MOOD_PLAGUE_PEOPLE GSI(MOOD_PLAGUE_PEOPLE)
+#define MOOD_FAMINE_PEOPLE GSI(MOOD_FAMINE_PEOPLE)
 
 /* One event in one region: RegionEvent's 12 bytes in the save (EVENT_WIRE_BYTES), the block the last roll, the generator and every region's six (EVENTS_WIRE_BYTES). */
 #define EVENT_WIRE_BYTES 12
@@ -125,14 +125,14 @@ int events_town_mood(int region, int index, TownMood *out);
  * start, so the same stay shut for the stage; only the shops (the alchemist, the armourer, the bookseller, the clothier, the furniture store, the gem seller, the general store, the
  * pawnshop, the weaponsmith), never a temple, a tavern, a bank, a guild hall, a palace or a house. building_open asks it.
  */
-#define EVENTS_SHUT_ONE_IN 3
+#define EVENTS_SHUT_ONE_IN GSI(EVENTS_SHUT_ONE_IN)
 int events_building_shut(int region, df_u32 key, int type);
 /* The Plague (8.2): each game hour outdoors in a town of a region whose plague is ongoing, EVENTS_PLAGUE_CATCH in 100 (the user's 2) for the disease, resisted as any (disease_infect;
  * never at level 1); not while the player has it, and only while the world runs (not the hours of a journey or a rest). politics_minute calls it at each hour's minute. 1 when caught. */
-#define EVENTS_PLAGUE_CATCH 2
+#define EVENTS_PLAGUE_CATCH GSI(EVENTS_PLAGUE_CATCH)
 int events_hour(void);
 /* "Any news" says the general gossip 1 time in this many when it has faction news to tell (9, proposal). */
-#define EVENTS_GOSSIP_ONE_IN 4
+#define EVENTS_GOSSIP_ONE_IN GSI(EVENTS_GOSSIP_ONE_IN)
 /* A crime wave holds in the region (8.3: its night thieves, combat/encounter.c). */
 int events_crime_wave(int region);
 /*

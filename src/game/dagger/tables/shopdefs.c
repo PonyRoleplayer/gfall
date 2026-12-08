@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/shopdefs.h"
 #include "engine/core/df.h"
 #include "game/dagger/tables/shopdata.h"
@@ -48,3 +49,17 @@ int shop_takes_group(int building_type, int group)
     }
     return 0;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "shop_shop_v0", g_shop_v0, 1, 0, (df_u32)sizeof(g_shop_v0) },
+    { "shop_shop_v2", g_shop_v2, 1, 0, (df_u32)sizeof(g_shop_v2) },
+    { "shop_shop_v4", g_shop_v4, 1, 0, (df_u32)sizeof(g_shop_v4) },
+    { "shop_shop_v11", g_shop_v11, 1, 0, (df_u32)sizeof(g_shop_v11) },
+    { "shop_shop_v15", g_shop_v15, 1, 0, (df_u32)sizeof(g_shop_v15) },
+    { "shop_shop_takes", g_shop_takes, 1, 0, (df_u32)sizeof(g_shop_takes) }
+};
+void lists_of_shopdefs(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

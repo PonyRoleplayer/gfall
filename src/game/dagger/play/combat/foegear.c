@@ -22,8 +22,8 @@ enum { FOE_TIER_LIGHT = 0, FOE_TIER_MEDIUM = 1, FOE_TIER_HEAVY = 2, FOE_TIER_CLA
 #define FOE_SIDEARM_EXCLUDE 2
 #define FOE_SIDEARM_CHANCE GSI(FOE_SIDEARM_CHANCE)
 #define SHIELD_ARMOR_STEP 5
-#define FOE_ARMOR_BARE_OVER 50
-#define FOE_ARMOR_BARE 60
+#define FOE_ARMOR_BARE_OVER GSI(FOE_ARMOR_BARE_OVER)
+#define FOE_ARMOR_BARE GSI(FOE_ARMOR_BARE)
 
 static void make(df_u32 parent, int group, int low, int high, int exclude, int chance, int slot)
 {

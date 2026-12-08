@@ -12,6 +12,7 @@
 #include "game/dagger/tables/quests.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/tables/settings.h"
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/formats/spells.h"
 #include "game/dagger/formats/texture.h"
@@ -103,6 +104,20 @@ static void kind_attributes(EnemyKind *kinds, int n)
 static char g_merged[MERGED_MAX][REC_NAME];
 static int g_nmerged;
 static RecTable g_head;
+/* How many edits made in the game are remembered (maindat_edit, further down; maindat_reset forgets them). */
+static int g_nedit;
+/* One record chunk in memory, for an edit made in the game to be merged like a file's (maindat_edit). */
+#define EDIT_CHUNK_BYTES 4096
+typedef struct MemChunk { df_u8 bytes[EDIT_CHUNK_BYTES]; df_u32 n; } MemChunk;
+static int put_chunk(void *ctx, const void *src, df_u32 n)
+{
+    MemChunk *m = (MemChunk *)ctx;
+
+    if (m->n + n > EDIT_CHUNK_BYTES) { return 0; }
+    mem_copy(m->bytes + m->n, src, n);
+    m->n += n;
+    return 1;
+}
 /* Chunks refused as damaged since the last reset; the message maindat_start gives a person. */
 static int g_damaged;
 static const char *g_error = "";
@@ -117,7 +132,7 @@ static RecTable *(*const g_tables[])(void) = {
     item_table, weapon_table, material_table, armor_table, loot_table, dungeon_loot_table,
     building_table, crime_table, holiday_table, disease_table, guild_table, name_table, quest_table,
     effect_table, spell_table, foe_spell_table,
-    setting_table, template_table, item_group_table, weapon_stat_table, metal_table, loot_list_table
+    setting_table, template_table, item_group_table, weapon_stat_table, metal_table, loot_list_table, list_table
 };
 
 static RecTable *table_at(int i)
@@ -406,7 +421,8 @@ static int put_extension(RecPut put, void *ctx)
         n = metals_classic(metals, MATERIALS);
         if (!rec_put_rows(put, ctx, &metal_schema, metals, n, 0, 0)) { return 0; }
         n = loot_lists_classic(loots, LOOT_LISTS);
-        return rec_put_rows(put, ctx, &loot_list_schema, loots, n, 0, 0);
+        /* Then the game's tables of numbers, as many as were registered (tables/lists.h). */
+        return rec_put_rows(put, ctx, &loot_list_schema, loots, n, 0, 0) && lists_put(put, ctx);
     }
 }
 
@@ -673,6 +689,7 @@ void maindat_reset(void)
     /* A mod's own tables are gone with the files that brought them; the slots stay for the same tags (extra_for). */
     for (i = 0; i < g_nextra; i++) { rec_table_clear(&g_extra[i]->table); g_extra[i]->used = 0; }
     g_extra_bytes = 0;
+    g_nedit = 0;
     g_nmerged = 0;
     g_damaged = 0;
 }
@@ -689,7 +706,8 @@ int maindat_whole(void)
         && disease_table()->count == DISEASE_COUNT && guild_table()->count > 0 && quest_table()->count > 0
         && material_table()->count == MATERIAL_COUNT && effect_table()->count > 0 && spell_table()->count > 0 && foe_spell_table()->count > 0
         && setting_table()->count >= GS_COUNT && template_table()->count >= ITEM_TEMPLATES_BASE && item_group_table()->count > 0
-        && weapon_stat_table()->count > 0 && metal_table()->count >= MATERIALS && loot_list_table()->count >= LOOT_LISTS;
+        && weapon_stat_table()->count > 0 && metal_table()->count >= MATERIALS && loot_list_table()->count >= LOOT_LISTS
+        && list_table()->count >= lists_rows_expected();
 }
 
 const char *maindat_error(void)
@@ -775,6 +793,7 @@ void maindat_apply(void)
     /* The game's own first (docs/extending.md, The order of a start): the settings' values into the arrays the rules read, the item templates and groups into the lookups'. */
     settings_bind();
     templates_bind();
+    lists_bind();
     forecast_looks();
     calendar_apply();
 }
@@ -858,6 +877,90 @@ static df_u8 *cook(df_u32 *n)
     return bytes;
 }
 
+/* The edits made in the game (maindat.h, maindat_edit): which field of which record of which table, each once. */
+typedef struct Edit { RecTable *table; df_i32 id; int field; } Edit;
+static Edit g_edit[EDITS_MOST];
+
+int maindat_edits(void) { return g_nedit; }
+
+/* The text's next number into a field's element e, held to nothing: 0 when it is no number or does not fit the field. *text moves past it and a comma. */
+static int edit_number(const RecField *f, df_u8 *row, int e, const char **text)
+{
+    const char *s = *text;
+    float v = 0.0f, place = 0.1f;
+    int negative = 0, digits = 0;
+    df_i32 whole;
+    df_u8 *p = row + f->offset + e * f->size;
+
+    while (*s == ' ') { s++; }
+    if (*s == '-') { negative = 1; s++; }
+    for (; *s >= '0' && *s <= '9'; s++) { v = v * 10.0f + (float)(*s - '0'); digits++; }
+    if (*s == '.') { for (s++; *s >= '0' && *s <= '9'; s++) { v += (float)(*s - '0') * place; place *= 0.1f; digits++; } }
+    while (*s == ' ') { s++; }
+    if (!digits || (*s && *s != ',')) { return 0; }
+    if (*s == ',') { s++; }
+    *text = s;
+    if (negative) { v = -v; }
+    if (f->type == REC_FLOAT) { mem_copy(p, &v, sizeof(v)); return 1; }
+    whole = df_iround(v);
+    if (f->type == REC_UINT && whole < 0) { return 0; }
+    if (f->size == 1) { if (whole > (f->type == REC_INT ? 127 : 255) || whole < -128) { return 0; } p[0] = (df_u8)whole; }
+    else if (f->size == 2) { df_i16 w = (df_i16)whole; if (whole > (f->type == REC_INT ? 32767 : 65535) || whole < -32768) { return 0; } mem_copy(p, &w, 2); }
+    else { mem_copy(p, &whole, 4); }
+    return 1;
+}
+
+int maindat_edit(const char *table, df_i32 id, const char *field, const char *value)
+{
+    static df_u8 row[EXTRA_ROW_MOST * 2];
+    RecTable *t = maindat_find(table);
+    const RecSchema *sc;
+    const RecField *f;
+    MemChunk chunk;
+    RecChunk c;
+    int fields[2], k, e;
+    df_u32 pos;
+
+    if (!t || t == setting_table()) { return 0; }
+    sc = t->schema;
+    for (k = 1; k < sc->nfield && !df_eq(sc->field[k].name, field); k++) { }
+    if (k >= sc->nfield || sc->row_size > sizeof(row)) { return 0; }
+    f = &sc->field[k];
+    for (e = 0; e < g_nedit && !(g_edit[e].table == t && g_edit[e].id == id && g_edit[e].field == k); e++) { }
+    if (e == g_nedit && g_nedit == EDITS_MOST) { return 0; }
+    /* The record as a mod's would be: its id and the one field, in a chunk of its own, merged like any file's (a new id adds the record over the defaults). */
+    mem_zero(row, sizeof(row));
+    if (rec_row(t, id)) { mem_copy(row, rec_row(t, id), sc->row_size); }
+    {
+        const RecField *idf = &sc->field[0];
+        df_u8 *p = row + idf->offset;
+
+        if (idf->size == 1) { p[0] = (df_u8)id; } else if (idf->size == 2) { df_u16 w = (df_u16)id; mem_copy(p, &w, 2); } else { mem_copy(p, &id, 4); }
+    }
+    if (f->type == REC_TEXT) {
+        mem_zero(row + f->offset, f->size);
+        for (e = 0; e < f->size - 1 && value[e]; e++) { row[f->offset + e] = (df_u8)value[e]; }
+    } else {
+        const char *s = value;
+
+        for (e = 0; e < f->count && *s; e++) { if (!edit_number(f, row, e, &s)) { return 0; } }
+        if (!e || *s) { return 0; }
+    }
+    fields[0] = 0; fields[1] = k;
+    chunk.n = 0;
+    if (!rec_put_begin(put_chunk, &chunk) || !rec_put_rows(put_chunk, &chunk, sc, row, 1, fields, 2)) { return 0; }
+    pos = 0;
+    if (!rec_next(chunk.bytes, chunk.n, &pos, &c) || !rec_merge(t, &c, 0)) { return 0; }
+    for (e = 0; e < g_nedit && !(g_edit[e].table == t && g_edit[e].id == id && g_edit[e].field == k); e++) { }
+    if (e == g_nedit) { g_edit[g_nedit].table = t; g_edit[g_nedit].id = id; g_edit[g_nedit].field = k; g_nedit++; }
+    /* The lookups again, all but the settings (theirs are set live, and a bind would put them back to the tables'). */
+    templates_bind();
+    lists_bind();
+    forecast_looks();
+    calendar_apply();
+    return 1;
+}
+
 int maindat_write_settings(const char *name)
 {
     RecHead head[2];
@@ -874,13 +977,21 @@ int maindat_write_settings(const char *name)
     df_copy(file + i, ".DAT", REC_NAME - i);
     if (same_name(file, MAINDAT_NAME)) { return -1; }
     for (i = 0; *settings_name(i); i++) { any += settings_changed(i); }
-    if (!any) { return 0; }
+    if (!any && !g_nedit) { return 0; }
     mem_zero(head, sizeof(head));
     head[0].role = REC_HEAD_SELF; df_copy(head[0].name, file, REC_NAME);
     head[1].id = 1; head[1].role = REC_HEAD_NEEDS; df_copy(head[1].name, MAINDAT_NAME, REC_NAME);
     in_data(path, file);
     if (!fs_make_dir(MAINDAT_DIR) || !fs_create(path)) { return -1; }
     n = rec_put_begin(put_file, 0) && rec_put_rows(put_file, 0, &rec_head_schema, head, 2, 0, 0) ? settings_write_changed(put_file, 0) : -1;
+    /* Then each record edited in the game: its id and the one field, as the record stands now. */
+    for (i = 0; n >= 0 && i < g_nedit; i++) {
+        const void *row = rec_row(g_edit[i].table, g_edit[i].id);
+        int fields[2];
+
+        fields[0] = 0; fields[1] = g_edit[i].field;
+        if (!row || !rec_put_rows(put_file, 0, g_edit[i].table->schema, row, 1, fields, 2)) { n = -1; } else { n++; }
+    }
     if (n < 0) { fs_abort(); return -1; }
     return fs_finish() ? n : -1;
 }

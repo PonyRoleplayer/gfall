@@ -78,10 +78,10 @@ int outdoors_unburnt(unsigned long minutes);
  * tint changes only when the light does; Masser's share takes up to MOONLIGHT_RED_LEAN off the green and blue. Only from MOONLIGHT_FROM to
  * MOONLIGHT_UNTIL, the hours the lamps are lit by daylight.c's rows and a little more: by day the tint is none.
  */
-#define MOONLIGHT_DARKEST 0.75f
-#define MOONLIGHT_BRIGHTEST 1.35f
+#define MOONLIGHT_DARKEST GSF(MOONLIGHT_DARKEST)
+#define MOONLIGHT_BRIGHTEST GSF(MOONLIGHT_BRIGHTEST)
 #define MOONLIGHT_STEPS 16
-#define MOONLIGHT_RED_LEAN 0.12f
+#define MOONLIGHT_RED_LEAN GSF(MOONLIGHT_RED_LEAN)
 #define MOONLIGHT_FROM (DUSK_MINUTE - MINUTES_PER_HOUR)
 #define MOONLIGHT_UNTIL (DAWN_MINUTE + MINUTES_PER_HOUR)
 /* The night's land multiplier for a lit share 0..1 and Masser's part of it, 0 by day; its red, green and blue into rgb. 0 when none. */

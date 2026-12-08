@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/magic/potion.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/play/state.h"
@@ -619,3 +620,12 @@ int recipe_load(int recipe)
     g_loaded_recipe = recipe;
     return 1;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "soul_soul_value", g_soul_value, 4, 1, (df_u32)sizeof(g_soul_value) }
+};
+void lists_of_potion(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

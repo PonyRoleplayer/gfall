@@ -1,3 +1,5 @@
+#include "game/dagger/tables/lists.h"
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/people/politics.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/people/names.h"
@@ -36,7 +38,7 @@ static int own_events(void) { return events_on() && !g_starting; }
 /* A faction with this flag keeps its ruler (func_00019676.c: flags & 16). */
 #define FACTION_KEEPS_RULER 16
 #define POWER_MOST 100
-#define POWER_FLOOR 1
+#define POWER_FLOOR GSI(POWER_FLOOR)
 /* region_update_prices' region count and a price roll's top. */
 #define ROLL_TOP 100
 
@@ -934,3 +936,12 @@ int politics_battle(int a, int b)
     g_writing = was;
     return winner;
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "politics_temple_by_region", g_temple_by_region, 2, 1, (df_u32)sizeof(g_temple_by_region) }
+};
+void lists_of_politics(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

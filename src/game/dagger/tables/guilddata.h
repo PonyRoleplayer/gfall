@@ -23,7 +23,7 @@ static const unsigned char g_guild_skills[22][12] = {
     {0, 23, 32, 31, 20, 34, 9, 255},
     {3, 21, 20, 33, 5, 7, 22, 24, 18, 16, 9, 255},
 };
-static const df_i16 g_guild_message[22][13] = {
+static df_i16 g_guild_message[22][13] = {
     {0, 0, 0, 5292, 6611, 666, 6612, 666, 6613, 666, 6614, 666, 666},
     {611, 612, 606, 5293, 5236, 5230, 5231, 5236, 5232, 5233, 5236, 5234, 5236},
     {680, 679, 681, 684, 686, 686, 686, 686, 686, 686, 686, 686, 686},
@@ -47,13 +47,13 @@ static const df_i16 g_guild_message[22][13] = {
     {744, 745, 740, 5289, 5248, 6600, 5248, 6601, 6602, 5248, 6604, 5248, 5248},
     {744, 745, 740, 5290, 6605, 5249, 6606, 6601, 5249, 6607, 6604, 5249, 5249},
 };
-static const df_u8 g_rank_primary[] = { 22, 30, 38, 46, 54, 62, 70, 78, 86, 94 };
-static const df_u8 g_rank_secondary[] = { 4, 8, 12, 16, 20, 24, 28, 32, 36, 40 };
-static const df_i16 g_service_faction[] = { 839, 841, 840, 843, 842, 807, 61, 63, 64, 65, 802, 66, 62, 60, 801, 849, 850, 851, 803, 804, 805, 806, 845, 848, 846, 241, 453, 454, 455, 456, 240, 810, 813, 243, 462, 463, 464, 810, 460, 813, 240, 245, 468, 469, 470, 810, 466, 813, 240, 247, 473, 474, 475, 810, 471, 813, 240, 249, 480, 481, 482, 810, 477, 813, 240, 250, 485, 487, 488, 810, 484, 813, 240, 252, 490, 491, 492, 810, 493, 813, 240, 254, 496, 497, 498, 810, 494, 813, 240 };
+static df_u8 g_rank_primary[] = { 22, 30, 38, 46, 54, 62, 70, 78, 86, 94 };
+static df_u8 g_rank_secondary[] = { 4, 8, 12, 16, 20, 24, 28, 32, 36, 40 };
+static df_i16 g_service_faction[] = { 839, 841, 840, 843, 842, 807, 61, 63, 64, 65, 802, 66, 62, 60, 801, 849, 850, 851, 803, 804, 805, 806, 845, 848, 846, 241, 453, 454, 455, 456, 240, 810, 813, 243, 462, 463, 464, 810, 460, 813, 240, 245, 468, 469, 470, 810, 466, 813, 240, 247, 473, 474, 475, 810, 471, 813, 240, 249, 480, 481, 482, 810, 477, 813, 240, 250, 485, 487, 488, 810, 484, 813, 240, 252, 490, 491, 492, 810, 493, 813, 240, 254, 496, 497, 498, 810, 494, 813, 240 };
 static const char *const g_service_label[89] = { "Training", "Buy Potions", "Make Potions", "Buy Soulgems", "Spymaster", "Get Quest", "Training", "Get Quest", "Make Spells", "Buy Magic Items", "Make Magic Items", "Daedra Summoning", "Teleportation", "Buy Spells", "Identify", "Training", "Repairs", "Get Quest", "Training", "Get Quest", "Sell Magic Items", "Spymaster", "Receive Armor", "Receive House", "Get Quest", "Training", "Buy Potions", "Make Potions", "Buy Soulgems", "Daedra Summoning", "Get Quest", "Make Donation", "Cure Diseases", "Training", "Buy Potions", "Make Potions", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Potions", "Make Potions", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Potions", "Make Potions", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Magic Items", "Make Magic Items", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Potions", "Make Potions", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Potions", "Make Potions", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest", "Training", "Buy Spells", "Make Spells", "Daedra Summoning", "Make Donation", "Buy Blessing", "Cure Diseases", "Get Quest" };
 static const char g_guild_picture[] = "gild0%ci0.img";
 static const char g_members_only[] = "My services are reserved for members only.";
-static const df_i16 g_trainer_faction[12] = { 839, 803, 61, 849, 241, 243, 245, 247, 249, 250, 252, 254 };
+static df_i16 g_trainer_faction[12] = { 839, 803, 61, 849, 241, 243, 245, 247, 249, 250, 252, 254 };
 static const unsigned char g_trainer_skills[12][14] = {
     {28, 33, 19, 2, 16, 18, 22, 9, 34, 17, 20, 21, 255},
     {13, 15, 2, 16, 18, 19, 28, 17, 20, 32, 3, 255},
@@ -68,18 +68,18 @@ static const unsigned char g_trainer_skills[12][14] = {
     {0, 23, 32, 31, 20, 34, 9, 4, 10, 255},
     {3, 21, 20, 33, 5, 7, 22, 24, 18, 16, 9, 255},
 };
-static const df_i16 g_skill_advance[] = { 12, 1, 1, 5, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 1, 2, 2, 1, 2, 1, 4, 50, 1, 2, 1, 1, 2, 1, 2, 2, 2, 2, 2, 1, 8 };
-static const df_u16 g_daedra_day[] = { 0, 319, 349, 154, 45, 98, 277, 64, 31, 301, 128, 12, 189, 247, 282, 80 };
-static const df_u8 g_daedra_weather[] = { 0, 100, 100, 100, 100, 4, 4, 100, 100, 6, 4, 100, 100, 100, 4, 100, 100 };
+static df_i16 g_skill_advance[] = { 12, 1, 1, 5, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 1, 2, 2, 1, 2, 1, 4, 50, 1, 2, 1, 1, 2, 1, 2, 2, 2, 2, 2, 1, 8 };
+static df_u16 g_daedra_day[] = { 0, 319, 349, 154, 45, 98, 277, 64, 31, 301, 128, 12, 189, 247, 282, 80 };
+static df_u8 g_daedra_weather[] = { 0, 100, 100, 100, 100, 4, 4, 100, 100, 6, 4, 100, 100, 100, 4, 100, 100 };
 /* prince_index (0x179E94): a prince's place in prince_quest_codes (0x1850D4); entry 0 is unused. */
-static const df_u8 g_prince_index[] = { 0, 2, 5, 8, 4, 13, 11, 14, 3, 12, 1, 9, 7, 15, 10, 6, 0 };
+static df_u8 g_prince_index[] = { 0, 2, 5, 8, 4, 13, 11, 14, 3, 12, 1, 9, 7, 15, 10, 6, 0 };
 static const char g_prince_codes[] = "TUVWXYZ123456789";
 /* The princes' animations (the pointer table at 0x1850E5), in the order of prince_quest_codes: the quest code's place picks the file. */
 static const char *const g_prince_flc[] = {
     "AZURA.FLC", "BOETHIAH.FLC", "CLAVICUS.FLC", "HERMAEUS.FLC", "HIRCINE.FLC", "MEHRUNES.FLC", "MEPHALA.FLC", "MERIDIA.FLC",
     "MOLAGBAL.FLC", "NAMIRA.FLC", "NOCTURNA.FLC", "PERYITE.FLC", "SHEOGRTH.FLC", "SANGUINE.FLC", "MALACATH.FLC", "VAERNIMA.FLC"
 };
-static const df_u8 g_daedra_kind[] = { 26, 25, 27, 29, 31 };
+static df_u8 g_daedra_kind[] = { 26, 25, 27, 29, 31 };
 static const char *const g_rank_name[22][10] = {
     { "Apprentice", "Journeyman", "Operator", "Slayer", "Executioner", "Punisher", "Terminator", "Assassin", "Dark Brother", "Master Assassin" },
     { "Apprentice", "Journeyman", "Evoker", "Conjuror", "Magician", "Enchanter", "Warlock", "Wizard", "Master Wizard", "Archmage" },

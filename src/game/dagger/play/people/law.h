@@ -43,13 +43,13 @@
 #define COURT_GUILD_ROLL GSI(COURT_GUILD_ROLL)
 #define CHANCE_MIN GSI(CHANCE_MIN)
 #define CHANCE_MAX GSI(CHANCE_MAX)
-#define PLEA_HALVE_OVER 75
-#define PLEA_DOUBLE_UNDER 25
+#define PLEA_HALVE_OVER GSI(PLEA_HALVE_OVER)
+#define PLEA_DOUBLE_UNDER GSI(PLEA_DOUBLE_UNDER)
 #define GUARDS_MADE_MIN GSI(GUARDS_MADE_MIN)
 #define GUARDS_MADE_MAX GSI(GUARDS_MADE_MAX)
 /* time_pass_minutes (tamriel.c 247..254), once for a pass, not once a minute: a region whose legal reputation is under LAW_BAD_STANDING rolls 1..100 under LAW_BAD_ROLL, a banished one under
  * LAW_BANISHED_ROLL; a hit is Criminal Conspiracy (CRIME_CONSPIRACY) and guards_summon(0). Both can hit; neither rolls in a court, a prison or a menu. */
-#define LAW_BAD_STANDING (-10)
+#define LAW_BAD_STANDING GSI(LAW_BAD_STANDING)
 #define LAW_BAD_ROLL GSI(LAW_BAD_ROLL)
 #define LAW_BANISHED_ROLL GSI(LAW_BANISHED_ROLL)
 /* The watch's roll for a pass of game time in a region (the world running: not a court, a prison or a menu). */
@@ -64,7 +64,7 @@ void law_time_pass(int region);
 /* A setting (tables/settings.def: 1440, one game day, ours; docs/extending.md, 1). */
 #define WANTED_MINUTES GSI(WANTED_MINUTES)
 #define WANTED_LOOK_SECONDS GSF(WANTED_LOOK_SECONDS)
-#define ARREST_DEATH_BELOW -20
+#define ARREST_DEATH_BELOW GSI(ARREST_DEATH_BELOW)
 enum {
     CRIME_NONE,
     CRIME_ATTEMPTED_BREAKING = 1,

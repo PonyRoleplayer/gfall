@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/state.h"
@@ -355,3 +356,12 @@ void building_name(const BuildingName *b, char *out, int cap)
     }
     random_seed((df_u32)saved);
 }
+
+/*
+ * This file's tables of numbers as lists (tables/lists.h; docs/extending.md, 2): each array below is cooked into MAIN.DAT's LIST table under its name and written back from
+ * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
+ */
+static const ListDef g_lists_here[] = {
+    { "name_region_bank", g_region_bank, 1, 0, (df_u32)sizeof(g_region_bank) }
+};
+void lists_of_names(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

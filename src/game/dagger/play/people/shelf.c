@@ -20,10 +20,10 @@
 #define BOOK_RARITY_DIV GSI(BOOK_RARITY_DIV)
 /* shelf_stock_items (equip.c 360): a kind is stocked when its rarity is no more than the shop's quality and a roll of 1..100 is within
  * (SHELF_RARITY_OVER - rarity) * SHELF_RARITY_STEP * the list's chance for its group / 100. */
-#define SHELF_RARITY_OVER 21
+#define SHELF_RARITY_OVER GSI(SHELF_RARITY_OVER)
 #define SHELF_RARITY_STEP 5
 /* shelf_stock_books (equip.c 430): the book class drops one from this class up; item_init_from_template (func_0005DE74.c 50..54) knows BOOK_CLASSES classes, 0..3. */
-#define SHELF_BOOK_CLASS_DROP 4
+#define SHELF_BOOK_CLASS_DROP GSI(SHELF_BOOK_CLASS_DROP)
 #define BOOK_CLASSES 4
 
 int shelf_model(int model_id, int variant)

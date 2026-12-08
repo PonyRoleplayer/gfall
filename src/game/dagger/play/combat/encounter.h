@@ -32,7 +32,7 @@
 #define ENC_CHANCE_DAY GSI(ENC_CHANCE_DAY)
 #define ENC_CHANCE_NIGHT GSI(ENC_CHANCE_NIGHT)
 /* A crime wave's night in a settlement (docs/game-events.md 8.3, the region events): the roll ENC_CRIME_TIMES as likely as the night's, and its creature one of the three classes of thieves. */
-#define ENC_CRIME_TIMES 2
+#define ENC_CRIME_TIMES GSI(ENC_CRIME_TIMES)
 #define ENC_CRIME_KINDS 3
 /* The k-th of the crime wave's thieves (0..ENC_CRIME_KINDS - 1): the Thief, the Burglar, the Rogue. */
 int encounter_crime_kind(int k);
@@ -43,7 +43,7 @@ int encounter_crime_kind(int k);
  * a settlement's are (ENC_HIDDEN_INNER..ENC_HIDDEN_OUTER): inside the graveyard's blocks, where the site calls it a settlement, and on the rest
  * of its pixel alike. By day the graveyard is a quiet place, its roll what it was before (none inside its blocks, the wilderness's outside).
  */
-#define ENC_GRAVEYARD_TIMES 3
+#define ENC_GRAVEYARD_TIMES GSI(ENC_GRAVEYARD_TIMES)
 #define ENC_TABLE_GRAVEYARD DUN_TYPE_CRYPT
 /* The wilderness tables by climate (FALL.EXE's climate_categories): where each climate's three (day, night, and the base) begin. The swamp has no day or night table. */
 #define ENC_TABLE_DESERT 20
@@ -69,7 +69,7 @@ int encounter_crime_kind(int k);
  * full climb at once that was the top of the ceiling over the player, or a roof: every rest encounter at the start of Privateer's Hold stood 256 or 384 over the player's feet. */
 #define ENC_LEVEL_CLIMB GSI(ENC_LEVEL_CLIMB)
 #define ENC_SLOPE_CLIMB GSI(ENC_SLOPE_CLIMB)
-#define ENC_OUTDOOR_RETIRE 3072
+#define ENC_OUTDOOR_RETIRE GSI(ENC_OUTDOOR_RETIRE)
 #define ENC_AT_OUTER GSI(ENC_AT_OUTER)
 #define ENC_AT_CLIMB GSI(ENC_AT_CLIMB)
 #define SUMMON_INNER GSI(SUMMON_INNER)
@@ -81,8 +81,8 @@ int encounter_crime_kind(int k);
 #define ENC_QUEST_INNER GSI(ENC_QUEST_INNER)
 #define ENC_QUEST_OUTER GSI(ENC_QUEST_OUTER)
 #define ENC_HIDDEN_CLIMB GSI(ENC_HIDDEN_CLIMB)
-#define ENC_AHEAD 1024
-#define ENC_AHEAD_RING 128
+#define ENC_AHEAD GSI(ENC_AHEAD)
+#define ENC_AHEAD_RING GSI(ENC_AHEAD_RING)
 #define ENC_AHEAD_CLIMB GSI(ENC_AHEAD_CLIMB)
 /*
  * The creatures under the open sky as a save keeps them (ours, 2026-12-02; FALL.EXE keeps a location's records in SAVETREE.DAT, its creatures among them). Such a creature is an
@@ -173,9 +173,9 @@ int encounter_try(const Camera *camera);
  * floor, and a sleeper is not moved by gravity: it hung there out of reach for good (the VM's report of 2026-11-29: a quest's bear 367 units under a cemetery's floor). Flyers and
  * swimmers need no floor, and a corpse is left where it lies.
  */
-#define ENC_FLOOR_UP 8.0f
-#define ENC_FLOOR_DOWN 256.0f
-#define ENC_RESCUE_BAND 128.0f
+#define ENC_FLOOR_UP GSF(ENC_FLOOR_UP)
+#define ENC_FLOOR_DOWN GSF(ENC_FLOOR_DOWN)
+#define ENC_RESCUE_BAND GSF(ENC_RESCUE_BAND)
 #define ENC_RESCUE_REACH GSF(ENC_RESCUE_REACH)
 /* Under the open sky (the streamed world) it is no kept creature but an encounter of the street or the wilds with the quest's key (dungeon_quest), ENC_QUEST_INNER to
  * ENC_QUEST_OUTER from the player and unseen in a town, ahead of the player in the wilds; 1 there also when it is on its way, its pictures being read (encounter_coming). */

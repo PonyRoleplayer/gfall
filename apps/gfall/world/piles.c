@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/input/activate.h"
 #include "game/dagger/play/items/inventory.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -105,7 +106,7 @@ static int container_emptied(df_u32 thing)
 }
 
 /* A corpse's usable stands HOLD_CORPSE_RISE over where the creature fell, HOLD_CORPSE_W by HOLD_CORPSE_H; a dropped pile is TEXTURE.HOLD_PILE_ARCHIVE's first picture, HOLD_PILE_SIDE a side. */
-#define HOLD_CORPSE_RISE 12
+#define HOLD_CORPSE_RISE GSI(HOLD_CORPSE_RISE)
 #define HOLD_CORPSE_W 64
 #define HOLD_CORPSE_H 32
 #define HOLD_PILE_SIDE 24
@@ -154,8 +155,8 @@ static int hold_pile_stand_in(df_u32 place, df_u32 key);
 /* The floor under each dropped pile, found once (a pile does not move): the container's id and the floor's height, HOLD_PILE_FLOORS of them, the oldest replaced. */
 #define HOLD_PILE_FLOORS 64
 /* The floor is looked for from this far over the pile's point to this far under it (a pile is dropped at the player's middle). */
-#define HOLD_PILE_FLOOR_UP 16.0f
-#define HOLD_PILE_FLOOR_DOWN 256.0f
+#define HOLD_PILE_FLOOR_UP GSF(HOLD_PILE_FLOOR_UP)
+#define HOLD_PILE_FLOOR_DOWN GSF(HOLD_PILE_FLOOR_DOWN)
 static df_u32 g_pile_floor_id[HOLD_PILE_FLOORS];
 static float g_pile_floor_y[HOLD_PILE_FLOORS];
 static int g_pile_floors, g_pile_floor_next;

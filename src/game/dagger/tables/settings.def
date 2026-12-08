@@ -41,9 +41,9 @@ GS_INT(WATCH_GIVE_UP, 600, 0, GS_GIVE_UP_LIMIT, "The same for the city watch and
 GS_INT(WANTED_MINUTES, 1440, 1, 1000000, "Game minutes the player stays wanted after the watch is called")
 
 /* apps/gfall/people/overheard.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_FLOAT(READ_FAR, 640.0f, 0.0f, 64000.0f, "A rule number of apps/gfall/people/overheard.c")
+GS_FLOAT(READ_FAR, 640.0f, 0.001f, 64000.0f, "A rule number of apps/gfall/people/overheard.c") /* divided by: never 0 */
 GS_INT(TALK_WRAP_DIV, 4, 1, 1000, "A rule number of apps/gfall/people/overheard.c")
-GS_FLOAT(TALK_SIGHT_HZ, 4.0f, 0.0f, 400.0f, "A rule number of apps/gfall/people/overheard.c")
+GS_FLOAT(TALK_SIGHT_HZ, 4.0f, 0.001f, 400.0f, "A rule number of apps/gfall/people/overheard.c") /* divided by: never 0 */
 
 /* apps/gfall/people/street.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_FLOAT(WATCH_RECOGNITION_RANGE, 512.0f, 0.0f, 51200.0f, "A rule number of apps/gfall/people/street.c")
@@ -105,13 +105,13 @@ GS_INT(FATIGUE_CLIMB, 22, 0, 2200, "A rule number of play/character/survival.h")
 GS_INT(COLLAPSE_MINUTES, 60, 1, 6000, "A rule number of play/character/survival.h")
 
 /* play/character/vitals.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_INT(JUMP_SKILL_PERCENT, 100, 0, 100, "A rule number of play/character/vitals.h")
+GS_INT(JUMP_SKILL_PERCENT, 100, 1, 100, "A rule number of play/character/vitals.h") /* divided by: never 0 */
 GS_INT(FALL_SPEED_STEP, 40, 1, 4000, "A rule number of play/character/vitals.h")
 GS_INT(FALL_DAMAGE_DIVISOR, 2, 1, 1000, "A rule number of play/character/vitals.h")
-GS_INT(BANDAGE_HEAL_SKILL_SHARE, 5, 0, 1000, "A rule number of play/character/vitals.h")
+GS_INT(BANDAGE_HEAL_SKILL_SHARE, 5, 1, 1000, "A rule number of play/character/vitals.h") /* divided by: never 0 */
 
 /* play/combat/ai.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_INT(STEALTH_RANGE, 1024, 0, 102400, "A rule number of play/combat/ai.h")
+GS_INT(STEALTH_RANGE, 1024, 1, 102400, "A rule number of play/combat/ai.h") /* divided by: never 0 */
 GS_INT(STEALTH_MOMENTUM_DIV, 2, 1, 1000, "A rule number of play/combat/ai.h")
 GS_INT(PACIFY_PER_DIV, 5, 1, 1000, "A rule number of play/combat/ai.h")
 GS_INT(PACIFY_ETIQUETTE_DIV, 10, 1, 1000, "A rule number of play/combat/ai.h")
@@ -141,7 +141,7 @@ GS_INT(MATERIAL_DAMAGE_DIVISOR, 10, 1, 1000, "A rule number of play/combat/comba
 GS_INT(RACE_BONUS_LEVEL_DIVISOR, 3, 1, 1000, "A rule number of play/combat/combat.h")
 GS_INT(DARK_ELF_LEVEL_DIVISOR, 4, 1, 1000, "A rule number of play/combat/combat.h")
 GS_INT(HURT_MIN, 4, 0, 1000, "A rule number of play/combat/combat.h")
-GS_INT(HURT_MAX, 32, 0, 3200, "A rule number of play/combat/combat.h")
+GS_INT(HURT_MAX, 32, 1, 3200, "A rule number of play/combat/combat.h") /* divided by: never 0 */
 GS_INT(HURT_FADE_PER_SECOND, 2, 1, 1000, "A rule number of play/combat/combat.h")
 GS_INT(WEAR_PERCENT, 10, 0, 100, "A rule number of play/combat/combat.h")
 GS_INT(MELEE_REACH, 90, 0, 9000, "A rule number of play/combat/combat.h")
@@ -197,7 +197,7 @@ GS_FLOAT(FOE_ATTACK_WAIT_FLOOR, 0.1f, 0.0f, 10.0f, "A rule number of play/combat
 GS_INT(FOE_SWING_SPEED_DIV, 8, 1, 1000, "A rule number of play/combat/dungeon.h")
 GS_INT(FOE_SWING_SPEED_ADD, 6, 1, 1000, "A rule number of play/combat/dungeon.h")
 GS_FLOAT(FOE_SIGHT_NEAR, 768.0f, 0.0f, 76800.0f, "A rule number of play/combat/dungeon.h")
-GS_INT(FOE_SIGHT_FAR_HZ, 4, 0, 1000, "A rule number of play/combat/dungeon.h")
+GS_INT(FOE_SIGHT_FAR_HZ, 4, 1, 1000, "A rule number of play/combat/dungeon.h") /* divided by: never 0 */
 GS_FLOAT(AIM_RADIUS_MIN, 32.0f, 0.0f, 3200.0f, "A rule number of play/combat/dungeon.h")
 
 /* play/combat/dungeon_internal.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
@@ -286,7 +286,7 @@ GS_INT(CART_SPEED_ADD, 100, 1, 10000, "A rule number of play/input/move.h")
 GS_FLOAT(WADE_EYE_SPEED, 200.0f, 0.001f, 20000.0f, "A rule number of play/input/move.h")
 GS_FLOAT(WADE_GROUND_REACH, 4.0f, 0.0f, 400.0f, "A rule number of play/input/move.h")
 GS_FLOAT(SWAY_PER_SECOND, 2048.0f, 0.001f, 204800.0f, "A rule number of play/input/move.h")
-GS_FLOAT(SWAY_TURN, 8192.0f, 0.0f, 819200.0f, "A rule number of play/input/move.h")
+GS_FLOAT(SWAY_TURN, 8192.0f, 0.001f, 819200.0f, "A rule number of play/input/move.h") /* divided by: never 0 */
 
 /* play/items/describe.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_INT(MATERIAL_DAMAGE_DIV, 5, 1, 1000, "A rule number of play/items/describe.c")
@@ -396,7 +396,7 @@ GS_INT(TALK_BACK_CHANCE, 50, 0, 100, "A rule number of play/people/chatter.h")
 GS_INT(TOPIC_WEIGHT_FACTIONS, 35, 0, 3500, "A rule number of play/people/chatter.h")
 GS_INT(TOPIC_WEIGHT_QUESTS, 35, 0, 3500, "A rule number of play/people/chatter.h")
 GS_INT(TOPIC_WEIGHT_GOSSIP, 30, 0, 3000, "A rule number of play/people/chatter.h")
-GS_INT(MODS_CHANCE_NEUTRAL, 100, 0, 100, "A rule number of play/people/chatter.h")
+GS_INT(MODS_CHANCE_NEUTRAL, 100, 1, 100, "A rule number of play/people/chatter.h") /* divided by: never 0 */
 
 /* play/people/entry.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_INT(DOOR_LOCK_MIN, 3, 0, 1000, "A rule number of play/people/entry.h")
@@ -426,7 +426,7 @@ GS_INT(SUMMON_WEATHER_BONUS, 30, 0, 3000, "A rule number of play/people/guild.h"
 GS_INT(CRIME_FINE_MUL, 0, 0, 1000000, "A rule number of play/people/law.h")
 GS_INT(CRIME_FINE_MIN, 2, 0, 1000, "A rule number of play/people/law.h")
 GS_INT(CRIME_FINE_MAX, 3, 0, 1000, "A rule number of play/people/law.h")
-GS_INT(COURT_FINE_STEP, 40, 0, 4000, "A rule number of play/people/law.h")
+GS_INT(COURT_FINE_STEP, 40, 1, 4000, "A rule number of play/people/law.h") /* divided by: never 0 */
 GS_INT(COURT_STEP_DAYS, 3, 1, 1000, "A rule number of play/people/law.h")
 GS_INT(COURT_GUILD_ROLL, 19, 0, 19, "A rule number of play/people/law.h")
 GS_INT(CHANCE_MIN, 5, 0, 100, "A rule number of play/people/law.h")
@@ -457,8 +457,8 @@ GS_INT(PRICE_DRIFT_DOWN, 49, 0, 4900, "A rule number of play/people/politics.h")
 GS_INT(PRICE_DRIFT_DIV, 50, 1, 5000, "A rule number of play/people/politics.h")
 GS_INT(PRICE_HIGH, 2000, 0, 200000, "A rule number of play/people/politics.h")
 GS_INT(PRICE_LOW, 500, 0, 50000, "A rule number of play/people/politics.h")
-GS_INT(PRICE_CHANCE_STEP, 25, 0, 100, "A rule number of play/people/politics.h")
-GS_INT(PRICE_CHANCE_DIV, 5, 0, 100, "A rule number of play/people/politics.h")
+GS_INT(PRICE_CHANCE_STEP, 25, 1, 100, "A rule number of play/people/politics.h") /* divided by: never 0 */
+GS_INT(PRICE_CHANCE_DIV, 5, 1, 100, "A rule number of play/people/politics.h") /* divided by: never 0 */
 
 /* play/people/shelf.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_INT(BOOK_RARITY_ADD, 3, 0, 1000, "A rule number of play/people/shelf.c")
@@ -474,7 +474,7 @@ GS_INT(PRICE_LEAST, 250, 0, 25000, "A rule number of play/people/standing.h")
 /* play/people/steal.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 GS_INT(PICKPOCKET_PER_LEVEL, 5, 1, 1000, "A rule number of play/people/steal.h")
 GS_INT(POCKET_EMPTY_CHANCE, 33, 0, 100, "A rule number of play/people/steal.h")
-GS_INT(POCKET_GOLD_MAX, 5, 0, 5, "A rule number of play/people/steal.h")
+GS_INT(POCKET_GOLD_MAX, 5, 1, 5, "A rule number of play/people/steal.h") /* divided by: never 0 */
 GS_INT(SHOP_STEAL_VALUE_DIV, 32, 1, 3200, "A rule number of play/people/steal.h")
 GS_INT(SHOP_STEAL_WEIGHT_DIV, 4, 1, 1000, "A rule number of play/people/steal.h")
 GS_INT(SHELF_STEAL_ROLL, 255, 0, 255, "A rule number of play/people/steal.h")
@@ -566,7 +566,7 @@ GS_INT(FOE_ARMOR_SCALE, 5, 1, 1000, "A rule number of tables/enemies.h")
 /* tables/maindat.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
 
 /* tables/moons.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
-GS_FLOAT(MOON_RADIUS, 8192.0f, 0.0f, 819200.0f, "A rule number of tables/moons.c")
+GS_FLOAT(MOON_RADIUS, 8192.0f, 0.001f, 819200.0f, "A rule number of tables/moons.c") /* divided by: never 0 */
 GS_FLOAT(MOON_QUARTER_TURN, 1.57079633f, 0.0f, 157.079633f, "A rule number of tables/moons.c")
 
 /* tables/moons.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
@@ -581,3 +581,175 @@ GS_FLOAT(ANIMAL_REACH, 768.0f, 0.0f, 76800.0f, "A rule number of tables/sounds.c
 GS_FLOAT(ANIMAL_EVERY, 20.3f, 0.001f, 2030.0f, "A rule number of tables/sounds.c")
 GS_FLOAT(WAIT_MIN, 4.0f, 0.0f, 400.0f, "A rule number of tables/sounds.c")
 GS_FLOAT(WAIT_MAX, 35.0f, 0.0f, 3500.0f, "A rule number of tables/sounds.c")
+
+/* apps/gfall/screen/overlays.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(HAND_LIGHT_FLOOR, 40, 0, 4000, "A rule number of apps/gfall/screen/overlays.c")
+
+/* apps/gfall/world/piles.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(HOLD_CORPSE_RISE, 12, 0, 1200, "A rule number of apps/gfall/world/piles.c")
+GS_FLOAT(HOLD_PILE_FLOOR_UP, 16.0f, 0.0f, 1600.0f, "A rule number of apps/gfall/world/piles.c")
+GS_FLOAT(HOLD_PILE_FLOOR_DOWN, 256.0f, 0.0f, 25600.0f, "A rule number of apps/gfall/world/piles.c")
+
+/* play/character/curse.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(CURE_OFFER_BELOW, 30, 0, 3000, "A rule number of play/character/curse.c")
+GS_INT(CLAN_QUEST_BELOW, 50, 0, 5000, "A rule number of play/character/curse.c")
+
+/* play/character/death.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(DEATH_DOWN_GRACE, 0.75f, 0.0f, 75.0f, "A rule number of play/character/death.h")
+GS_FLOAT(DEATH_REEL_HZ, 2.5f, 0.0f, 250.0f, "A rule number of play/character/death.h")
+GS_FLOAT(DEATH_REEL_SINK, 0.15f, 0.0f, 15.0f, "A rule number of play/character/death.h")
+GS_FLOAT(DEATH_EYE_FLOOR, 20.0f, 0.0f, 2000.0f, "A rule number of play/character/death.h")
+
+/* play/character/progress.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(OGHMA_POINTS, 30, 0, 3000, "A rule number of play/character/progress.h")
+
+/* play/character/survival.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+
+/* play/character/vitals.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(FALL_SAFE, 7, 0, 1000, "A rule number of play/character/vitals.h")
+GS_INT(BANDAGE_MEDICAL_USES, 1, 0, 1000, "A rule number of play/character/vitals.h")
+
+/* play/combat/ai.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(STEALTH_MULTIPLIER, 2, 0, 1000, "A rule number of play/combat/ai.h")
+
+/* play/combat/combat.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(WEAR_ROUND, 50, 0, 5000, "A rule number of play/combat/combat.h")
+GS_INT(BACKSTAB_MULTIPLIER, 3, 0, 1000, "A rule number of play/combat/combat.h")
+GS_FLOAT(KNOCK_WALL_RATIO, 0.5f, 0.0f, 50.0f, "A rule number of play/combat/combat.h")
+
+/* play/combat/dungeon.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(FOE_CAST_PAUSE, 0.5f, 0.0f, 50.0f, "A rule number of play/combat/dungeon.h")
+GS_INT(FOE_THINK_HZ, 20, 1, 2000, "A rule number of play/combat/dungeon.h")
+
+/* play/combat/encounter.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(ENC_CRIME_TIMES, 2, 1, 1000, "A rule number of play/combat/encounter.h")
+GS_INT(ENC_GRAVEYARD_TIMES, 3, 1, 1000, "A rule number of play/combat/encounter.h")
+GS_INT(ENC_OUTDOOR_RETIRE, 3072, 0, 307200, "A rule number of play/combat/encounter.h")
+GS_INT(ENC_AHEAD, 1024, 0, 102400, "A rule number of play/combat/encounter.h")
+GS_INT(ENC_AHEAD_RING, 128, 0, 12800, "A rule number of play/combat/encounter.h")
+GS_FLOAT(ENC_FLOOR_UP, 8.0f, 0.0f, 800.0f, "A rule number of play/combat/encounter.h")
+GS_FLOAT(ENC_FLOOR_DOWN, 256.0f, 0.0f, 25600.0f, "A rule number of play/combat/encounter.h")
+GS_FLOAT(ENC_RESCUE_BAND, 128.0f, 0.0f, 12800.0f, "A rule number of play/combat/encounter.h")
+
+/* play/combat/foegear.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(FOE_ARMOR_BARE_OVER, 50, 0, 5000, "A rule number of play/combat/foegear.c")
+GS_INT(FOE_ARMOR_BARE, 60, 0, 6000, "A rule number of play/combat/foegear.c")
+
+/* play/combat/weapon.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(BOW_RELOAD_FLOOR, 200, 0, 20000, "A rule number of play/combat/weapon.h")
+
+/* play/input/move.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(SPRINT_MULTIPLIER, 2, 0, 1000, "A rule number of play/input/move.c")
+GS_FLOAT(SPRINT_FOV_KICK, 7.0f, 0.0f, 700.0f, "A rule number of play/input/move.c")
+
+/* play/input/move.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(ATTRIBUTE_NEUTRAL, 50, 0, 5000, "A rule number of play/input/move.h")
+GS_FLOAT(WADE_EYE_DROP, 50.0f, 0.0f, 5000.0f, "A rule number of play/input/move.h")
+
+/* play/input/steps.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(FOOTSTEP_JUMP, 1024.0f, 0.0f, 102400.0f, "A rule number of play/input/steps.h")
+
+/* play/magic/enchant.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(XSP_POINTS, 75, 0, 7500, "A rule number of play/magic/enchant.h")
+GS_INT(MACE_FLOOR, 10, 0, 1000, "A rule number of play/magic/enchant.h")
+GS_INT(MACE_WEAR, 2, 0, 1000, "A rule number of play/magic/enchant.h")
+
+/* play/magic/magic.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(MISSILE_DROP, 24, 0, 2400, "A rule number of play/magic/magic.h")
+GS_INT(CAST_LIGHT_AHEAD, 192, 0, 19200, "A rule number of play/magic/magic.h")
+GS_FLOAT(MISSILE_LAUNCH, 110.0f, 0.0f, 11000.0f, "A rule number of play/magic/magic.h")
+
+/* play/noises.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+
+/* play/outdoors.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(MOONLIGHT_DARKEST, 0.75f, 0.0f, 75.0f, "A rule number of play/outdoors.h")
+GS_FLOAT(MOONLIGHT_BRIGHTEST, 1.35f, 0.0f, 135.0f, "A rule number of play/outdoors.h")
+GS_FLOAT(MOONLIGHT_RED_LEAN, 0.12f, 0.0f, 12.0f, "A rule number of play/outdoors.h")
+
+/* play/people/bank.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+
+/* play/people/chatter.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(TALK_FRIENDS_ONE_IN, 2, 1, 1000, "A rule number of play/people/chatter.h")
+
+/* play/people/entry.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(DOOR_LOCK_SPREAD, 10, 1, 1000, "A rule number of play/people/entry.h")
+GS_INT(BASH_OPEN_UNDER, 10, 0, 1000, "A rule number of play/people/entry.h")
+
+/* play/people/events.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(EVENTS_GATE, 15, 0, 1500, "A rule number of play/people/events.h")
+GS_INT(EVENTS_WAR_ONE_IN, 8, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_CHAIN_FAMINE_PLAGUE, 10, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_CHAIN_SPREAD, 5, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_CHAIN_WAR_FAMINE, 10, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_CHAIN_SCAPEGOAT, 3, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_CHAIN_HUNGER_CRIME, 3, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_TROUBLE_EDGE, 5, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_TEMPLE_RULER_TIMES, 2, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(MOOD_PEOPLE_USUAL, 100, 0, 10000, "A rule number of play/people/events.h")
+GS_INT(MOOD_WAR_BEGIN_ARMED, 40, 0, 4000, "A rule number of play/people/events.h")
+GS_INT(MOOD_WAR_ARMED, 80, 0, 8000, "A rule number of play/people/events.h")
+GS_INT(MOOD_WATCH_OF_ARMED, 50, 0, 5000, "A rule number of play/people/events.h")
+GS_INT(MOOD_WAR_WON_PEOPLE, 125, 0, 12500, "A rule number of play/people/events.h")
+GS_INT(MOOD_WAR_LOST_PEOPLE, 60, 0, 6000, "A rule number of play/people/events.h")
+GS_INT(MOOD_WAR_LOST_ARMED, 40, 0, 4000, "A rule number of play/people/events.h")
+GS_INT(MOOD_PLAGUE_EDGE_PEOPLE, 70, 0, 7000, "A rule number of play/people/events.h")
+GS_INT(MOOD_PLAGUE_PEOPLE, 40, 0, 4000, "A rule number of play/people/events.h")
+GS_INT(MOOD_FAMINE_PEOPLE, 60, 0, 6000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_SHUT_ONE_IN, 3, 1, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_PLAGUE_CATCH, 2, 0, 1000, "A rule number of play/people/events.h")
+GS_INT(EVENTS_GOSSIP_ONE_IN, 4, 0, 1000, "A rule number of play/people/events.h")
+
+/* play/people/guild.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(RANK_EXPELLED_OVER, 100, 0, 10000, "A rule number of play/people/guild.h")
+GS_INT(THIEVES_MAP_RANK_1, 6, 0, 1000, "A rule number of play/people/guild.h")
+GS_INT(THIEVES_MAP_RANK_2, 8, 0, 1000, "A rule number of play/people/guild.h")
+GS_INT(KNIGHT_ANYWHERE_RANK, 4, 0, 1000, "A rule number of play/people/guild.h")
+GS_INT(THIEVES_INVITE_AT, 6, 0, 1000, "A rule number of play/people/guild.h")
+GS_INT(BROTHERHOOD_INVITE_AT, 15, 0, 1500, "A rule number of play/people/guild.h")
+GS_INT(BLESS_AMOUNT_STRANGER, 8, 0, 1000, "A rule number of play/people/guild.h")
+GS_INT(KNIGHT_HOUSE_RANK, 9, 0, 1000, "A rule number of play/people/guild.h")
+
+/* play/people/law.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(PLEA_HALVE_OVER, 75, 0, 7500, "A rule number of play/people/law.h")
+GS_INT(PLEA_DOUBLE_UNDER, 25, 0, 2500, "A rule number of play/people/law.h")
+GS_INT(LAW_BAD_STANDING, -10, -1000, 0, "A rule number of play/people/law.h")
+GS_INT(ARREST_DEATH_BELOW, -20, -2000, 0, "A rule number of play/people/law.h")
+
+/* play/people/politics.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(POWER_FLOOR, 1, 0, 1000, "A rule number of play/people/politics.c")
+
+/* play/people/shelf.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(SHELF_RARITY_OVER, 21, 0, 2100, "A rule number of play/people/shelf.c")
+GS_INT(SHELF_BOOK_CLASS_DROP, 4, 0, 1000, "A rule number of play/people/shelf.c")
+
+/* play/people/talk.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(TALK_REFUSE_BELOW, -20, -2000, 0, "A rule number of play/people/talk.h")
+GS_INT(GREETING_ALLIED_REP, 30, 0, 3000, "A rule number of play/people/talk.h")
+GS_INT(GREET_COOL_BELOW, 10, 0, 1000, "A rule number of play/people/talk.h")
+GS_INT(GREET_WARM_BELOW, 30, 0, 3000, "A rule number of play/people/talk.h")
+GS_INT(ATTITUDE_BEST_OVER, 30, 0, 3000, "A rule number of play/people/talk.h")
+
+/* play/people/talkevents.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(TALK_EXTRA_WAR_WON, 1, 0, 1000, "A rule number of play/people/talkevents.h")
+
+/* play/people/trade.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(QUALITY_NEUTRAL, 10, 0, 1000, "A rule number of play/people/trade.h")
+GS_INT(IDENTIFY_NUMERATOR, 25, 0, 2500, "A rule number of play/people/trade.h")
+
+/* play/state.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+
+/* play/travel/dunmap.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(BACK_DIST, 700.0f, 0.0f, 70000.0f, "A rule number of play/travel/dunmap.c")
+GS_FLOAT(BACK_RISE, 1100.0f, 0.0f, 110000.0f, "A rule number of play/travel/dunmap.c")
+GS_FLOAT(BACK_PITCH, -1.0f, -100.0f, 0.0f, "A rule number of play/travel/dunmap.c")
+GS_FLOAT(BACK_FOV, 45.0f, 0.0f, 4500.0f, "A rule number of play/travel/dunmap.c")
+
+/* play/travel/journey.c (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(SUN_ARRIVAL_MINUTE, 1090, 0, 109000, "A rule number of play/travel/journey.c")
+GS_INT(MORNING_ARRIVAL_MINUTE, 370, 0, 37000, "A rule number of play/travel/journey.c")
+
+/* play/ui/msg.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_FLOAT(MSG_FADE, 0.4f, 0.001f, 40.0f, "A rule number of play/ui/msg.h")
+
+/* tables/enemies.h (migrated by tools/settings-migrate.py: the rule each is, and where FALL.EXE has it, is said beside its #define there). */
+GS_INT(FOE_HIT_DIE, 8, 0, 1000, "A rule number of tables/enemies.h")

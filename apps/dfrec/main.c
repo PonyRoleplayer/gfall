@@ -46,6 +46,7 @@
 #include "engine/core/mem.h"
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/settings.h"
+#include "game/dagger/tables/lists.h"
 
 #define LINE 512
 /* Records one built file holds at most, and the needs it names. */
@@ -234,6 +235,26 @@ static int cmd_dump(const char *path, const char *only)
                     if (type == REC_TEXT && strcmp(fname, "name") == 0) {
                         rec_view_value(&v, r, i, 0, &iv, &fv, text, (int)sizeof(text));
                         named = text[0] && !strchr(text, ' ') && (df_i32)setting_id(text) == id;
+                    }
+                }
+                /* A list's row is its name and its part. */
+                if (!named && t == list_table()) {
+                    for (i = 1; i < v.nfield; i++) {
+                        char fname[REC_NAME];
+                        int type;
+                        int fsize;
+                        int count;
+
+                        rec_view_field(&v, i, fname, &type, &fsize, &count);
+                        if (type == REC_TEXT && strcmp(fname, "name") == 0) {
+                            rec_view_value(&v, r, i, 0, &iv, &fv, text, (int)sizeof(text));
+                            if (text[0] && (df_u32)id - list_id(text) < LIST_PARTS_MOST) {
+                                if ((df_u32)id != list_id(text)) {
+                                    sprintf(text + strlen(text), "+%u", (unsigned)((df_u32)id - list_id(text)));
+                                }
+                                named = 1;
+                            }
+                        }
                     }
                 }
                 /* A setting a mod changed carries its value alone: its name is the program's, found by the id. */
@@ -465,7 +486,7 @@ static int declare_field(Declared *d, const char *val)
  * A section's id: a number, a sum of products of numbers (6*256+32: an id that packs two), or a name, which is hashed as a setting's is (setting_id). 0 when it is none of them
  * or out of an id's range.
  */
-static int parse_id(const char *s, df_i32 *id)
+static int parse_id(const char *s, df_i32 *id, const RecTable *table)
 {
     long long sum;
     long long product;
@@ -475,6 +496,21 @@ static int parse_id(const char *s, df_i32 *id)
         return 0;
     }
     if (!(*s >= '0' && *s <= '9') && *s != '-') {
+        if (table == list_table()) {
+            /* A list's row: its name, and +N for a later part of a long list (tables/lists.h). */
+            char name[LIST_NAME];
+            const char *plus = strchr(s, '+');
+            size_t len = plus ? (size_t)(plus - s) : strlen(s);
+            long part = plus ? strtol(plus + 1, &end, 10) : 0;
+
+            if (len == 0 || len >= sizeof(name) || (plus && (end == plus + 1 || *end)) || part < 0 || part >= LIST_PARTS_MOST) {
+                return 0;
+            }
+            memcpy(name, s, len);
+            name[len] = 0;
+            *id = (df_i32)(list_id(name) + (df_u32)part);
+            return 1;
+        }
         if (strpbrk(s, " \t*+")) {
             return 0;
         }
@@ -583,7 +619,7 @@ static int parse(const char *path)
                 fclose(f);
                 return fail(path, line, "no such table", name);
             }
-            if (!parse_id(trim(rest), &id)) {
+            if (!parse_id(trim(rest), &id, t)) {
                 fclose(f);
                 return fail(path, line, "an id is a number, a sum of products (6*256+32) or a name", rest);
             }

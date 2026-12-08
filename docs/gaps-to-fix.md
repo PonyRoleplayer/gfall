@@ -95,11 +95,11 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 ## Extending the game (2026-12-08, `docs/extending.md`)
 
-Built: settings (`GSET`, 424: 23 by hand, 401 by `tools/settings-migrate.py`), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting` and `modsave`, the save's list of mods (save version 32). Open, in order:
-- The limits of the 401 migrated settings are guessed from their names: tighten the ones a rule is known to need (`tables/settings.def`).
+Built: settings (`GSET`, 524: 23 by hand, 501 by `tools/settings-migrate.py`), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), every other table of plain numbers as a list (`LIST`, 145 arrays), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting`, `rec` and `modsave`, the save's list of mods (save version 32). Open, in order:
+- The limits of the migrated settings are guessed from their names: tighten the ones a rule is known to need (`tables/settings.def`). A list's numbers have no limits at all.
 - The rule numbers that have no name yet (`docs/magic-numbers-gap.md`): name them, then run the tool again.
-- The rest of FALL.EXE's C tables as records: shop stock, clothing styles and dyes, books, the small maps in `itemdefs.c`, then `play/`'s own static tables.
+- The tables of structs and text (creature definitions, diseases, names of effects) as records.
 - Namespaced ids for mods; removing a record; a mod's meshes, sounds, songs, quests and text.
-- DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables; it should read `TMPL`/`IGRP`/`WPNS`/`METL` (TOOLMAKER's). A construction set that writes.
+- DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables (TOOLMAKER's). A construction set with windows that writes; today the console's `rec` and `modsave` and dfrec's text are the editors.
 - Not verified: an item whose picture names an archive no file has.
-- VM, checklist row 211: a mod's `.DAT` loaded on the 233, a setting changed in the console and saved with `modsave`.
+- VM, checklist row 211: a mod's `.DAT` loaded on the 233, a setting and a record changed in the console and saved with `modsave`; the first start's cook of the larger MAIN.DAT timed.

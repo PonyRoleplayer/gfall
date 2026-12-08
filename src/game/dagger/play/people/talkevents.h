@@ -15,7 +15,7 @@
 #define TALK_FACTOR_WAR_WON GSI(TALK_FACTOR_WAR_WON)
 #define TALK_FACTOR_QUIET GSI(TALK_FACTOR_QUIET)
 #define TALK_FACTOR_PLAGUE GSI(TALK_FACTOR_PLAGUE)
-#define TALK_EXTRA_WAR_WON 1
+#define TALK_EXTRA_WAR_WON GSI(TALK_EXTRA_WAR_WON)
 /* The topics' weights (proposals): a running event's, and a killing the town saw, above any event's. */
 #define TALK_EVENT_WEIGHT GSI(TALK_EVENT_WEIGHT)
 #define TALK_CRIME_WEIGHT GSI(TALK_CRIME_WEIGHT)

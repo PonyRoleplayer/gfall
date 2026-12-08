@@ -1,3 +1,4 @@
+#include "game/dagger/play/gamelists.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/buildingtypes.h"
 #include "game/dagger/play/combat/dungeon.h"
@@ -199,6 +200,8 @@ int seam_boot(void)
         enchant_set_world(&world);
     }
     set_word_variants(textrsc_variant);
+    /* The game's tables of numbers are registered before MAIN.DAT is read or cooked, so they are in it (tables/lists.h). */
+    game_lists_register();
     if (!maindat_start()) {
         gfall_error(maindat_error());
         return 0;
