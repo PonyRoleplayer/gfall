@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "ship.h"
 
 #include "engine/core/df.h"
@@ -28,8 +29,8 @@
 #define SHIP_VIEW_W 102
 #define SHIP_VIEW_H 90
 #define SHIP_EYE_HEIGHT 100.0f
-#define SHIP_DISTANCE_SMALL 1500.0f
-#define SHIP_DISTANCE_LARGE 2300.0f
+#define SHIP_DISTANCE_SMALL GSF(SHIP_DISTANCE_SMALL)
+#define SHIP_DISTANCE_LARGE GSF(SHIP_DISTANCE_LARGE)
 /* The BIOS clock: a tick is 54.9 ms, 2048 turn units in 128 ticks (16 each: the yaw is ((ticks & 2047) << 4) & 2047). */
 #define BIOS_TICK_MS_TENTHS 549u
 #define TURN_UNITS 2048

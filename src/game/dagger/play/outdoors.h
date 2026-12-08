@@ -1,6 +1,7 @@
 #ifndef DF_OUTDOORS_H
 #define DF_OUTDOORS_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/scene/daylight.h"
 #include "game/dagger/play/people/events.h"
 #include "game/dagger/play/state.h"
@@ -60,12 +61,12 @@ int outdoors_sandy(int climate, int weather);
 #define ECLIPSE_DAYS { 44, 134, 224, 314 }
 #define ECLIPSE_COUNT 4
 #define ECLIPSE_NOON 720
-#define ECLIPSE_DARK_MINUTES 20
-#define ECLIPSE_FADE_MINUTES 15
+#define ECLIPSE_DARK_MINUTES GSI(ECLIPSE_DARK_MINUTES)
+#define ECLIPSE_FADE_MINUTES GSI(ECLIPSE_FADE_MINUTES)
 #define ECLIPSE_TINT_LAND { 0.42f, 0.36f, 0.44f }
 #define ECLIPSE_TINT_SKY { 0.30f, 0.26f, 0.36f }
 #define ECLIPSE_UNBURNT 50
-#define ECLIPSE_SCARE_SECONDS 40.0f
+#define ECLIPSE_SCARE_SECONDS GSF(ECLIPSE_SCARE_SECONDS)
 /* How dark the eclipse is at minutes, 0 (none, or not an eclipse day) to 1. */
 float outdoors_eclipse(unsigned long minutes);
 /* 1 while an eclipse keeps the sun off a vampire. */
@@ -93,16 +94,16 @@ int outdoors_moonlight(unsigned long minutes, float lit, float masser, float *rg
  */
 #define MIST_FROM 300
 #define MIST_UNTIL 480
-#define MIST_CHANCE_TURNING 25
-#define MIST_CHANCE 12
+#define MIST_CHANCE_TURNING GSI(MIST_CHANCE_TURNING)
+#define MIST_CHANCE GSI(MIST_CHANCE)
 int outdoors_mist_climate(int climate);
 /* 1 when the morning at minutes (the game's count) is misty in climate, season (CLOCK_*), with the weather rolled (not forced) fair or not. */
 int outdoors_misty(unsigned long minutes, int climate, int season, int fair);
 
 /* A change the clock brings (the moons rising, an eclipse's fade, the haunting's hour, the weather turning to sand) eases over this many game minutes; a town's edge or a door keeps the events' TINT_EASE_SECONDS. */
-#define OUTDOORS_EASE_MINUTES 2.0f
+#define OUTDOORS_EASE_MINUTES GSF(OUTDOORS_EASE_MINUTES)
 /* How far round the player the street runs when an eclipse begins: the whole street the stream holds. */
-#define ECLIPSE_SCARE_RADIUS 16384.0f
+#define ECLIPSE_SCARE_RADIUS GSF(ECLIPSE_SCARE_RADIUS)
 
 /* One frame's outdoors as the rules give it: the town's events, the haunting, the sand, the eclipse's darkness, the moonlight. */
 typedef struct OutdoorLook {

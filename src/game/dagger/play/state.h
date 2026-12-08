@@ -3,6 +3,7 @@
 
 /* GFALL's pointer-free session, original record ownership and Watcom RNG.
  * This is our own schema, not a DOS save ABI. Read docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/people/standing.h"
 #include "game/dagger/play/people/bank.h"
 #include "game/dagger/play/people/lodging.h"
@@ -42,8 +43,18 @@
 #define MONTHS 12
 
 /* The save's version: one is read, the build's own (save.c, SAVE_OTHER_VERSION). 30 (2026-12-02): the creatures under the open sky (encounter.h, EncounterRoll) and the weather.
- * 31 (2026-12-02): the street's fighters, a row each (law.h, StreetRoll, in place of the count of guards chasing), and the count before an open sky's creature gives up. */
-#define STATE_VERSION 31
+ * 31 (2026-12-02): the street's fighters, a row each (law.h, StreetRoll, in place of the count of guards chasing), and the count before an open sky's creature gives up.
+ * 32 (2026-12-08): the mods the save was made with (GameState.mods; docs/extending.md, What a save needs). */
+#define STATE_VERSION 32
+/*
+ * The mods a save was made with: the names of the .DAT files merged over MAIN.DAT when it was written, in their order (state_capture_world notes them from
+ * maindat_merged_name), at most STATE_MODS of STATE_MOD_NAME bytes (a record file's name, REC_NAME). A load whose program has merged another list says so once
+ * (STATE_MODS_WARNING), since the save may hold things of a mod that is not there, and goes on.
+ */
+#define STATE_MODS 8
+#define STATE_MOD_NAME 16
+/* Under the feed's MESSAGE_LEN. */
+#define STATE_MODS_WARNING "This game was saved with other mods: their things will be nameless."
 /* The biography's five lasting modifiers a save holds from schema 19, four bytes each. */
 #define BIO_WIRE_BYTES 20
 #define THUMB_W 80
@@ -237,6 +248,7 @@ typedef struct GameState {
     /* The weather's kind at the save (the engine's WEATHER_*; version 30): the weather is the engine's and rolls on its own, so a save held none of it and a game saved in a storm
      * was loaded, in a program just started, under a clear sky. state_capture_world notes it at a save; the adapter arrives at it at a load (apps/gfall/world/world.c, seam_land). */
     int weather;
+    char mods[STATE_MODS][STATE_MOD_NAME];
 } GameState;
 
 CharacterState *character_state(void);
@@ -269,7 +281,7 @@ void random_seed(df_u32 seed);
  * place_seed = mix(world_seed, place key, epoch); thing_seed = mix(place_seed, thing key). The epoch is the game day / PLACE_EPOCH_DAYS: when it moves on, a place's seed changes and its contents with it.
  * A place left unvisited for more than PLACE_GRACE_EPOCHS epochs is swept (the user chose one epoch of grace: a place survives 3 to 6 days after the player leaves; 0 is the plain rule).
  */
-#define PLACE_EPOCH_DAYS 3
+#define PLACE_EPOCH_DAYS GSI(PLACE_EPOCH_DAYS)
 #define PLACE_GRACE_EPOCHS 1
 /* Murmur3's finaliser constants and the golden ratio that keeps a zero word from mixing to zero: integer only, the same on the host and the 233. */
 #define SEED_FMIX_1 0x85EBCA6Bu
@@ -353,6 +365,8 @@ int state_valid(const GameState *snapshot, const ObjectStore *objects);
 int state_restore(const GameState *snapshot, ObjectStore *objects);
 /* Capture the engine's keyed changes only at a save boundary: the count of keep rows (the rows stay in the keep and are written from it). */
 int state_capture_world(void);
+/* 1 when the mods the state was saved with (GameState.mods) are not the ones merged now, name for name in order. */
+int state_mods_differ(void);
 /*
  * The weather a save notes (GameState.weather) from the engine's kind now, given by the app: a fog it forces for its own reasons (the witches' burning, the morning mist) is not
  * the weather, and the kind the odds had rolled under it is saved instead, so a load arrives at that and the fog is forced again only where its reason still holds. 0: the kind.

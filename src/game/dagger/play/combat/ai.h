@@ -20,16 +20,16 @@
 #define OCTANTS 8
 /* ai_stealth_check: a creature further than STEALTH_RANGE never notices; the player is unnoticed when a roll of 1..100 is over (stealth skill * distance / STEALTH_RANGE) * STEALTH_MULTIPLIER;
  * a player moving faster than 1/STEALTH_MOMENTUM_DIV of the walk speed is always noticed by one that has met them. */
-#define STEALTH_RANGE 1024
+#define STEALTH_RANGE GSI(STEALTH_RANGE)
 #define STEALTH_MULTIPLIER 2
-#define STEALTH_MOMENTUM_DIV 2
+#define STEALTH_MOMENTUM_DIV GSI(STEALTH_MOMENTUM_DIV)
 /* monster_pacify_check: the chance is PACIFY_BASE (PACIFY_BASE_ARMED with a weapon drawn) plus Personality / PACIFY_PER_DIV, plus Etiquette / PACIFY_ETIQUETTE_DIV for a class enemy, and the
  * creature is calmed when a roll of 1..PACIFY_ROLL is not over it. The reseed's hash is ours. */
 #define PACIFY_BASE_ARMED -25
 #define PACIFY_BASE 10
-#define PACIFY_PER_DIV 5
-#define PACIFY_ETIQUETTE_DIV 10
-#define PACIFY_ROLL 200
+#define PACIFY_PER_DIV GSI(PACIFY_PER_DIV)
+#define PACIFY_ETIQUETTE_DIV GSI(PACIFY_ETIQUETTE_DIV)
+#define PACIFY_ROLL GSI(PACIFY_ROLL)
 /* ai_move_toward_target (monster.c): a creature that has seen the player turns in place while more than NAV_TURN_FIRST_ARC off, keeps a detour for NAV_TURNS ticks, is stuck after
  * NAV_STUCK_STEPS failed steps, and tries the directions NAV_DIR_AHEAD, NAV_DIR_BACK (turned NAV_BACK_OFFSET) and NAV_DIR_SIDE (NAV_SIDE_OFFSET) in turn, wrapping at NAV_DIR_WRAP. Within
  * NAV_CENTRE_ARC of its target it centres on the NAV_GRID-unit corridor: under NAV_SNAP it snaps back, under NAV_GRID_HALF it steps back NAV_SNAP, over NAV_SNAP_FAR it snaps forward; either snap unblocks it, and the way ahead is tried again. A step
@@ -43,20 +43,20 @@
 #define NAV_DIR_WRAP 16
 #define NAV_BACK_OFFSET 1024
 #define NAV_SIDE_OFFSET 1536
-#define NAV_CENTRE_ARC 256
+#define NAV_CENTRE_ARC GSI(NAV_CENTRE_ARC)
 #define NAV_GRID 64
 #define NAV_SNAP 8
 #define NAV_GRID_HALF 32
-#define NAV_SNAP_FAR 56
-#define STEP_MOVED_MIN 2
+#define NAV_SNAP_FAR GSI(NAV_SNAP_FAR)
+#define STEP_MOVED_MIN GSI(STEP_MOVED_MIN)
 #define WALK_STOP_SHORT 60
-#define FOE_SIGHT_ARC 512
-#define FOE_TURN_PER_TICK 64
+#define FOE_SIGHT_ARC GSI(FOE_SIGHT_ARC)
+#define FOE_TURN_PER_TICK GSI(FOE_TURN_PER_TICK)
 /* Settings (tables/settings.def: 200 and 60 ticks, FALL.EXE's; docs/extending.md, 1). */
 #define FOE_GIVE_UP GSI(FOE_GIVE_UP)
 #define FOE_GIVE_UP_HURT GSI(FOE_GIVE_UP_HURT)
 #define TARGET_SCORE_BASE 30
-#define TARGET_SCORE_DISTANCE_DIV 128
+#define TARGET_SCORE_DISTANCE_DIV GSI(TARGET_SCORE_DISTANCE_DIV)
 #define TARGET_SCORE_IDLE 5
 #define TARGET_SCORE_SEEN 20
 

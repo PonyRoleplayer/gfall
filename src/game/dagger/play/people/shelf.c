@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/people/shelf.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
@@ -15,8 +16,8 @@
 /* The first item is always made; then the chance halves, and rand() % 100 > chance ends it. */
 #define SHELF_FIRST_CHANCE 100
 /* A book's rarity is (quality + BOOK_RARITY_ADD) / BOOK_RARITY_DIV (equip.c:804). */
-#define BOOK_RARITY_ADD 3
-#define BOOK_RARITY_DIV 5
+#define BOOK_RARITY_ADD GSI(BOOK_RARITY_ADD)
+#define BOOK_RARITY_DIV GSI(BOOK_RARITY_DIV)
 /* shelf_stock_items (equip.c 360): a kind is stocked when its rarity is no more than the shop's quality and a roll of 1..100 is within
  * (SHELF_RARITY_OVER - rarity) * SHELF_RARITY_STEP * the list's chance for its group / 100. */
 #define SHELF_RARITY_OVER 21

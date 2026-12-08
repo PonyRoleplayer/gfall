@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/moons.h"
 #include "engine/core/df.h"
 #include "engine/scene/weather.h"
@@ -11,10 +12,10 @@
 #define MOON_FULL_FRAME 8
 /* The side step of a moon's path from the sun's plane, 1000 of 8192 (sky_orbit_direction: z = 1000, x and y = 8192). */
 #define MOON_SIDE 1000.0f
-#define MOON_RADIUS 8192.0f
+#define MOON_RADIUS GSF(MOON_RADIUS)
 /* The minute the sun stands highest, whose light vector (daylight_at) is the sun's plane's up. */
 #define MOON_PLANE_MINUTE 720.0f
-#define MOON_QUARTER_TURN 1.57079633f
+#define MOON_QUARTER_TURN GSF(MOON_QUARTER_TURN)
 
 const char *moon_file(int moon)
 {

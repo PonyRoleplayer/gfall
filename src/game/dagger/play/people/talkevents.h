@@ -6,20 +6,21 @@
  * modifiers (chatter.h's ChatterMods) and nothing else. The factors multiply, the extras add, the topics join (4). The watch's hunt is a rule of sight, the app's (overheard.c, 6.3).
  * Holidays change nothing (6.1). Plain C, host-tested; not saved: a load forgets the killings, as it forgets the street.
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/chatter.h"
 
 /* The chance factors in 100 (5, the user's): a war won half again, a war lost, a famine and a plague's edges three quarters, a plague at its worst half; and a war won's one more talk. */
-#define TALK_FACTOR_NEUTRAL 100
-#define TALK_FACTOR_WAR_WON 150
-#define TALK_FACTOR_QUIET 75
-#define TALK_FACTOR_PLAGUE 50
+#define TALK_FACTOR_NEUTRAL GSI(TALK_FACTOR_NEUTRAL)
+#define TALK_FACTOR_WAR_WON GSI(TALK_FACTOR_WAR_WON)
+#define TALK_FACTOR_QUIET GSI(TALK_FACTOR_QUIET)
+#define TALK_FACTOR_PLAGUE GSI(TALK_FACTOR_PLAGUE)
 #define TALK_EXTRA_WAR_WON 1
 /* The topics' weights (proposals): a running event's, and a killing the town saw, above any event's. */
-#define TALK_EVENT_WEIGHT 50
-#define TALK_CRIME_WEIGHT 60
+#define TALK_EVENT_WEIGHT GSI(TALK_EVENT_WEIGHT)
+#define TALK_CRIME_WEIGHT GSI(TALK_CRIME_WEIGHT)
 /* A killing seen is remembered TALK_CRIME_HOURS game hours (the user's 3 days), in the last TALK_CRIMES_KEPT towns. */
-#define TALK_CRIME_HOURS 72
+#define TALK_CRIME_HOURS GSI(TALK_CRIME_HOURS)
 #define TALK_CRIMES_KEPT 8
 #define TALK_VICTIM_NAME 48
 /* The speakable variants (5, 6.2; 0-based): 1476's first, 1477's third, 1478's second, 1479's second; 1410's first (lock your doors) and second (a killing in daylight, %n). */

@@ -21,6 +21,7 @@
 #include "game/dagger/play/character/ailments.h"
 #include "game/dagger/tables/maindat.h"
 #include "game/dagger/tables/tables.h"
+#include "game/dagger/play/people/law.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/tables/magic.h"
@@ -680,6 +681,10 @@ static int mod_put(void *ctx, const void *src, df_u32 n)
 #define MOD_CLOTHING_WEIGHT 2
 #define MOD_CLOTHING_VALUE 45
 #define MOD_CLOTHING_CONDITION 150
+/* Settings tuned in the game: a chance, one past a hundred, and a time. */
+#define MOD_TUNED_CHANCE 55
+#define MOD_TUNED_TOO_BIG 5000
+#define MOD_TUNED_MINUTES 720
 static void mod_clothing(void)
 {
     ModBytes base, mod;
@@ -724,6 +729,38 @@ static void mod_clothing(void)
         printf("mod clothing: \"%s\" made at place %d of men's clothing, worn in slot %d\n", item_def(ITEM_GROUP_MENS_CLOTHING, mens)->name, mens, slot);
         inventory_unequip(id);
         object_delete(id);
+    }
+    /*
+     * Editing in the game (docs/extending.md): a setting changed live is what the rule reads at once, held to its limits; the changed settings written as a mod
+     * (maindat_write_settings, the console's modsave) are a .DAT that, merged over MAIN.DAT in a program started afresh, gives the same values.
+     */
+    {
+        df_u8 *saved;
+        df_u32 saved_n = 0;
+        int chance = settings_find("armor_leather_chance"), wait = settings_find("WANTED_MINUTES"), written;
+
+        maindat_reset();
+        maindat_merge(base.bytes, base.n, MAINDAT_NAME);
+        maindat_apply();
+        check_expect(chance >= 0 && wait >= 0 && settings_find("no_such_setting") < 0, "settings: a setting is not found by its name in either case");
+        settings_set(chance, (float)MOD_TUNED_CHANCE); settings_set(wait, (float)MOD_TUNED_MINUTES);
+        check_expect(ARMOR_LEATHER_CHANCE == MOD_TUNED_CHANCE && WANTED_MINUTES == MOD_TUNED_MINUTES && settings_changed(chance), "settings: a value set live is not what the rule reads");
+        settings_set(chance, (float)MOD_TUNED_TOO_BIG);
+        check_expect(ARMOR_LEATHER_CHANCE == PERCENT, "settings: a value set live past its limit was not held");
+        settings_set(chance, (float)MOD_TUNED_CHANCE);
+        written = maindat_write_settings("tuned");
+        saved = vfs_read_beside(MAINDAT_DIR "\\TUNED.DAT", &saved_n);
+        check_expect(written == 2 && saved && saved_n > 0 && maindat_write_settings("no good") < 0 && maindat_write_settings("main") < 0, "settings: the changed settings were not written as a mod");
+        /* A program started afresh: the defaults, then MAIN.DAT and the mod. */
+        maindat_reset();
+        maindat_merge(base.bytes, base.n, MAINDAT_NAME);
+        maindat_apply();
+        check_expect(ARMOR_LEATHER_CHANCE != MOD_TUNED_CHANCE && maindat_write_settings("tuned") == 0, "settings: MAIN.DAT alone did not put the settings back, or a mod of nothing was written");
+        check_expect(saved && maindat_merge(saved, saved_n, "TUNED.DAT"), "settings: the written mod did not merge");
+        maindat_apply();
+        check_expect(ARMOR_LEATHER_CHANCE == MOD_TUNED_CHANCE && WANTED_MINUTES == MOD_TUNED_MINUTES && DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE),
+                     "settings: the written mod does not give the values that were set, and those alone");
+        fs_delete(MAINDAT_DIR "\\TUNED.DAT");
     }
     /* MAIN.DAT alone again. */
     maindat_reset();

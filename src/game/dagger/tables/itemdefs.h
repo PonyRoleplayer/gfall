@@ -53,6 +53,31 @@ RecTable *item_group_table(void);
 /* FALL.EXE's own rows, for the importer: the 288 templates, and every place of every group. How many. */
 int templates_classic(TemplateRow *out, int cap);
 int item_groups_classic(GroupRow *out, int cap);
+/*
+ * The numbers that go with an item's place, as records too (docs/extending.md, 2), so a mod's new weapon strikes and a mod can retune a metal or a loot list:
+ *   WPNS (weaponstat): a weapon by its index in ITEM_GROUP_WEAPON: its damage range, its swing's sound and the skill that wields it (a bit of FALL.EXE's proficiency word).
+ *   METL (metal): one of the MATERIALS metals by index: its name, its share of the material roll, and its value, weight, condition and to-hit numbers. Ten of them: the
+ *     count is the code's (an item's material is one of ten everywhere), the numbers are the table's.
+ *   LTBL (loottable): one of FALL.EXE's LOOT_LISTS loot lists by index: its LOOT_COLUMNS chance numbers.
+ * Bound with the templates (templates_bind); with no rows merged, FALL.EXE's own.
+ */
+#define LOOT_LISTS 21
+#define LOOT_COLUMNS 15
+#define METAL_NAME 16
+typedef struct WeaponStatRow { df_u16 id; df_i16 damage_min, damage_max, sound; df_u16 skill; } WeaponStatRow;
+typedef struct MetalRow { df_u16 id; char name[METAL_NAME]; df_u16 share, value, weight, condition; df_i16 hit; } MetalRow;
+typedef struct LootTableRow { df_u16 id; df_u16 chance[LOOT_COLUMNS]; } LootTableRow;
+extern const RecSchema weapon_stat_schema;
+extern const RecSchema metal_schema;
+extern const RecSchema loot_list_schema;
+RecTable *weapon_stat_table(void);
+RecTable *metal_table(void);
+RecTable *loot_list_table(void);
+/* FALL.EXE's own rows, for the importer; how many. */
+int weapon_stats_classic(WeaponStatRow *out, int cap);
+int metals_classic(MetalRow *out, int cap);
+int loot_lists_classic(LootTableRow *out, int cap);
+
 /* After the last merge (maindat_apply): the merged rows into the arrays the lookups read. With no rows merged at all (a program that never read a MAIN.DAT) FALL.EXE's own. */
 void templates_bind(void);
 

@@ -1,6 +1,7 @@
 #ifndef GFALL_MOVE_H
 #define GFALL_MOVE_H
 
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/input/steer.h"
 
 #include "engine/gfx/camera.h"
@@ -73,16 +74,16 @@ void move_restore(const MotionState *motion);
  */
 enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, STEER_CENTRE, STEER_TURN_RIGHT, STEER_SLIDE_LEFT, STEER_BACK, STEER_SLIDE_RIGHT };
 #define STEER_WEIGHT_KEYS 255
-#define STEER_FORWARD_DIV 220
-#define STEER_DIV 256
+#define STEER_FORWARD_DIV GSI(STEER_FORWARD_DIV)
+#define STEER_DIV GSI(STEER_DIV)
 #define CLIMB_PROBE_PAD 8
-#define CLIMB_MOVED_MAX 5
-#define CLIMB_COS_MIN 251
-#define CLIMB_DELAY_TICKS 14
+#define CLIMB_MOVED_MAX GSI(CLIMB_MOVED_MAX)
+#define CLIMB_COS_MIN GSI(CLIMB_COS_MIN)
+#define CLIMB_DELAY_TICKS GSI(CLIMB_DELAY_TICKS)
 #define BIOS_TICKS_PER_SECOND 18.2065f
-#define CLIMB_SPEED_DIV 3
-#define KHAJIIT_CLIMB_BONUS 30
-#define CLIMB_SLIP_MINUTES 2
+#define CLIMB_SPEED_DIV GSI(CLIMB_SPEED_DIV)
+#define KHAJIIT_CLIMB_BONUS GSI(KHAJIIT_CLIMB_BONUS)
+#define CLIMB_SLIP_MINUTES GSI(CLIMB_SLIP_MINUTES)
 #define CLIMB_SLIP_SECONDS ((float)(CLIMB_SLIP_MINUTES * GAME_MINUTE_TICKS) / BIOS_TICKS_PER_SECOND)
 /*
  * An eave over the climb (GFALL's addition, Daggerfall Unity's ClimbingMotor overhang bump; FALL.EXE hangs there pressing against the ceiling): when the rise is stopped above, a ray up from the
@@ -90,14 +91,14 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
  * centre (CLIMB_BACK_REACH of the radius back) over half the height and CLIMB_BUMP_BACK_RAY, if clear, steps CLIMB_BUMP_BACK back and CLIMB_BUMP_UP up. The climb goes on up the eave's outer face.
  * A rise under CLIMB_BLOCKED_RATIO of what was asked is stopped. Units: Daggerfall Unity's 0.1, 0.3, 0.4 and 0.5 m of 0.025 m a unit.
  */
-#define CLIMB_FRONT_REACH 0.9f
-#define CLIMB_BACK_REACH 0.1f
-#define CLIMB_BUMP_FRONT 12.0f
-#define CLIMB_BUMP_AWAY 4.0f
-#define CLIMB_BUMP_BACK_RAY 20.0f
-#define CLIMB_BUMP_BACK 16.0f
-#define CLIMB_BUMP_UP 12.0f
-#define CLIMB_BLOCKED_RATIO 0.5f
+#define CLIMB_FRONT_REACH GSF(CLIMB_FRONT_REACH)
+#define CLIMB_BACK_REACH GSF(CLIMB_BACK_REACH)
+#define CLIMB_BUMP_FRONT GSF(CLIMB_BUMP_FRONT)
+#define CLIMB_BUMP_AWAY GSF(CLIMB_BUMP_AWAY)
+#define CLIMB_BUMP_BACK_RAY GSF(CLIMB_BUMP_BACK_RAY)
+#define CLIMB_BUMP_BACK GSF(CLIMB_BUMP_BACK)
+#define CLIMB_BUMP_UP GSF(CLIMB_BUMP_UP)
+#define CLIMB_BLOCKED_RATIO GSF(CLIMB_BLOCKED_RATIO)
 /*
  * First of all, before either bump (GFALL's own: the player reaches the top of the building; FALL.EXE hangs under it): the climber goes over what stops the rise when there is a top to stand on. A
  * ray down from CLIMB_MANTLE_RISE above the head, a body's radius out toward the wall, finds the top face; if that is above the middle of the body and a body fits there (the upper body, a step
@@ -107,26 +108,26 @@ enum { STEER_FORWARD_LEFT, STEER_FORWARD, STEER_FORWARD_RIGHT, STEER_TURN_LEFT, 
  * The bumps take the climber away from the wall: the wall probe reaches that much further (up to CLIMB_AWAY_MOST) until the climb ends, or stepping round an eave would read as the wall's end and
  * drop the climber (it did: a loop of rising 50 units and falling under every eave narrower than the body).
  */
-#define CLIMB_MANTLE_RISE 160.0f
-#define CLIMB_MANTLE_LIFT 1.0f
-#define CLIMB_FIT_SLACK 1.0f
+#define CLIMB_MANTLE_RISE GSF(CLIMB_MANTLE_RISE)
+#define CLIMB_MANTLE_LIFT GSF(CLIMB_MANTLE_LIFT)
+#define CLIMB_FIT_SLACK GSF(CLIMB_FIT_SLACK)
 #define CLIMB_MANTLE_SPOTS 3
 #define CLIMB_AWAY_MOST 48.0f
-#define CLIMB_SLIP_ROLL 95
-#define JUMP_FATIGUE 11
-#define FLOAT_SPEED 80
-#define SWIM_SINK_WEIGHT 250
-#define SLOWFALL_SPEED 60
-#define CROUCH_SCALE 0.5f
+#define CLIMB_SLIP_ROLL GSI(CLIMB_SLIP_ROLL)
+#define JUMP_FATIGUE GSI(JUMP_FATIGUE)
+#define FLOAT_SPEED GSI(FLOAT_SPEED)
+#define SWIM_SINK_WEIGHT GSI(SWIM_SINK_WEIGHT)
+#define SLOWFALL_SPEED GSI(SLOWFALL_SPEED)
+#define CROUCH_SCALE GSF(CROUCH_SCALE)
 /* How far the view looks up or down, in 2048ths of a turn: 455 is 80 degrees (Daggerfall Unity's limit). FALL.EXE's is 256, 45 degrees (player_mouse_look, func_00081096.c), which the player found too little. */
 #define PITCH_LIMIT 455
 #define LOOK_KEY_SPEED 160.0f
-#define WALK_ADD 200
+#define WALK_ADD GSI(WALK_ADD)
 #define ATTRIBUTE_NEUTRAL 50
 #define WALK_SPEED_ADD (WALK_ADD - ATTRIBUTE_NEUTRAL)
-#define CROUCH_SPEED_ADD 50
+#define CROUCH_SPEED_ADD GSI(CROUCH_SPEED_ADD)
 #define RUN_BASE 320
-#define RUN_SKILL_DIVISOR 200
+#define RUN_SKILL_DIVISOR GSI(RUN_SKILL_DIVISOR)
 #define WATER_SPEED_SHIFT 2
 
 /* Standing speed in world units a second, before the steer weight. */
@@ -141,9 +142,9 @@ int move_mount(const Scene *scene, df_u32 item);
 enum { MOUNT_FOOT, MOUNT_HORSE, MOUNT_CART };
 int move_mounted(void);
 float move_mount_speed(void);
-#define RIDE_EYE_ADD 50.0f
-#define HORSE_SPEED_ADD 225
-#define CART_SPEED_ADD 100
+#define RIDE_EYE_ADD GSF(RIDE_EYE_ADD)
+#define HORSE_SPEED_ADD GSI(HORSE_SPEED_ADD)
+#define CART_SPEED_ADD GSI(CART_SPEED_ADD)
 /* A streamed place moved its local origin; motion and saved pose move once. */
 void move_shift(float dx, float dz);
 void move_place(float x, float eye_y, float z, int classic_yaw);
@@ -166,10 +167,10 @@ int move_water_depth(void);
  * Ours: the view eases down and up at WADE_EYE_SPEED (the original jumps), and never sinks under WADE_EYE_LEAST above the ground (the original puts a croucher's view under it).
  */
 #define WADE_EYE_DROP 50.0f
-#define WADE_EYE_SPEED 200.0f
+#define WADE_EYE_SPEED GSF(WADE_EYE_SPEED)
 #define WADE_EYE_LEAST 12.0f
 /* The feet are on the land when no higher over its level than this (a float's noise; a pier stands far over it). */
-#define WADE_GROUND_REACH 4.0f
+#define WADE_GROUND_REACH GSF(WADE_GROUND_REACH)
 int move_wading(void);
 /*
  * The sway of the view in water (main.c 331..338): wading in the land's water or swimming in a dungeon's, a clock runs SWAY_PER_SECOND a second round SWAY_TURN, and its SWAY_STEPS
@@ -177,8 +178,8 @@ int move_wading(void);
  * swimmer alone, the eye's bob from another (the table's entry doubled, less SWAY_BOB_DOWN, in classic's units down). move_roll is the roll now in radians, 0 out of the water: the
  * program gives it to the engine each frame (gfx_set_roll). Ours: the value is taken between two steps of the table, so it does not jump eight times a second.
  */
-#define SWAY_PER_SECOND 2048.0f
-#define SWAY_TURN 8192.0f
+#define SWAY_PER_SECOND GSF(SWAY_PER_SECOND)
+#define SWAY_TURN GSF(SWAY_TURN)
 #define SWAY_STEPS 32
 #define SWAY_ROLL_MOST 7
 #define SWAY_BOB_DOWN 3.0f

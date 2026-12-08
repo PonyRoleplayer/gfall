@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/play/items/describe.h"
 #include "game/dagger/play/items/inventory.h"
@@ -46,7 +47,7 @@
 /* A plate piece's armour is PLATE_ARMOR_BASE plus the material's, shown in tenths; a weapon's material hit counts a fifth. */
 #define PLATE_ARMOR_BASE 45
 #define ARMOR_SHOWN_DIV 10
-#define MATERIAL_DAMAGE_DIV 5
+#define MATERIAL_DAMAGE_DIV GSI(MATERIAL_DAMAGE_DIV)
 
 typedef struct Description {
     const ObjectInfo *item;

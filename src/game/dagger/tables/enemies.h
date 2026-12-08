@@ -1,6 +1,7 @@
 #ifndef DF_ENEMIES_H
 #define DF_ENEMIES_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/assets/recfile.h"
 #include "game/dagger/formats/rdb.h"
 
@@ -152,8 +153,8 @@ static const unsigned char g_wabbajack_kinds[17] = { 0, 1, 2, 3, 4, 6, 10, 13, 1
 #define ENEMY_ASSASSIN 139
 #define ENEMY_CITY_WATCH 146
 /* A watchman's level is the player's plus rand_range(3, 6) (monster_init, func_00078566.c 139; the other class enemies have the player's level). */
-#define WATCH_LEVEL_MIN 3
-#define WATCH_LEVEL_MAX 6
+#define WATCH_LEVEL_MIN GSI(WATCH_LEVEL_MIN)
+#define WATCH_LEVEL_MAX GSI(WATCH_LEVEL_MAX)
 
 /*
  * The bands of mobile ids. The classic mobiles (rat .. lamia) are 0..ENEMY_CLASSIC_KINDS - 1. A class enemy is ENEMY_FIRST_CLASS + the class (ENEMY_CLASS_COUNT of
@@ -188,14 +189,14 @@ static const unsigned char g_wabbajack_kinds[17] = { 0, 1, 2, 3, 4, 6, 10, 13, 1
  * FOE_SKILL_MAX; health is FOE_HIT_DIE-sided dice; a creature that casts has FOE_CASTER_MAGICKA_BASE + FOE_CASTER_MAGICKA_PER_LEVEL a level of magicka and its six magic skills at
  * FOE_CASTER_MAGIC_SKILL. A fighter's armour is ARMOR_SCALE times its row's armour in each of BODY_PARTS places.
  */
-#define FOE_SKILL_PER_LEVEL 5
+#define FOE_SKILL_PER_LEVEL GSI(FOE_SKILL_PER_LEVEL)
 #define FOE_SKILL_BASE 30
-#define FOE_SKILL_MAX 100
+#define FOE_SKILL_MAX GSI(FOE_SKILL_MAX)
 #define FOE_HIT_DIE 8
-#define FOE_CASTER_MAGICKA_PER_LEVEL 10
+#define FOE_CASTER_MAGICKA_PER_LEVEL GSI(FOE_CASTER_MAGICKA_PER_LEVEL)
 #define FOE_CASTER_MAGICKA_BASE 100
 #define FOE_CASTER_MAGIC_SKILL 80
-#define FOE_ARMOR_SCALE 5
+#define FOE_ARMOR_SCALE GSI(FOE_ARMOR_SCALE)
 /* A class enemy's armour is its creature row's (class_creature_types, 0x1878FC, then monster_table rows 43..59 at 0x18487A: 4..8) times FOE_ARMOR_SCALE; entry
  * ENEMY_CLASS_COUNT is the city watch's (class 18, "a guard"). `class` 0..ENEMY_CLASS_COUNT. */
 int enemy_class_armor(int klass);

@@ -1,5 +1,6 @@
 #ifndef GFALL_VITALS_H
 #define GFALL_VITALS_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * hud_draw's bar heights, the jump's integer magnitude, and fall
@@ -18,11 +19,11 @@
 /* The jump: ((speed + strength) / JUMP_AVERAGE) + JUMP_BASE, then jumping skill percent of it (JUMP_SKILL_PERCENT). */
 #define JUMP_AVERAGE 2
 #define JUMP_BASE 50
-#define JUMP_SKILL_PERCENT 100
+#define JUMP_SKILL_PERCENT GSI(JUMP_SKILL_PERCENT)
 /* The fall: the impact speed in 1/256 units is divided by 256 and by FALL_SPEED_STEP, FALL_SAFE of it is free, and the rest squared over FALL_DAMAGE_DIVISOR. */
-#define FALL_SPEED_STEP 40
+#define FALL_SPEED_STEP GSI(FALL_SPEED_STEP)
 #define FALL_SAFE 7
-#define FALL_DAMAGE_DIVISOR 2
+#define FALL_DAMAGE_DIVISOR GSI(FALL_DAMAGE_DIVISOR)
 /* The most fatigue a body of this strength and endurance can have. */
 int fatigue_maximum(int strength, int endurance);
 
@@ -59,7 +60,7 @@ int fatigue_add(int fatigue, int amount, int strength, int endurance);
  * the skill's rise, and is spent. FALL.EXE's bandage (item 249) has no use: its Medical works in a bed alone (TEXT.RSC 1384).
  */
 #define BANDAGE_HEAL_BASE 5
-#define BANDAGE_HEAL_SKILL_SHARE 5
+#define BANDAGE_HEAL_SKILL_SHARE GSI(BANDAGE_HEAL_SKILL_SHARE)
 #define BANDAGE_MEDICAL_USES 1
 /* How much a bandage heals by a Medical skill. */
 int bandage_heal(int medical);

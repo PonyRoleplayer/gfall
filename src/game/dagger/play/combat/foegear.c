@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/tables/combatdefs.h"
@@ -9,17 +10,17 @@
 /* monster_init_items' gear tiers: light, medium (a weapon 9..14), heavy. A class enemy is 0 or 1 by a coin. */
 enum { FOE_TIER_LIGHT = 0, FOE_TIER_MEDIUM = 1, FOE_TIER_HEAVY = 2, FOE_TIER_CLASS = 3 };
 /* monster_give_equipment (moninit.c:196..234): a weapon always (WEAPON_LIGHT_* for the light tier, WEAPON_HEAVY_* otherwise), a light-tier shield SHIELD_* half the time, else half the time a weapon 0..3 that is not 2; each armour piece at FOE_ARMOR_CHANCE by tier. */
-#define FOE_WEAPON_CHANCE 100
+#define FOE_WEAPON_CHANCE GSI(FOE_WEAPON_CHANCE)
 #define WEAPON_LIGHT_FIRST 5
 #define WEAPON_LIGHT_LAST 7
 #define WEAPON_HEAVY_FIRST 9
 #define WEAPON_HEAVY_LAST 14
 #define FOE_SHIELD_FIRST ARMOR_SHIELD_FIRST
 #define FOE_SHIELD_LAST 8
-#define FOE_SHIELD_CHANCE 50
+#define FOE_SHIELD_CHANCE GSI(FOE_SHIELD_CHANCE)
 #define FOE_SIDEARM_LAST 3
 #define FOE_SIDEARM_EXCLUDE 2
-#define FOE_SIDEARM_CHANCE 50
+#define FOE_SIDEARM_CHANCE GSI(FOE_SIDEARM_CHANCE)
 #define SHIELD_ARMOR_STEP 5
 #define FOE_ARMOR_BARE_OVER 50
 #define FOE_ARMOR_BARE 60

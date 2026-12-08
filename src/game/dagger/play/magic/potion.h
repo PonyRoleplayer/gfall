@@ -1,6 +1,7 @@
 #ifndef GFALL_POTION_H
 #define GFALL_POTION_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /*
@@ -25,11 +26,11 @@
 #define POTION_BREW_BASE 5
 #define MIX_EFFECTS_MAX 3
 /* The spell an unknown brew makes: element magic on the caster, a chance of MIX_CHANCE and a magnitude MIX_MAGNITUDE (the original's own odd values); the sound of mixing is SOUND_POTION_MIX. */
-#define MIX_CHANCE 70
+#define MIX_CHANCE GSI(MIX_CHANCE)
 #define MIX_MAGNITUDE 10
 /* A soul trap in a shop is worth SOUL_TRAP_VALUE (plus its soul's); SOUL_TRAP_FILLED_CHANCE percent hold the soul of one of SOUL_CREATURES kinds. */
-#define SOUL_TRAP_VALUE 5000
-#define SOUL_TRAP_FILLED_CHANCE 25
+#define SOUL_TRAP_VALUE GSI(SOUL_TRAP_VALUE)
+#define SOUL_TRAP_FILLED_CHANCE GSI(SOUL_TRAP_FILLED_CHANCE)
 #define SOUL_CREATURES 43
 /* Our packing of three effects into a potion's message: PACKED_EFFECT_BITS bits each, a type + 1 above a 4-bit subtype. */
 #define PACKED_EFFECT_BITS 10

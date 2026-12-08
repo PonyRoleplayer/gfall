@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/travel/travelmap.h"
 #include "game/dagger/play/ui/ui.h"
 #include "game/dagger/play/ui/canvas.h"
@@ -123,7 +124,7 @@ static const RegionMap g_maps[] = {
  * in another form, and its 25 places then land on the island's land, every one.
  */
 #define BETONY 19
-#define BETONY_SCALE 4
+#define BETONY_SCALE GSI(BETONY_SCALE)
 
 enum {
     STEP_WORLD,
@@ -139,7 +140,7 @@ enum {
 #define FOUND_MOST 8
 #define FOUND_LINE 9
 /* The found place's ring flashes this long before the question, flipping each FLASH_FLIP seconds. */
-#define FLASH_TIME 1.5f
+#define FLASH_TIME GSF(FLASH_TIME)
 #define FLASH_FLIP 0.25f
 /* The ring round a flashing place: this many map pixels from it. */
 #define FLASH_RING 3

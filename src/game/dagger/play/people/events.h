@@ -18,6 +18,7 @@
  * The draws are the events' own (EventsState.draw, a generator saved with them), never the game's stream that the rules' rolls and the seeded places share; where a politics call draws from the
  * game's stream (a flag's countdown, a battle, a rumour's words), the stream is lent a seed of the events' and given back.
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "engine/scene/daylight.h"
 #include "game/dagger/play/people/standing.h"
@@ -36,13 +37,13 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
  * length each stay within it. */
 #define EVENTS_DAYS_MOST 30
 /* Days an event that cleared waits before it can start again in that region (6.1, proposal). */
-#define EVENTS_REST_DAYS 30
+#define EVENTS_REST_DAYS GSI(EVENTS_REST_DAYS)
 /* Days between the months' rolls (6.2, proposal). */
 #define EVENTS_ROLL_DAYS 30
 /* The plague's and the famine's first gate, in 100 a month (FALL.EXE: 2 in 100 a round of 266 days). Tuned to the user's 1 town in 10. */
 #define EVENTS_GATE 15
 /* Added to the witch burnings', the crime wave's and the persecution's FALL.EXE rolls, in 100 a month. Tuned with the gate. */
-#define EVENTS_TROUBLE_BONUS 4
+#define EVENTS_TROUBLE_BONUS GSI(EVENTS_TROUBLE_BONUS)
 /* Two bordering regional rulers already enemies, both at peace and resting from none, start a war 1 in this many months (ours; FALL.EXE starts one only when they newly become enemies). */
 #define EVENTS_WAR_ONE_IN 8
 /* The chains (6.3, ours), added to a gate or a roll: famine ongoing to the plague; each bordering region with a plague ongoing to the plague; a war lost, until its rest ends, to the famine;
@@ -56,7 +57,7 @@ enum { EVENT_BEGINNING, EVENT_MIDDLE, EVENT_END, EVENT_LOST };
  * / EVENTS_TROUBLE_DIV; a temple is persecuted only while its power is under EVENTS_TEMPLE_RULER_TIMES the ruler's. */
 #define EVENTS_ROLL_TOP 100
 #define EVENTS_TROUBLE_EDGE 5
-#define EVENTS_TROUBLE_DIV 5
+#define EVENTS_TROUBLE_DIV GSI(EVENTS_TROUBLE_DIV)
 #define EVENTS_TEMPLE_RULER_TIMES 2
 /* The plague's and the famine's whole length cut in quarters (6.1): a quarter beginning (at least a day), the last quarter, rounded up, ending, the rest ongoing: 5 days are 1, 3 and 1, 30
  * are 7, 15 and 8. */
@@ -165,13 +166,13 @@ int events_town_ambience(int region, TownAmbience *out);
 /* A stage's strength: half at a plague's beginning and ending and a war declared, full at a plague's worst and a war ongoing; a war won or lost none. */
 #define TINT_STAGE_HALF 50
 #define TINT_STAGE_FULL 100
-#define TINT_SKY_SHARE 50
+#define TINT_SKY_SHARE GSI(TINT_SKY_SHARE)
 /* The witches' pyre smoke, the fog's own colour (6), 0..255: by day, by night. The design's overcast shade is left out: the forced fog has a day and a night only. */
 #define FOG_PYRE_DAY { 122, 116, 110 }
 #define FOG_PYRE_NIGHT { 34, 32, 32 }
 /* Eased in and out (5.6): over real seconds as the player crosses the town's edge or a door, over game minutes when a stage changes the strength in the same town. */
-#define TINT_EASE_SECONDS 3.0f
-#define TINT_STAGE_MINUTES 60.0f
+#define TINT_EASE_SECONDS GSF(TINT_EASE_SECONDS)
+#define TINT_STAGE_MINUTES GSF(TINT_STAGE_MINUTES)
 /* The engine's tint for a town's ambience (engine/scene/daylight.h): 0 and none when it has no tint and no fog. */
 int events_town_tint(const TownAmbience *am, DaylightTint *out);
 /* The day's step changed what a region shows (an event began, moved on or ended): told with the region (the street's mood, 7.1). */

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/items/ground.h"
 #include "game/dagger/play/travel/travel.h"
 #include "game/dagger/play/items/inventory.h"
@@ -19,9 +20,9 @@
 #define GROUND_CELL 64
 #define GROUND_CELL_BITS 15
 #define GROUND_CELL_MASK 32767u
-#define GROUND_SHOW_RANGE 320
+#define GROUND_SHOW_RANGE GSI(GROUND_SHOW_RANGE)
 #define GROUND_SPRITE 24
-#define GROUND_PICK_RADIUS 12
+#define GROUND_PICK_RADIUS GSI(GROUND_PICK_RADIUS)
 /* The camera's move after which the piles to show are chosen again: a tenth of the range they show in, so a pile comes into view no more than that late. */
 #define GROUND_RESCAN_MOVE 32
 #define PIXEL_UNITS (GROUND_PIXEL_CHUNKS*STREAM_CHUNK)

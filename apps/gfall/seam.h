@@ -1,6 +1,7 @@
 #ifndef GFALL_SEAM_H
 #define GFALL_SEAM_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/assets/level.h"
 #include "engine/gfx/camera.h"
 #include "engine/scene/automap.h"
@@ -23,10 +24,10 @@ void seam_close_hold(void);
 int seam_capture_world(void);
 void seam_creatures(const Camera *cam);
 /* A creature's pictures are read when it is within HOLD_ART_RADIUS of the camera (its walk and idle sheets, then its action sheets). */
-#define HOLD_ART_RADIUS 2048.0f
+#define HOLD_ART_RADIUS GSF(HOLD_ART_RADIUS)
 /* Before a place's first frame: the quests' first run, the walk and idle sheets of every creature within HOLD_ART_RADIUS and the action sheets of those within HOLD_PRIME_RADIUS (the ones
  * that can reach the player first), read under the loading screen (apps/gfall/world/world.c). */
-#define HOLD_PRIME_RADIUS 1024.0f
+#define HOLD_PRIME_RADIUS GSF(HOLD_PRIME_RADIUS)
 void seam_prime(const Camera *cam);
 /* While a page or a message stops the world: creature pictures go on being read. */
 void seam_idle_load(const Camera *cam);

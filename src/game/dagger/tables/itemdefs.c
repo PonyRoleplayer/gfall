@@ -49,6 +49,126 @@ RecTable *item_group_table(void)
     return &g_item_groups;
 }
 
+static const RecField g_weapon_stat_fields[] = {
+    REC_FIELD("id", REC_UINT, WeaponStatRow, id),
+    REC_FIELD("damage_min", REC_INT, WeaponStatRow, damage_min),
+    REC_FIELD("damage_max", REC_INT, WeaponStatRow, damage_max),
+    REC_FIELD("sound", REC_INT, WeaponStatRow, sound),
+    REC_FIELD("skill", REC_UINT, WeaponStatRow, skill)
+};
+const RecSchema weapon_stat_schema = { "WPNS", "weaponstat", g_weapon_stat_fields, 5, (df_u16)sizeof(WeaponStatRow), 0 };
+static const RecField g_metal_fields[] = {
+    REC_FIELD("id", REC_UINT, MetalRow, id),
+    REC_FIELD("name", REC_TEXT, MetalRow, name),
+    REC_FIELD("share", REC_UINT, MetalRow, share),
+    REC_FIELD("value", REC_UINT, MetalRow, value),
+    REC_FIELD("weight", REC_UINT, MetalRow, weight),
+    REC_FIELD("condition", REC_UINT, MetalRow, condition),
+    REC_FIELD("hit", REC_INT, MetalRow, hit)
+};
+const RecSchema metal_schema = { "METL", "metal", g_metal_fields, 7, (df_u16)sizeof(MetalRow), 0 };
+static const RecField g_loot_list_fields[] = {
+    REC_FIELD("id", REC_UINT, LootTableRow, id),
+    REC_ARRAY("chance", REC_UINT, LootTableRow, chance)
+};
+const RecSchema loot_list_schema = { "LTBL", "loottable", g_loot_list_fields, 2, (df_u16)sizeof(LootTableRow), 0 };
+
+static RecTable g_weapon_stats, g_metals, g_loot_lists;
+
+RecTable *weapon_stat_table(void)
+{
+    if (!g_weapon_stats.schema) { rec_table_init(&g_weapon_stats, &weapon_stat_schema, 32); }
+    return &g_weapon_stats;
+}
+
+RecTable *metal_table(void)
+{
+    if (!g_metals.schema) { rec_table_init(&g_metals, &metal_schema, MATERIALS + 6); }
+    return &g_metals;
+}
+
+RecTable *loot_list_table(void)
+{
+    if (!g_loot_lists.schema) { rec_table_init(&g_loot_lists, &loot_list_schema, LOOT_LISTS + 3); }
+    return &g_loot_lists;
+}
+
+/* FALL.EXE's weapons, the length of its damage, sound and proficiency arrays (itemdata.h). */
+#define WEAPONS_CLASSIC 19
+static const char *const g_metal_name[MATERIALS] = { "Iron", "Steel", "Silver", "Elven", "Dwarven", "Mithril", "Adamantium", "Ebony", "Orcish", "Daedric" };
+
+int weapon_stats_classic(WeaponStatRow *out, int cap)
+{
+    int i;
+
+    for (i = 0; i < WEAPONS_CLASSIC && i < cap; i++) {
+        out[i].id = (df_u16)i; out[i].damage_min = g_damage_min[i]; out[i].damage_max = g_damage_max[i]; out[i].sound = g_weapon_sound[i]; out[i].skill = g_proficiency[i];
+    }
+    return i;
+}
+
+int metals_classic(MetalRow *out, int cap)
+{
+    int i;
+
+    for (i = 0; i < MATERIALS && i < cap; i++) {
+        mem_zero(&out[i], sizeof(out[i]));
+        out[i].id = (df_u16)i; df_copy(out[i].name, g_metal_name[i], METAL_NAME);
+        out[i].share = g_share[i]; out[i].value = g_value[i]; out[i].weight = g_weight[i]; out[i].condition = g_condition[i]; out[i].hit = g_material_hit[i];
+    }
+    return i;
+}
+
+int loot_lists_classic(LootTableRow *out, int cap)
+{
+    int i, k;
+
+    for (i = 0; i < LOOT_LISTS && i < cap; i++) {
+        out[i].id = (df_u16)i;
+        for (k = 0; k < LOOT_COLUMNS; k++) { out[i].chance[k] = g_loot[i][k]; }
+    }
+    return i;
+}
+
+/* What the weapons', the metals' and the loot lists' lookups read, filled by templates_bind. */
+static WeaponStatRow g_weapon[ITEM_GROUP_KINDS_MOST];
+static df_u8 g_weapon_used[ITEM_GROUP_KINDS_MOST];
+static MetalRow g_metal[MATERIALS];
+static df_u16 g_loot_bound[LOOT_LISTS][LOOT_COLUMNS];
+
+static void bind_item_numbers(void)
+{
+    static WeaponStatRow classic_weapons[WEAPONS_CLASSIC];
+    static LootTableRow classic_loot[LOOT_LISTS];
+    const RecTable *weapons = weapon_stat_table(), *metals = metal_table(), *loots = loot_list_table();
+    const WeaponStatRow *w;
+    const MetalRow *m;
+    const LootTableRow *l;
+    int i, n;
+
+    mem_zero(g_weapon_used, sizeof(g_weapon_used));
+    n = weapons->count ? weapons->count : weapon_stats_classic(classic_weapons, WEAPONS_CLASSIC);
+    for (i = 0; i < n; i++) {
+        w = weapons->count ? (const WeaponStatRow *)(weapons->rows + (df_u32)i * weapons->schema->row_size) : &classic_weapons[i];
+        if (w->id >= ITEM_GROUP_KINDS_MOST) { log_print(LOG_WARN, "data: weapon numbers %d are of no place a group holds, skipped", (int)w->id); continue; }
+        g_weapon[w->id] = *w; g_weapon_used[w->id] = 1;
+    }
+    /* The metals: FALL.EXE's first, then whatever a file says of the ten. */
+    metals_classic(g_metal, MATERIALS);
+    for (i = 0; i < metals->count; i++) {
+        m = (const MetalRow *)(metals->rows + (df_u32)i * metals->schema->row_size);
+        if (m->id >= MATERIALS) { log_print(LOG_WARN, "data: metal %d is past the ten the game has, skipped", (int)m->id); continue; }
+        g_metal[m->id] = *m;
+    }
+    loot_lists_classic(classic_loot, LOOT_LISTS);
+    for (i = 0; i < LOOT_LISTS; i++) { mem_copy(g_loot_bound[i], classic_loot[i].chance, sizeof(g_loot_bound[i])); }
+    for (i = 0; i < loots->count; i++) {
+        l = (const LootTableRow *)(loots->rows + (df_u32)i * loots->schema->row_size);
+        if (l->id >= LOOT_LISTS) { log_print(LOG_WARN, "data: loot list %d is past the game's lists, skipped", (int)l->id); continue; }
+        mem_copy(g_loot_bound[l->id], l->chance, sizeof(g_loot_bound[l->id]));
+    }
+}
+
 /* A classic group list's end (itemdata.h, generated). */
 #define GROUP_LIST_END 65535
 /* The item groups whose places carry a clothing slot: men's and women's clothing. */
@@ -151,6 +271,7 @@ void templates_bind(void)
             if (g_place_used[g][i]) { log_print(LOG_WARN, "data: item group %d has place %d but not place %d: the places after the gap are not used", g, i, n); break; }
         }
     }
+    bind_item_numbers();
     g_is_bound = 1;
 }
 
@@ -230,25 +351,20 @@ int start_spell(int klass, int index)
     return klass >= 0 && klass < 7 && index >= 0 && index < 6 ? g_start_spell[klass * 6 + index] : 255;
 }
 int loot_group(int category) { return category >= 0 && category < 15 ? g_loot_group[category] : -1; }
-const df_u16 *item_loot_list(int index) { return index >= 0 && index < 21 ? g_loot[index] : 0; }
-int material_share(int index) { return index >= 0 && index < 10 ? g_share[index] : 0; }
-int material_value(int index) { return index >= 0 && index < 10 ? g_value[index] : 1; }
-int material_weight(int index) { return index >= 0 && index < 10 ? g_weight[index] : 4; }
-int material_condition(int index) { return index >= 0 && index < 10 ? g_condition[index] : 4; }
-const char *material_name(int index)
-{
-    static const char *name[] = {"Iron", "Steel", "Silver", "Elven", "Dwarven", "Mithril", "Adamantium", "Ebony", "Orcish", "Daedric"};
-    return index >= 0 && index < 10 ? name[index] : "";
-}
+const df_u16 *item_loot_list(int index) { bound(); return index >= 0 && index < LOOT_LISTS ? g_loot_bound[index] : 0; }
+int material_share(int index) { bound(); return index >= 0 && index < MATERIALS ? g_metal[index].share : 0; }
+int material_value(int index) { bound(); return index >= 0 && index < MATERIALS ? g_metal[index].value : 1; }
+int material_weight(int index) { bound(); return index >= 0 && index < MATERIALS ? g_metal[index].weight : 4; }
+int material_condition(int index) { bound(); return index >= 0 && index < MATERIALS ? g_metal[index].condition : 4; }
+const char *material_name(int index) { bound(); return index >= 0 && index < MATERIALS ? g_metal[index].name : ""; }
 int book_id(int index) { return index >= 0 && index < book_count() ? g_book[index] : -1; }
 int book_count(void) { return sizeof(g_book) / sizeof(g_book[0]); }
 int book_rarity(int index) { return index >= 0 && index < book_count() ? g_book_rarity[index] : 0; }
 int group_tab(int group) { return group >= 0 && group < 29 ? g_group_tab[group] : -1; }
-int weapon_sound(int index) { return index >= 0 && index < 19 ? g_weapon_sound[index] : 0; }
-int weapon_damage(int index, int maximum)
-{
-    return index >= 0 && index < 19 ? (maximum ? g_damage_max[index] : g_damage_min[index]) : 0;
-}
+/* A weapon with no numbers of its own (a mod's template listed without a weaponstat record) makes no sound and does no damage. */
+static int armed(int index) { bound(); return index >= 0 && index < ITEM_GROUP_KINDS_MOST && g_weapon_used[index]; }
+int weapon_sound(int index) { return armed(index) ? g_weapon[index].sound : 0; }
+int weapon_damage(int index, int maximum) { return armed(index) ? (maximum ? g_weapon[index].damage_max : g_weapon[index].damage_min) : 0; }
 const char *condition_name(int condition, int maximum)
 {
     int percent, i;
@@ -268,14 +384,14 @@ const char *effect_subtype(int group, int subtype)
     return name ? name : "";
 }
 
-int weapon_proficiency(int index) { return index >= 0 && index < 19 ? g_proficiency[index] : 0; }
+int weapon_proficiency(int index) { return armed(index) ? g_weapon[index].skill : 0; }
 const char *effect_name(int group) { return group >= 0 && group < 51 ? g_effect_name[group] : ""; }
 
 int dungeon_loot_kind(int type) { return type >= 0 && type < 19 ? g_dungeon_loot[type]-1 : 0; }
 
 int armor_base(int type) { return type >= 0 && type < 3 ? g_armor_base[type] : 0; }
 int armor_slot(int part) { return part >= 0 && part < 7 ? g_armor_slot[part] : -1; }
-int material_hit(int material) { return material >= 0 && material < 10 ? g_material_hit[material] : 0; }
+int material_hit(int material) { bound(); return material >= 0 && material < MATERIALS ? g_metal[material].hit : 0; }
 int shield_covers(int index, int part)
 {
     int i;

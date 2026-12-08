@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/travel/dunmap.h"
 #include "game/dagger/play/ui/canvas.h"
 #include "engine/core/df.h"
@@ -38,12 +39,12 @@ static const Rect g_compass_rect = { 3, 172, 76, 17 };
 #define SCREEN_H_PX ((float)df_view_h())
 
 /* From above: pixels a unit, the start and its limits; a pan step in screen pixels; a turn's step. */
-#define SCALE_START 0.15f
-#define SCALE_LEAST 0.01f
+#define SCALE_START GSF(SCALE_START)
+#define SCALE_LEAST GSF(SCALE_LEAST)
 #define SCALE_MOST 0.5f
 #define PAN_PIXELS 24.0f
 /* A pixel of a right-button drag turns the view this far; the 3D view's half field of view's tangent; how slanted its ground is. */
-#define DRAG_TURN 0.012f
+#define DRAG_TURN GSF(DRAG_TURN)
 #define TAN_HALF_FOV 0.4142f
 #define SLANT 0.84f
 #define TURN_STEP (DF_TAU / 16.0f)

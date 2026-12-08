@@ -3,6 +3,7 @@
 
 /* Original hand selection, gestures and CIF animation clock. The app supplies
  * pictures; this module owns when a strike is due. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/state.h"
 
@@ -11,15 +12,15 @@
 #define SWING_FRAME_MS 3
 /* The bow's counter is set to (BOW_RELOAD_SPEED_BASE - speed) * BOW_RELOAD_PER_SPD + BOW_RELOAD_BASE ms and counts down to BOW_RELOAD_FLOOR: the wait is the counter less the floor (weapon_bow_update, weapons.c:178..200). */
 #define BOW_RELOAD_SPEED_BASE 100
-#define BOW_RELOAD_PER_SPD 10
+#define BOW_RELOAD_PER_SPD GSI(BOW_RELOAD_PER_SPD)
 #define BOW_RELOAD_BASE 1000
 #define BOW_RELOAD_FLOOR 200
 /* The swing's sector is the mouse angle >> SWING_SECTOR_SHIFT (16 sectors); a swing needs a mouse move of SWING_MOTION_MIN (the larger axis plus half the smaller, in CLASSIC_WIDTH pixels). */
 #define SWING_SECTOR_SHIFT 7
-#define SWING_MOTION_MIN 45
+#define SWING_MOTION_MIN GSI(SWING_MOTION_MIN)
 #define CLASSIC_WIDTH 320
 /* A blow costs FATIGUE_PER_BLOW fatigue. */
-#define FATIGUE_PER_BLOW 11
+#define FATIGUE_PER_BLOW GSI(FATIGUE_PER_BLOW)
 /* A beast fights with WEAPON11.CIF, the rest with WEAPON10.CIF's fists. */
 #define CIF_FISTS_BEAST 11
 /* The bow waits at BOW_FRAME_WAIT for a new press (sound SND_BOW), shoots at BOW_FRAME_SHOOT and ends at BOW_FRAME_END; our frame rate is BOW_FRAME_SECONDS. */

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/combat/combat.h"
@@ -178,12 +179,12 @@ static int street_convert(int guards_only)
 
 /* damage_spawn_splash on a person struck: a splash of blood in the people pool for a second, taken down by street_blood_tick. */
 #define STREET_BLOODS 4
-#define WATCH_RECOGNITION_RANGE 512.0f
-#define WATCH_RECOGNITION_INTERVAL 0.25f
+#define WATCH_RECOGNITION_RANGE GSF(WATCH_RECOGNITION_RANGE)
+#define WATCH_RECOGNITION_INTERVAL GSF(WATCH_RECOGNITION_INTERVAL)
 /* Ours (FALL.EXE's townspeople do not react to a crime or a drawn weapon): a blow struck at a person of the street, or one killed, sends the people within this far running from it for
  * this long. The watch does not run. */
-#define STREET_SCARE_RADIUS 1536.0f
-#define STREET_SCARE_SECONDS 10.0f
+#define STREET_SCARE_RADIUS GSF(STREET_SCARE_RADIUS)
+#define STREET_SCARE_SECONDS GSF(STREET_SCARE_SECONDS)
 static Entity *g_street_blood[STREET_BLOODS];
 static float g_street_blood_left[STREET_BLOODS];
 static float g_watch_recognition;

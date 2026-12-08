@@ -36,6 +36,7 @@
 #include "game/dagger/play/magic/itemmaker.h"
 #include "game/dagger/play/magic/magicitem.h"
 #include "game/dagger/play/combat/weapon.h"
+#include "game/dagger/play/ui/msg.h"
 #include "game/dagger/play/people/law.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/tables/enemies.h"
@@ -323,6 +324,22 @@ static void check_entry_memory_saved(void)
     law_state()->wanted_until = 0;
     check_expect(!law_wanted() && save_read(7) && law_wanted(), "a save did not keep the player wanted");
     law_state()->wanted_until = 0;
+    /*
+     * The mods a save was made with (version 32; docs/extending.md, What a save needs): the list of the files merged over MAIN.DAT is in the save, and a load under another
+     * list says so once and goes on. Here no mod is merged, so a save that claims one is a save made with other mods.
+     */
+    {
+        check_expect(state_capture_world() && !state_mods_differ() && !game_state()->mods[0][0] && save_write(7), "the state did not save with its list of mods, or lists a mod when none is merged");
+        msg_clear();
+        check_expect(save_read(7) && !state_mods_differ() && !message_line()[0], "a save made with the mods loaded now was taken for another's");
+        df_copy(((GameState *)game_state())->mods[0], "FINERY.DAT", STATE_MOD_NAME);
+        check_expect(state_mods_differ() && save_write(7), "the state with another list of mods did not save");
+        msg_clear();
+        check_expect(save_read(7) && strcmp(game_state()->mods[0], "FINERY.DAT") == 0 && state_mods_differ() && strcmp(message_line(), STATE_MODS_WARNING) == 0,
+                     "a save made with a mod that is not loaded was read without a word");
+        msg_clear();
+        check_expect(state_capture_world() && !state_mods_differ(), "the next capture did not note the mods loaded now");
+    }
     /* A save made among the street's fighters keeps a row for each (version 31; law.h, StreetRoll): where it stood, its health and its count before it gives up. */
     {
         StreetRoll *row = &law_state()->street[STREET_ROW_TEST];

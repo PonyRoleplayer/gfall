@@ -1,5 +1,6 @@
 #ifndef GFALL_MAGIC_H
 #define GFALL_MAGIC_H
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/magic/spellbook.h"
 #include "game/dagger/play/play.h"
 #include "engine/gfx/camera.h"
@@ -30,7 +31,7 @@ enum { SPELL_COST_DURATION_CHANCE = 1, SPELL_COST_DURATION_MAGNITUDE, SPELL_COST
 #define HELD_SPELL_LEVEL 8
 #define ROUNDS_MASK 65535
 /* A dispel or a killing effect's chance is the effect's plus (level difference) * DISPEL_PER_LEVEL, held to SPELL_CHANCE_MIN..SPELL_CHANCE_MAX (the banish rule's shape). */
-#define DISPEL_PER_LEVEL 5
+#define DISPEL_PER_LEVEL GSI(DISPEL_PER_LEVEL)
 #define SPELL_CHANCE_MIN 5
 #define SPELL_CHANCE_MAX 95
 /* The class absorption flags: by day, by night; and the effect settings bit "magnitude by level". Azura's Star (artifact 9) traps a soul without the chance roll. */
@@ -56,47 +57,47 @@ enum { SPELL_COST_DURATION_CHANCE = 1, SPELL_COST_DURATION_MAGNITUDE, SPELL_COST
 #define WORDS_POISONED 117
 /* The cast animation is CAST_FRAMES frames at BIOS_HZ, done after CAST_TICKS ticks. */
 #define CAST_FRAMES 6
-#define CAST_TICKS 7
+#define CAST_TICKS GSI(CAST_TICKS)
 /* spell_area_effect: an area's radius is AREA_STRIKE_RADIUS for a strike (icon ICON_STRIKE and up), else level * AREA_PER_LEVEL + AREA_BASE, times AREA_MUL. Each creature caught is also thrown away from the burst, force radius * AREA_KNOCKBACK_MUL and amount radius (dungeon_knockback). */
 #define ICON_STRIKE 250
-#define AREA_STRIKE_RADIUS 168
-#define AREA_PER_LEVEL 4
+#define AREA_STRIKE_RADIUS GSI(AREA_STRIKE_RADIUS)
+#define AREA_PER_LEVEL GSI(AREA_PER_LEVEL)
 #define AREA_BASE 64
-#define AREA_MUL 3
-#define AREA_KNOCKBACK_MUL 30
+#define AREA_MUL GSI(AREA_MUL)
+#define AREA_KNOCKBACK_MUL GSI(AREA_KNOCKBACK_MUL)
 /* The missile's and the burst's sprite sizes and rate (ours), the cast light's place (ahead, down). */
 #define MISSILE_SIZE 48
 #define BURST_SIZE 128
-#define MISSILE_RATE 12
+#define MISSILE_RATE GSI(MISSILE_RATE)
 #define MISSILE_DROP 24
 #define CAST_LIGHT_AHEAD 192
 #define CAST_LIGHT_DOWN 18
 /* spell_missile_update (func_0005C448.c): a missile flies MISSILE_SPEED a second, is launched MISSILE_LAUNCH ahead, bursts at MISSILE_RANGE from the player, hits a body within MISSILE_HIT_RADIUS and bursts for BURST_MS ms;. */
-#define MISSILE_SPEED 400.0f
+#define MISSILE_SPEED GSF(MISSILE_SPEED)
 #define MISSILE_LAUNCH 110.0f
-#define MISSILE_RANGE 2048
-#define MISSILE_HIT_RADIUS 60
-#define BURST_MS 600
+#define MISSILE_RANGE GSI(MISSILE_RANGE)
+#define MISSILE_HIT_RADIUS GSI(MISSILE_HIT_RADIUS)
+#define BURST_MS GSI(BURST_MS)
 /* The touch target: within TOUCH_REACH, TOUCH_ACROSS off the aim. */
-#define TOUCH_REACH 160
+#define TOUCH_REACH GSI(TOUCH_REACH)
 #define TOUCH_ACROSS 60
 /* A creature casts at range when farther than CAST_RANGED_REACH_MUL times its reach (a body 60, the player 90) and CAST_RANGED_MIN, nearer than CAST_RANGED_MAX, one frame in CAST_RANGED_ODDS (equip.c:966..983). */
-#define CREATURE_REACH_BODY 60
-#define CREATURE_REACH_PLAYER 90
-#define CAST_RANGED_REACH_MUL 4
-#define CAST_RANGED_MIN 256
-#define CAST_RANGED_MAX 2048
-#define CAST_RANGED_ODDS 40
+#define CREATURE_REACH_BODY GSI(CREATURE_REACH_BODY)
+#define CREATURE_REACH_PLAYER GSI(CREATURE_REACH_PLAYER)
+#define CAST_RANGED_REACH_MUL GSI(CAST_RANGED_REACH_MUL)
+#define CAST_RANGED_MIN GSI(CAST_RANGED_MIN)
+#define CAST_RANGED_MAX GSI(CAST_RANGED_MAX)
+#define CAST_RANGED_ODDS GSI(CAST_RANGED_ODDS)
 #define RESIST_FULL 100
 #define RESIST_BASE 50
 #define RESIST_RACIAL 30
-#define RESIST_MIN 5
-#define RESIST_MAX 95
+#define RESIST_MIN GSI(RESIST_MIN)
+#define RESIST_MAX GSI(RESIST_MAX)
 #define RESIST_NONE_BAND 20
 #define RESIST_PARTIAL_STEP 5
 /* magic_sees: a creature sees through a chameleon or shadow one time in SEE_CHANCE (SEE_SHADOW_CHANCE for a shadow), never through invisibility. */
-#define SEE_CHANCE 4
-#define SEE_SHADOW_CHANCE 8
+#define SEE_CHANCE GSI(SEE_CHANCE)
+#define SEE_SHADOW_CHANCE GSI(SEE_SHADOW_CHANCE)
 /* spell_cost: each effect costs (SPELL_COST_SKILL_CEILING - the school's skill) percent of its raw cost; the target's factor halves the sum; a spell costs SPELL_COST_MIN at least. */
 #define SPELL_COST_SKILL_CEILING 110
 #define SPELL_COST_MIN 5

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/ui/canvas.h"
 #include "game/dagger/formats/img.h"
 #include "engine/assets/vfs.h"

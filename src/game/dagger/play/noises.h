@@ -1,6 +1,7 @@
 #ifndef GFALL_NOISES_H
 #define GFALL_NOISES_H
 
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/people/events.h"
 #include "engine/scene/stream.h"
 
@@ -75,18 +76,18 @@
  *   - howls in the wild (76): out of doors at night, on no location's pixel, in the woods and the mountains (noise_howl_climate), a distant howl (383) on a clock of its own.
  */
 #define NOISE_HOUR_BELL_REACH 6144.0
-#define NOISE_HOUR_BELL_VOLUME 0.7f
-#define NOISE_HOUR_BELL_FAINT 0.3f
+#define NOISE_HOUR_BELL_VOLUME GSF(NOISE_HOUR_BELL_VOLUME)
+#define NOISE_HOUR_BELL_FAINT GSF(NOISE_HOUR_BELL_FAINT)
 /* How far the temple is looked for among the loaded blocks: the stream's whole span, every slot it can hold (engine/scene/stream.h). */
 #define NOISE_HOUR_BELL_SEEK ((double)STREAM_CHUNK * (double)(2 * (STREAM_RADIUS_MAX + STREAM_KEEP) + 1))
 #define NOISE_WILD_HOWL_EVERY 180.0f
 #define NOISE_WILD_HOWL_VOLUME 0.5f
-#define NOISE_WAIT_LEAST 50
+#define NOISE_WAIT_LEAST GSI(NOISE_WAIT_LEAST)
 #define NOISE_WAIT_MOST 150
-#define NOISE_NEAR 400
-#define NOISE_FAR 800
-#define NOISE_CLOP_FAST 75
-#define NOISE_CLOP_STILL 2.0f
+#define NOISE_NEAR GSI(NOISE_NEAR)
+#define NOISE_FAR GSI(NOISE_FAR)
+#define NOISE_CLOP_FAST GSI(NOISE_CLOP_FAST)
+#define NOISE_CLOP_STILL GSF(NOISE_CLOP_STILL)
 
 enum {
     NOISE_BIRD, NOISE_HOWL, NOISE_WATER, NOISE_BUBBLES, NOISE_BELLS, NOISE_WHINNY, NOISE_BEAST,

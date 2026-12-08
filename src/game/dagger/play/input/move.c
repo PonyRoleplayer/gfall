@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/tables/careers.h"
@@ -25,7 +26,7 @@
 #include "game/dagger/play/ui/msg.h"
 
 /* Default mouse_turn_rate 0 makes the turn cap 4. At weight 255 that is 255 steps a second. */
-#define TURN_PER_SEC 255
+#define TURN_PER_SEC GSI(TURN_PER_SEC)
 
 /* View movement rates are multiples of the current walk/run speed per second. */
 #define VIEW_ACCEL 11.0f
@@ -60,7 +61,7 @@
 #define VIEW_STEP_MIN 1.5f
 #define VIEW_JUMP_BUFFER 0.12f
 #define SPRINT_FOV_KICK 7.0f
-#define SPRINT_FOV_RATE 6.0f
+#define SPRINT_FOV_RATE GSF(SPRINT_FOV_RATE)
 #define VIEW_LAND_TIME 0.20f
 #define VIEW_LAND_MIN_SPEED 55.0f
 #define VIEW_LAND_SCALE 0.022f

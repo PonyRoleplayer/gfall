@@ -3,6 +3,7 @@
 
 /* Original dungeon rest encounters. Live actors are kept entities of the engine's pool (docs/entities.md, Kept): the rolled six choices are saved here, the creatures themselves
  * (what they are, where they stand, health and AI) in their keyed Keep rows. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "engine/scene/spawn.h"
 #include "engine/scene/entity.h"
 #include "engine/gfx/camera.h"
@@ -15,11 +16,11 @@
  * ENC_REST_CHOICES of them from ENC_REST_FIRST. A roll is made every ENC_ROLL_MINUTES minutes and succeeds 1 in 36 by day (the roll's top ENC_CHANCE_DAY) and 1 in 24 by night
  * (ENC_CHANCE_NIGHT). The wilderness table of a climate is its base plus ENC_TABLE_DAY by day and ENC_TABLE_NIGHT by night.
  */
-#define ENC_BAND_NEAR_CHANCE 80
-#define ENC_BAND_LOW_CHANCE 95
-#define ENC_BAND_NEAR 3
+#define ENC_BAND_NEAR_CHANCE GSI(ENC_BAND_NEAR_CHANCE)
+#define ENC_BAND_LOW_CHANCE GSI(ENC_BAND_LOW_CHANCE)
+#define ENC_BAND_NEAR GSI(ENC_BAND_NEAR)
 #define ENC_BAND_LOW_HIGH 1
-#define ENC_BAND_WIDE_LEVEL 5
+#define ENC_BAND_WIDE_LEVEL GSI(ENC_BAND_WIDE_LEVEL)
 #define ENC_BAND_WIDE_LOW_HIGH 2
 #define ENC_TABLE_LAST 19
 #define ENC_TABLE_FLOOR_HIGH 5
@@ -27,9 +28,9 @@
 #define ENC_TABLE_SIZE 256
 #define ENC_REST_FIRST 1
 #define ENC_REST_CHOICES 6
-#define ENC_ROLL_MINUTES 12
-#define ENC_CHANCE_DAY 35
-#define ENC_CHANCE_NIGHT 23
+#define ENC_ROLL_MINUTES GSI(ENC_ROLL_MINUTES)
+#define ENC_CHANCE_DAY GSI(ENC_CHANCE_DAY)
+#define ENC_CHANCE_NIGHT GSI(ENC_CHANCE_NIGHT)
 /* A crime wave's night in a settlement (docs/game-events.md 8.3, the region events): the roll ENC_CRIME_TIMES as likely as the night's, and its creature one of the three classes of thieves. */
 #define ENC_CRIME_TIMES 2
 #define ENC_CRIME_KINDS 3
@@ -66,23 +67,23 @@ int encounter_crime_kind(int k);
 /* A creature made round the player (a rest's encounter, a summons) is looked for on the player's own level first: a floor within ENC_LEVEL_CLIMB of the feet, then within
  * ENC_SLOPE_CLIMB (a ramp, a stair). Only under the open sky away from a settlement is the full climb then tried (hills). The search takes the highest floor in its band, and with the
  * full climb at once that was the top of the ceiling over the player, or a roof: every rest encounter at the start of Privateer's Hold stood 256 or 384 over the player's feet. */
-#define ENC_LEVEL_CLIMB 96
-#define ENC_SLOPE_CLIMB 192
+#define ENC_LEVEL_CLIMB GSI(ENC_LEVEL_CLIMB)
+#define ENC_SLOPE_CLIMB GSI(ENC_SLOPE_CLIMB)
 #define ENC_OUTDOOR_RETIRE 3072
-#define ENC_AT_OUTER 192
-#define ENC_AT_CLIMB 256
-#define SUMMON_INNER 96
-#define SUMMON_OUTER 300
-#define SUMMON_CLIMB 128
-#define ENC_HIDDEN_INNER 384
-#define ENC_HIDDEN_OUTER 768
+#define ENC_AT_OUTER GSI(ENC_AT_OUTER)
+#define ENC_AT_CLIMB GSI(ENC_AT_CLIMB)
+#define SUMMON_INNER GSI(SUMMON_INNER)
+#define SUMMON_OUTER GSI(SUMMON_OUTER)
+#define SUMMON_CLIMB GSI(SUMMON_CLIMB)
+#define ENC_HIDDEN_INNER GSI(ENC_HIDDEN_INNER)
+#define ENC_HIDDEN_OUTER GSI(ENC_HIDDEN_OUTER)
 /* A quest's creature with no place of its own, put near the player in a town (quest_place_object, qinit.c 299: spawn_find_point(object, 512, 1024)). */
-#define ENC_QUEST_INNER 512
-#define ENC_QUEST_OUTER 1024
-#define ENC_HIDDEN_CLIMB 384
+#define ENC_QUEST_INNER GSI(ENC_QUEST_INNER)
+#define ENC_QUEST_OUTER GSI(ENC_QUEST_OUTER)
+#define ENC_HIDDEN_CLIMB GSI(ENC_HIDDEN_CLIMB)
 #define ENC_AHEAD 1024
 #define ENC_AHEAD_RING 128
-#define ENC_AHEAD_CLIMB 1536
+#define ENC_AHEAD_CLIMB GSI(ENC_AHEAD_CLIMB)
 /*
  * The creatures under the open sky as a save keeps them (ours, 2026-12-02; FALL.EXE keeps a location's records in SAVETREE.DAT, its creatures among them). Such a creature is an
  * entity of the pool with no key and no keep row, and a save held none: one of the wilds or of a town's night that hunted the player was gone at the load, an ally an artifact
@@ -175,7 +176,7 @@ int encounter_try(const Camera *camera);
 #define ENC_FLOOR_UP 8.0f
 #define ENC_FLOOR_DOWN 256.0f
 #define ENC_RESCUE_BAND 128.0f
-#define ENC_RESCUE_REACH 2048.0f
+#define ENC_RESCUE_REACH GSF(ENC_RESCUE_REACH)
 /* Under the open sky (the streamed world) it is no kept creature but an encounter of the street or the wilds with the quest's key (dungeon_quest), ENC_QUEST_INNER to
  * ENC_QUEST_OUTER from the player and unseen in a town, ahead of the player in the wilds; 1 there also when it is on its way, its pictures being read (encounter_coming). */
 int encounter_place(const Camera *camera, int kind, df_u32 thing);

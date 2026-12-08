@@ -1,5 +1,6 @@
 #ifndef GFALL_MSG_H
 #define GFALL_MSG_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * The notification feed, as the original's HUD messages (hud_message_add, hud_messages_draw, support.c; DOCUMENTER): MSG_SLOTS slots, a message takes the first free one and keeps it
@@ -12,7 +13,7 @@
 #define MSG_SLOTS 16
 #define MSG_TOP 2
 #define MSG_ROW 9
-#define MSG_LIFE 1.98f
+#define MSG_LIFE GSF(MSG_LIFE)
 #define MSG_FADE 0.4f
 
 /* Adds an entry; null clears the feed. */

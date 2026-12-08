@@ -721,6 +721,8 @@ static void transfer(Wire *w, GameState *s, ObjectStore *objects)
 
     /* The weather's kind (version 30). */
     wire_int(w, &s->weather);
+    /* The mods the save was made with (version 32): each name its bytes, the last a terminator whatever the file holds. */
+    for (i = 0; i < STATE_MODS; i++) { wire_bytes(w, s->mods[i], STATE_MOD_NAME); s->mods[i][STATE_MOD_NAME - 1] = 0; }
 
     /* The doors of the town the player is in: the lockpicking tried and the street doors bashed (schema 25). */
     {

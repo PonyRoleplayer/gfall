@@ -3,6 +3,7 @@
 
 /* Original dungeon links, separate from engine movers. The adapter supplies
  * raw action records and resolved model/mover/next indices. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "engine/scene/scene.h"
 #include "engine/gfx/camera.h"
 
@@ -22,8 +23,8 @@ enum { LINK_EVENT_STAND = 1, LINK_EVENT_USE = 2, LINK_EVENT_WALK_INTO = 3, LINK_
 #define TRIGGER_ANY_USE 8
 #define TRIGGER_TOUCH 9
 #define TRAP_CAST_HEIGHT 40
-#define ACTION_PULSE_MS 1000
-#define ACTION_AXIS_TICKS 50
+#define ACTION_PULSE_MS GSI(ACTION_PULSE_MS)
+#define ACTION_AXIS_TICKS GSI(ACTION_AXIS_TICKS)
 #define STRIKE_MODEL_REACH 100
 #define TEXT_LINK_MESSAGE 8600
 #define TEXT_RIDDLE 5400
@@ -43,7 +44,7 @@ int actions_open(const Scene *scene, const ActionInfo *actions, int count);
 void actions_close(void);
 /* Action 99 (run_0006480F.c 341..346): sets the dungeon's trespass level to the link's axis (5 ends it, 10 and more start it), the castles' guards and courtiers sleeping on their markers (action byte 99) act
  * only while it is over TRESPASS_LEVEL_FREE (player_frame_update: D_0019628C > 5). Reset when a dungeon opens. */
-#define TRESPASS_LEVEL_FREE 5
+#define TRESPASS_LEVEL_FREE GSI(TRESPASS_LEVEL_FREE)
 int actions_trespassing(void);
 /* A trespass link (action 99) read in info mode (run_0006480F.c 341..346): TEXT TEXT_TRESPASS_INFO + its parameter (the link's sound byte: a guard's line, 2, 4, 5, 17 or 69 in the
  * game's blocks), said as any record (words_any); 0 when the model has none or its parameter is 0. Its axis is the trespass level, not the line. */

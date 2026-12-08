@@ -1,5 +1,6 @@
 #ifndef GFALL_DEATH_H
 #define GFALL_DEATH_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * The player's death, as it plays (ours, the user's design of 2026-11-30). FALL.EXE gives a dead player one second
@@ -27,10 +28,10 @@
  */
 enum { DEATH_NONE, DEATH_STAGGER, DEATH_FALL, DEATH_DOWN, DEATH_FADE, DEATH_FUNERAL, DEATH_CHOICE };
 
-#define DEATH_STAGGER_SECONDS 0.6f
-#define DEATH_FALL_SECONDS 0.8f
+#define DEATH_STAGGER_SECONDS GSF(DEATH_STAGGER_SECONDS)
+#define DEATH_FALL_SECONDS GSF(DEATH_FALL_SECONDS)
 #define DEATH_DOWN_GRACE 0.75f
-#define DEATH_FADE_SECONDS 1.0f
+#define DEATH_FADE_SECONDS GSF(DEATH_FADE_SECONDS)
 #define DEATH_REEL_HZ 2.5f
 #define DEATH_REEL_LEAST 0.02f
 #define DEATH_REEL_MOST 0.09f

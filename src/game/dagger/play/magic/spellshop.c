@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/magic/spellshop.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/items/inventory.h"
@@ -7,11 +8,11 @@
 
 /* spellshop_build_list (func_0006FDBE.c): the chance base is quality * SPELLSHOP_PER_QUALITY + SPELLSHOP_BASE; a spell's cost is halved while over SPELLSHOP_COST_MOST, the chance is
  * the base less the cost and at least SPELLSHOP_CHANCE_MIN, and a spell is on sale when 1..SPELLSHOP_ROLL is under it. Our guard on the "again while empty" loop is SPELLSHOP_PASSES_MOST (the original has none). */
-#define SPELLSHOP_PER_QUALITY 5
+#define SPELLSHOP_PER_QUALITY GSI(SPELLSHOP_PER_QUALITY)
 #define SPELLSHOP_BASE 30
 #define SPELLSHOP_COST_MOST 95
-#define SPELLSHOP_CHANCE_MIN 5
-#define SPELLSHOP_ROLL 50
+#define SPELLSHOP_CHANCE_MIN GSI(SPELLSHOP_CHANCE_MIN)
+#define SPELLSHOP_ROLL GSI(SPELLSHOP_ROLL)
 #define SPELLSHOP_PASSES_MOST 1000
 
 /* See spellshop.h. */

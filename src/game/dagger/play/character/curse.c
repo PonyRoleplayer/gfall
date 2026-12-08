@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/tables/magic.h"
 #include "game/dagger/tables/items.h"
@@ -24,7 +25,7 @@
 
 /* 2.2: three days from a blow to the curse, and a blow's chance, 400 of Watcom's 32768. */
 #define INFECTION_MINUTES 4320u
-#define INFECTION_CHANCE 400
+#define INFECTION_CHANCE GSI(INFECTION_CHANCE)
 /* 4: a vampire's 21 days. */
 #define VAMPIRE_DAYS_MINUTES 30240u
 #define VAMPIRE_ATTRIBUTE 20
@@ -47,12 +48,12 @@ enum { INFECTION_VAMPIRISM, INFECTION_WEREWOLF, INFECTION_WEREBOAR };
 #define SHAPECHANGE_WAIT 1200u
 /* 7.4: a lycanthrope's fortnight, and the same again for its health to reach 4. */
 #define KILL_PERIOD 20160u
-#define HEALTH_FLOOR 4
+#define HEALTH_FLOOR GSI(HEALTH_FLOOR)
 /* 7.1: the moons, two days in 32, four days apart. */
 #define MOON_PERIOD 32
 #define MOON_GAP 4
 #define MOON_SOCIAL_GROUPS 5
-#define BEAST_REPUTATION 100
+#define BEAST_REPUTATION GSI(BEAST_REPUTATION)
 
 /* TEXT.RSC 401: the message box a vampire's infection takes with. */
 #define TEXT_BECOME_VAMPIRE 401
@@ -377,7 +378,7 @@ int curse_hungry(void)
 /* The ambient growl: 50 in 32768 each ambient call, which the original makes about 18 times a second. */
 #define GROWL_TICK 0.055f
 #define GROWL_SOUND 10090
-#define GROWL_CHANCE 50
+#define GROWL_CHANCE GSI(GROWL_CHANCE)
 
 void curse_frame(float dt)
 {

@@ -1,3 +1,5 @@
+#include "game/dagger/play/ui/msg.h"
+#include "game/dagger/tables/maindat.h"
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "engine/scene/weather.h"
@@ -1194,6 +1196,8 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
     /* A chase the save was made in is owed its guards, and the open sky the creatures that stood under it. */
     law_restored();
     encounter_restored();
+    /* Saved with other mods than are merged now: said once, and the game goes on. */
+    if (state_mods_differ()) { msg_set(STATE_MODS_WARNING); }
     place_seeds_install();
     /* The quests come back by reading their files again; bytes that cannot be read leave none running. */
     (void)quest_unpack(g_stage_quest, g_stage_quest ? g_state.quest_len : 0);
@@ -1212,6 +1216,18 @@ int state_restore(const GameState *snapshot, ObjectStore *objects)
 static int (*g_weather_saved)(int kind);
 void state_set_weather_saved(int (*saved)(int kind)) { g_weather_saved = saved; }
 
+/* The mods merged over MAIN.DAT now, in order, into a save's list: names past its room are left out, the rest of the list zeros. */
+static void mods_now(char list[STATE_MODS][STATE_MOD_NAME])
+{
+    int i, n = 0;
+
+    mem_zero(list, STATE_MODS * STATE_MOD_NAME);
+    for (i = 0; i < maindat_merged() && n < STATE_MODS; i++) {
+        if (df_eq(maindat_merged_name(i), MAINDAT_NAME)) { continue; }
+        df_copy(list[n++], maindat_merged_name(i), STATE_MOD_NAME);
+    }
+}
+
 int state_capture_world(void)
 {
     Weather weather;
@@ -1219,7 +1235,17 @@ int state_capture_world(void)
     g_state.world_count = keep_count();
     /* The weather is the engine's: its kind goes into the save, and a load arrives at it (GameState.weather); a fog the app forced is not it (state_set_weather_saved). */
     weather_state(&weather); g_state.weather = g_weather_saved ? g_weather_saved(weather.kind) : weather.kind;
+    /* The mods the game is played with go into the save (GameState.mods). */
+    mods_now(g_state.mods);
     return 1;
+}
+
+int state_mods_differ(void)
+{
+    char now[STATE_MODS][STATE_MOD_NAME];
+
+    mods_now(now);
+    return !mem_same(now, g_state.mods, sizeof(now));
 }
 
 int state_restore_world(void)

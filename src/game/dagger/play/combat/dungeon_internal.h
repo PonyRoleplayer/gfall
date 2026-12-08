@@ -5,6 +5,7 @@
  * What dungeon.c, blows.c and motor.c share: a creature's state, the table of them, and the few calls between the three files. Names that begin with dg_ are the dungeon module's own and
  * are used by nothing else; the module's interface is dungeon.h.
  */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/combat/dungeon.h"
 #include "game/dagger/play/combat/ai.h"
 #include "game/dagger/play/combat/anim.h"
@@ -49,8 +50,8 @@ typedef struct FoeState {
 /* The blood splashes (ours: the decomp makes a type-42 record of each): at most SPLASHES alive, each FOE_SPLASH_SIZE across at SPLASH_RATE frames a second, for SPLASH_LIFE seconds. */
 #define SPLASHES 8
 #define SPLASH_SIZE 40
-#define SPLASH_RATE 12
-#define SPLASH_LIFE 0.3f
+#define SPLASH_RATE GSI(SPLASH_RATE)
+#define SPLASH_LIFE GSF(SPLASH_LIFE)
 
 /* dungeon.c: the table. */
 extern FoeState dg_foe[FOE_ACTORS];

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/ui/movie.h"
 #include "game/dagger/play/ui/screen.h"
 #include "game/dagger/formats/vid.h"
@@ -12,7 +13,7 @@
 /* The classic screen a movie is drawn in, and how far the wall clock may run from the sound's before it is set to it (ticks of 60 Hz: 100 ms). */
 #define MOVIE_SCREEN_W 320
 #define MOVIE_SCREEN_H 200
-#define MOVIE_DRIFT_TICKS 6
+#define MOVIE_DRIFT_TICKS GSI(MOVIE_DRIFT_TICKS)
 /* The most frames shown in one call (a slow frame catches up, the picture is drawn once). */
 #define MOVIE_CATCH_UP 8
 /*
@@ -22,7 +23,7 @@
  * than their frames, and a clock held to it ran the picture down to a crawl, or held it still when the sound ran out: nothing decoded, so nothing pushed). The movie ends when its last frame was shown and its sound has drained.
  */
 #define MOVIE_RING 4
-#define MOVIE_LEAD_DIV 4
+#define MOVIE_LEAD_DIV GSI(MOVIE_LEAD_DIV)
 #define MOVIE_FRAME_BYTES (MOVIE_SCREEN_W * MOVIE_SCREEN_H)
 #define MOVIE_PALETTE_BYTES 768
 

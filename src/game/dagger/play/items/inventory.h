@@ -3,6 +3,7 @@
 
 /* Original item records, containers and 27 equipment slots. Item IDs remain
  * stable when moved; a spellbook carries its spell children. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/state.h"
 
 /*
@@ -12,7 +13,7 @@
  * SOUND_EQUIP_OTHER; picking up gold SOUND_GOLD. Loot is rolled for the categories LOOT_FIRST_CATEGORY .. LOOT_CATEGORIES - 1, those up to LOOT_LEVEL_LAST scaled by level, each succeeding
  * again at half the chance; category LOOT_CLOTHING is clothing; ours: LOOT_FILL_TRIES for a pile that is not empty.
  */
-#define GOLD_PER_WEIGHT 100
+#define GOLD_PER_WEIGHT GSI(GOLD_PER_WEIGHT)
 #define GOLD_MAX 100000000
 #define STACK_MAX 199
 /* The original's record flag 32, held on a shop item until the basket is paid. */

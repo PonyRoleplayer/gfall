@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "internal.h"
 #include "game/dagger/play/ui/movie.h"
 #include "game/dagger/play/state.h"
@@ -192,7 +193,7 @@ static int person_faction(const QuestState *q, int n)
 static int minute_of_day(void) { return (int)(game_state()->minutes % MINUTES_PER_DAY); }
 
 /* The courier of op 76 comes in the day, strictly between DAWN_MINUTE and DUSK_MINUTE (is_daytime), or by night for a vampire. */
-#define COURIER_CHANCE 10
+#define COURIER_CHANCE GSI(COURIER_CHANCE)
 static int courier_hour(void)
 {
     int day;

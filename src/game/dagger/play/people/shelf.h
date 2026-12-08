@@ -1,6 +1,7 @@
 #ifndef GFALL_SHELF_H
 #define GFALL_SHELF_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /*
@@ -54,7 +55,7 @@ int shelf_use(int building_type);
  * quality / SHELF_BOOK_RARITY_DIV (item_make(7, quality / 6)). model_index is the shelf's, kept on each book as the other stock's. Returns how many books.
  */
 #define SHELF_BOOKS_SHIFT 1
-#define SHELF_BOOK_RARITY_DIV 6
+#define SHELF_BOOK_RARITY_DIV GSI(SHELF_BOOK_RARITY_DIV)
 int shelf_books(df_u32 container, int quality, int model_index, df_u32 *books, int most);
 
 /* A shelf's container and every item still on it, gone: what a new visit does to the last one's stock. */

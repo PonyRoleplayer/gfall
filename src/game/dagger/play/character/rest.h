@@ -13,19 +13,20 @@
 #define TEXT_REST_ENEMIES 354
 #define TEXT_REST_WATER 355
 #define HEAL_BASE 60
-#define HEAL_RAPID 40
+#define HEAL_RAPID GSI(HEAL_RAPID)
 /* The rapid healing flags of a class: by day, in the dark, or always. */
 #define RAPID_DAYLIGHT 1
 #define RAPID_DARKNESS 2
 #define RAPID_ALWAYS 4
-#define HEAL_DIVISOR 1000
-#define HEAL_END_DIV 10
+#define HEAL_DIVISOR GSI(HEAL_DIVISOR)
+#define HEAL_END_DIV GSI(HEAL_END_DIV)
 #define MAGICKA_REST_SHIFT 3
 #define LOITER_HOURS_MOST 3
 #define REST_HOURS_MOST 99
 #define MINUTES_PER_HOUR 60
-#define ENEMIES_NEAR 1024
+#define ENEMIES_NEAR GSI(ENEMIES_NEAR)
 
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/people/lodging.h"
 

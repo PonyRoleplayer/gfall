@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/combat/encounter.h"
 #include "game/dagger/play/config.h"
 #include "engine/core/log.h"
@@ -52,7 +53,7 @@ static int outdoor_place(const Camera *camera, int kind, df_u32 thing);
  * A load's creatures still to be made (encounter.h, EncounterRoll): the saved rows, taken from the state when the open sky opens after a load (g_back_owed, encounter_restored) and
  * tried every ENC_BACK_EVERY frames, g_back_tries times in all. g_quiet: the place's next close is a session's end, of which the quests are told nothing (encounter_fresh).
  */
-#define ENC_BACK_EVERY 8
+#define ENC_BACK_EVERY GSI(ENC_BACK_EVERY)
 static EncounterRoll g_back[ENCOUNTERS];
 static int g_back_n, g_back_tries, g_back_wait, g_back_owed, g_quiet;
 

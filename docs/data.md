@@ -83,6 +83,9 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 | `GSET` | `setting` | `RuleSetting` | `settings.c` | a setting: one number a rule reads, by the hash of its name (`[setting dye_keep_chance]`): its name, kind, `value` or `real`, and a note. `docs/extending.md`, 1 |
 | `TMPL` | `template` | `TemplateRow` | `itemdefs.c` | FALL.EXE's 288 item templates by index, the game's own (the legacy `ITEM` is the retired first game's): name, weight, condition, value, variants, draw order, flags, pictures, rarity, capacity. A mod adds from 288. `docs/extending.md`, 2 |
 | `IGRP` | `itemgroup` | `GroupRow` | `itemdefs.c` | the template at each place of each of the 29 item groups, id = group × 256 + index, and the slot it is worn in |
+| `WPNS` | `weaponstat` | `WeaponStatRow` | `itemdefs.c` | a weapon's damage range, sound and skill, by its index among the weapons (the game's own; the legacy `WEAP` is the retired first game's) |
+| `METL` | `metal` | `MetalRow` | `itemdefs.c` | the ten metals: name, share of the material roll, value, weight, condition and to-hit numbers |
+| `LTBL` | `loottable` | `LootTableRow` | `itemdefs.c` | FALL.EXE's 21 loot lists, 15 chance numbers each |
 | `HOLI` | `holiday` | `Holiday` | `commerce.c` | a holiday every city keeps, by row id month × 30 + day (from 1): its name and flags (shops shut, prices halved, weapons halved, temple cure, temple half, free room, free drink) |
 
 `maindat.c`'s `g_tables` lists the tables a `.DAT` may carry, a function a table. A new table means:
@@ -91,7 +94,7 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 3. its rows in `maindat_import`;
 4. a test.
 
-A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 22.
+A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 23.
 
 **A field's name is under 16 characters**, or a chunk cuts it and it never matches; `check_data` checks every schema's names. The tables planned next, with their sources and order, are in `docs/game.md` (Data): the location index and world map, climates, items, weapons, spells, races, classes, factions, the calendar.
 

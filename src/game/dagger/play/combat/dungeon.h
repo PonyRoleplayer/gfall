@@ -15,45 +15,45 @@
  * Ours, not the decomp's: the body and its clamp to the picture, the chest and the bow above the feet, the stop FOE_CLOSE_MARGIN short of the reach, the voice timer, the retarget and
  * sleeper-look timers, the hurt time, and the watch's longer memory.
  */
-#define FOE_REACH_PLAYER 90
-#define FOE_REACH_FOE 60
-#define FOE_RANGED_REACH_MUL 4
-#define FOE_ATTACK_ARC 128
+#define FOE_REACH_PLAYER GSI(FOE_REACH_PLAYER)
+#define FOE_REACH_FOE GSI(FOE_REACH_FOE)
+#define FOE_RANGED_REACH_MUL GSI(FOE_RANGED_REACH_MUL)
+#define FOE_ATTACK_ARC GSI(FOE_ATTACK_ARC)
 /* A creature's picture types are 0..FOE_TYPES - 1 (dungeon_variant); its speed rate is a percent, FOE_RATE_NORMAL unless a place gives one. */
 #define FOE_TYPES 60
-#define FOE_RATE_NORMAL 100
-#define FOE_ACTIVE_RANGE 2048
-#define FOE_VOICE_RANGE 1024
-#define FOE_VOICE_NEAR 128
-#define FOE_ATTACK_WAIT_MIN 1500
-#define FOE_ATTACK_WAIT_MAX 3000
-#define FOE_ATTACK_WAIT_LEVEL_PIVOT 10
-#define FOE_ATTACK_WAIT_PER_LEVEL 50
-#define FOE_ATTACK_WAIT_PER_REFLEX 450
-#define FOE_ATTACK_WAIT_FALLBACK 1500
-#define FOE_BODY_RADIUS 12
+#define FOE_RATE_NORMAL GSI(FOE_RATE_NORMAL)
+#define FOE_ACTIVE_RANGE GSI(FOE_ACTIVE_RANGE)
+#define FOE_VOICE_RANGE GSI(FOE_VOICE_RANGE)
+#define FOE_VOICE_NEAR GSI(FOE_VOICE_NEAR)
+#define FOE_ATTACK_WAIT_MIN GSI(FOE_ATTACK_WAIT_MIN)
+#define FOE_ATTACK_WAIT_MAX GSI(FOE_ATTACK_WAIT_MAX)
+#define FOE_ATTACK_WAIT_LEVEL_PIVOT GSI(FOE_ATTACK_WAIT_LEVEL_PIVOT)
+#define FOE_ATTACK_WAIT_PER_LEVEL GSI(FOE_ATTACK_WAIT_PER_LEVEL)
+#define FOE_ATTACK_WAIT_PER_REFLEX GSI(FOE_ATTACK_WAIT_PER_REFLEX)
+#define FOE_ATTACK_WAIT_FALLBACK GSI(FOE_ATTACK_WAIT_FALLBACK)
+#define FOE_BODY_RADIUS GSI(FOE_BODY_RADIUS)
 #define FOE_BODY_HEIGHT 80
 #define FOE_BODY_STEP 24
 #define FOE_BODY_EYE 60
 #define FOE_BODY_HEIGHT_MIN 24
 #define FOE_BODY_HEIGHT_MAX 128
-#define FOE_BODY_STEP_DIV 4
+#define FOE_BODY_STEP_DIV GSI(FOE_BODY_STEP_DIV)
 #define FOE_CHEST_HEIGHT 40
 #define FOE_BOW_HEIGHT 50
 #define FOE_CLOSE_MARGIN 20
-#define FOE_VOICE_STAGGER_MS 4000
-#define FOE_VOICE_MIN_MS 2000
-#define FOE_VOICE_MAX_MS 6000
-#define FOE_RETARGET_TIME 0.45f
-#define FOE_RETARGET_STAGGER 0.04f
+#define FOE_VOICE_STAGGER_MS GSI(FOE_VOICE_STAGGER_MS)
+#define FOE_VOICE_MIN_MS GSI(FOE_VOICE_MIN_MS)
+#define FOE_VOICE_MAX_MS GSI(FOE_VOICE_MAX_MS)
+#define FOE_RETARGET_TIME GSF(FOE_RETARGET_TIME)
+#define FOE_RETARGET_STAGGER GSF(FOE_RETARGET_STAGGER)
 #define FOE_RETARGET_SLOTS 8
-#define FOE_SLEEP_LOOK_TIME 0.2f
-#define FOE_HURT_TIME 0.25f
+#define FOE_SLEEP_LOOK_TIME GSF(FOE_SLEEP_LOOK_TIME)
+#define FOE_HURT_TIME GSF(FOE_HURT_TIME)
 /* A setting (tables/settings.def: 600 ticks, three times a creature's; docs/extending.md, 1). */
 #define WATCH_GIVE_UP GSI(WATCH_GIVE_UP)
 /* The longest count before giving up any creature can be given, whatever a mod sets the three counts to (the settings' own most): what a save's row may hold. */
 #define FOE_GIVE_UP_MOST GS_GIVE_UP_LIMIT
-#define FOE_ANIM_DEFAULT_MS 100
+#define FOE_ANIM_DEFAULT_MS GSI(FOE_ANIM_DEFAULT_MS)
 /* The animation scripts' actions and the pictures they use (monster_set_action). */
 #define ANIM_ACTION_ATTACK 8
 #define ANIM_ACTION_SHOOT 24
@@ -61,11 +61,11 @@
 #define RECORD_CAST 20
 #define RECORD_SHOOT_2 25
 #define FOE_CAST_PAUSE 0.5f
-#define FOE_ATTACK_WAIT_FLOOR 0.1f
+#define FOE_ATTACK_WAIT_FLOOR GSF(FOE_ATTACK_WAIT_FLOOR)
 /* A creature in reach also needs rand() % SPD < SPD / FOE_SWING_SPEED_DIV + FOE_SWING_SPEED_ADD to swing (ai_creature_think, equip.c 996), rolled once a frame of the original, which we take as
  * FOE_THINK_HZ a second (its frame rate was not fixed; a Pentium 90 ran the game at some ten to twenty): a speed of 50 swings on one step in four. */
-#define FOE_SWING_SPEED_DIV 8
-#define FOE_SWING_SPEED_ADD 6
+#define FOE_SWING_SPEED_DIV GSI(FOE_SWING_SPEED_DIV)
+#define FOE_SWING_SPEED_ADD GSI(FOE_SWING_SPEED_ADD)
 #define FOE_THINK_HZ 20
 /* How often a creature awake casts its sight ray at its target (ours: once a think of the original, not once a frame of ours). */
 #define FOE_SIGHT_PERIOD (1.0f / FOE_THINK_HZ)
@@ -76,8 +76,8 @@
  * host and some 20 to 35 ms of the 233 for as long as they hunted. Far off, sight decides only whether an archer shoots and whether one that has given up
  * goes back to sleep; a quarter of a second does not show. Near ones, those that swing, look as before.
  */
-#define FOE_SIGHT_NEAR 768.0f
-#define FOE_SIGHT_FAR_HZ 4
+#define FOE_SIGHT_NEAR GSF(FOE_SIGHT_NEAR)
+#define FOE_SIGHT_FAR_HZ GSI(FOE_SIGHT_FAR_HZ)
 #define FOE_SIGHT_FAR_PERIOD (1.0f / FOE_SIGHT_FAR_HZ)
 
 /* The creatures of a place the game looks after. The most any of the 4,232 dungeons has is 180 (region 1, index 223; 42 dungeons have more than 128, the castles of Sentinel and Daggerfall
@@ -153,7 +153,7 @@ int dungeon_max_health(int index);
 /* The index of the creature added last (the one a summon or a placement made). */
 int dungeon_last_added(void);
 /* The nearest live creature the ray (from a point, along a unit direction) passes within AIM_RADIUS_MIN (or its own radius) of, within reach; -1 for none. A pickpocket's target (click_creature). */
-#define AIM_RADIUS_MIN 32.0f
+#define AIM_RADIUS_MIN GSF(AIM_RADIUS_MIN)
 /*
  * What a creature's picture covers (ours, 2026-12-02; the user's report from the VM: "the hitbox of mounted npcs. They're big, yet I have this feeling that the hitbox is small and
  * in the middle"). A blow was judged by the angle to the creature's middle, an arrow, a spell and the use key by a ball round it, whatever its picture: a rider seen side on is some

@@ -12,6 +12,7 @@
  * leaves that one behind), so editing an earlier effect of a spell of several prices it by a later one's numbers; a kind-0 effect has no cost
  * stored until its row is clicked. Made proper: the icon's previous arrow wraps (the original's byte goes to 255).
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /* The spell's bytes. */
@@ -26,7 +27,7 @@
 #define SPELL_MAGNITUDE_AT 32
 #define SPELL_ICON_AT 72
 /* The price is the target's factor times the three costs times SPELLMAKER_PRICE_MUL; the window shows the sum shifted right once, then left twice. */
-#define SPELLMAKER_PRICE_MUL 2
+#define SPELLMAKER_PRICE_MUL GSI(SPELLMAKER_PRICE_MUL)
 /* spellmaker_buy: the texts, the book's limit and the sound. */
 #define TEXT_SPELL_NO_NAME 1704
 #define TEXT_SPELL_TOO_DEAR 1702

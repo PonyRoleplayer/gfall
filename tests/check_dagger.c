@@ -421,6 +421,12 @@ static void check_data(void)
 #define EXT_PICTURE (499 * IMAGE_ARCHIVE_STRIDE)
 #define EXT_SLOT 17
 #define EXT_MISSING_TEMPLATE (ITEM_TEMPLATES_BASE + 7)
+/* The mod's weapon numbers, its worth for steel (metal 1) and its chance in a loot list. */
+#define EXT_DAMAGE_MIN 3
+#define EXT_DAMAGE_MAX 17
+#define EXT_STEEL 1
+#define EXT_STEEL_VALUE 5
+#define EXT_LOOT_CHANCE 77
 /* The mod's own table: a tag no table of the program has, two records. */
 typedef struct ExtNote { df_u32 id; char words[32]; df_i16 weight[3]; float share; } ExtNote;
 #define EXT_NOTE_WEIGHT 7
@@ -443,7 +449,7 @@ static void check_extension(void)
     RecTable *extra;
     char words[32];
     df_i32 number;
-    int fields[4], i, k, mens, gems, same, unique;
+    int fields[4], i, k, mens, gems, same, unique, weapons, steel_weight, loot_second;
 
     /* MAIN.DAT's settings are the program's defaults, a row each, and no two names hash alike. */
     same = setting_table()->count == GS_COUNT; unique = 1;
@@ -482,6 +488,26 @@ static void check_extension(void)
     place[0].id = (df_u16)ITEM_GROUP_ID(ITEM_GROUP_MENS_CLOTHING, mens); place[0].template_id = EXT_TEMPLATE; place[0].slot = EXT_SLOT;
     place[1].id = (df_u16)ITEM_GROUP_ID(ITEM_GROUP_GEM, gems); place[1].template_id = EXT_MISSING_TEMPLATE; place[1].slot = ITEM_SLOT_NONE;
     rec_put_rows(put_mem, &mod, &item_group_schema, place, 2, 0, 0);
+    /* A new weapon's numbers at the next free place of the weapons, steel worth more, and the first loot list's first chance: each record its fields alone. */
+    {
+        WeaponStatRow weapon;
+        MetalRow metal;
+        LootTableRow loot;
+
+        weapons = item_kinds(ITEM_GROUP_WEAPON);
+        steel_weight = material_weight(EXT_STEEL); loot_second = item_loot_list(0)[1];
+        memset(&weapon, 0, sizeof(weapon));
+        weapon.id = (df_u16)weapons; weapon.damage_min = EXT_DAMAGE_MIN; weapon.damage_max = EXT_DAMAGE_MAX; weapon.sound = (df_i16)weapon_sound(0); weapon.skill = (df_u16)weapon_proficiency(0);
+        rec_put_rows(put_mem, &mod, &weapon_stat_schema, &weapon, 1, 0, 0);
+        memset(&metal, 0, sizeof(metal));
+        metal.id = EXT_STEEL; metal.value = EXT_STEEL_VALUE;
+        fields[0] = 0; fields[1] = field_of(&metal_schema, "value");
+        rec_put_rows(put_mem, &mod, &metal_schema, &metal, 1, fields, 2);
+        memset(&loot, 0, sizeof(loot));
+        loot.id = 0; loot.chance[0] = EXT_LOOT_CHANCE;
+        for (i = 1; i < LOOT_COLUMNS; i++) { loot.chance[i] = item_loot_list(0)[i]; }
+        rec_put_rows(put_mem, &mod, &loot_list_schema, &loot, 1, 0, 0);
+    }
     /* A table of its own. */
     memset(note, 0, sizeof(note));
     note[0].id = 1; df_copy(note[0].words, "Hello", (int)sizeof(note[0].words)); note[0].weight[1] = EXT_NOTE_WEIGHT; note[0].share = 0.5f;
@@ -499,6 +525,12 @@ static void check_extension(void)
                  item_slot(ITEM_GROUP_MENS_CLOTHING, mens) == EXT_SLOT && template_place(EXT_TEMPLATE, &i, &k) && i == ITEM_GROUP_MENS_CLOTHING && k == mens,
                  "templates: a mod's template is not listed in its group as its rows say");
     check_expect(item_kinds(ITEM_GROUP_GEM) == gems && strcmp(item_def(ITEM_GROUP_GEM, 0)->name, "Ruby") == 0, "templates: a place of a template no file has was listed, or the base changed");
+    check_expect(weapon_damage(weapons, 0) == EXT_DAMAGE_MIN && weapon_damage(weapons, 1) == EXT_DAMAGE_MAX && weapon_sound(weapons) == weapon_sound(0) &&
+                 weapon_proficiency(weapons) == weapon_proficiency(0) && weapon_damage(weapons + 1, 1) == 0 && weapon_damage(0, 1) > 0,
+                 "weapon numbers: a mod's new weapon does not strike by its record, or one with no record strikes");
+    check_expect(material_value(EXT_STEEL) == EXT_STEEL_VALUE && material_weight(EXT_STEEL) == steel_weight && strcmp(material_name(EXT_STEEL), "Steel") == 0 &&
+                 strcmp(material_name(0), "Iron") == 0, "metals: a mod's value for steel changed more than that, or did not reach the lookup");
+    check_expect(item_loot_list(0)[0] == EXT_LOOT_CHANCE && item_loot_list(0)[1] == loot_second, "loot lists: a mod's chance did not reach the list");
     extra = maindat_extra("NOTE");
     check_expect(extra && extra->count == 2 && maindat_extra_count() == 1 && maindat_find("NOTE") == extra, "extra tables: a mod's own table was not kept");
     check_expect(extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT &&
@@ -524,7 +556,8 @@ static void check_extension(void)
     maindat_merge(g_main.bytes, g_main.n, MAINDAT_NAME);
     maindat_apply();
     check_expect(DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE) && ARMOR_LEATHER_CHANCE == settings_default(GS_ARMOR_LEATHER_CHANCE) &&
-                 item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens && !maindat_extra("NOTE") && maindat_extra_count() == 0,
+                 item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens && !maindat_extra("NOTE") && maindat_extra_count() == 0 &&
+                 material_value(EXT_STEEL) != EXT_STEEL_VALUE && weapon_damage(weapons, 1) == 0 && item_loot_list(0)[0] != EXT_LOOT_CHANCE,
                  "extension: MAIN.DAT alone did not put the settings, the groups and the tables back");
 }
 

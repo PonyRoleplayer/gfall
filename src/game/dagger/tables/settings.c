@@ -14,17 +14,19 @@ typedef struct SettingDef {
     /* The C name, upper case, as settings.def spells it. */
     const char *name;
     df_u8 kind;
-    float def, least, most;
+    /* An integer setting's default and limits, exact; a float setting's. The other three are 0. */
+    df_i32 def, least, most;
+    float real, real_least, real_most;
     const char *note;
 } SettingDef;
 
 static const SettingDef g_def[GS_COUNT + 1] = {
-#define GS_INT(name, def, least, most, note) { #name, REC_INT, (float)(def), (float)(least), (float)(most), note },
-#define GS_FLOAT(name, def, least, most, note) { #name, REC_FLOAT, (float)(def), (float)(least), (float)(most), note },
+#define GS_INT(name, def, least, most, note) { #name, REC_INT, (def), (least), (most), 0.0f, 0.0f, 0.0f, note },
+#define GS_FLOAT(name, def, least, most, note) { #name, REC_FLOAT, 0, 0, 0, (def), (least), (most), note },
 #include "game/dagger/tables/settings.def"
 #undef GS_INT
 #undef GS_FLOAT
-    { "", 0, 0, 0, 0, "" }
+    { "", 0, 0, 0, 0, 0.0f, 0.0f, 0.0f, "" }
 };
 
 /* The values the rules read: the defaults until settings_bind. An integer setting's float slot and a float setting's integer slot are 0 and never read. */
@@ -95,8 +97,8 @@ const char *settings_name(int i)
 }
 
 int settings_is_float(int i) { return i >= 0 && i < GS_COUNT && g_def[i].kind == REC_FLOAT; }
-int settings_default(int i) { return i >= 0 && i < GS_COUNT ? df_iround(g_def[i].def) : 0; }
-float settings_default_real(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].def : 0.0f; }
+int settings_default(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].def : 0; }
+float settings_default_real(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].real : 0.0f; }
 
 int settings_rows(RuleSetting *out, int cap)
 {
@@ -107,7 +109,7 @@ int settings_rows(RuleSetting *out, int cap)
         df_copy(out[i].name, settings_name(i), SETTING_NAME);
         out[i].id = setting_id(out[i].name);
         out[i].kind = g_def[i].kind;
-        if (g_def[i].kind == REC_FLOAT) { out[i].real = g_def[i].def; } else { out[i].value = df_iround(g_def[i].def); }
+        out[i].real = g_def[i].real; out[i].value = g_def[i].def;
         df_copy(out[i].note, g_def[i].note, SETTING_NOTE);
     }
     return i;
@@ -117,29 +119,105 @@ void settings_defaults(void)
 {
     int i;
 
-    for (i = 0; i < GS_COUNT; i++) {
-        gs_int[i] = g_def[i].kind == REC_FLOAT ? 0 : df_iround(g_def[i].def);
-        gs_float[i] = g_def[i].kind == REC_FLOAT ? g_def[i].def : 0.0f;
-    }
+    for (i = 0; i < GS_COUNT; i++) { gs_int[i] = g_def[i].def; gs_float[i] = g_def[i].real; }
 }
+
+/* The setting of this name in upper case, -1 for none. */
+static int def_named(const char *name, int n)
+{
+    int i, k;
+
+    for (i = 0; i < GS_COUNT; i++) {
+        for (k = 0; k < n && g_def[i].name[k] == name[k]; k++) { }
+        if (k == n && !g_def[i].name[k]) { return i; }
+    }
+    return -1;
+}
+
+int settings_find(const char *name)
+{
+    df_u32 id = setting_id(name);
+    int i;
+
+    for (i = 0; i < GS_COUNT; i++) { if (setting_id(settings_name(i)) == id) { return i; } }
+    return -1;
+}
+
+int settings_set(int i, float value)
+{
+    if (i < 0 || i >= GS_COUNT) { return 0; }
+    if (g_def[i].kind == REC_FLOAT) {
+        gs_float[i] = value < g_def[i].real_least ? g_def[i].real_least : value > g_def[i].real_most ? g_def[i].real_most : value;
+    } else {
+        df_i32 v = df_iround(value);
+
+        gs_int[i] = v < g_def[i].least ? g_def[i].least : v > g_def[i].most ? g_def[i].most : v;
+    }
+    return 1;
+}
+
+int settings_changed(int i)
+{
+    return i >= 0 && i < GS_COUNT && (g_def[i].kind == REC_FLOAT ? gs_float[i] != g_def[i].real : gs_int[i] != g_def[i].def);
+}
+
+int settings_write_changed(RecPut put, void *ctx)
+{
+    static RuleSetting rows[GS_COUNT];
+    static const int ints[2] = { 0, 3 }, reals[2] = { 0, 4 };
+    int i, n, pass, any = 0;
+
+    /* The integer ones in one chunk of id and value, the float ones in one of id and real: each record carries the field a mod would set and no other. */
+    for (pass = 0; pass < 2; pass++) {
+        for (i = 0, n = 0; i < GS_COUNT; i++) {
+            if (!settings_changed(i) || (g_def[i].kind == REC_FLOAT) != pass) { continue; }
+            mem_zero(&rows[n], sizeof(rows[n]));
+            rows[n].id = setting_id(settings_name(i)); rows[n].value = gs_int[i]; rows[n].real = gs_float[i];
+            n++;
+        }
+        if (n && !rec_put_rows(put, ctx, &setting_schema, rows, n, pass ? reals : ints, 2)) { return -1; }
+        any += n;
+    }
+    return any;
+}
+
+/* The length of "_MIN", the ending of the low end of a range's pair. */
+#define SETTING_PAIR_END 4
 
 int settings_bind(void)
 {
     const RuleSetting *row;
-    float v;
-    int i, changed = 0;
+    int i, k, n, changed = 0;
 
     settings_defaults();
     for (i = 0; i < GS_COUNT; i++) {
         row = (const RuleSetting *)rec_row(setting_table(), (df_i32)setting_id(settings_name(i)));
         if (!row) { continue; }
-        v = g_def[i].kind == REC_FLOAT ? row->real : (float)row->value;
-        if (v < g_def[i].least || v > g_def[i].most) {
+        if (g_def[i].kind == REC_FLOAT ? (row->real < g_def[i].real_least || row->real > g_def[i].real_most) : (row->value < g_def[i].least || row->value > g_def[i].most)) {
             log_print(LOG_WARN, "data: setting %s is outside its limits, held to them", settings_name(i));
-            v = v < g_def[i].least ? g_def[i].least : g_def[i].most;
         }
-        if (v != g_def[i].def) { changed++; }
-        if (g_def[i].kind == REC_FLOAT) { gs_float[i] = v; } else { gs_int[i] = df_iround(v); }
+        settings_set(i, g_def[i].kind == REC_FLOAT ? row->real : (float)row->value);
+        /* An integer past a float's 24 bits is set exactly, not through the float. */
+        if (g_def[i].kind != REC_FLOAT) { gs_int[i] = row->value < g_def[i].least ? g_def[i].least : row->value > g_def[i].most ? g_def[i].most : row->value; }
+        changed += settings_changed(i);
+    }
+    /* A range's two ends, NAME_MIN and NAME_MAX: a mod that puts the low end over the high one would have a roll of nothing (and a division by it). Both go back to their defaults. */
+    for (i = 0; i < GS_COUNT; i++) {
+        for (n = 0; g_def[i].name[n]; n++) { }
+        if (n <= SETTING_PAIR_END || g_def[i].name[n - 4] != '_' || g_def[i].name[n - 3] != 'M' || g_def[i].name[n - 2] != 'I' || g_def[i].name[n - 1] != 'N') { continue; }
+        {
+            char high[SETTING_NAME];
+
+            if (n >= SETTING_NAME) { continue; }
+            for (k = 0; k < n; k++) { high[k] = g_def[i].name[k]; }
+            high[n - 2] = 'A'; high[n - 1] = 'X'; high[n] = 0;
+            k = def_named(high, n);
+        }
+        if (k < 0 || g_def[k].kind != g_def[i].kind) { continue; }
+        if (g_def[i].kind == REC_FLOAT ? gs_float[i] > gs_float[k] : gs_int[i] > gs_int[k]) {
+            log_print(LOG_WARN, "data: settings %s and its _max are the wrong way round, both back at their defaults", settings_name(i));
+            gs_int[i] = g_def[i].def; gs_float[i] = g_def[i].real; gs_int[k] = g_def[k].def; gs_float[k] = g_def[k].real;
+        }
     }
     return changed;
 }

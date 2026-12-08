@@ -95,11 +95,11 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 ## Extending the game (2026-12-08, `docs/extending.md`)
 
-Built: settings (`GSET`, 23 so far), item templates and groups as records (`TMPL`, `IGRP`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids. Open, in order:
-- The rest of the rule numbers as settings, a module a commit (`docs/magic-numbers-gap.md` lists the modules; the recipe is `docs/extending.md`, Migration).
-- The rest of FALL.EXE's C tables as records: materials, the weapons' numbers (a mod's new weapon has no damage until then), loot lists and shop stock, clothing styles and dyes, books, then `play/`'s own static tables.
-- The save's list of the mods it was made with, and a warning at a load with another list.
+Built: settings (`GSET`, 424: 23 by hand, 401 by `tools/settings-migrate.py`), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting` and `modsave`, the save's list of mods (save version 32). Open, in order:
+- The limits of the 401 migrated settings are guessed from their names: tighten the ones a rule is known to need (`tables/settings.def`).
+- The rule numbers that have no name yet (`docs/magic-numbers-gap.md`): name them, then run the tool again.
+- The rest of FALL.EXE's C tables as records: shop stock, clothing styles and dyes, books, the small maps in `itemdefs.c`, then `play/`'s own static tables.
 - Namespaced ids for mods; removing a record; a mod's meshes, sounds, songs, quests and text.
-- DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR` tables; it should read `TMPL`/`IGRP` (TOOLMAKER's).
-- VM, checklist row 211: a mod's `.DAT` and picture loaded on the 233.
-
+- DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables; it should read `TMPL`/`IGRP`/`WPNS`/`METL` (TOOLMAKER's). A construction set that writes.
+- Not verified: an item whose picture names an archive no file has.
+- VM, checklist row 211: a mod's `.DAT` loaded on the 233, a setting changed in the console and saved with `modsave`.

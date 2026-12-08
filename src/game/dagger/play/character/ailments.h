@@ -1,5 +1,6 @@
 #ifndef GFALL_AILMENTS_H
 #define GFALL_AILMENTS_H
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/magic/magicstate.h"
 /*
  * Diseases and poisons (spfx_disease_daily, poison_tick, disease_infect, poison_apply; the decomp leaves the numbers inline). An ailment's id is a disease below DISEASE_CURSE_FIRST, a curse
@@ -27,19 +28,19 @@
 #define POISON_DAYS_MAX 3
 #define POISON_STAGE_DONE 2
 #define RESIST_KIND_DISEASE 2
-#define RAT_DISEASE_CHANCE 5
-#define BAT_DISEASE_CHANCE 2
-#define MUMMY_DISEASE_CHANCE 5
-#define VAMPIRE_DISEASE_CHANCE 2
-#define NYMPH_FATIGUE_MIN 10
-#define NYMPH_FATIGUE_MAX 30
+#define RAT_DISEASE_CHANCE GSI(RAT_DISEASE_CHANCE)
+#define BAT_DISEASE_CHANCE GSI(BAT_DISEASE_CHANCE)
+#define MUMMY_DISEASE_CHANCE GSI(MUMMY_DISEASE_CHANCE)
+#define VAMPIRE_DISEASE_CHANCE GSI(VAMPIRE_DISEASE_CHANCE)
+#define NYMPH_FATIGUE_MIN GSI(NYMPH_FATIGUE_MIN)
+#define NYMPH_FATIGUE_MAX GSI(NYMPH_FATIGUE_MAX)
 #define SPELL_CREATURE_PARALYSIS 66
 enum {
     POISON_NUX_VOMICA, POISON_ARSENIC, POISON_MOONSEED, POISON_DROTHWEED, POISON_SOMNALIUS, POISON_PYRRHIC_ACID,
     POISON_MAGEBANE, POISON_THYRWORT, POISON_INDULCET, POISON_SURSUM, POISON_QUAESTO_VIL, POISON_AEGROTAT
 };
 /* A character of this level is never infected or poisoned (disease.c:130: level 1 returns before the record is made). */
-#define AILMENT_PROTECTED_LEVEL 1
+#define AILMENT_PROTECTED_LEVEL GSI(AILMENT_PROTECTED_LEVEL)
 
 /* A poison's name (id from POISON_FIRST, or the POISON_*): "Nux Vomica" and the like, from FALL.EXE's names; "" for any other. */
 const char *poison_name(int id);

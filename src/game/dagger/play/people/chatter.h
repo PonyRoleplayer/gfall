@@ -9,16 +9,17 @@
  *
  * Its draws are its own (draw_private), never the game's stream; its records are read once for the process (chatter_load, mem_keep) and no file is read while a talk runs.
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /* The talk's pace and odds (docs/game-street-talk.md 4, 7.3; proposals): a pair looked for every TALK_TICK; a pair found talks TALK_CHANCE in 100; a talker rests TALK_REST seconds; the
  * last TALK_PAIRS_KEPT pairs are not paired again this visit; the listener asks back TALK_BACK_CHANCE in 100; TALK_PART after the closing line they walk on; two people know each other
  * 1 in TALK_FRIENDS_ONE_IN. A line stays TALK_LINE_BASE + TALK_LINE_PER_CHAR a character, at most TALK_LINE_MOST, then TALK_GAP. */
 #define TALK_TICK 0.5f
-#define TALK_CHANCE 25
-#define TALK_REST 90.0f
+#define TALK_CHANCE GSI(TALK_CHANCE)
+#define TALK_REST GSF(TALK_REST)
 #define TALK_PAIRS_KEPT 16
-#define TALK_BACK_CHANCE 50
+#define TALK_BACK_CHANCE GSI(TALK_BACK_CHANCE)
 #define TALK_PART 0.5f
 #define TALK_FRIENDS_ONE_IN 2
 #define TALK_LINE_BASE 1.5f
@@ -29,9 +30,9 @@
 #define TALKS_DEFAULT 2
 #define TALKS_MOST_CAP 4
 /* The topics' weights (6): the factions' news, the quests' news, the gossip. */
-#define TOPIC_WEIGHT_FACTIONS 35
-#define TOPIC_WEIGHT_QUESTS 35
-#define TOPIC_WEIGHT_GOSSIP 30
+#define TOPIC_WEIGHT_FACTIONS GSI(TOPIC_WEIGHT_FACTIONS)
+#define TOPIC_WEIGHT_QUESTS GSI(TOPIC_WEIGHT_QUESTS)
+#define TOPIC_WEIGHT_GOSSIP GSI(TOPIC_WEIGHT_GOSSIP)
 /* The records (5): the hails by manner (formal, plain, blunt), the greetings back, the askings, the reactions, the address words, knowing none, the gossip. 7220 is also the closing
  * line, its ending variants only (5.4): CLOSE_ALL_RIGHT and CLOSE_OKAY (0-based: the second and the fourth), and CLOSE_WHATEVER (the first) for a blunt speaker. */
 #define RECORD_TALK_HAIL 7215
@@ -77,7 +78,7 @@ typedef struct ChatterMods {
     unsigned char pad;
     ChatterTopic extra_topic[CHATTER_EXTRA_TOPICS];  /* a source and its weight, drawn with section 6's */
 } ChatterMods;
-#define MODS_CHANCE_NEUTRAL 100
+#define MODS_CHANCE_NEUTRAL GSI(MODS_CHANCE_NEUTRAL)
 #define MODS_CHANCE_MOST 200
 
 /* The steps of a talk (4.3). */

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/sounds.h"
 #include "game/dagger/formats/sndfile.h"
 #include "engine/scene/weather.h"
@@ -13,20 +14,20 @@
 #define ANIMAL_FLATS 201
 
 /* A burning torch: linear to 5 m, at 0.7 (RDBLayout.AddTorchAudioSource). */
-#define TORCH_INNER 40.0f
-#define TORCH_REACH 200.0f
+#define TORCH_INNER GSF(TORCH_INNER)
+#define TORCH_REACH GSF(TORCH_REACH)
 #define TORCH_VOLUME 0.7f
 /*
  * An animal: within 768 units, a 101 in 32768 chance each sixteenth of
  * a second (DaggerfallAudioSource's PlayRandomlyIfPlayerNear): about
  * once every 20 seconds.
  */
-#define ANIMAL_INNER 40.0f
-#define ANIMAL_REACH 768.0f
-#define ANIMAL_EVERY 20.3f
+#define ANIMAL_INNER GSF(ANIMAL_INNER)
+#define ANIMAL_REACH GSF(ANIMAL_REACH)
+#define ANIMAL_EVERY GSF(ANIMAL_EVERY)
 /* AmbientEffectsPlayer: the next noise 4 to 35 seconds after the last. */
-#define WAIT_MIN 4.0f
-#define WAIT_MAX 35.0f
+#define WAIT_MIN GSF(WAIT_MIN)
+#define WAIT_MAX GSF(WAIT_MAX)
 
 #define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
 

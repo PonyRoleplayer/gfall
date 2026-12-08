@@ -1,5 +1,6 @@
 #ifndef GFALL_STANDING_H
 #define GFALL_STANDING_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * What the world thinks of the player: faction reputations and powers, and
@@ -19,8 +20,8 @@
 #define FACTION_NAME 26
 #define FACTION_LINKS 3
 /* A region price adjustment: 1000 is normal; classic keeps it within 250..4000. */
-#define PRICE_NORMAL 1000
-#define PRICE_LEAST 250
+#define PRICE_NORMAL GSI(PRICE_NORMAL)
+#define PRICE_LEAST GSI(PRICE_LEAST)
 #define PRICE_MOST 4000
 /* A reputation is REP_LEAST..REP_MOST (faction_add_reputation, reputation_decay). */
 #define REP_MOST 100

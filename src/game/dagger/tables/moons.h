@@ -1,5 +1,6 @@
 #ifndef DF_MOONS_H
 #define DF_MOONS_H
+#include "game/dagger/tables/settings.h"
 
 /*
  * Masser and Secunda: which phase each is in on a day, which frame of its
@@ -58,8 +59,8 @@ int moon_frame(int phase);
  * 04:35 and 05:40. Neither is over it at the stroke of dusk or dawn, when the
  * sky's picture changes (it would pop in). check_moon_sky measures all of it.
  */
-#define MASSER_UP_MINUTES 1150.0f
-#define SECUNDA_UP_MINUTES 900.0f
+#define MASSER_UP_MINUTES GSF(MASSER_UP_MINUTES)
+#define SECUNDA_UP_MINUTES GSF(SECUNDA_UP_MINUTES)
 #define MASSER_HIGH_MINUTE 1380.0f
 #define SECUNDA_LAG_LEAST 30.0f
 #define SECUNDA_LAG_MOST 110.0f

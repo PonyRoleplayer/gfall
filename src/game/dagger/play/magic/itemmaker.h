@@ -10,6 +10,7 @@
  * labels), a creature id (a soul) or -1 for none. Each slot carries five exclusion pairs {type, parameter} in the item's numbering (powers 0..14, side
  * effects 15..25; parameter 255 for any), and rows 10 and 11 hold a soul's rule-outs of spells (Cast when used, Cast when held).
  */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/state.h"
 
 typedef struct ItemMaker {
@@ -42,9 +43,9 @@ typedef struct ItemMaker {
 #define SOUL_SPELLS_HELD 129
 /* Enchant points are scaled by the material's factor, shifted right MATERIAL_SCALE_SHIFT; points are the cost / ITEMMAKER_POINTS_DIV; gold is the cost times ITEMMAKER_GOLD_MUL. The cost code COST_SOUL is a soul's. */
 #define MATERIAL_SCALE_SHIFT 2
-#define ITEMMAKER_POINTS_DIV 100
-#define ITEMMAKER_GOLD_MUL 10
-#define COST_SOUL 99
+#define ITEMMAKER_POINTS_DIV GSI(ITEMMAKER_POINTS_DIV)
+#define ITEMMAKER_GOLD_MUL GSI(ITEMMAKER_GOLD_MUL)
+#define COST_SOUL GSI(COST_SOUL)
 #define IM_NO_GOLD 1650
 #define IM_NO_POINTS 1651
 #define IM_DONE 1652

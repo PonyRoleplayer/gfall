@@ -12,6 +12,7 @@
  * "temple" is a Daedra prince (no temple there); the shared relations of two factions count what they share (the original returned a scratch word); the neighbours' zero padding is not region 0.
  * The state: standing.h's relations (saved with the standing) and PoliticsState here (saved from schema 20).
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/standing.h"
 
@@ -55,18 +56,18 @@ enum { NEWSFLAG_REGIONAL = 1, NEWSFLAG_FACTION = 8 };
 #define RUMOUR_LIFE 43140u
 /* A faction rumour naming a faction whose flag NEWSFLAG_HUSH is set passes news only on a roll over RUMOUR_HUSH_ROLL (func_0001D54B.c). */
 #define NEWSFLAG_HUSH 1
-#define RUMOUR_HUSH_ROLL 75
+#define RUMOUR_HUSH_ROLL GSI(RUMOUR_HUSH_ROLL)
 /* The politics' own period (tamriel.c 194..214: a multiple of 10080 and of 54720), the day's, and the twelve rounds at a new game. */
 #define POLITICS_PERIOD 383040u
 #define POLITICS_START_ROUNDS 12
-#define PRICE_DRIFT_UP 51
-#define PRICE_DRIFT_DOWN 49
-#define PRICE_DRIFT_DIV 50
-#define PRICE_HIGH 2000
-#define PRICE_LOW 500
-#define PRICE_CHANCE_STEP 25
+#define PRICE_DRIFT_UP GSI(PRICE_DRIFT_UP)
+#define PRICE_DRIFT_DOWN GSI(PRICE_DRIFT_DOWN)
+#define PRICE_DRIFT_DIV GSI(PRICE_DRIFT_DIV)
+#define PRICE_HIGH GSI(PRICE_HIGH)
+#define PRICE_LOW GSI(PRICE_LOW)
+#define PRICE_CHANCE_STEP GSI(PRICE_CHANCE_STEP)
 #define PRICE_CHANCE_BASE 50
-#define PRICE_CHANCE_DIV 5
+#define PRICE_CHANCE_DIV GSI(PRICE_CHANCE_DIV)
 #define FACTION_MERCHANTS 510
 
 typedef struct NewsRumour {

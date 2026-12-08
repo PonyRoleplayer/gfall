@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/combatdefs.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/tables/combatdata.h"
@@ -26,9 +27,9 @@ int foe_type_flags(int type) { return type >= 0 && type < 60 ? g_monster[type][2
  * 240 for a woman, 350 for a man; the foe does not keep its sex, so 350.
  */
 #define WEIGHT_KIND_40 400
-#define WEIGHT_DREUGH 600
-#define WEIGHT_LAMIA 400
-#define WEIGHT_PERSON_MAN 350
+#define WEIGHT_DREUGH GSI(WEIGHT_DREUGH)
+#define WEIGHT_LAMIA GSI(WEIGHT_LAMIA)
+#define WEIGHT_PERSON_MAN GSI(WEIGHT_PERSON_MAN)
 int foe_weight(int kind)
 {
     if (kind == 40) { return WEIGHT_KIND_40; }

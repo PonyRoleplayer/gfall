@@ -34,7 +34,7 @@ extern float gs_float[GS_COUNT];
 
 /* A setting's row in GSET: id is setting_id(name); kind is REC_INT or REC_FLOAT; value is read for an integer setting, real for a float one. */
 #define SETTING_NAME 40
-#define SETTING_NOTE 88
+#define SETTING_NOTE 72
 typedef struct RuleSetting {
     df_u32 id;
     char name[SETTING_NAME];
@@ -57,7 +57,13 @@ int settings_rows(RuleSetting *out, int cap);
 void settings_defaults(void);
 /* After the last merge: each setting takes its row's value, held to its limits (a log line when held); one with no row keeps its default. How many were changed from the default. */
 int settings_bind(void);
-/* RuleSetting i's name in a mod's text (lower case), its default and its limits (for an integer setting; a float's are read with settings_real). "" past the last. */
+/* A setting's index by its name in either case, -1 for none; setting it live, held to its limits (the console's `setting`: 1 when i is a setting); whether it is off its default. */
+int settings_find(const char *name);
+int settings_set(int i, float value);
+int settings_changed(int i);
+/* The settings that are off their defaults as GSET rows of id and value alone: what a mod's file holds. How many were written, -1 when put failed. */
+int settings_write_changed(RecPut put, void *ctx);
+/* Setting i's name in a mod's text (lower case), its default and its limits (for an integer setting; a float's are read with settings_real). "" past the last. */
 const char *settings_name(int i);
 int settings_is_float(int i);
 int settings_default(int i);

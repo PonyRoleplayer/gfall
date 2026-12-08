@@ -1,6 +1,7 @@
 #ifndef GFALL_GUILD_H
 #define GFALL_GUILD_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /*
@@ -21,7 +22,7 @@
  * guild_rank_for_skills: a rank is REPUTATION_PER_RANK of reputation, held to the first step the primary skill and the second reach in their RANK_STEPS-long tables, and to MAX_RANK. To be
  * taken in, the guild's best skill must be JOIN_PRIMARY_MIN (the first step of the primary table) and its second JOIN_SECONDARY_MIN (the first of the secondary).
  */
-#define REPUTATION_PER_RANK 10
+#define REPUTATION_PER_RANK GSI(REPUTATION_PER_RANK)
 /* guild_count_crime: crime 5 is a pickpocket (the Thieves), GUILD_COUNT_KILL a kill (the Brotherhood: a townsperson, a watchman). */
 #define GUILD_COUNT_THIEF 5
 #define GUILD_COUNT_KILL 6
@@ -30,8 +31,8 @@
 #define GUILD_KILL_WATCH 1
 #define RANK_STEPS 10
 #define MAX_RANK 9
-#define JOIN_PRIMARY_MIN 22
-#define JOIN_SECONDARY_MIN 4
+#define JOIN_PRIMARY_MIN GSI(JOIN_PRIMARY_MIN)
+#define JOIN_SECONDARY_MIN GSI(JOIN_SECONDARY_MIN)
 #define RANK_MONTH 40320u
 /* A guild's index: the low six bits of its kind (guild_join_or_promote); the order is guild_kind_of_faction's. */
 #define KIND_GUILD_MASK 63
@@ -60,14 +61,14 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
  * the skill gains TRAINING_USES_MIN..MAX times its advance and TRAINING_MINUTES pass (text TEXT_TRAINED). */
 #define TRAINING_GAP 720u
 #define TEXT_TRAINING_TOO_SOON 4023
-#define TRAINING_PRICE_PER_LEVEL 100
+#define TRAINING_PRICE_PER_LEVEL GSI(TRAINING_PRICE_PER_LEVEL)
 #define TRAINING_STRANGER_SHIFT 2
 #define TRAINING_SKILL_MOST 50
 #define TEXT_TRAINING_TOO_GOOD 4022
-#define TRAINING_USES_MIN 10
-#define TRAINING_USES_MAX 20
+#define TRAINING_USES_MIN GSI(TRAINING_USES_MIN)
+#define TRAINING_USES_MAX GSI(TRAINING_USES_MAX)
 #define TEXT_TRAINED 5221
-#define TRAINING_MINUTES 180
+#define TRAINING_MINUTES GSI(TRAINING_MINUTES)
 /* A blessing's target: BLESS_LEGAL the legal standing, bit BLESS_ATTRIBUTE an attribute, else a skill; each held at STAT_MOST (blessing_apply). */
 #define BLESS_LEGAL 255
 #define BLESS_ATTRIBUTE 128
@@ -86,11 +87,11 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
 #define KNIGHT_HOUSE_RANK 9
 #define TEXT_HOUSE_RANK 460
 /* The summoning day (daedra_offer): DAEDRA_DAYS princes' days, the entry DAEDRA_DAY_NONE is the "none" sentinel (TEXT_NO_SUMMONING); a price (100 - reputation) * SUMMON_PRICE_PER_REP + SUMMON_PRICE_BASE, at most SUMMON_PRICE_MOST (asked by TEXT_SUMMON_PRICE). */
-#define DAEDRA_DAYS 16
+#define DAEDRA_DAYS GSI(DAEDRA_DAYS)
 #define DAEDRA_DAY_NONE 3
 #define TEXT_NO_SUMMONING 480
 #define TEXT_SUMMON_PRICE 481
-#define SUMMON_PRICE_PER_REP 1000
+#define SUMMON_PRICE_PER_REP GSI(SUMMON_PRICE_PER_REP)
 #define SUMMON_PRICE_BASE 100000
 #define SUMMON_PRICE_MOST 200000
 /* daedra_summon: in a storm (WEATHER_STORM) a prince is forced to PRINCE_FORCED 15 % of the time, else 5 %; the chance is 30 + the prince's reputation, +30 in his weather (DAEDRA_ANY_WEATHER: any). */
@@ -99,7 +100,7 @@ enum { GUILD_MSG_REFUSED = 0, GUILD_MSG_REPUTATION = 1, GUILD_MSG_ASK = 2, GUILD
 #define SUMMON_FORCED 5
 #define PRINCE_FORCED 9
 #define SUMMON_CHANCE_BASE 30
-#define SUMMON_WEATHER_BONUS 30
+#define SUMMON_WEATHER_BONUS GSI(SUMMON_WEATHER_BONUS)
 #define DAEDRA_ANY_WEATHER 100
 #define DAEDRA_SERVANTS 5
 /* The covens (faction type 8, factions 419..432) summon the prince the day's seed draws, 1..DAEDRA_PRINCES but never PRINCE_HIRCINE; Glenmoril (419) only ever Hircine (daedra_summon, func_000202C5.c). */

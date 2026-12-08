@@ -34,28 +34,28 @@
 #define PUNISH_MASK 3
 #define CRIME_NAMES 14
 #define COURT_SEVERITY_MOST 75
-#define CRIME_FINE_MUL 0
+#define CRIME_FINE_MUL GSI(CRIME_FINE_MUL)
 #define CRIME_FINE_BASE 1
-#define CRIME_FINE_MIN 2
-#define CRIME_FINE_MAX 3
-#define COURT_FINE_STEP 40
-#define COURT_STEP_DAYS 3
-#define COURT_GUILD_ROLL 19
-#define CHANCE_MIN 5
-#define CHANCE_MAX 95
+#define CRIME_FINE_MIN GSI(CRIME_FINE_MIN)
+#define CRIME_FINE_MAX GSI(CRIME_FINE_MAX)
+#define COURT_FINE_STEP GSI(COURT_FINE_STEP)
+#define COURT_STEP_DAYS GSI(COURT_STEP_DAYS)
+#define COURT_GUILD_ROLL GSI(COURT_GUILD_ROLL)
+#define CHANCE_MIN GSI(CHANCE_MIN)
+#define CHANCE_MAX GSI(CHANCE_MAX)
 #define PLEA_HALVE_OVER 75
 #define PLEA_DOUBLE_UNDER 25
-#define GUARDS_MADE_MIN 2
-#define GUARDS_MADE_MAX 5
+#define GUARDS_MADE_MIN GSI(GUARDS_MADE_MIN)
+#define GUARDS_MADE_MAX GSI(GUARDS_MADE_MAX)
 /* time_pass_minutes (tamriel.c 247..254), once for a pass, not once a minute: a region whose legal reputation is under LAW_BAD_STANDING rolls 1..100 under LAW_BAD_ROLL, a banished one under
  * LAW_BANISHED_ROLL; a hit is Criminal Conspiracy (CRIME_CONSPIRACY) and guards_summon(0). Both can hit; neither rolls in a court, a prison or a menu. */
 #define LAW_BAD_STANDING (-10)
-#define LAW_BAD_ROLL 5
-#define LAW_BANISHED_ROLL 10
+#define LAW_BAD_ROLL GSI(LAW_BAD_ROLL)
+#define LAW_BANISHED_ROLL GSI(LAW_BANISHED_ROLL)
 /* The watch's roll for a pass of game time in a region (the world running: not a court, a prison or a menu). */
 void law_time_pass(int region);
-#define GUARDS_DELAY_MIN 5
-#define GUARDS_DELAY_MAX 10
+#define GUARDS_DELAY_MIN GSI(GUARDS_DELAY_MIN)
+#define GUARDS_DELAY_MAX GSI(GUARDS_DELAY_MAX)
 /*
  * Wanted (GFALL's own: FALL.EXE calls the watch once, at the crime, and a watch that loses the player is gone for good): once the watch has been called for a crime the player is wanted for
  * WANTED_MINUTES of game time, until arrested or a court sits. While wanted and no guard of the watch is after the player, a guard of the street that sees them (the guards' bit of
@@ -63,7 +63,7 @@ void law_time_pass(int region);
  */
 /* A setting (tables/settings.def: 1440, one game day, ours; docs/extending.md, 1). */
 #define WANTED_MINUTES GSI(WANTED_MINUTES)
-#define WANTED_LOOK_SECONDS 1.0f
+#define WANTED_LOOK_SECONDS GSF(WANTED_LOOK_SECONDS)
 #define ARREST_DEATH_BELOW -20
 enum {
     CRIME_NONE,
@@ -123,8 +123,8 @@ typedef struct LawState {
 } LawState;
 /* How long the street is given to take a load's fighters (it fills, and its ground loads, over its first frames) before those still owed are let go, and how often each is tried
  * (a try is a search for floor: not one a frame for each). */
-#define STREET_RESUME_SECONDS 10.0f
-#define STREET_RESUME_EVERY 0.25f
+#define STREET_RESUME_SECONDS GSF(STREET_RESUME_SECONDS)
+#define STREET_RESUME_EVERY GSF(STREET_RESUME_EVERY)
 /* A session begins (a new game or a load; state.c): what the law holds between frames and no save keeps goes back to its start. That is a summons counting down, the offer to surrender made,
  * the crime's penalty taken, the court's grace and a sentence being served. They used to outlive the game they belonged to: a theft seen in one game brought the watch, seconds after a load,
  * to a character who had done nothing, and the grace of a release from court left the next character proof against every hurt until a creature came within reach. */
@@ -281,6 +281,6 @@ enum { ARREST_DEATH, ARREST_COURT };
 int law_guards_or_court(int surrendered, int region, const CourtGuilds *guilds, Court *court, CourtStep *step);
 
 /* After a court (court_close): a prison sentence's days pass one at a time, then 240 minutes more, with the fatigue kept (the caller passes the time). */
-#define COURT_CLOSE_MINUTES 240
+#define COURT_CLOSE_MINUTES GSI(COURT_CLOSE_MINUTES)
 
 #endif

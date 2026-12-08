@@ -2,10 +2,11 @@
 #define GFALL_BANK_H
 
 /* A letter of credit costs 1 in LETTER_FEE_DIV and one more; a loan owes LOAN_INTEREST_PERCENT more; a house or ship sells SALE_FEE_PERCENT under its price. */
-#define LETTER_FEE_DIV 100
-#define LOAN_INTEREST_PERCENT 10
-#define SALE_FEE_PERCENT 15
+#define LETTER_FEE_DIV GSI(LETTER_FEE_DIV)
+#define LOAN_INTEREST_PERCENT GSI(LOAN_INTEREST_PERCENT)
+#define SALE_FEE_PERCENT GSI(SALE_FEE_PERCENT)
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/standing.h"
 
@@ -67,10 +68,10 @@ typedef struct BankState {
  * region the player stands in is overdue, a check every COLLECTOR_CHECK_MIN..MAX minutes (never in a dungeon) sends one group of COLLECTORS_MIN..MAX class creatures, drawn from the four
  * COLLECTOR_KINDS (Spellsword, Warrior, Battlemage, Assassin), hidden and hostile, at the player's level. No text, no loot, and the loan is untouched.
  */
-#define LOAN_DUE_PENALTY 5
-#define COLLECTOR_CHECK_MIN 1400
-#define COLLECTOR_CHECK_MAX 1700
-#define COLLECTORS_MIN 2
+#define LOAN_DUE_PENALTY GSI(LOAN_DUE_PENALTY)
+#define COLLECTOR_CHECK_MIN GSI(COLLECTOR_CHECK_MIN)
+#define COLLECTOR_CHECK_MAX GSI(COLLECTOR_CHECK_MAX)
+#define COLLECTORS_MIN GSI(COLLECTORS_MIN)
 #define COLLECTORS_MAX 5
 #define COLLECTOR_KINDS 4
 /* The standing taken from each region whose loan fell due in (start, end]. */
@@ -84,11 +85,11 @@ int bank_valid(const BankState *bank);
 
 /* The loan's term (518400 minutes, a game year) and its 10% added at once; a loan is up to 50000 a level. */
 #define LOAN_MINUTES 518400u
-#define LOAN_PER_LEVEL 50000
+#define LOAN_PER_LEVEL GSI(LOAN_PER_LEVEL)
 /* A letter of credit is at least 100; its fee is a hundredth of it, and 1. */
-#define LETTER_MIN 100
+#define LETTER_MIN GSI(LETTER_MIN)
 /* A sale pays the price less 15%. */
-#define SALE_PERCENT 85
+#define SALE_PERCENT GSI(SALE_PERCENT)
 
 /* bank_deposit_gold / bank_withdraw_gold: gold carried to the account and back. A withdrawal over the balance asks (290) and is trimmed to it. */
 int bank_deposit(int region, int amount, int *text);
@@ -113,8 +114,8 @@ int bank_sell_ship(int region, int confirmed, int *text);
 #define SHIP_REGION 31
 #define SHIP_SMALL 1
 #define SHIP_LARGE 2
-#define SHIP_SMALL_PRICE 100000
-#define SHIP_LARGE_PRICE 200000
+#define SHIP_SMALL_PRICE GSI(SHIP_SMALL_PRICE)
+#define SHIP_LARGE_PRICE GSI(SHIP_LARGE_PRICE)
 #define TEXT_HOUSE_BOUGHT 282
 #define TEXT_SHIP_BOUGHT 283
 #define TEXT_SHIP_OWNED 284

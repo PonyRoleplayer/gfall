@@ -1,6 +1,7 @@
 #ifndef GFALL_LODGING_H
 #define GFALL_LODGING_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/trade.h"
 
@@ -27,13 +28,13 @@
 #define DAY_HEARTS_DAY 46
 #define HOLIDAY_HARVESTS_END 37
 #define HOLIDAY_NEW_LIFE 1
-#define MEAL_HEAL_PER_GOLD 2
+#define MEAL_HEAL_PER_GOLD GSI(MEAL_HEAL_PER_GOLD)
 #define LOCATION_LABYRINTH 4
 #define LOCATION_KEEP 7
 #define LOCATION_LAST_TOWN 9
 /* A room can be kept up to a year less a fortnight (the original refuses past 350 days left). */
 #define ROOM_DAYS_MOST 350
-#define ROOM_DAY_PRICE 7
+#define ROOM_DAY_PRICE GSI(ROOM_DAY_PRICE)
 #define MINUTES_A_DAY 1440u
 /* Hunger: a meal is refused for 240 minutes after the last. */
 #define MEAL_GAP 240u

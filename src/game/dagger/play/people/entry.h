@@ -1,6 +1,7 @@
 #ifndef GFALL_ENTRY_H
 #define GFALL_ENTRY_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /*
@@ -28,11 +29,11 @@ typedef struct EntryMemory {
 #define HOUSE_OPEN_CHANCE 50
 #define TEXT_HOUSE_OPEN 256
 #define DOOR_LOCK_SPREAD 10
-#define DOOR_LOCK_MIN 3
+#define DOOR_LOCK_MIN GSI(DOOR_LOCK_MIN)
 #define ACCESS_OPEN 10
 #define LOCK_IMPOSSIBLE 20
 #define LOCK_PER_LEVEL 5
-#define PICK_SEEN_ROLL 300
+#define PICK_SEEN_ROLL GSI(PICK_SEEN_ROLL)
 #define PICK_SEEN_BASE 100
 
 #include "engine/core/df.h"

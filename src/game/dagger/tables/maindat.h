@@ -24,7 +24,7 @@
 #define MAINDAT_NAME "MAIN.DAT"
 #define MAINDAT_ORDER "LOADORDR.TXT"
 /* The importer's version. A change makes every MAIN.DAT stale, so the next start cooks it again. */
-#define MAINDAT_VERSION 22
+#define MAINDAT_VERSION 23
 
 /* The tables a .DAT can carry, in the order the importer writes them. */
 int maindat_table_count(void);
@@ -81,5 +81,12 @@ void maindat_apply(void);
  */
 int maindat_start(void);
 const char *maindat_error(void);
+/*
+ * The settings that are off their defaults now, written as a mod: DATA\<name>.DAT beside the program, needing MAIN.DAT, a record a setting with its value alone
+ * (docs/extending.md, Editing in the game). name is 1..MOD_NAME_MOST letters and digits. How many settings it holds; 0 when none is changed (no file is written), -1 when the
+ * name is no such name or the file could not be written. The file plays only once its name is in LOADORDR.TXT.
+ */
+#define MOD_NAME_MOST 8
+int maindat_write_settings(const char *name);
 
 #endif

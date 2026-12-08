@@ -7,6 +7,8 @@
 #include "game/dagger/play/magic/magic.h"
 #include "game/dagger/play/people/events.h"
 #include "engine/ui/cmd.h"
+#include "game/dagger/tables/settings.h"
+#include "game/dagger/tables/maindat.h"
 #include "engine/core/log.h"
 
 static int g_god;
@@ -91,6 +93,78 @@ static void wait_command(int argc, char **argv)
     log_print(LOG_PRINT,"Waited %u minutes.",(unsigned)wait);
 }
 
+/*
+ * The settings in the console (docs/extending.md, Editing in the game): `setting` alone lists the ones off their defaults; `setting text` those whose names hold the text;
+ * `setting name` one's value; `setting name value` sets it now, held to its limits, for as long as the program runs. `modsave name` writes what is changed as DATA\NAME.DAT,
+ * a mod like any other, to be named in LOADORDR.TXT.
+ */
+/* The most lines one `setting` prints. */
+#define SETTING_LINES 40
+static void setting_line(int i)
+{
+    if (settings_is_float(i)) { log_print(LOG_PRINT, "%s = %d.%03d%s", settings_name(i), (int)gs_float[i], df_iround((gs_float[i] - (float)(int)gs_float[i]) * 1000.0f) % 1000, settings_changed(i) ? " (changed)" : ""); }
+    else { log_print(LOG_PRINT, "%s = %d%s (default %d)", settings_name(i), gs_int[i], settings_changed(i) ? ", changed" : "", settings_default(i)); }
+}
+
+/* A number as typed: digits, a sign, a point. 0 when it is none. */
+static int setting_number(const char *s, float *out)
+{
+    float v = 0.0f, place = 0.1f;
+    int sign = 1, digits = 0;
+
+    if (*s == '-') { sign = -1; s++; }
+    for (; *s >= '0' && *s <= '9'; s++) { v = v * 10.0f + (float)(*s - '0'); digits++; }
+    if (*s == '.') { for (s++; *s >= '0' && *s <= '9'; s++) { v += (float)(*s - '0') * place; place *= 0.1f; digits++; } }
+    if (*s || !digits) { return 0; }
+    *out = sign < 0 ? -v : v;
+    return 1;
+}
+
+static void setting_command(int argc, char **argv)
+{
+    float value;
+    int i, k, n, shown = 0;
+
+    if (argc >= 3) {
+        i = settings_find(argv[1]);
+        if (i < 0 || !setting_number(argv[2], &value)) { log_text(LOG_PRINT, "setting name value: no such setting, or not a number."); return; }
+        settings_set(i, value);
+        setting_line(i);
+        return;
+    }
+    i = argc == 2 ? settings_find(argv[1]) : -1;
+    if (i >= 0) { setting_line(i); return; }
+    /* A list: those whose names hold the text, or with no text those that are changed. */
+    for (i = 0, n = 0; *settings_name(i); i++) {
+        const char *name = settings_name(i);
+        int holds = argc < 2;
+
+        for (k = 0; argc == 2 && name[k] && !holds; k++) {
+            int c;
+
+            for (c = 0; argv[1][c] && name[k + c] == argv[1][c]; c++) { }
+            holds = !argv[1][c];
+        }
+        if (!holds || (argc < 2 && !settings_changed(i))) { continue; }
+        n++;
+        if (shown < SETTING_LINES) { setting_line(i); shown++; }
+    }
+    if (argc < 2) { log_print(LOG_PRINT, "%d settings changed of %d. setting text lists by name; setting name value sets one.", n, i); }
+    else if (n > shown) { log_print(LOG_PRINT, "%d more: give more of the name.", n - shown); }
+    else if (!n) { log_text(LOG_PRINT, "No setting's name holds that."); }
+}
+
+static void modsave_command(int argc, char **argv)
+{
+    int n;
+
+    if (argc != 2) { log_text(LOG_PRINT, "modsave name: write the changed settings as DATA\\NAME.DAT (up to eight letters and digits)."); return; }
+    n = maindat_write_settings(argv[1]);
+    if (n > 0) { log_print(LOG_PRINT, "%d settings written to DATA\\%s.DAT. Add that name to DATA\\LOADORDR.TXT to play with it.", n, argv[1]); }
+    else if (!n) { log_text(LOG_PRINT, "No setting is changed: nothing written."); }
+    else { log_text(LOG_PRINT, "The mod could not be written (a name of up to eight letters and digits, in a folder the game may write to)."); }
+}
+
 void cheats_startup(void)
 {
     g_god = 0;
@@ -98,6 +172,8 @@ void cheats_startup(void)
     quest_commands();
     cmd_add("gold",gold_command,"amount","Add gold to the player (a negative amount takes it away).");
     cmd_add("wait",wait_command,"hh:mm [day month]","Pass the time to the next such hour, or that hour of a day of the year.");
+    cmd_add("setting",setting_command,"[name [value]]","A rule's number (docs/extending.md): list the changed ones, find by name, read one, or set one now.");
+    cmd_add("modsave",modsave_command,"name","Write the changed settings as a mod, DATA\\NAME.DAT.");
     curse_commands();
     events_commands();
     if (cmd_var("tgm",god_mode,god_set,0,1,"God mode: certain hits and protected vitals.")) {

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/travel/doors.h"
 #include "game/dagger/formats/sndfile.h"
 #include "game/dagger/tables/magic.h"
@@ -39,8 +40,8 @@ static void pick_crime(void)
  * or more cannot be picked. Bashing opens it when 1..100 is at most BASH_BASE - lock (func_000733AD.c:136). */
 #define LOCK_IMPOSSIBLE 20
 #define LOCK_PER_LEVEL 5
-#define LOCK_CHANCE_MIN 5
-#define LOCK_CHANCE_MAX 95
+#define LOCK_CHANCE_MIN GSI(LOCK_CHANCE_MIN)
+#define LOCK_CHANCE_MAX GSI(LOCK_CHANCE_MAX)
 #define BASH_BASE 20
 /* The Lock and Open spells' effects, the door key (misc item 3) and the sounds of the lock opening and the bash. */
 #define EFFECT_LOCK 16

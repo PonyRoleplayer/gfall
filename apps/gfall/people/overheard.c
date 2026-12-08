@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/state.h"
 #include "game/dagger/play/people/chatter.h"
 #include "game/dagger/play/people/talkevents.h"
@@ -31,10 +32,10 @@
 
 /* Reading (7.1, 7.2): the user's 10 m full and 16 m gone; a line wrapped to the view's width over TALK_WRAP_DIV, TALK_PAGE_LINES rows a page (proposals); the sight rays' rate. */
 #define READ_FULL 384.0f
-#define READ_FAR 640.0f
-#define TALK_WRAP_DIV 4
+#define READ_FAR GSF(READ_FAR)
+#define TALK_WRAP_DIV GSI(TALK_WRAP_DIV)
 #define TALK_PAGE_LINES 3
-#define TALK_SIGHT_HZ 4.0f
+#define TALK_SIGHT_HZ GSF(TALK_SIGHT_HZ)
 #define ALPHA_FULL 255
 /* A wrapped row's characters at most. */
 #define ROW_CHARS 96

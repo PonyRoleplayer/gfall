@@ -7,6 +7,7 @@
  * 15 to the skill. `state_equip` (state.c) is the one place an item goes into or out of a slot, so every path applies and removes. The tick (minute by
  * minute effects), use, combat and carrying are the later slices.
  */
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 
 /*
@@ -20,7 +21,7 @@
  * shifted by TICK_MINUTES_SHIFT; a sun-hurt class takes CLASS_SUN_DAMAGE_PER_STEP a step. Armour is changed by ENCHANT_ARMOR_MODIFIER; carrying by CARRY_BONUS_SMALL or CARRY_BONUS_LARGE over 256;
  * an item weighs FEATHER_WEIGHT, or EXTRA_WEIGHT_MULTIPLIER times, at least EXTRA_WEIGHT_MIN; a reaction moves ENCHANT_REACTION (SOCIAL_GROUP_ALL for every group).
  */
-#define ENCHANT_SKILL_BONUS 15
+#define ENCHANT_SKILL_BONUS GSI(ENCHANT_SKILL_BONUS)
 #define XSP_WINTER 0
 #define XSP_SPRING 1
 #define XSP_SUMMER 2
@@ -31,10 +32,10 @@
 #define XSP_NEW_MOON 6
 #define XSP_NEAR_FIRST 7
 #define XSP_NEAR_LAST 10
-#define XSP_NEAR_RANGE 1024
+#define XSP_NEAR_RANGE GSI(XSP_NEAR_RANGE)
 #define XSP_POINTS 75
 #define XSP_WEAR_EVERY 4u
-#define XSP_MAGICKA_PER_STEP 5
+#define XSP_MAGICKA_PER_STEP GSI(XSP_MAGICKA_PER_STEP)
 #define MOON_PHASE_MASK 31u
 #define MOON_LOOKAHEAD_MINUTES 5760u
 #define MOON_FULL 0
@@ -44,8 +45,8 @@
 #define ENCHANT_WEAR_ONE_IN 10
 #define VAMPIRIC_TICK 0
 #define VAMPIRIC_STRIKE 1
-#define VAMPIRIC_HEAL_DIV 2
-#define VAMPIRIC_WEAR_DIV 4
+#define VAMPIRIC_HEAL_DIV GSI(VAMPIRIC_HEAL_DIV)
+#define VAMPIRIC_WEAR_DIV GSI(VAMPIRIC_WEAR_DIV)
 #define DETERIORATE_ALWAYS 0
 #define DETERIORATE_DAY 1
 #define DETERIORATE_TEMPLE 2
@@ -61,7 +62,7 @@
  * kills when the roll is not 100, which spares the ones that fail and kills the immune: not kept.) The Mace of Molag Bal (artifact 2, on a hit): 1..MACE_DRAIN_MOST taken from the target's magicka when it has more than MACE_FLOOR, else
  * from its Strength when that is over MACE_FLOOR; wear MACE_WEAR. (The original's 12-minute return of the drain is not kept for a creature, which does not outlive its place.) */
 #define RAZOR_CLASS_BIT 2
-#define RAZOR_WEAR_DIV 8
+#define RAZOR_WEAR_DIV GSI(RAZOR_WEAR_DIV)
 #define MACE_DRAIN_MOST 6
 #define MACE_FLOOR 10
 #define MACE_WEAR 2
@@ -72,11 +73,11 @@
 #define TICK_MINUTES_SHIFT 2
 #define CLASS_SUN_DAMAGE_PER_STEP 12
 #define ENCHANT_ARMOR_MODIFIER 25
-#define CARRY_BONUS_SMALL 320
-#define CARRY_BONUS_LARGE 384
-#define FEATHER_WEIGHT 1
-#define EXTRA_WEIGHT_MULTIPLIER 4
-#define EXTRA_WEIGHT_MIN 20
+#define CARRY_BONUS_SMALL GSI(CARRY_BONUS_SMALL)
+#define CARRY_BONUS_LARGE GSI(CARRY_BONUS_LARGE)
+#define FEATHER_WEIGHT GSI(FEATHER_WEIGHT)
+#define EXTRA_WEIGHT_MULTIPLIER GSI(EXTRA_WEIGHT_MULTIPLIER)
+#define EXTRA_WEIGHT_MIN GSI(EXTRA_WEIGHT_MIN)
 #define ENCHANT_REACTION 10
 #define SOCIAL_GROUP_ALL 5
 #define ITEM_NAME_MAX 48

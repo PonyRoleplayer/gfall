@@ -1,6 +1,7 @@
 #ifndef GFALL_TRADE_H
 #define GFALL_TRADE_H
 
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/itemdefs.h"
 
 /*
@@ -50,13 +51,13 @@ typedef struct Quote {
 #define QUALITY_BASE 50
 #define SKILL_FACTOR_DIVISOR 200
 #define SKILL_FACTOR_BASE 128
-#define BUY_SKILL_WEIGHT 192
-#define BUY_ATTRIBUTE_WEIGHT 64
-#define SELL_SKILL_WEIGHT 179
-#define SELL_ATTRIBUTE_WEIGHT 51
+#define BUY_SKILL_WEIGHT GSI(BUY_SKILL_WEIGHT)
+#define BUY_ATTRIBUTE_WEIGHT GSI(BUY_ATTRIBUTE_WEIGHT)
+#define SELL_SKILL_WEIGHT GSI(SELL_SKILL_WEIGHT)
+#define SELL_ATTRIBUTE_WEIGHT GSI(SELL_ATTRIBUTE_WEIGHT)
 #define REGION_PRICE_ONE 1000
-#define REPAIR_PERCENT 10
-#define REPAIR_ENCHANTED_PERCENT 75
+#define REPAIR_PERCENT GSI(REPAIR_PERCENT)
+#define REPAIR_ENCHANTED_PERCENT GSI(REPAIR_ENCHANTED_PERCENT)
 #define IDENTIFY_NUMERATOR 25
 /* A shop's building type and its holiday that halve a price: a weaponsmith's holiday the weapons, a temple's everything. */
 #define SHOP_TYPE_WEAPONSMITH 13
@@ -66,8 +67,8 @@ typedef struct Quote {
 /* The holiday (the number of holidaydefs.h) of free identification at a temple and half-price spells at a spell merchant. */
 #define HOLIDAY_SPELLS_HALF 43
 /* A pickpocket's chance falls a thirty-second of the total and a quarter of the weight (trade_steal_chance). */
-#define STEAL_TOTAL_DIVISOR 32
-#define STEAL_WEIGHT_DIVISOR 4
+#define STEAL_TOTAL_DIVISOR GSI(STEAL_TOTAL_DIVISOR)
+#define STEAL_WEIGHT_DIVISOR GSI(STEAL_WEIGHT_DIVISOR)
 
 /* trade_region_price, then trade_base_price: the region's adjustment, the quality's, then doubled. */
 int trade_base_price(const ShopState *shop, int price);

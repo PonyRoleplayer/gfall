@@ -1,3 +1,4 @@
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/formats/sndfile.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/play/magic/enchant.h"
@@ -46,7 +47,7 @@ float dg_chest(const Camera *cam)
 }
 
 /* A sight line stops this short of the point looked at, which may stand against its own wall. */
-#define SIGHT_STOP_SHORT 1.0f
+#define SIGHT_STOP_SHORT GSF(SIGHT_STOP_SHORT)
 /*
  * 1 when nothing of the place stands between the two points. The engine's own line test (scene_line_blocked): the spans' boxes, the models' boxes, then each
  * model's triangles in its own frame, the first one met answering. It was a triangle gather every RAY_STRETCH of the line and a ray through what was gathered

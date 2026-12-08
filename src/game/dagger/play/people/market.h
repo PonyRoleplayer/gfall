@@ -1,6 +1,7 @@
 #ifndef GFALL_MARKET_H
 #define GFALL_MARKET_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/trade.h"
 #include "game/dagger/play/people/steal.h"
@@ -41,8 +42,8 @@ enum { MARKET_NONE, MARKET_BUY, MARKET_SELL, MARKET_REPAIR };
 #define ITEM_IN_REPAIR 0x1000
 #define SHOP_REPAIR_THING 0x30000000u
 #define REPAIR_DAY 1440
-#define REPAIR_GUILD_DIVISOR 144000
-#define REPAIR_SHOP_DIVISOR 1000
+#define REPAIR_GUILD_DIVISOR GSI(REPAIR_GUILD_DIVISOR)
+#define REPAIR_SHOP_DIVISOR GSI(REPAIR_SHOP_DIVISOR)
 #define REPAIR_SHOP_SAVED 720
 #define REPAIR_LOST_MINUTES 259200u
 #define TEXT_REPAIR_NOT_DAMAGED 24

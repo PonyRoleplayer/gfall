@@ -117,7 +117,7 @@ static RecTable *(*const g_tables[])(void) = {
     item_table, weapon_table, material_table, armor_table, loot_table, dungeon_loot_table,
     building_table, crime_table, holiday_table, disease_table, guild_table, name_table, quest_table,
     effect_table, spell_table, foe_spell_table,
-    setting_table, template_table, item_group_table
+    setting_table, template_table, item_group_table, weapon_stat_table, metal_table, loot_list_table
 };
 
 static RecTable *table_at(int i)
@@ -395,7 +395,19 @@ static int put_extension(RecPut put, void *ctx)
     n = templates_classic(templates, ITEM_TEMPLATES_BASE);
     if (!rec_put_rows(put, ctx, &template_schema, templates, n, 0, 0)) { return 0; }
     n = item_groups_classic(places, ITEM_PLACES_CLASSIC_MOST);
-    return rec_put_rows(put, ctx, &item_group_schema, places, n, 0, 0);
+    if (!rec_put_rows(put, ctx, &item_group_schema, places, n, 0, 0)) { return 0; }
+    {
+        static WeaponStatRow weapons[ITEM_GROUP_KINDS_MOST];
+        static MetalRow metals[MATERIALS];
+        static LootTableRow loots[LOOT_LISTS];
+
+        n = weapon_stats_classic(weapons, ITEM_GROUP_KINDS_MOST);
+        if (!rec_put_rows(put, ctx, &weapon_stat_schema, weapons, n, 0, 0)) { return 0; }
+        n = metals_classic(metals, MATERIALS);
+        if (!rec_put_rows(put, ctx, &metal_schema, metals, n, 0, 0)) { return 0; }
+        n = loot_lists_classic(loots, LOOT_LISTS);
+        return rec_put_rows(put, ctx, &loot_list_schema, loots, n, 0, 0);
+    }
 }
 
 int maindat_import(RecPut put, void *ctx)
@@ -676,7 +688,8 @@ int maindat_whole(void)
         && building_table()->count > 0 && crime_table()->count > 0 && holiday_table()->count > 0
         && disease_table()->count == DISEASE_COUNT && guild_table()->count > 0 && quest_table()->count > 0
         && material_table()->count == MATERIAL_COUNT && effect_table()->count > 0 && spell_table()->count > 0 && foe_spell_table()->count > 0
-        && setting_table()->count >= GS_COUNT && template_table()->count >= ITEM_TEMPLATES_BASE && item_group_table()->count > 0;
+        && setting_table()->count >= GS_COUNT && template_table()->count >= ITEM_TEMPLATES_BASE && item_group_table()->count > 0
+        && weapon_stat_table()->count > 0 && metal_table()->count >= MATERIALS && loot_list_table()->count >= LOOT_LISTS;
 }
 
 const char *maindat_error(void)
@@ -843,6 +856,33 @@ static df_u8 *cook(df_u32 *n)
                   "Delete DATA\\MAIN.DAT and start the game again.";
     }
     return bytes;
+}
+
+int maindat_write_settings(const char *name)
+{
+    RecHead head[2];
+    char file[REC_NAME], path[2 * REC_NAME];
+    int i, n, any = 0;
+
+    for (i = 0; name[i]; i++) {
+        char c = name[i];
+
+        if (i >= MOD_NAME_MOST || !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) { return -1; }
+        file[i] = c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
+    }
+    if (!i) { return -1; }
+    df_copy(file + i, ".DAT", REC_NAME - i);
+    if (same_name(file, MAINDAT_NAME)) { return -1; }
+    for (i = 0; *settings_name(i); i++) { any += settings_changed(i); }
+    if (!any) { return 0; }
+    mem_zero(head, sizeof(head));
+    head[0].role = REC_HEAD_SELF; df_copy(head[0].name, file, REC_NAME);
+    head[1].id = 1; head[1].role = REC_HEAD_NEEDS; df_copy(head[1].name, MAINDAT_NAME, REC_NAME);
+    in_data(path, file);
+    if (!fs_make_dir(MAINDAT_DIR) || !fs_create(path)) { return -1; }
+    n = rec_put_begin(put_file, 0) && rec_put_rows(put_file, 0, &rec_head_schema, head, 2, 0, 0) ? settings_write_changed(put_file, 0) : -1;
+    if (n < 0) { fs_abort(); return -1; }
+    return fs_finish() ? n : -1;
 }
 
 /* MAIN.DAT alone into empty tables: 1 when it merged whole. */

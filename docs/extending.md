@@ -75,7 +75,16 @@ slot = 17
 - **Not a setting, a `#define` as before:** an array's length, a bit or a flag, a file format's offset, an id that names a record (those become records: 2 below), a text id, anything a `switch` or a static initialiser needs at compile time, and anything in a per-face or per-texel loop.
 - **Not the game's at all:** the engine's numbers (the fog, the cull, the mixer) stay the engine's, given by setters (`docs/data.md`, The rule); a game setting may feed a setter.
 
-**Migration.** The game layer has some thousands of named rule numbers. They move in batches, a module at a time, each batch a commit: take the `#define` out of its header (the comment stays, saying the name is a setting now), add the line to `settings.def`, run the suites (the values are the same, so every test passes unchanged). The first batch, 23 settings, is the making of items (`itemdefs.h`: the material roll, the armour's chances, the dye, the arrows' stack, a book's worth), the creatures' hunt (`ai.h`, `dungeon.h`: the three counts before giving up) and how long the player stays wanted (`law.h`). `docs/magic-numbers-gap.md` lists what is left by module.
+**Migration: done by a tool, `tools/settings-migrate.py` (2026-12-08).** The game layer (`play/`, `tables/`, `apps/gfall`) has some 2,050 `#define`s of a plain number. The tool takes the ones whose names say they are rules (a word of its `RULE` list between underscores: CHANCE, MIN, MAX, DIV, COST, MINUTES, RANGE, REACH, SPEED...) and not ids, sizes, flags, units or places on the screen (`NOT_RULE`, `NOT_FIRST`, `SKIP`), rewrites each `#define NAME 5` as `#define NAME GSI(NAME)` where it stands (the comment beside it kept, `GSF` for a float), and adds its line to `settings.def`. A plain decimal int stays an int and a float with `f` stays a float, so every expression means what it meant. What a setting cannot be is a constant expression, and the tool finds those by compiling: every source of every program and of the tests goes through the compiler's syntax pass (with `-Wvla`, so a block array that would silently become variable-length is caught), and a name an error points at, itself or through another macro, is put back as it was.
+- **The result:** 424 settings: the 23 written by hand and 401 migrated in 68 files; 24 more were tried and had to stay constants. The suites pass unchanged, and the game's frame on the host is the same within noise (`tools/gfall-bench`: 7.5 and 6.9 microseconds a frame standing in the hold before and after, 8.1 and 7.4 walking).
+- **Limits are guessed** from the name and the value (`guess_limits`): a chance 0..100; a divisor, a rate or a time never under 1; a roll's top and a lone `_MAX` no higher than the default (it may be a table's end); anything else from 0 to a hundred times the default. `settings_bind` also puts a `NAME_MIN` / `NAME_MAX` pair back at its defaults when a mod sets them the wrong way round. A guessed limit can still let a mod set a value the code was never written for: a mod's author tests what they change, as with Morrowind's GMSTs. Tighten a limit in `settings.def` when a rule is known to need it.
+- **A migrated setting's note** is only "A rule number of play/combat/ai.h": what the rule is, and where FALL.EXE has it, is the comment beside its `#define` in that file.
+- **Run it again** after new rule numbers are named (it leaves the names already in `settings.def` alone): `python3 tools/settings-migrate.py`, then `make hostcheck` and `make all`. `--dry` lists what it would try.
+- **What is not a setting:** the other 1,600 or so numeric `#define`s are ids (texts, sounds, records, items), sizes and counts, bits, layout and file formats, by the rule above; and the numbers that are not named at all (`docs/magic-numbers-gap.md`) cannot be migrated until they are.
+
+**Editing in the game.** The console has two commands (`play/cheats.c`):
+- `setting` lists the settings that are off their defaults; `setting text` those whose names hold the text; `setting name` reads one; `setting name value` sets it now, held to its limits, until the program ends. The rule reads the new value from the next use on.
+- `modsave name` writes every changed setting as `DATA\NAME.DAT` (`maindat_write_settings`): a mod like any other, a record a setting with its value alone, needing MAIN.DAT. Its name goes into `LOADORDR.TXT` by hand to play with it. So a number is tuned while playing and kept as a file.
 
 ### 2. Add or change a thing: records
 
@@ -88,9 +97,13 @@ The game's own rule tables are still mostly C arrays generated from FALL.EXE (`t
 - **Bound once:** after the last file is merged `templates_bind` copies the rows into the arrays `item_def`, `item_kinds`, `template_index` and `item_slot` read (`maindat_apply`). A lookup in play is an array read, as before.
 - **Limits:** `ITEM_TEMPLATES_MOST` 512 templates, `ITEM_GROUP_KINDS_MOST` 128 places a group (128 keeps an item's index in a signed byte wherever one is kept so). A row past a limit, a place that lists a template no file has, and a place after a gap in its group are not used, each with a log line.
 - **With no MAIN.DAT merged** (a test that reads an item before any) the lookups bind FALL.EXE's own rows, so they never answer from empty tables.
-- **What a mod's item does not have yet:** the numbers that are still arrays by a group's index. A new weapon has no damage, sound or skill (`weapon_damage` answers 0 past FALL.EXE's 19) and a new piece of clothing takes no special dye or style, until those tables are records too (next, below). A new template in an existing group is otherwise a full item: made, named, priced, weighed, described, stocked and worn.
+- **What a mod's item does not have yet:** a new piece of clothing takes no special dye or style (those tables are still arrays by the picture's record). A new template in an existing group is otherwise a full item: made, named, priced, weighed, described, stocked and worn; a new weapon strikes once it has its `weaponstat` row.
 
-Next, in this order (each is the same three steps: schema, cook, bind): materials (the ten metals' shares, values, weights), the weapons' numbers (damage, sound, skill), the loot lists and the shops' stock lists, the clothing's styles and dyes, books, then the tables under `play/` that are still `static const` (the potions' recipes, the spell shop). The legacy tables `ITEM`, `WEAP`, `ARMR`, `MATL`, `LOOT` and `LDUN` are the retired first game's, by Daggerfall Unity's ids; only DATFALL's Items view reads them. They are replaced as the game's own tables arrive, and DATFALL moved to those.
+- **`WPNS` (`weaponstat`)**: a weapon's numbers by its index among the weapons: `damage_min`, `damage_max`, its swing's `sound`, the `skill` that wields it. A mod's new weapon is a template, a place in group 3 and a row here; a weapon with no row does no damage and makes no sound.
+- **`METL` (`metal`)**: the ten metals by index (iron 0 to daedric 9): `name`, the `share` of the material roll, and the `value`, `weight`, `condition` and to-`hit` numbers. Ten is the code's (an item's material is one of ten everywhere); the numbers are the table's.
+- **`LTBL` (`loottable`)**: FALL.EXE's 21 loot lists by index, 15 `chance` numbers each.
+
+Next, in this order (each is the same three steps: schema, cook, bind): the shops' stock lists (`shopdata.h`), the clothing's styles and dyes, books, the small maps still in `itemdefs.c` (which loot list a dungeon type uses, armour's base values, a shield's parts), then the tables under `play/` that are still `static const` (the potions' recipes, the spell shop). The legacy tables `ITEM`, `WEAP`, `ARMR`, `MATL`, `LOOT` and `LDUN` are the retired first game's, by Daggerfall Unity's ids; only DATFALL's Items view reads them. They are replaced as the game's own tables arrive, and DATFALL moved to those.
 
 **Ids.** A record's id is an integer. In dfrec's text an id may be:
 - a number: `[enemy 200]`;
@@ -135,7 +148,7 @@ Later, the same way: `DATA\MESHES` over ARCH3D.BSA (by the model's id), `DATA\SO
 
 ## What a save needs
 
-A save holds items by group and index and creatures by kind, so a save made with a mod that adds things needs that mod. Planned, not built: the save's header lists the files merged when it was made (`maindat_merged_name`), and a load with another list warns before it goes on. Today a missing mod's item is an item the tables do not have: `item_def` answers 0 and the screens show it without a name.
+**Built (save version 32).** A save holds items by group and index and creatures by kind, so a save made with a mod that adds things needs that mod. The save lists the files merged over MAIN.DAT when it was written (`GameState.mods`, at most `STATE_MODS` 8 names, noted by `state_capture_world`), and a load under another list says so once in the message feed (`STATE_MODS_WARNING`) and goes on. A missing mod's item is an item the tables do not have: `item_def` answers 0 and the screens show it without a name. A stricter rule (refusing the load, or a list to choose from) is a later choice.
 
 ## The order of a start
 
@@ -149,22 +162,25 @@ A save holds items by group and index and creatures by kind, so a save made with
 - `check_dagger.c`, `check_extension`: every setting's default is its row in the cooked MAIN.DAT; no two names hash alike; a mod's value is read by the old `#define`'s name, and one past its limit is held; a mod's template and its place in a group are found by `item_def`, counted by `item_kinds` and worn in its slot, the base's 288 unchanged; a place of a template no file has is not listed; an extra table is kept with its fields and a second file changes one field of it; MAIN.DAT alone puts all of it back.
 - `check_combat.c`, `mod_clothing`: in play, a mod's kind of men's clothing is made by `item_create`, named and described by its template, and worn.
 - `check_game.c`, `check_mod_pictures`: a `TEXTURE.###` in `DATA\TEXTURES` is read for a number ARENA2 lacks, and wins over ARENA2's for a number it has; with the files gone ARENA2 is what it was.
+- `check_dagger.c`, `check_extension` also: a mod's new weapon strikes by its `weaponstat` row and one with no row does not; a mod's value for steel and a loot list's chance reach the lookups alone.
+- `check_combat.c`, `mod_clothing` also: a setting set live is what the rule reads, held to its limits; the changed settings written by `maindat_write_settings` merge back to the same values.
+- `check_state.c`: the save's list of mods, and the warning at a load under another list.
 - `datacheck` (dfrec, `make hostcheck`): `tests/data/finery.txt`, the example above with a declared table, builds; its dump shows the setting by name and the product id as its number, and builds again to the same text.
 
 ## Not yet
 
 - Removing a record (a mod can add and change, not delete).
 - Namespaced ids, so two mods cannot take the same new id.
-- The save's list of mods.
-- The rest of the C tables as records, and the rest of the rule numbers as settings (the order is above).
+- The rest of FALL.EXE's C tables as records (the order is above), and the rule numbers that have no name yet.
 - A mod's meshes, sounds, songs, quests and text (`TEXT.RSC` strings by id).
-- A construction set that writes: DATFALL shows every table and every merged mod, read-only.
+- A construction set that writes. DATFALL's Data tab shows every table and every merged mod, the new ones included (it merges whatever chunks the files carry), read-only; its Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables. Today a mod is written as text and built by dfrec, and settings are tuned in the console and saved by `modsave`.
 
 ## Built on 2026-12-08, and what it changed
 
-- `tables/settings.def`, `settings.h`, `settings.c`: the settings; `GSET` in MAIN.DAT.
+- `tables/settings.def`, `settings.h`, `settings.c`: the settings; `GSET` in MAIN.DAT. `tools/settings-migrate.py`: the migration of 401 named rule numbers.
+- `WPNS`, `METL`, `LTBL` in `itemdefs.c`; the console's `setting` and `modsave` (`play/cheats.c`, `maindat_write_settings`); the save's list of mods (`state.c`, save version 32).
 - `tables/itemdefs.c`, `itemdefs.h`: `TMPL` and `IGRP`, `templates_bind`; `itemdata.h` (generated from FALL.EXE) is the importer's source only. `itemdefs.c` moved to the tables every program links (`TABLES_SRC`), since `maindat.c` names its tables.
-- `tables/maindat.c`: the table list as one array, the extra tables, `maindat_apply` binding the settings and the templates, the picture scan at the end of `maindat_start`. `MAINDAT_VERSION` 22: every MAIN.DAT is cooked again at the next start.
+- `tables/maindat.c`: the table list as one array, the extra tables, `maindat_apply` binding the settings and the templates, the picture scan at the end of `maindat_start`. `MAINDAT_VERSION` 23: every MAIN.DAT is cooked again at the next start.
 - `formats/texture.c`: a mod's picture files.
 - `apps/dfrec`: ids as names and as products, a declared table, a dump that names settings and declares a mod's own table.
 - The game plays the same with no mod: every setting's default is the number its `#define` had, and the 288 templates and their groups come through the records unchanged (the suites pass unchanged).

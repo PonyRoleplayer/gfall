@@ -21,12 +21,12 @@
 #define SKILL_MOST 100
 #define SKILL_CAP_MASTERED 95
 #define SKILL_BITS_LO 32
-#define LEVEL_SUM_ADD 28
-#define LEVEL_SUM_DIV 15
-#define LEVEL_HP_END_DIV 10
+#define LEVEL_SUM_ADD GSI(LEVEL_SUM_ADD)
+#define LEVEL_SUM_DIV GSI(LEVEL_SUM_DIV)
+#define LEVEL_HP_END_DIV GSI(LEVEL_HP_END_DIV)
 #define LEVEL_HP_END_BASE 5
-#define LEVEL_POINTS_MIN 4
-#define LEVEL_POINTS_MAX 6
+#define LEVEL_POINTS_MIN GSI(LEVEL_POINTS_MIN)
+#define LEVEL_POINTS_MAX GSI(LEVEL_POINTS_MAX)
 #define STAT_MOST 100
 #define LEVEL_ATTRIBUTE_SUM_MOST 800
 #define SND_LEVEL_UP 364
@@ -40,6 +40,7 @@
 #define SND_SKILL_MASTERED 34
 
 /* Persistent original skill/rest/level advancement. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/tables.h"
 #include "engine/core/df.h"
 #define OGHMA_POINTS 30
