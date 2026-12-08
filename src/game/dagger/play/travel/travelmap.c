@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/play/travel/travelmap.h"
 #include "game/dagger/play/ui/ui.h"
@@ -80,9 +81,9 @@ static const Rect g_find_scroll = { 6, 78, 308, 44 };
 
 /* The world's palette index of the cross over the player's place, and of the dots by the place's type (DFU's). */
 #define CROSS_INDEX 244
-static const df_u8 g_dot_of_type[15] = { 33, 35, 37, 53, 237, 96, 39, 240, 51, 101, 243, 55, 246, 0, 0 };
+static df_u8 g_dot_of_type[15] = { 33, 35, 37, 53, 237, 96, 39, 240, 51, 101, 243, 55, 246, 0, 0 };
 /* Which filter hides each type. */
-static const df_u8 g_filter_of_type[15] = {
+static df_u8 g_filter_of_type[15] = {
     FILTER_TOWNS, FILTER_TOWNS, FILTER_TOWNS, FILTER_HOMES, FILTER_DUNGEONS, FILTER_TEMPLES, FILTER_TOWNS,
     FILTER_DUNGEONS, FILTER_HOMES, FILTER_TEMPLES, FILTER_DUNGEONS, FILTER_HOMES, FILTER_DUNGEONS, FILTER_DUNGEONS,
     FILTER_HOMES
@@ -1235,3 +1236,10 @@ const char *travelmap_line(void)
 {
     return g.note ? g.note : g.line;
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "travelmap_dot_of_type", g_dot_of_type, 1, 0, (df_u32)sizeof(g_dot_of_type) },
+    { "travelmap_filter_of_type", g_filter_of_type, 1, 0, (df_u32)sizeof(g_filter_of_type) }
+};
+void lists_of_travelmap(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

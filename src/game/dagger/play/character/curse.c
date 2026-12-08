@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/play/character/curse.h"
 #include "game/dagger/tables/magic.h"
@@ -63,11 +64,11 @@ enum {
     SPELL_LEVITATE = 4, SPELL_INVISIBILITY = 6, SPELL_FREE_ACTION = 10, SPELL_RESIST_COLD = 11, SPELL_RESIST_FIRE = 12, SPELL_RESIST_SHOCK = 13, SPELL_SHIELD = 17,
     SPELL_ICE_STORM = 20, SPELL_SILENCE = 23, SPELL_WILDFIRE = 33, SPELL_PARALYSIS = 50, SPELL_HEAL = 64, SPELL_NIMBLENESS = 85, SPELL_CHARM_MORTAL = 90, SPELL_CALM_HUMANOID = 91
 };
-static const int vampire_spells[] = { SPELL_LEVITATE, SPELL_CHARM_MORTAL, SPELL_CALM_HUMANOID };
+static int vampire_spells[] = { SPELL_LEVITATE, SPELL_CHARM_MORTAL, SPELL_CALM_HUMANOID };
 /* 4 step 8, 6 step 4, 4 step 9, 6 step 7: attributes and skills of each curse. */
-static const int vampire_skills[] = { SKILL_JUMPING, SKILL_RUNNING, SKILL_STEALTH, SKILL_CRITICAL_STRIKE, SKILL_CLIMBING, SKILL_HAND_TO_HAND };
-static const int lycanthrope_skills[] = { SKILL_SWIMMING, SKILL_CLIMBING, SKILL_JUMPING, SKILL_STEALTH, SKILL_RUNNING, SKILL_CRITICAL_STRIKE, SKILL_HAND_TO_HAND };
-static const int lycanthrope_attributes[] = { ATTR_STR, ATTR_END, ATTR_AGI, ATTR_SPD };
+static int vampire_skills[] = { SKILL_JUMPING, SKILL_RUNNING, SKILL_STEALTH, SKILL_CRITICAL_STRIKE, SKILL_CLIMBING, SKILL_HAND_TO_HAND };
+static int lycanthrope_skills[] = { SKILL_SWIMMING, SKILL_CLIMBING, SKILL_JUMPING, SKILL_STEALTH, SKILL_RUNNING, SKILL_CRITICAL_STRIKE, SKILL_HAND_TO_HAND };
+static int lycanthrope_attributes[] = { ATTR_STR, ATTR_END, ATTR_AGI, ATTR_SPD };
 
 static const CurseWorld *g_world;
 static int g_busy;
@@ -532,3 +533,12 @@ void curse_commands(void)
 {
     cmd_add("curse", curse_command, "vampire | werewolf | wereboar | now | shape | cure", "Vampirism and lycanthropy: infect, let the three days pass, change form, cure; alone it shows the state.");
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "curse_vampire_spells", vampire_spells, 4, 1, (df_u32)sizeof(vampire_spells) },
+    { "curse_vampire_skills", vampire_skills, 4, 1, (df_u32)sizeof(vampire_skills) },
+    { "curse_lycanthrope_skills", lycanthrope_skills, 4, 1, (df_u32)sizeof(lycanthrope_skills) },
+    { "curse_lycanthrope_attributes", lycanthrope_attributes, 4, 1, (df_u32)sizeof(lycanthrope_attributes) }
+};
+void lists_of_curse(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

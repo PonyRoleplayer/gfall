@@ -32,6 +32,15 @@ void texts_of_datedefs(void);
 void texts_of_doordefs(void);
 void texts_of_itemdefs(void);
 void texts_of_magicdefs(void);
+void lists_of_noises(void);
+void lists_of_ui(void);
+void lists_of_travelmap(void);
+void lists_of_chatter(void);
+void lists_of_face(void);
+void lists_of_journal(void);
+void lists_of_curse(void);
+void lists_of_sounds(void);
+void lists_of_tables(void);
 void foe_defs_register(void);
 void disease_defs_register(void);
 
@@ -68,6 +77,15 @@ void game_lists_register(void)
     texts_of_doordefs();
     texts_of_itemdefs();
     texts_of_magicdefs();
+    lists_of_noises();
+    lists_of_ui();
+    lists_of_travelmap();
+    lists_of_chatter();
+    lists_of_face();
+    lists_of_journal();
+    lists_of_curse();
+    lists_of_sounds();
+    lists_of_tables();
     /* The tables of structs the game registers as tables of their own (maindat_register). */
     foe_defs_register();
     disease_defs_register();

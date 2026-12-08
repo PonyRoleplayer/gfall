@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/tables.h"
 
 #include "engine/core/df.h"
@@ -12,7 +13,7 @@ static const char *const g_race[] = {
     "Breton", "Redguard", "Nord", "Dark Elf",
     "High Elf", "Wood Elf", "Khajiit", "Argonian"
 };
-static const int g_race_msg[] = { 3, 2, 0, 7, 6, 5, 1, 4 };
+static int g_race_msg[] = { 3, 2, 0, 7, 6, 5, 1, 4 };
 
 static ClassInfo g_class[CLASSES];
 static int g_class_set[CLASSES];
@@ -251,3 +252,9 @@ int bob_sample(int phase_ms)
     if (phase_ms < 0 || phase_ms >= 1000) { return 0; }
     return sample[phase_ms / 100];
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "tables_race_msg", g_race_msg, 4, 1, (df_u32)sizeof(g_race_msg) }
+};
+void lists_of_tables(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

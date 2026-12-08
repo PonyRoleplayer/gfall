@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/chatter.h"
 #include "game/dagger/play/people/names.h"
 #include "game/dagger/play/play.h"
@@ -8,7 +9,7 @@
 /* See chatter.h and docs/game-street-talk.md. */
 
 /* The records a talk says, held for the process (9): about 10 KB of TEXT.RSC. */
-static const int g_records[] = {
+static int g_records[] = {
     RECORD_TALK_GREET_STRANGER, RECORD_TALK_GREET_FRIEND,
     RECORD_TALK_HAIL, RECORD_TALK_HAIL + MANNER_PLAIN, RECORD_TALK_HAIL + MANNER_BLUNT,
     RECORD_TALK_REACT, RECORD_TALK_REACT + MANNER_PLAIN, RECORD_TALK_REACT + MANNER_BLUNT,
@@ -494,3 +495,9 @@ int chatter_finish(int slot)
     free_talk(slot);
     return 1;
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "chatter_records", g_records, 4, 1, (df_u32)sizeof(g_records) }
+};
+void lists_of_chatter(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

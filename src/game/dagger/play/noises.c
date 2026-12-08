@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/noises.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/state.h"
@@ -27,7 +28,7 @@ static const int g_every[NOISE_KINDS] = {
     GS_NOISE_EVENT_BELLS_EVERY, GS_NOISE_EVENT_CREEPY_CALL_EVERY, GS_NOISE_EVENT_SPOOKY_EVERY, GS_NOISE_EVENT_DRUMS_EVERY, GS_NOISE_EVENT_FANFARE_EVERY, GS_NOISE_EVENT_CROWS_EVERY,
     GS_NOISE_WILD_HOWL_EVERY
 };
-static const int g_sound_of[NOISE_KINDS] = {
+static int g_sound_of[NOISE_KINDS] = {
     NOISE_ID_CREEPY_BIRD, NOISE_ID_DISTANT_HOWL, NOISE_ID_WATER_GENTLE, NOISE_ID_WATER_BUBBLES, NOISE_ID_BELLS, NOISE_ID_HORSE_WHINNY, NOISE_ID_BEAST_MOVE,
     NOISE_ID_BELLS, NOISE_ID_CREEPY_BIRD, NOISE_ID_SPOOKY_MID, NOISE_ID_DRUMS, NOISE_ID_FANFARE, NOISE_ID_CREEPY_LAUGHS,
     NOISE_ID_DISTANT_HOWL
@@ -248,3 +249,9 @@ void noises_frame(float dt)
         if (noise_allowed(kind, &place)) { sound_noise(kind, &place); }
     }
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "noises_sound_of", g_sound_of, 4, 1, (df_u32)sizeof(g_sound_of) }
+};
+void lists_of_noises(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/sounds.h"
 #include "game/dagger/formats/sndfile.h"
@@ -123,18 +124,18 @@ enum {
  * A temple's song (run_00077B9E.c 227..243; sound-and-music.md 2.4): the building's faction among the eight temple orders, then among their gods (FACTION.TXT: each god is its
  * order's parent), the two lists in one order, and that place's song. Arkay, Mara and Dibella have the good one, Z'en, Julianos and Stendarr the bad, Akatosh and Kynareth the neutral.
  */
-static const df_u16 g_temple_order[] = { 82, 84, 88, 92, 94, 98, 106, 36 };
-static const df_u16 g_temple_god[] = { 21, 22, 24, 26, 27, 29, 33, 35 };
-static const df_u8 g_temple_song[] = { HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE };
+static df_u16 g_temple_order[] = { 82, 84, 88, 92, 94, 98, 106, 36 };
+static df_u16 g_temple_god[] = { 21, 22, 24, 26, 27, 29, 33, 35 };
+static df_u8 g_temple_song[] = { HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE_GOOD, HOUSE_TEMPLE_BAD, HOUSE_TEMPLE };
 /* in_knightly_order_hall (0x196263): the building's faction is one of FALL.EXE's 21 knightly orders (D_00187644; 83 is there twice), whose halls play 17. */
-static const df_u16 g_knightly[] = { 83, 93, 99, 37, 83, 85, 89, 95, 67, 414, 408, 416, 418, 368, 413, 410, 409, 415, 417, 411, 412 };
+static df_u16 g_knightly[] = { 83, 93, 99, 37, 83, 85, 89, 95, 67, 414, 408, 416, 418, 368, 413, 410, 409, 415, 417, 411, 412 };
 
 /*
  * The dungeons with a song of their own (music_special_dungeon_ids, 0x187894; music_dungeon_song, click.c 1547), by the number of the location each lies under: Castle Llugwych,
  * Shedungent, Orsinium, Woodborne Hall, Direnni Tower, Lysandus' Tomb, Castle Daggerfall, (Castle Daggerfall again: the eighth song is never reached), Castle Wayrest, Castle
  * Sentinel. Ours: General MIDI plays dN.HMI and FM dNFM.HMI; FALL.EXE has the two tables the other way round (the user's choice, 2026-11-30).
  */
-static const df_u16 g_special_id[] = { 50002, 50004, 50014, 50018, 50020, 50024, 50026, 50026, 50028, 50032 };
+static df_u16 g_special_id[] = { 50002, 50004, 50014, 50018, 50020, 50024, 50026, 50026, 50028, 50032 };
 static const char *const g_special[] = { "D1.HMI", "D2.HMI", "D3.HMI", "D4.HMI", "D5.HMI", "D6.HMI", "D7.HMI", "D8.HMI", "D9.HMI", "D10.HMI" };
 static const char *const g_special_fm[] = { "D1FM.HMI", "D2FM.HMI", "D3FM.HMI", "D4FM.HMI", "D5FM.HMI", "D6FM.HMI", "D7FM.HMI", "D8FM.HMI", "D9FM.HMI", "D10FM.HMI" };
 /* FALL.EXE's dungeon noises (ambient_dungeon_sounds, click.c 1228): the fifteen sounds numbered from here, one of them at random. Two of them (330 and 338..340) are the same gust. */
@@ -488,3 +489,13 @@ int sounds_flat(int file, int image, float x, float y, float z, Emitter *out)
     }
     return 0;
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "sounds_temple_order", g_temple_order, 2, 0, (df_u32)sizeof(g_temple_order) },
+    { "sounds_temple_god", g_temple_god, 2, 0, (df_u32)sizeof(g_temple_god) },
+    { "sounds_temple_song", g_temple_song, 1, 0, (df_u32)sizeof(g_temple_song) },
+    { "sounds_knightly", g_knightly, 2, 0, (df_u32)sizeof(g_knightly) },
+    { "sounds_special_id", g_special_id, 2, 0, (df_u32)sizeof(g_special_id) }
+};
+void lists_of_sounds(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

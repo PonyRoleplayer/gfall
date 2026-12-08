@@ -86,7 +86,7 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 | `WPNS` | `weaponstat` | `WeaponStatRow` | `itemdefs.c` | a weapon's damage range, sound and skill, by its index among the weapons (the game's own; the legacy `WEAP` is the retired first game's) |
 | `METL` | `metal` | `MetalRow` | `itemdefs.c` | the ten metals: name, share of the material roll, value, weight, condition and to-hit numbers |
 | `LTBL` | `loottable` | `LootTableRow` | `itemdefs.c` | FALL.EXE's 21 loot lists, 15 chance numbers each |
-| `LIST` | `list` | `ListRow` | `lists.c` | every other table of plain numbers of the game, registered by name (`shop_takes`, `guild_rank_primary`...), 64 values a row, id = the name's hash + the part; written back into the game's own arrays. Only the game registers them. `docs/extending.md`, 2 |
+| `LIST` | `list` | `ListRow` | `lists.c` | every other table of plain numbers of the game, registered by name (`shop_takes`, `guild_rank_primary`...), 64 values a row, id = the name's hash + the part; written back into the game's own arrays (225 of them, the animation scripts among them). Only the game registers them. `docs/extending.md`, 2 |
 | `TXTS` | `text` | `TextRow` | `lists.c` | the game's tables of words, a row a string by its array's name and its place (`[text item_condition_name+3]`); the arrays' pointers point at the merged rows |
 | `FOED` | `foedef` | `FoeDef` | `combatdefs.c` | FALL.EXE's 43 creature definitions, the game's own (registered by the game with `maindat_register`; the legacy `ENEM` is the retired first game's kinds, still read for pictures) |
 | `DISD` | `diseasedef` | `DiseaseDef` | `magicdefs.c` | the 17 diseases' drains, damage and days, the game's own (registered by the game) |

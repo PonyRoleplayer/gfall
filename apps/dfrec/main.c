@@ -500,7 +500,7 @@ static int parse_id(const char *s, df_i32 *id, const RecTable *table)
     if (!(*s >= '0' && *s <= '9') && *s != '-') {
         if (table == list_table() || table == text_table()) {
             /* A list's row: its name, and +N for a later part of a long list; a text's: its name and +N for its place in the array (tables/lists.h). */
-            char name[LIST_NAME];
+            char name[NUMBER_LIST_NAME];
             const char *plus = strchr(s, '+');
             size_t len = plus ? (size_t)(plus - s) : strlen(s);
             long part = plus ? strtol(plus + 1, &end, 10) : 0;

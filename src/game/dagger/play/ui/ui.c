@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/ui/ui.h"
 #include "game/dagger/formats/smallfont.h"
 #include "engine/core/mem.h"
@@ -15,7 +16,7 @@ static int g_height[2];
 static UiTranslate g_translate;
 static UiQuad g_quad;
 static void *g_ctx;
-static const int g_side[] = {128, 256, 128};
+static int g_side[] = {128, 256, 128};
 static int g_regions;
 /* Native screen pixels per layout pixel, as native / layout: glyphs are drawn at their own pixel size (ui_scale). */
 static int g_native = 1;
@@ -392,3 +393,9 @@ int ui_digit(int vk)
     if (vk >= 0x60 && vk <= 0x69) return '0' + (vk - 0x60);
     return 0;
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "ui_side", g_side, 4, 1, (df_u32)sizeof(g_side) }
+};
+void lists_of_ui(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

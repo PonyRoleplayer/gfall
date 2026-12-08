@@ -125,7 +125,7 @@ int lists_put(RecPut put, void *ctx)
         for (p = 0; p < parts_of(d); p++) {
             row = &rows[held++];
             mem_zero(row, sizeof(*row));
-            row->id = list_id(d->name) + (df_u32)p; df_copy(row->name, d->name, LIST_NAME);
+            row->id = list_id(d->name) + (df_u32)p; df_copy(row->name, d->name, NUMBER_LIST_NAME);
             row->part = (df_u16)p; row->count = (df_u16)n;
             for (k = 0; k < LIST_PART && p * LIST_PART + k < n; k++) { row->value[k] = number_at(d, g_classic[i], p * LIST_PART + k); }
             if (held == LIST_BATCH) { if (!rec_put_rows(put, ctx, &list_schema, rows, held, 0, 0)) { return 0; } held = 0; }
@@ -237,7 +237,7 @@ int texts_put(RecPut put, void *ctx)
             if (!g_text_classic[i][k]) { continue; }
             row = &rows[held++];
             mem_zero(row, sizeof(*row));
-            row->id = text_id(g_text[i]->name) + (df_u32)k; df_copy(row->name, g_text[i]->name, LIST_NAME);
+            row->id = text_id(g_text[i]->name) + (df_u32)k; df_copy(row->name, g_text[i]->name, NUMBER_LIST_NAME);
             row->place = (df_u16)k; df_copy(row->value, g_text_classic[i][k], TEXT_VALUE);
             if (held == TEXT_BATCH) { if (!rec_put_rows(put, ctx, &text_schema, rows, held, 0, 0)) { return 0; } held = 0; }
         }

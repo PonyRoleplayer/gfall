@@ -165,12 +165,12 @@ static void setting_command(int argc, char **argv)
 #define REC_LINE 160
 static int rec_id(const RecTable *t, const char *text, df_i32 *id)
 {
-    char name[LIST_NAME];
+    char name[NUMBER_LIST_NAME];
     int k, part = 0, value;
 
     if (cmd_parse_int(text, &value)) { *id = value; return 1; }
     if (t != list_table() && t != text_table()) { return 0; }
-    for (k = 0; k < LIST_NAME - 1 && text[k] && text[k] != '+'; k++) { name[k] = text[k]; }
+    for (k = 0; k < NUMBER_LIST_NAME - 1 && text[k] && text[k] != '+'; k++) { name[k] = text[k]; }
     name[k] = 0;
     if (text[k] == '+' && !cmd_parse_int(text + k + 1, &part)) { return 0; }
     if (text[k] && text[k] != '+') { return 0; }

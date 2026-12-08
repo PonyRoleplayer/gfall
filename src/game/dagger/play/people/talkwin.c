@@ -15,7 +15,7 @@ static TalkWinWorld g_world;
 static char g_key[65];
 
 /* talk_buttons (FALL.EXE 0x179B78): x0, y0, x1, y1. */
-static const short g_button[TB_COUNT][4] = {
+static short g_button[TB_COUNT][4] = {
     {4, 4, 110, 13}, {4, 14, 110, 23}, {4, 26, 110, 35}, {4, 36, 110, 45}, {4, 46, 110, 55}, {4, 56, 110, 65},
     {258, 18, 263, 23}, {258, 28, 263, 33}, {258, 38, 263, 43}, {118, 158, 184, 175}, {118, 183, 184, 192},
     {102, 69, 110, 84}, {102, 161, 110, 176}, {4, 177, 19, 185}, {86, 177, 101, 185}, {7, 71, 101, 176},
@@ -714,6 +714,7 @@ int talkwin_key(int key)
  * the merged rows, so a mod can change its numbers. Registered by the game before MAIN.DAT is read (play/gamelists.c).
  */
 static const ListDef g_lists_here[] = {
+    { "talkwin_button", g_button, 2, 1, (df_u32)sizeof(g_button) },
     { "talk_greeting", g_greeting, 2, 1, (df_u32)sizeof(g_greeting) },
     { "talk_knows", g_knows, 2, 1, (df_u32)sizeof(g_knows) },
     { "talk_attitude_mod", g_attitude_mod, 2, 1, (df_u32)sizeof(g_attitude_mod) },

@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "game/dagger/play/people/face.h"
 #include "game/dagger/play/watcom.h"
 #include "game/dagger/formats/faces.h"
@@ -6,15 +7,15 @@
 /* See face.h. */
 
 /* D_0017B667: a climate category's group of townspeople (0 the Nords', 1 the Bretons', 2 the Redguards'), from FALL.EXE. */
-static const df_u8 g_group_of_category[] = { 2, 0, 2, 1, 1, 1 };
+static df_u8 g_group_of_category[] = { 2, 0, 2, 1, 1, 1 };
 /* D_0017B66D: the townspeople's archives, [group][sex][outfit] (docs: daggerfall-decomp's class-folk.md, the same as places/people.c's). */
-static const short g_town_archive[FACE_TOWN_ARCHIVES] = {
+static short g_town_archive[FACE_TOWN_ARCHIVES] = {
     387, 388, 389, 390, 392, 393, 451, 452,
     385, 386, 391, 394, 453, 454, 455, 456,
     381, 382, 383, 384, 395, 396, 397, 398
 };
 /* D_0017B69D: the first face in TFAC00I0.RCI of each archive above, from FALL.EXE. */
-static const short g_town_face[FACE_TOWN_ARCHIVES] = {
+static short g_town_face[FACE_TOWN_ARCHIVES] = {
     240, 264, 168, 192, 72, 0, 48, 0,
     192, 216, 288, 192, 72, 72, 24, 72,
     336, 312, 336, 336, 144, 144, 120, 96
@@ -54,3 +55,11 @@ void face_of_person(int named_face, int archive, int record, df_u32 id, int fema
          + (int)(watcom_next(&seed) & (FACE_TOWN_OUTFITS - 1)) + (female ? FACE_TOWN_OUTFITS : 0);
     out->record = g_town_face[slot] + (int)(watcom_next(&seed) % FACE_COMMON_SPREAD);
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "face_group_of_category", g_group_of_category, 1, 0, (df_u32)sizeof(g_group_of_category) },
+    { "face_town_archive", g_town_archive, 2, 1, (df_u32)sizeof(g_town_archive) },
+    { "face_town_face", g_town_face, 2, 1, (df_u32)sizeof(g_town_face) }
+};
+void lists_of_face(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

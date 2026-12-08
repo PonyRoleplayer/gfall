@@ -1,3 +1,4 @@
+#include "game/dagger/tables/lists.h"
 #include "internal.h"
 #include "game/dagger/play/play.h"
 #include "game/dagger/play/state.h"
@@ -24,7 +25,7 @@ void quest_set_place(const char *(*current)(void)) { g_place = current; }
 /* ---- Text (parse_expand, quest_symbol_text) ---- */
 
 /* D_0017A144: the name banks a creature foe's =foe_ name is drawn from, by the quest's id modulo QUEST_FOE_NAME_BANKS (FALL.EXE, qkey.c 217). */
-static const df_u8 g_foe_name_bank[QUEST_FOE_NAME_BANKS] = { 8, 9, 10 };
+static df_u8 g_foe_name_bank[QUEST_FOE_NAME_BANKS] = { 8, 9, 10 };
 
 /* pronoun_he, pronoun_him and pronoun_his (0x17D01E, 0x17D02A, 0x17D036), by PRONOUN_*: %g, %g2 and %g3. */
 static const char *const g_pronoun[3][PRONOUN_GENDERS] = {
@@ -738,3 +739,9 @@ void quest_show_message(const QuestState *q, int message)
         quest_text_hooks.say(said);
     }
 }
+
+/* This file's own tables of numbers as lists (tables/lists.h; docs/extending.md, 2): cooked into MAIN.DAT's LIST table and written back from the merged rows. */
+static const ListDef g_lists_here[] = {
+    { "journal_foe_name_bank", g_foe_name_bank, 1, 0, (df_u32)sizeof(g_foe_name_bank) }
+};
+void lists_of_journal(void) { lists_register(g_lists_here, (int)(sizeof(g_lists_here) / sizeof(g_lists_here[0]))); }

@@ -1,0 +1,38 @@
+#!/bin/sh
+# The extension system in the target's own code under wine (tools/modcheck/modcheck.c; docs/extending.md, Tests). Not built by make. Writes build/modcheck/:
+#   modcheck.exe         the check, LEVELFALL's sources with modcheck.c as main (console, no window, no card)
+#   ARENA2               a link to the game's data
+#   DATA\                beside it: LOADORDR.TXT naming FINERY.DAT (tests/data/finery.txt built by dfrec), TEXTURES\TEXTURE.499 (a copy of ARENA2's TEXTURE.255)
+#   sh tools/modcheck/build        build it and lay out DATA\  (needs build/dfrec: make hostcheck, or make build/dfrec)
+#   sh tools/modcheck/build run    run it under wine (WINEPREFIX kept in build/modcheck); prints ok or FAIL a line, then PASS or FAIL
+set -e
+cd "$(dirname "$0")/../.."
+ROOT=$(pwd)
+OUT=$ROOT/build/modcheck
+mkdir -p "$OUT"
+if [ "$1" = "run" ]; then
+    cd "$OUT"
+    export WINEPREFIX="$OUT/prefix" WINEDEBUG=-all
+    unset DISPLAY WAYLAND_DISPLAY
+    exec wine modcheck.exe
+fi
+CC=i686-w64-mingw32-gcc
+FLAGS="-std=gnu90 -O2 -march=pentium-mmx -mfpmath=387 -mno-sse \
+  -fno-stack-protector -fno-asynchronous-unwind-tables -mno-stack-arg-probe \
+  -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 -D__WIN32__ -DBUILD_STAMP=\"modcheck\" \
+  -Isrc -Ithird_party/glide2/include"
+LINK="-nostdlib -Wl,--subsystem,console:4.0 -Wl,--disable-stdcall-fixup -Wl,-e,_WinMainCRTStartup"
+SRCS=$(make -s -n -B build/LEVELFALL.EXE 2>/dev/null | grep -- '-o build/LEVELFALL.EXE' | tr ' ' '\n' | grep '\.c$' | grep -v '^apps/levelfall/main.c$' | sort -u | tr '\n' ' ')
+if [ -z "$SRCS" ]; then
+    echo "modcheck: could not read LEVELFALL's sources from the Makefile" >&2
+    exit 1
+fi
+# shellcheck disable=SC2086
+$CC $FLAGS $LINK -o "$OUT/modcheck.exe" tools/modcheck/modcheck.c $SRCS -luser32 -lkernel32 -lgcc
+ln -sfn "$ROOT/daggerfall/DAGGER/ARENA2" "$OUT/ARENA2"
+mkdir -p "$OUT/DATA/TEXTURES"
+rm -f "$OUT/DATA/MAIN.DAT" "$OUT/DATA/TUNED.DAT"
+"$ROOT/build/dfrec" build tests/data/finery.txt "$OUT/DATA/FINERY.DAT"
+printf '# The example mod (tests/data/finery.txt).\r\nFINERY.DAT\r\n' > "$OUT/DATA/LOADORDR.TXT"
+cp "$ROOT/daggerfall/DAGGER/ARENA2/TEXTURE.255" "$OUT/DATA/TEXTURES/TEXTURE.499"
+echo "built $OUT/modcheck.exe and laid out $OUT/DATA"

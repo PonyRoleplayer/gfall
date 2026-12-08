@@ -16,7 +16,7 @@
  * Registered by the game alone (game_lists_register, play/lists.c), before MAIN.DAT is read: a program that has not the game in it (dfrec, DATFALL, LEVELFALL) cooks a
  * MAIN.DAT without lists, and the game, finding fewer than it registered, cooks it again.
  */
-#define LIST_NAME 32
+#define NUMBER_LIST_NAME 32
 #define LIST_PART 64
 /* A list's id leaves its low byte for the part: at most LIST_PARTS_MOST parts, LIST_PART * LIST_PARTS_MOST values. */
 #define LIST_PARTS_MOST 256
@@ -24,7 +24,7 @@
 #define LISTS_MOST 256
 typedef struct ListRow {
     df_u32 id;
-    char name[LIST_NAME];
+    char name[NUMBER_LIST_NAME];
     /* Which LIST_PART values of the list these are, and how many values the whole list has. */
     df_u16 part, count;
     df_i32 value[LIST_PART];
@@ -59,7 +59,7 @@ int lists_bind(void);
 #define TEXT_PLACES 4096
 typedef struct TextRow {
     df_u32 id;
-    char name[LIST_NAME];
+    char name[NUMBER_LIST_NAME];
     df_u16 place;
     char value[TEXT_VALUE];
 } TextRow;
