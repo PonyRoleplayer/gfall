@@ -5,12 +5,56 @@
  * Values are extracted from the byte-perfect image; see tools/gfall-data.py
  * and docs/game.md. No dependency on GFALL's rules. */
 #include "engine/core/df.h"
+#include "engine/assets/recfile.h"
+#include "game/dagger/tables/settings.h"
 
+#define ITEM_NAME 25
 typedef struct ItemDef {
-    char name[25];
+    char name[ITEM_NAME];
     int weight, condition, value;
     int variants, draw_order, flags, dropped_image, inventory_image;
 } ItemDef;
+
+/*
+ * The item templates and the item groups as records (docs/extending.md, 2): FALL.EXE's 288 templates and its 29 group lists are what the first run cooks into MAIN.DAT
+ * (tables/itemdata.h, generated from the exe, is the importer's source and nothing else's), a mod adds templates and lists them in groups, and templates_bind copies the merged
+ * rows into the arrays item_def, item_kinds, template_index, item_rarity, item_capacity and item_slot read. A lookup in play is an array read, as it was.
+ *
+ * TMPL (template): a template by its index, 0..287 FALL.EXE's; a mod's from ITEM_TEMPLATES_BASE up. IGRP (itemgroup): the template at a place of a group, id = group *
+ * ITEM_GROUP_STRIDE + index, with the equipment slot the thing is worn or held in (what item_slot answers: FALL.EXE's rule by group and its two clothing tables, worked out
+ * when the rows are cooked; ITEM_SLOT_NONE, -1, for a thing that is not worn, which is also a new row's default). A group's kinds are its
+ * places from 0 up to the first one missing, as classic's lists end at their terminator: a mod lists its template at the next free place. One template may stand in several
+ * groups (classic's plants do).
+ */
+#define ITEM_GROUPS 29
+#define ITEM_TEMPLATES_BASE 288
+/* The most templates and the most places a group the bound arrays hold; a row past either is refused with a log line. 128 a group keeps an index in a signed byte. */
+#define ITEM_TEMPLATES_MOST 512
+#define ITEM_GROUP_KINDS_MOST 128
+#define ITEM_GROUP_STRIDE 256
+/* Room for every place of FALL.EXE's own group lists (some 330), for the importer's rows. */
+#define ITEM_PLACES_CLASSIC_MOST 512
+#define ITEM_GROUP_ID(group, index) ((group) * ITEM_GROUP_STRIDE + (index))
+typedef struct TemplateRow {
+    df_u16 id;
+    char name[ITEM_NAME];
+    df_i32 weight, condition, value, variants, draw_order, flags, dropped_image, inventory_image, rarity, capacity;
+} TemplateRow;
+#define ITEM_SLOT_NONE -1
+typedef struct GroupRow {
+    df_u16 id;
+    df_u16 template_id;
+    df_i16 slot;
+} GroupRow;
+extern const RecSchema template_schema;
+extern const RecSchema item_group_schema;
+RecTable *template_table(void);
+RecTable *item_group_table(void);
+/* FALL.EXE's own rows, for the importer: the 288 templates, and every place of every group. How many. */
+int templates_classic(TemplateRow *out, int cap);
+int item_groups_classic(GroupRow *out, int cap);
+/* After the last merge (maindat_apply): the merged rows into the arrays the lookups read. With no rows merged at all (a program that never read a MAIN.DAT) FALL.EXE's own. */
+void templates_bind(void);
 
 
 /*
@@ -72,34 +116,35 @@ enum { MENS_KHAJIIT_SUIT = 15, WOMENS_KHAJIIT_SUIT = 11 };
  * WOMENS_EXTRA_STYLE and the next). A recipe (MISC_RECIPE) is one of RECIPES; an arrow stack holds ARROW_STACK_MIN..ARROW_STACK_ROLL_MAX; a book is worth BOOK_VALUE_MIN and up to
  * BOOK_VALUE_SPREAD - 1 more.
  */
+/* From here the rules' numbers are settings (tables/settings.def holds each one's default, FALL.EXE's, and its limits; docs/extending.md, 1): a mod can give another value. */
 #define MATERIALS 10
-#define MATERIAL_ROLL_MAX 255
-#define MATERIAL_LEVEL_PIVOT 10
-#define MATERIAL_LEVEL_LOW_MUL 4
-#define MATERIAL_LEVEL_HIGH_MUL 2
-#define MATERIAL_ROLL_CLAMP 256
+#define MATERIAL_ROLL_MAX GSI(MATERIAL_ROLL_MAX)
+#define MATERIAL_LEVEL_PIVOT GSI(MATERIAL_LEVEL_PIVOT)
+#define MATERIAL_LEVEL_LOW_MUL GSI(MATERIAL_LEVEL_LOW_MUL)
+#define MATERIAL_LEVEL_HIGH_MUL GSI(MATERIAL_LEVEL_HIGH_MUL)
+#define MATERIAL_ROLL_CLAMP GSI(MATERIAL_ROLL_CLAMP)
 /* Inside any building (player_environment 2, not only a shop) the roll falls by (MATERIAL_QUALITY_PIVOT - the building's quality) times MATERIAL_QUALITY_MUL (item_roll_material, equip.c 235..280):
  * a poor shop sells poorer metal. Plus MATERIAL_ENCHANTED_ADD, to 255, for an item that has an enchantment when its material is rolled. */
-#define MATERIAL_QUALITY_PIVOT 14
-#define MATERIAL_QUALITY_MUL 2
-#define MATERIAL_ENCHANTED_ADD 60
+#define MATERIAL_QUALITY_PIVOT GSI(MATERIAL_QUALITY_PIVOT)
+#define MATERIAL_QUALITY_MUL GSI(MATERIAL_QUALITY_MUL)
+#define MATERIAL_ENCHANTED_ADD GSI(MATERIAL_ENCHANTED_ADD)
 #define MATERIAL_COLOR_BASE 16
-#define MATERIAL_VALUE_MUL 3
-#define MATERIAL_SCALE 4
+#define MATERIAL_VALUE_MUL GSI(MATERIAL_VALUE_MUL)
+#define MATERIAL_SCALE GSI(MATERIAL_SCALE)
 #define ITEM_COLOR_PLAIN 18
 #define IMAGE_ARCHIVE_STRIDE 128
 #define ARMOR_MALE_OFFSET 4
-#define ARMOR_LEATHER_CHANCE 70
-#define ARMOR_CHAIN_CHANCE 90
+#define ARMOR_LEATHER_CHANCE GSI(ARMOR_LEATHER_CHANCE)
+#define ARMOR_CHAIN_CHANCE GSI(ARMOR_CHAIN_CHANCE)
 /* The armour pieces' indexes in ITEM_GROUP_ARMOR; from ARMOR_SHIELD_FIRST the shields (buckler, round, kite, tower). */
 enum { ARMOR_CUIRASS = 0, ARMOR_GAUNTLETS = 1, ARMOR_GREAVES = 2, ARMOR_LEFT_PAULDRON = 3, ARMOR_RIGHT_PAULDRON = 4, ARMOR_HELM = 5, ARMOR_BOOTS = 6, ARMOR_SHIELD_FIRST = 7 };
 #define ARMOR_PIECES 7
 #define ARMOR_LEATHER 0
 #define ARMOR_CHAIN 1
 #define ARMOR_PLATE 2
-#define DYE_KEEP_CHANCE 25
-#define DYE_COLOR_MIN 1
-#define DYE_COLOR_MAX 10
+#define DYE_KEEP_CHANCE GSI(DYE_KEEP_CHANCE)
+#define DYE_COLOR_MIN GSI(DYE_COLOR_MIN)
+#define DYE_COLOR_MAX GSI(DYE_COLOR_MAX)
 #define MENS_DYED_FIRST 10
 #define WOMENS_DYED 8
 #define MENS_DYED_OTHER 4
@@ -107,10 +152,10 @@ enum { ARMOR_CUIRASS = 0, ARMOR_GAUNTLETS = 1, ARMOR_GREAVES = 2, ARMOR_LEFT_PAU
 #define WOMENS_EXTRA_STYLE 9
 #define MISC_RECIPE 4
 #define RECIPES 20
-#define ARROW_STACK_MIN 1
-#define ARROW_STACK_ROLL_MAX 20
-#define BOOK_VALUE_MIN 300
-#define BOOK_VALUE_SPREAD 501
+#define ARROW_STACK_MIN GSI(ARROW_STACK_MIN)
+#define ARROW_STACK_ROLL_MAX GSI(ARROW_STACK_ROLL_MAX)
+#define BOOK_VALUE_MIN GSI(BOOK_VALUE_MIN)
+#define BOOK_VALUE_SPREAD GSI(BOOK_VALUE_SPREAD)
 
 const ItemDef *item_def(int group, int index);
 /* A template's rarity and capacity (FALL.EXE's +0x28 and +0x1E): 0 for an item that is none. */

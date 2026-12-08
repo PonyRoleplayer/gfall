@@ -3,6 +3,7 @@
 
 /* GFALL's creature combat and swept arrows. Entity pictures and collision
  * belong to the engine; all combat decisions are here. See docs/game.md. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/combat/weapon.h"
 #include "engine/scene/entity.h"
 
@@ -48,9 +49,10 @@
 #define FOE_RETARGET_SLOTS 8
 #define FOE_SLEEP_LOOK_TIME 0.2f
 #define FOE_HURT_TIME 0.25f
-#define WATCH_GIVE_UP 600
-/* The longest count before giving up any creature is given (the watch's; a creature's own are FOE_GIVE_UP and FOE_GIVE_UP_HURT, ai.h): what a save's row may hold. */
-#define FOE_GIVE_UP_MOST WATCH_GIVE_UP
+/* A setting (tables/settings.def: 600 ticks, three times a creature's; docs/extending.md, 1). */
+#define WATCH_GIVE_UP GSI(WATCH_GIVE_UP)
+/* The longest count before giving up any creature can be given, whatever a mod sets the three counts to (the settings' own most): what a save's row may hold. */
+#define FOE_GIVE_UP_MOST GS_GIVE_UP_LIMIT
 #define FOE_ANIM_DEFAULT_MS 100
 /* The animation scripts' actions and the pictures they use (monster_set_action). */
 #define ANIM_ACTION_ATTACK 8

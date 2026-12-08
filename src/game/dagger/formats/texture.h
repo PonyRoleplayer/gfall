@@ -9,6 +9,16 @@
  */
 
 void texture_filename(int file, char *dst, int n);
+/*
+ * A mod's pictures (docs/extending.md, 4): a file TEXTURE.### in this folder beside the program is read instead of ARENA2's of that number, or where ARENA2 has none.
+ * texture_mods_scan lists the folder once, at a program's start (maindat_start) and drops what was cached; how many files it found. Opening a picture asks what the scan
+ * noted, never the disk, so a game with no mods pays nothing. texture_mod: 1 when a mod brought that file.
+ */
+#define TEXTURE_MODS_DIR "DATA\\TEXTURES"
+/* Room for a picture file's path in that folder. */
+#define TEXTURE_PATH 32
+int texture_mods_scan(void);
+int texture_mod(int file);
 Image *texture_load(int file, int image);
 /*
  * Frame frame of the record, 0 up to texture_frame_count. A flame, a

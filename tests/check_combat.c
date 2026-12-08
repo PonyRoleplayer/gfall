@@ -19,6 +19,8 @@
 #include "game/dagger/play/combat/dungeon_internal.h"
 #include "game/dagger/play/combat/foegear.h"
 #include "game/dagger/play/character/ailments.h"
+#include "game/dagger/tables/maindat.h"
+#include "game/dagger/tables/tables.h"
 #include "game/dagger/tables/careers.h"
 #include "game/dagger/tables/enemies.h"
 #include "game/dagger/tables/magic.h"
@@ -653,6 +655,82 @@ static void marker_pacification(void)
                  "a drawn weapon lowers the chance but a failed check still trains Impish");
     if (!drawn) { hud_toggle_ready(); }
     character_state()->skill[12] = impish;
+}
+
+/*
+ * A mod's item in play (docs/extending.md, 2): a template no FALL.EXE has, listed at the next free place of men's clothing by a mod over MAIN.DAT, is made by item_create like any
+ * other, named and described by its template, and worn in the slot its place gives. MAIN.DAT alone is put back after.
+ */
+typedef struct ModBytes { df_u8 *bytes; df_u32 n, cap; } ModBytes;
+static int mod_put(void *ctx, const void *src, df_u32 n)
+{
+    ModBytes *m = (ModBytes *)ctx;
+
+    if (m->n + n > m->cap) {
+        m->cap = (m->n + n) * 2;
+        m->bytes = (df_u8 *)realloc(m->bytes, m->cap);
+    }
+    if (!m->bytes) { return 0; }
+    memcpy(m->bytes + m->n, src, n);
+    m->n += n;
+    return 1;
+}
+/* The mod's template: its number, weight, worth and condition. */
+#define MOD_CLOTHING_TEMPLATE ITEM_TEMPLATES_BASE
+#define MOD_CLOTHING_WEIGHT 2
+#define MOD_CLOTHING_VALUE 45
+#define MOD_CLOTHING_CONDITION 150
+static void mod_clothing(void)
+{
+    ModBytes base, mod;
+    TemplateRow tmpl;
+    GroupRow place;
+    const ItemDef *first;
+    char text[300];
+    df_u32 id;
+    int mens, slot;
+
+    memset(&base, 0, sizeof(base)); memset(&mod, 0, sizeof(mod));
+    check_expect(maindat_import(mod_put, &base), "mod clothing: MAIN.DAT was not cooked");
+    maindat_reset();
+    maindat_merge(base.bytes, base.n, MAINDAT_NAME);
+    maindat_apply();
+    mens = item_kinds(ITEM_GROUP_MENS_CLOTHING);
+    first = item_def(ITEM_GROUP_MENS_CLOTHING, 0); slot = item_slot(ITEM_GROUP_MENS_CLOTHING, 0);
+    check_expect(first && slot >= 0 && mens > 0, "mod clothing: men's clothing has no first kind to copy the pictures of");
+    if (!first) { free(base.bytes); return; }
+    /* The mod: the template, with the first kind's pictures, and its place. */
+    memset(&tmpl, 0, sizeof(tmpl));
+    tmpl.id = MOD_CLOTHING_TEMPLATE; df_copy(tmpl.name, "Brocade doublet", ITEM_NAME);
+    tmpl.weight = MOD_CLOTHING_WEIGHT; tmpl.value = MOD_CLOTHING_VALUE; tmpl.condition = MOD_CLOTHING_CONDITION;
+    tmpl.variants = first->variants; tmpl.draw_order = first->draw_order; tmpl.flags = first->flags;
+    tmpl.dropped_image = first->dropped_image; tmpl.inventory_image = first->inventory_image;
+    memset(&place, 0, sizeof(place));
+    place.id = (df_u16)ITEM_GROUP_ID(ITEM_GROUP_MENS_CLOTHING, mens); place.template_id = MOD_CLOTHING_TEMPLATE; place.slot = (df_i16)slot;
+    rec_put_begin(mod_put, &mod);
+    rec_put_rows(mod_put, &mod, &template_schema, &tmpl, 1, 0, 0);
+    rec_put_rows(mod_put, &mod, &item_group_schema, &place, 1, 0, 0);
+    check_expect(maindat_merge(mod.bytes, mod.n, "FINERY.DAT"), "mod clothing: the mod did not merge");
+    maindat_apply();
+
+    id = item_create(game_state()->inventory_id, ITEM_GROUP_MENS_CLOTHING, mens, KIT_MATERIAL_ROLL);
+    check_expect(id && object_at(id) && object_at(id)->group == ITEM_GROUP_MENS_CLOTHING && object_at(id)->index == mens, "mod clothing: a mod's kind was not made by item_create");
+    if (id && object_at(id)) {
+        item_name(object_at(id), text, (int)sizeof(text));
+        check_expect(strstr(text, "Brocade doublet") != 0, "mod clothing: the item is not named by its template");
+        item_info(id, text, (int)sizeof(text));
+        check_expect(text[0] != 0, "mod clothing: the item has no description");
+        check_expect(inventory_equip(id) && item_equipped(id), "mod clothing: the item is not worn in the slot its place gives");
+        printf("mod clothing: \"%s\" made at place %d of men's clothing, worn in slot %d\n", item_def(ITEM_GROUP_MENS_CLOTHING, mens)->name, mens, slot);
+        inventory_unequip(id);
+        object_delete(id);
+    }
+    /* MAIN.DAT alone again. */
+    maindat_reset();
+    maindat_merge(base.bytes, base.n, MAINDAT_NAME);
+    maindat_apply();
+    check_expect(item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens, "mod clothing: MAIN.DAT alone did not put men's clothing back");
+    free(base.bytes); free(mod.bytes);
 }
 
 /* The fight creature_teams watches for a creature turning from its foe: its frames, at a sixtieth of a second each. */
@@ -1537,7 +1615,7 @@ void check_combat(const char *root)
     dungeon_blood(-1,-1);
     check_doors(root);
     poisoned_weapons();
-    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); actions_end(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); injuries(); summoned_alone(); dead_ailments(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
+    rules(); ai_rules(); swings(sword); melee(sword); wide_pictures(sword); archery(); actions_end(); draw_and_release(); shielded_sting(); marker_pacification(); creature_teams(); archer_out_of_sight(); armor_wear(); mod_clothing(); injuries(); summoned_alone(); dead_ailments(); origin_shift_body(); flyer_corpse(); hunter_share_once(); god_swing(sword);
     untouched_rows();
     give_up_kept(); made_flags_kept();
     two_swings();

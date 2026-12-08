@@ -2,6 +2,8 @@
 
 The game's tables are records in small binary files, not C arrays. The first run cooks Daggerfall's own tables into `MAIN.DAT`. Other `.DAT` files, called mods, extend or override them in a load order. Models, pictures, blocks, sounds and songs stay in ARENA2 and are read there as before.
 
+What a mod is and can do (settings, new items, tables of its own, its own pictures) is `docs/extending.md`; this note is the record file, MAIN.DAT and the tools.
+
 Read this before editing `src/engine/assets/recfile.c`, `src/game/dagger/tables/maindat.c`, `classic.c` and its parts (`classic_enemies.c`, `classic_careers.c`, `classic_items.c`, `classic_town.c`, `classic_magic.c`, `classic_quests.c`), a table's schema (`enemies.c`, `forecast.c`), `apps/dfrec/`, or `apps/datfall/`.
 
 ## The rule
@@ -78,15 +80,18 @@ Every file starts with a `HEAD` chunk (`rec_head_schema`): rows of role, size an
 | `EFCT` | `effect` | `MagicEffect` | `magic.c` | a spell effect by classic's group and subgroup (group x 256 + subgroup, 255 for none): its names, school (the skill that casts it), which of duration, chance and magnitude it supports, the targets and elements it allows, and each parameter's cost as A, B and a flat offset (`docs/game.md`, Magic). Cooked from the code (`classic.c`), as DFU carries them |
 | `SPEL` | `spell` | `MagicSpell` | `magic.c` | a standard spell by its place in SPELLS.STD (89): its name, icon, number, element, target, classic's price and its three effects' settings (flat arrays: a slot's duration is three bytes, its magnitude five). Cooked from SPELLS.STD in ARENA2 (a source of the stale check), in place, never copied |
 | `ESPL` | `foespell` | `FoeSpell` | `magic.c` | a spell a creature casts: its kind (a monster's id, or 1000 plus a class enemy's list by level / 3) and the spell's number in SPELLS.STD; DFU's EnemyEntity lists, cooked from the code (`classic.c`) |
+| `GSET` | `setting` | `RuleSetting` | `settings.c` | a setting: one number a rule reads, by the hash of its name (`[setting dye_keep_chance]`): its name, kind, `value` or `real`, and a note. `docs/extending.md`, 1 |
+| `TMPL` | `template` | `TemplateRow` | `itemdefs.c` | FALL.EXE's 288 item templates by index, the game's own (the legacy `ITEM` is the retired first game's): name, weight, condition, value, variants, draw order, flags, pictures, rarity, capacity. A mod adds from 288. `docs/extending.md`, 2 |
+| `IGRP` | `itemgroup` | `GroupRow` | `itemdefs.c` | the template at each place of each of the 29 item groups, id = group × 256 + index, and the slot it is worn in |
 | `HOLI` | `holiday` | `Holiday` | `commerce.c` | a holiday every city keeps, by row id month × 30 + day (from 1): its name and flags (shops shut, prices halved, weapons halved, temple cure, temple half, free room, free drink) |
 
-`maindat.c`'s `table_at` lists the tables a `.DAT` may carry. A new table means:
+`maindat.c`'s `g_tables` lists the tables a `.DAT` may carry, a function a table. A new table means:
 1. its row struct and `RecSchema` in the module that uses it;
-2. a line in `table_at` and its count;
+2. its function in `g_tables`;
 3. its rows in `maindat_import`;
 4. a test.
 
-MAIN.DAT is about 15 KB today (`MAINDAT_VERSION` 4).
+A chunk whose tag is none of these is a mod's own table and is kept (`maindat_extra`; `docs/extending.md`, 3). `MAINDAT_VERSION` is 22.
 
 **A field's name is under 16 characters**, or a chunk cuts it and it never matches; `check_data` checks every schema's names. The tables planned next, with their sources and order, are in `docs/game.md` (Data): the location index and world map, climates, items, weapons, spells, races, classes, factions, the calendar.
 
@@ -158,15 +163,17 @@ health_min = 30           # the rat: this field alone
 
 - `#` starts a comment line.
 - A section repeated for the same id adds to it.
+- An id is a number, a sum of products of numbers (`[itemgroup 6*256+41]`), or a name, hashed (`[setting dye_keep_chance]`); a dump prints a setting by its name.
+- A table the program has no schema for is declared first, `[table TAG name]` and a `field = name type [count]` line a field (`docs/extending.md`, 3); a dump prints the declaration.
 - `build` writes one chunk for each table and set of fields, so each record carries only what its text named.
 - An error names the file and line (`goblins.txt:4: no such field: helth_max`), and nothing is written.
 - Out-of-range numbers are errors in `build`; they are clamped only when merging.
 
-Changing a creature: dump it, edit the text, build a mod into `DATA\`, and add its name to `DATA\LOADORDR.TXT`. The example is `tests/data/goblins.txt`.
+Changing a creature: dump it, edit the text, build a mod into `DATA\`, and add its name to `DATA\LOADORDR.TXT`. The examples are `tests/data/goblins.txt` (a creature) and `tests/data/finery.txt` (a setting, a new piece of clothing, a table of the mod's own).
 
 `make hostcheck` runs `datacheck`, which:
 - cooks, dumps, builds again, and checks `same`;
-- builds the example;
+- builds the examples, and builds `finery.txt`'s dump again to the same text;
 - checks that `tests/data/misspelled.txt` fails on its line 4.
 
 ## The viewer: DATFALL
@@ -225,6 +232,6 @@ Index 0 is clear. A cutout is drawn as a checker.
   4. people and society;
   5. text and quests.
 - **MONSTER.BSA's `ENEMY###.CFG` names and stats**, read once their layout is confirmed against UESP.
-- **A mod's pictures over ARENA2** (`TEXTURE.600` beside a mod). This needs the VFS to search several roots, an engine request.
+- **A mod's meshes, sounds and songs over ARENA2.** Its pictures are built (`DATA\TEXTURES\TEXTURE.###`, `docs/extending.md`, 4), in the game layer's reader, with no change to the VFS.
 - A Win98 console build of dfrec.
 - **Removing records:** a mod can add and change records, but not delete them yet.

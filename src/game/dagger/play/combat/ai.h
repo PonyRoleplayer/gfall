@@ -4,6 +4,7 @@
 /* Original detection and wall-following on generic engine bodies.
  * ai_stealth_check, ai_move_toward_target and ai_center_in_corridor.
  * See docs/game.md. No renderer or platform dependencies. */
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/play/input/move.h"
 #include "engine/scene/body.h"
 #include "engine/scene/entity.h"
@@ -51,8 +52,9 @@
 #define WALK_STOP_SHORT 60
 #define FOE_SIGHT_ARC 512
 #define FOE_TURN_PER_TICK 64
-#define FOE_GIVE_UP 200
-#define FOE_GIVE_UP_HURT 60
+/* Settings (tables/settings.def: 200 and 60 ticks, FALL.EXE's; docs/extending.md, 1). */
+#define FOE_GIVE_UP GSI(FOE_GIVE_UP)
+#define FOE_GIVE_UP_HURT GSI(FOE_GIVE_UP_HURT)
 #define TARGET_SCORE_BASE 30
 #define TARGET_SCORE_DISTANCE_DIV 128
 #define TARGET_SCORE_IDLE 5

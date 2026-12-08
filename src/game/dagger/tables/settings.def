@@ -1,0 +1,41 @@
+/*
+ * The game's settings (docs/extending.md, 1): one line a setting. Included several times by settings.h and settings.c with GS_INT and GS_FLOAT defined to pick what each needs.
+ *
+ *   GS_INT(NAME, default, least, most, "what it is")
+ *   GS_FLOAT(NAME, default, least, most, "what it is")
+ *
+ * NAME is the C name the rules read it by (its owner's header has `#define NAME GSI(NAME)`, or GSF, and the comment that says what the rule is); in a mod's text it is the same
+ * name in lower case: [setting dye_keep_chance]. The default is FALL.EXE's number or ours, as the owner's comment says. A mod's value outside least..most is held to them. The
+ * text is what DATFALL and a dump show beside it: under SETTING_NOTE characters.
+ *
+ * A new line goes at the end of its module's block. Never reuse a name for another meaning: a mod made for the old meaning would set the new one.
+ */
+
+/* tables/itemdefs.h: making an item (item_roll_material, item_roll_armor_type, item_roll_dye, item_init_from_template; equip.c). */
+GS_INT(MATERIAL_ROLL_MAX, 255, 1, 255, "The most a material's roll can be before the level is added")
+GS_INT(MATERIAL_LEVEL_PIVOT, 10, 0, 100, "The level at which the material roll gets no bonus or loss")
+GS_INT(MATERIAL_LEVEL_LOW_MUL, 4, 0, 64, "Material roll lost a level under the pivot")
+GS_INT(MATERIAL_LEVEL_HIGH_MUL, 2, 0, 64, "Material roll gained a level over the pivot")
+GS_INT(MATERIAL_ROLL_CLAMP, 256, 1, 256, "The material roll is held to 0 and this")
+GS_INT(MATERIAL_QUALITY_PIVOT, 14, 0, 20, "A building's quality at which its material roll is unchanged")
+GS_INT(MATERIAL_QUALITY_MUL, 2, 0, 64, "Material roll lost a point of building quality under the pivot")
+GS_INT(MATERIAL_ENCHANTED_ADD, 60, 0, 255, "Material roll added for an enchanted item")
+GS_INT(MATERIAL_VALUE_MUL, 3, 1, 100, "A made item's value is its template's times this times the material's")
+GS_INT(MATERIAL_SCALE, 4, 1, 64, "A material's weight and condition numbers are over this")
+GS_INT(ARMOR_LEATHER_CHANCE, 70, 0, 100, "A roll of 1..100 under this makes armour leather")
+GS_INT(ARMOR_CHAIN_CHANCE, 90, 0, 100, "A roll under this, and not leather, makes armour chain; else plate")
+GS_INT(DYE_KEEP_CHANCE, 25, 0, 101, "A roll of 0..100 under this leaves clothing undyed")
+GS_INT(DYE_COLOR_MIN, 1, 1, 15, "The first dye colour clothing is rolled in")
+GS_INT(DYE_COLOR_MAX, 10, 1, 15, "The last dye colour clothing is rolled in")
+GS_INT(ARROW_STACK_MIN, 1, 1, 255, "The fewest arrows in a made stack")
+GS_INT(ARROW_STACK_ROLL_MAX, 20, 1, 255, "The most arrows in a made stack")
+GS_INT(BOOK_VALUE_MIN, 300, 0, 100000, "The least a made book is worth")
+GS_INT(BOOK_VALUE_SPREAD, 501, 1, 100000, "A made book is worth up to this minus one more")
+
+/* play/combat/ai.h, dungeon.h: how long a creature hunts (ai_creature_think's counter, in ticks of a sixtieth of a second). */
+GS_INT(FOE_GIVE_UP, 200, 0, GS_GIVE_UP_LIMIT, "Ticks a creature that lost the player hunts before it gives up")
+GS_INT(FOE_GIVE_UP_HURT, 60, 0, GS_GIVE_UP_LIMIT, "The same for a creature woken by a blow or an alarm")
+GS_INT(WATCH_GIVE_UP, 600, 0, GS_GIVE_UP_LIMIT, "The same for the city watch and a summoned creature")
+
+/* play/people/law.h: the watch. */
+GS_INT(WANTED_MINUTES, 1440, 1, 1000000, "Game minutes the player stays wanted after the watch is called")

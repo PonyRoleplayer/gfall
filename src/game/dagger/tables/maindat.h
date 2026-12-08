@@ -24,13 +24,27 @@
 #define MAINDAT_NAME "MAIN.DAT"
 #define MAINDAT_ORDER "LOADORDR.TXT"
 /* The importer's version. A change makes every MAIN.DAT stale, so the next start cooks it again. */
-#define MAINDAT_VERSION 21
+#define MAINDAT_VERSION 22
 
 /* The tables a .DAT can carry, in the order the importer writes them. */
 int maindat_table_count(void);
 RecTable *maindat_table(int i);
 /* A table by its chunk tag (ENEM) or its name in a tool's text (enemy); 0 for none. */
 RecTable *maindat_find(const char *tag_or_name);
+
+/*
+ * Extra tables (docs/extending.md, 3): a chunk whose tag no table above has is a mod's own table. It is kept, merged by id and by field name like any other, and read by tag and
+ * field name: by game code written for it, later by a script. The first file that brings a tag gives the table its fields. At most EXTRA_TABLES of them, EXTRA_BYTES of rows in
+ * all and EXTRA_ROW_MOST bytes a row, kept for the process; a chunk past a limit is not kept, and the merge's log line counts it.
+ */
+#define EXTRA_TABLES 16
+#define EXTRA_BYTES 65536u
+#define EXTRA_ROW_MOST 512
+RecTable *maindat_extra(const char *tag);
+int maindat_extra_count(void);
+/* A number or a text of an extra table's record, by the field's name: 1 and the value when the record and the field are there and of that kind (a float is rounded). */
+int extra_int(const RecTable *t, df_i32 id, const char *field, int element, df_i32 *out);
+int extra_text(const RecTable *t, df_i32 id, const char *field, char *out, int cap);
 
 /* Writes MAIN.DAT's bytes: its HEAD, then each table classic's data fills. */
 int maindat_import(RecPut put, void *ctx);

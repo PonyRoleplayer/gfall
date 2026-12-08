@@ -2,6 +2,7 @@
 #include "engine/assets/vfs.h"
 #include "engine/core/mem.h"
 #include "engine/gfx/mip.h"
+#include "engine/platform/fs.h"
 
 #define COMP_IMAGE_RLE 0x0108
 #define COMP_RECORD_RLE 0x1108
@@ -40,6 +41,85 @@ void texture_filename(int file, char *dst, int n)
     tmp[10] = (char)('0' + file % 10);
     tmp[11] = 0;
     df_copy(dst, tmp, n);
+}
+
+/*
+ * A mod's pictures (texture.h, texture_mods_scan; docs/extending.md, 4): a bit a file number, set for each TEXTURE.### found in TEXTURE_MODS_DIR beside the program. A file
+ * whose bit is set is opened there and not in ARENA2. The bits are asked at every open; the disk is asked once, by the scan.
+ */
+static df_u8 g_mod[(FILE_CACHE + 7) / 8];
+static int g_mods;
+/* Each file's record count once asked (texture_record_count, below), which a scan forgets: a mod's file of that number has another. */
+static short g_count[FILE_CACHE];
+
+static int mod_has(int file) { return file >= 0 && file < FILE_CACHE && (g_mod[file >> 3] >> (file & 7) & 1); }
+
+/* The length of "TEXTURE." and of a whole file name, TEXTURE.###. */
+#define TEXTURE_STEM 8
+#define TEXTURE_NAME 11
+static void mod_seen(const char *name, int is_dir, void *ctx)
+{
+    static const char stem[] = "TEXTURE.";
+    int i, file = 0;
+
+    (void)ctx;
+    if (is_dir) { return; }
+    for (i = 0; i < TEXTURE_STEM; i++) {
+        char c = name[i];
+
+        /* Case folded, as DOS names are: a mod unpacked on another system may have them in lower case. */
+        if (c >= 'a' && c <= 'z') { c = (char)(c - 32); }
+        if (c != stem[i]) { return; }
+    }
+    for (i = TEXTURE_STEM; i < TEXTURE_NAME; i++) {
+        if (name[i] < '0' || name[i] > '9') { return; }
+        file = file * 10 + (name[i] - '0');
+    }
+    if (name[TEXTURE_NAME] || file >= FILE_CACHE) { return; }
+    if (!mod_has(file)) { g_mods++; }
+    g_mod[file >> 3] |= (df_u8)(1 << (file & 7));
+}
+
+int texture_mods_scan(void)
+{
+    mem_zero(g_mod, sizeof(g_mod));
+    g_mods = 0;
+    fs_list(TEXTURE_MODS_DIR, mod_seen, 0);
+    /* What was cached came from the files as they were: read again when next wanted. */
+    texture_cache_clear();
+    mem_zero(g_count, sizeof(g_count));
+    return g_mods;
+}
+
+int texture_mod(int file) { return mod_has(file); }
+
+/* A picture file's path beside the program, in the mods' folder. */
+static void mod_path(int file, char *dst, int n)
+{
+    int k;
+
+    df_copy(dst, TEXTURE_MODS_DIR "\\", n);
+    for (k = 0; dst[k]; k++) { }
+    texture_filename(file, dst + k, n - k);
+}
+
+/* The file opened, or read whole: a mod's when it brought one of that number, else ARENA2's. */
+static VfsFile *file_open(int file)
+{
+    char name[TEXTURE_PATH];
+
+    if (mod_has(file)) { mod_path(file, name, (int)sizeof(name)); return vfs_open_beside(name); }
+    texture_filename(file, name, (int)sizeof(name));
+    return vfs_open(name);
+}
+
+static df_u8 *file_read(int file, df_u32 *size)
+{
+    char name[TEXTURE_PATH];
+
+    if (mod_has(file)) { mod_path(file, name, (int)sizeof(name)); return vfs_read_beside(name, size); }
+    texture_filename(file, name, (int)sizeof(name));
+    return vfs_read(name, size);
 }
 
 static int next_pot(int n)
@@ -293,7 +373,6 @@ static void part_drop(void)
 
 int texture_file_step(int file)
 {
-    char name[16];
     df_u32 n;
 
     /* Cached, or no such file: nothing to do. */
@@ -304,8 +383,7 @@ int texture_file_step(int file)
         MemHeap *was;
 
         part_drop();
-        texture_filename(file, name, (int)sizeof(name));
-        g_part_f = vfs_open(name);
+        g_part_f = file_open(file);
         if (!g_part_f) {
             return 1;
         }
@@ -353,8 +431,6 @@ int texture_file_step(int file)
 
 static const df_u8 *file_bytes(int file, df_u32 *size)
 {
-    char name[16];
-
     if (file < 0 || file >= FILE_CACHE) {
         return 0;
     }
@@ -363,7 +439,6 @@ static const df_u8 *file_bytes(int file, df_u32 *size)
             /* Wanted whole now: the pieces read so far are dropped, it is read at once. */
             part_drop();
         }
-        texture_filename(file, name, (int)sizeof(name));
         if (g_limit) {
             MemHeap *was;
 
@@ -371,11 +446,11 @@ static const df_u8 *file_bytes(int file, df_u32 *size)
                 g_heap = mem_heap_new();
             }
             was = mem_heap_use(g_heap);
-            g_file[file] = vfs_read(name, &g_file_size[file]);
+            g_file[file] = file_read(file, &g_file_size[file]);
             mem_heap_use(was);
             g_in_heap[file] = 1;
         } else {
-            g_file[file] = vfs_read(name, &g_file_size[file]);
+            g_file[file] = file_read(file, &g_file_size[file]);
         }
         if (!g_file[file]) {
             return 0;
@@ -611,11 +686,9 @@ int texture_record_count(int file)
         }
         count = df_ri16(bytes);
     } else {
-        char name[16];
         VfsFile *f;
 
-        texture_filename(file, name, (int)sizeof(name));
-        f = vfs_open(name);
+        f = file_open(file);
         count = 0;
         /* A file not there, or too short, is remembered as none: the swaps ask of missing ones often. */
         if (f && vfs_size(f) >= 2 && vfs_read_at(f, 0, head, 2)) {

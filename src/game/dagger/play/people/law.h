@@ -1,6 +1,7 @@
 #ifndef GFALL_LAW_H
 #define GFALL_LAW_H
 
+#include "game/dagger/tables/settings.h"
 #include "engine/core/df.h"
 #include "game/dagger/play/people/standing.h"
 
@@ -60,7 +61,8 @@ void law_time_pass(int region);
  * WANTED_MINUTES of game time, until arrested or a court sits. While wanted and no guard of the watch is after the player, a guard of the street that sees them (the guards' bit of
  * guards_witnesses) turns on them, checked each WANTED_LOOK_SECONDS; and the offer to surrender is made again at their first blow (law_calm), the crime's penalty taken once.
  */
-#define WANTED_MINUTES 1440
+/* A setting (tables/settings.def: 1440, one game day, ours; docs/extending.md, 1). */
+#define WANTED_MINUTES GSI(WANTED_MINUTES)
 #define WANTED_LOOK_SECONDS 1.0f
 #define ARREST_DEATH_BELOW -20
 enum {

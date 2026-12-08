@@ -34,6 +34,8 @@
 #define FLEE_TEST_STEPS 40
 #include "game/dagger/tables/forecast.h"
 #include "game/dagger/tables/maindat.h"
+#include "game/dagger/tables/itemdefs.h"
+#include "game/dagger/tables/settings.h"
 #include "game/dagger/tables/calendar.h"
 #include "engine/scene/weather.h"
 #include "engine/scene/clock.h"
@@ -403,6 +405,127 @@ static void check_data(void)
     maindat_reset();
     maindat_merge(g_main.bytes, g_main.n, MAINDAT_NAME);
     maindat_apply();
+}
+
+/*
+ * The extension system (docs/extending.md): the rules' numbers as settings, FALL.EXE's item templates and groups as records, and a mod's own table. A mod over MAIN.DAT changes
+ * one setting (read by the #define's old name), sets one out of its limits (held), adds a template and lists it in men's clothing (found by item_def, counted by item_kinds,
+ * worn in its slot), lists a template no file has (not listed), and brings a table of its own; a later file changes one field of that table. MAIN.DAT alone after.
+ */
+/* The mod's numbers: its dye chance; a chance past a hundred; its template, weight, value and picture (a free archive of ARENA2, record 0); the slot its clothing wears in. */
+#define EXT_DYE_CHANCE 10
+#define EXT_CHANCE_TOO_BIG 500
+#define EXT_TEMPLATE ITEM_TEMPLATES_BASE
+#define EXT_WEIGHT 2
+#define EXT_VALUE 45
+#define EXT_PICTURE (499 * IMAGE_ARCHIVE_STRIDE)
+#define EXT_SLOT 17
+#define EXT_MISSING_TEMPLATE (ITEM_TEMPLATES_BASE + 7)
+/* The mod's own table: a tag no table of the program has, two records. */
+typedef struct ExtNote { df_u32 id; char words[32]; df_i16 weight[3]; float share; } ExtNote;
+#define EXT_NOTE_WEIGHT 7
+#define EXT_NOTE_WEIGHT_LATER 9
+static void check_extension(void)
+{
+    static const RecField note_fields[] = {
+        REC_FIELD("id", REC_UINT, ExtNote, id),
+        REC_FIELD("words", REC_TEXT, ExtNote, words),
+        REC_ARRAY("weight", REC_INT, ExtNote, weight),
+        REC_FIELD("share", REC_FLOAT, ExtNote, share)
+    };
+    static const RecSchema note_schema = { "NOTE", "note", note_fields, 4, (df_u16)sizeof(ExtNote), 0 };
+    MemDat mod, later;
+    RuleSetting setting[2];
+    TemplateRow tmpl;
+    GroupRow place[2];
+    ExtNote note[2];
+    const ItemDef *def;
+    RecTable *extra;
+    char words[32];
+    df_i32 number;
+    int fields[4], i, k, mens, gems, same, unique;
+
+    /* MAIN.DAT's settings are the program's defaults, a row each, and no two names hash alike. */
+    same = setting_table()->count == GS_COUNT; unique = 1;
+    for (i = 0; i < GS_COUNT; i++) {
+        const RuleSetting *row = (const RuleSetting *)rec_row(setting_table(), (df_i32)setting_id(settings_name(i)));
+
+        same = same && row && strcmp(row->name, settings_name(i)) == 0 &&
+               (settings_is_float(i) ? row->real == settings_default_real(i) && gs_float[i] == row->real : row->value == settings_default(i) && gs_int[i] == row->value);
+        for (k = 0; k < i; k++) { unique = unique && setting_id(settings_name(i)) != setting_id(settings_name(k)); }
+    }
+    check_expect(same, "settings: MAIN.DAT's rows are not the program's settings at their defaults");
+    check_expect(unique, "settings: two settings' names hash to one id");
+    check_expect(setting_id("dye_keep_chance") == setting_id("DYE_KEEP_CHANCE"), "settings: a name's id depends on its case");
+    /* FALL.EXE's templates and groups came through the records unchanged. */
+    mens = item_kinds(ITEM_GROUP_MENS_CLOTHING); gems = item_kinds(ITEM_GROUP_GEM);
+    def = item_def(ITEM_GROUP_GEM, 0);
+    check_expect(template_table()->count == ITEM_TEMPLATES_BASE && def && strcmp(def->name, "Ruby") == 0 && template_index(ITEM_GROUP_GEM, 0) == 0 &&
+                 item_def(ITEM_GROUP_MENS_CLOTHING, mens) == 0 && mens > 0 && item_slot(ITEM_GROUP_WEAPON, 0) >= 0 && item_slot(ITEM_GROUP_GEM, 0) >= 0,
+                 "templates: FALL.EXE's item templates and groups are not what the records give");
+
+    memset(&mod, 0, sizeof(mod));
+    mod_head(&mod, "FINERY.DAT", MAINDAT_NAME);
+    /* Two settings, by their names' ids, their values alone. */
+    memset(setting, 0, sizeof(setting));
+    setting[0].id = setting_id("dye_keep_chance"); setting[0].value = EXT_DYE_CHANCE;
+    setting[1].id = setting_id("armor_leather_chance"); setting[1].value = EXT_CHANCE_TOO_BIG;
+    fields[0] = 0; fields[1] = field_of(&setting_schema, "value");
+    rec_put_rows(put_mem, &mod, &setting_schema, setting, 2, fields, 2);
+    /* A template, whole. */
+    memset(&tmpl, 0, sizeof(tmpl));
+    tmpl.id = EXT_TEMPLATE; df_copy(tmpl.name, "Brocade doublet", ITEM_NAME);
+    tmpl.weight = EXT_WEIGHT; tmpl.value = EXT_VALUE; tmpl.inventory_image = EXT_PICTURE;
+    rec_put_rows(put_mem, &mod, &template_schema, &tmpl, 1, 0, 0);
+    /* Its place, the next free of men's clothing; and a place of a template nobody brought, the next of the gems. */
+    memset(place, 0, sizeof(place));
+    place[0].id = (df_u16)ITEM_GROUP_ID(ITEM_GROUP_MENS_CLOTHING, mens); place[0].template_id = EXT_TEMPLATE; place[0].slot = EXT_SLOT;
+    place[1].id = (df_u16)ITEM_GROUP_ID(ITEM_GROUP_GEM, gems); place[1].template_id = EXT_MISSING_TEMPLATE; place[1].slot = ITEM_SLOT_NONE;
+    rec_put_rows(put_mem, &mod, &item_group_schema, place, 2, 0, 0);
+    /* A table of its own. */
+    memset(note, 0, sizeof(note));
+    note[0].id = 1; df_copy(note[0].words, "Hello", (int)sizeof(note[0].words)); note[0].weight[1] = EXT_NOTE_WEIGHT; note[0].share = 0.5f;
+    note[1].id = 2; df_copy(note[1].words, "World", (int)sizeof(note[1].words));
+    rec_put_rows(put_mem, &mod, &note_schema, note, 2, 0, 0);
+    check_expect(maindat_merge(mod.bytes, mod.n, "FINERY.DAT"), "extension: the mod did not merge");
+    maindat_apply();
+
+    check_expect(DYE_KEEP_CHANCE == EXT_DYE_CHANCE && GSI(DYE_KEEP_CHANCE) == EXT_DYE_CHANCE, "settings: a mod's value is not what the rule's name reads");
+    check_expect(ARMOR_LEATHER_CHANCE == 100, "settings: a mod's value past a setting's limit was not held to it");
+    check_expect(ARMOR_CHAIN_CHANCE == settings_default(GS_ARMOR_CHAIN_CHANCE) && GSI(FOE_GIVE_UP) == settings_default(GS_FOE_GIVE_UP), "settings: a mod changed a setting it did not name");
+    def = item_def(ITEM_GROUP_MENS_CLOTHING, mens);
+    check_expect(item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens + 1 && def && strcmp(def->name, "Brocade doublet") == 0 && def->weight == EXT_WEIGHT && def->value == EXT_VALUE &&
+                 def->inventory_image == EXT_PICTURE && template_index(ITEM_GROUP_MENS_CLOTHING, mens) == EXT_TEMPLATE &&
+                 item_slot(ITEM_GROUP_MENS_CLOTHING, mens) == EXT_SLOT && template_place(EXT_TEMPLATE, &i, &k) && i == ITEM_GROUP_MENS_CLOTHING && k == mens,
+                 "templates: a mod's template is not listed in its group as its rows say");
+    check_expect(item_kinds(ITEM_GROUP_GEM) == gems && strcmp(item_def(ITEM_GROUP_GEM, 0)->name, "Ruby") == 0, "templates: a place of a template no file has was listed, or the base changed");
+    extra = maindat_extra("NOTE");
+    check_expect(extra && extra->count == 2 && maindat_extra_count() == 1 && maindat_find("NOTE") == extra, "extra tables: a mod's own table was not kept");
+    check_expect(extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT &&
+                 extra_int(extra, 1, "weight", 0, &number) && number == 0 && extra_text(extra, 2, "words", words, (int)sizeof(words)) && strcmp(words, "World") == 0 &&
+                 !extra_int(extra, 3, "weight", 0, &number) && !extra_int(extra, 1, "words", 0, &number) && !extra_int(extra, 1, "weight", 3, &number),
+                 "extra tables: a record's fields are not read by their names");
+
+    /* A later file changes one field of one record of that table. */
+    memset(&later, 0, sizeof(later));
+    mod_head(&later, "LATER.DAT", "FINERY.DAT");
+    note[0].weight[1] = EXT_NOTE_WEIGHT_LATER;
+    fields[0] = 0; fields[1] = field_of(&note_schema, "weight");
+    rec_put_rows(put_mem, &later, &note_schema, note, 1, fields, 2);
+    check_expect(maindat_merge(later.bytes, later.n, "LATER.DAT") && extra->count == 2 && extra_int(extra, 1, "weight", 1, &number) && number == EXT_NOTE_WEIGHT_LATER &&
+                 extra_text(extra, 1, "words", words, (int)sizeof(words)) && strcmp(words, "Hello") == 0,
+                 "extra tables: a later file's one field did not change that field alone");
+    printf("extension: %d settings, %d templates and a mod's, %d places in men's clothing, a mod's own table of %d records\n", GS_COUNT, template_table()->count - 1,
+           item_kinds(ITEM_GROUP_MENS_CLOTHING), extra ? extra->count : 0);
+    free(mod.bytes); free(later.bytes);
+
+    /* MAIN.DAT alone again: the defaults, FALL.EXE's groups, and no table of a mod's. */
+    maindat_reset();
+    maindat_merge(g_main.bytes, g_main.n, MAINDAT_NAME);
+    maindat_apply();
+    check_expect(DYE_KEEP_CHANCE == settings_default(GS_DYE_KEEP_CHANCE) && ARMOR_LEATHER_CHANCE == settings_default(GS_ARMOR_LEATHER_CHANCE) &&
+                 item_kinds(ITEM_GROUP_MENS_CLOTHING) == mens && !maindat_extra("NOTE") && maindat_extra_count() == 0,
+                 "extension: MAIN.DAT alone did not put the settings, the groups and the tables back");
 }
 
 /*
@@ -4697,6 +4820,7 @@ int check_dagger(const char *root_in)
     mem_init();
     vfs_mount(root);
     check_data();
+    check_extension();
     check_smooth();
     check_jambs();
     check_stair_slits();

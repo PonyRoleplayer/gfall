@@ -1,0 +1,35 @@
+# An example mod of the extension system (docs/extending.md): a rule's number, a new piece of clothing, and a table of the mod's own.
+needs = MAIN.DAT
+
+# A setting, by its name: clothing is left undyed less often.
+[setting dye_keep_chance]
+value = 10
+
+# A new item template. FALL.EXE's are 0..287.
+[template 288]
+name = Brocade doublet
+weight = 2
+condition = 150
+value = 45
+variants = 4
+draw_order = 40
+# Its pictures are FALL.EXE's "Straps" (template 141): on the ground archive 204 record 0, worn archive 239 record 0. Clothing's worn picture is the first body shape's;
+# the game adds an archive a body shape, so a mod with clothing pictures of its own ships one TEXTURE.### a shape (docs/extending.md, 4).
+dropped_image = 26112
+inventory_image = 30592
+rarity = 6
+
+# Its place: men's clothing is group 6, and FALL.EXE lists 41 kinds there (0..40), so the next free place is 41.
+[itemgroup 6*256+41]
+template = 288
+slot = 17
+
+# A table of the mod's own: the program keeps it, and code written for it reads it by tag and field name.
+[table NOTE note]
+field = id u4
+field = words s32
+field = weight i2 3
+
+[note 1]
+words = Hello
+weight = 0, 7, 0

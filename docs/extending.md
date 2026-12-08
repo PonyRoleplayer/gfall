@@ -1,0 +1,170 @@
+# Extending the game: mods
+
+How a person who is not us adds to the game or changes it: new items and clothing, other numbers for the rules, tables of their own, their own pictures. The user's order of 2026-12-08, with Morrowind and Oblivion as the examples. This is the design and the record of what is built; the record file itself, MAIN.DAT's first run and dfrec are `docs/data.md`.
+
+Read this before adding a rule number to the game layer, a table to MAIN.DAT, or a reader of a file a mod may replace.
+
+## What the examples do, and what we take
+
+Morrowind's `Data Files` and Oblivion's `Data` are one folder each:
+
+| There | What it is | Here |
+| --- | --- | --- |
+| `Morrowind.esm`, `Oblivion.esm` | the base game's records: typed records by tag (`WEAP`, `ARMO`, `CLOT`, `MISC`, `GMST`...) | `DATA\MAIN.DAT`, cooked on the player's machine from their own ARENA2 and FALL.EXE's tables |
+| `*.esp`, the expansions' `.esm` | a mod: records that add to the base or replace its records by id | `DATA\NAME.DAT`, merged by id and by field |
+| `Morrowind.ini`'s `GameFile` lines, `DLCList.txt` | the load order; a later file wins | `DATA\LOADORDR.TXT` |
+| `GMST` (1,449 in Morrowind.esm, 301 of them numbers: `fRepairMult`, `fJumpAcroMultiplier`...) | the rules' numbers, by name, outside the program | the `GSET` table, `[setting name]` |
+| `Morrowind.bsa`, and loose `Textures\`, `Meshes\` over it | art in an archive; a loose file of the same name wins, a new name adds | ARENA2 as it is; `DATA\TEXTURES\TEXTURE.###` over it |
+| a master a plugin depends on | refused or warned when missing | `needs = FILE.DAT` (`HEAD`'s `NEEDS`) |
+
+What we do not take: scripts, dialogue trees, a per-reference world (cells full of placed objects). Daggerfall's world is made from blocks and seeds; a mod of the world is a later design.
+
+What we do better for this machine: a mod carries only the fields it changes (an `.esp` replaces the whole record, so two mods that touch one record fight; ours merge unless they set the same field), and everything is resolved once at start: nothing a mod adds costs a search in a frame.
+
+## A mod, as a player has it
+
+```
+GFALL.EXE
+ARENA2\                 Daggerfall's own files, never changed, never copied
+DATA\MAIN.DAT           the base tables, made by the first run
+DATA\LOADORDR.TXT       one mod's file name a line, in order; # starts a comment
+DATA\FINERY.DAT         a mod's records
+DATA\TEXTURES\          a mod's pictures: TEXTURE.### files
+```
+
+Installing a mod is copying its `.DAT` and its pictures into `DATA\` and adding one line to `LOADORDR.TXT`. Removing it is taking the line out. There is one `TEXTURES` folder for all mods, as Morrowind has one `Textures`: two mods that ship the same file name overwrite each other on the disk, and the player sees which they copied last.
+
+A mod is made as text and built with dfrec (`docs/data.md`, The tool):
+
+```
+needs = MAIN.DAT
+
+[setting dye_keep_chance]     # a rule's number, by name
+value = 10
+
+[template 288]                # a new item template: the base has 0..287
+name = Brocade doublet
+weight = 2
+condition = 150
+value = 45
+dropped_image = 26112        # on the ground: archive 204, record 0 (archive * 128 + record)
+inventory_image = 30592      # worn: archive 239, record 0, FALL.EXE's "Straps"; a mod's own would be its TEXTURE.###
+rarity = 6
+
+[itemgroup 6*256+41]          # men's clothing (group 6), the next free place (FALL.EXE lists 0..40)
+template = 288
+slot = 17
+```
+
+## The four things a mod can do
+
+### 1. Change a number a rule reads: settings (`GSET`)
+
+**Built.** A setting is one number with a name: a chance, a price, a duration, a multiplier. The program used to hold each as a `#define`; a setting is the same name, read from a table a mod can change.
+
+- **One list declares them all:** `src/game/dagger/tables/settings.def`, one line a setting: its C name, its default (FALL.EXE's number, or ours), and what it is. The line makes an enum entry (`GS_DYE_KEEP_CHANCE`), a row of `GSET` in MAIN.DAT, and a macro of the old name: `DYE_KEEP_CHANCE` now reads `gs_int[GS_DYE_KEEP_CHANCE]`. Code that used the `#define` does not change.
+- **In text a setting is its name in lower case:** `[setting dye_keep_chance]`. A record's id is an integer, so the id of a setting is a hash of its name (FNV-1a, 31 bits; `setting_id`), which dfrec computes when a section's id is a name, and turns back into the name in a dump. hostcheck fails if two names of the list ever hash alike.
+- **The owner keeps the name and the comment.** The header that owned the `#define` still has it, as `#define DYE_KEEP_CHANCE GSI(DYE_KEEP_CHANCE)` under the comment that says what the rule is and where FALL.EXE has it; `settings.def` holds the default and the limits. A row of `GSET` also carries a `note`, a line of plain words DATFALL and a dump show beside the value.
+- **Integers and floats:** `GS_INT` and `GS_FLOAT` lines; the row has `value` (integer) and `real` (float) and the program reads the one its line declares.
+- **Read cost:** one load from a static array. No search, no call. What is lost against a `#define` is constant folding (a division by a setting is a real division, some 40 cycles on the P55C): a loop that runs per face or per texel keeps its numbers compiled in, and a per-frame rule that divides by a setting many times reads it into a local first.
+- **Defaults are compiled in.** With no MAIN.DAT merged (a test that never cooks one) every setting has its default. A mod's value for a name the program does not have is kept in the table and ignored (a mod made for a newer build still loads).
+- **Limits come from the line:** each setting has a least and a most (`GS_INT(name, default, least, most, ...)`), and a mod's value outside them is held to them with a log line. A chance stays 0..100; a count the code uses to size nothing stays sane.
+
+**What becomes a setting, and what does not** (the rule for new code, with `AGENTS.md`'s rule on magic numbers):
+- **A setting:** a number a modder could want another value for, and the game still works with it: a chance, a roll's range, a price or a multiplier, a duration, a distance of a rule, a level threshold, a count that is not an array's length.
+- **Not a setting, a `#define` as before:** an array's length, a bit or a flag, a file format's offset, an id that names a record (those become records: 2 below), a text id, anything a `switch` or a static initialiser needs at compile time, and anything in a per-face or per-texel loop.
+- **Not the game's at all:** the engine's numbers (the fog, the cull, the mixer) stay the engine's, given by setters (`docs/data.md`, The rule); a game setting may feed a setter.
+
+**Migration.** The game layer has some thousands of named rule numbers. They move in batches, a module at a time, each batch a commit: take the `#define` out of its header (the comment stays, saying the name is a setting now), add the line to `settings.def`, run the suites (the values are the same, so every test passes unchanged). The first batch, 23 settings, is the making of items (`itemdefs.h`: the material roll, the armour's chances, the dye, the arrows' stack, a book's worth), the creatures' hunt (`ai.h`, `dungeon.h`: the three counts before giving up) and how long the player stays wanted (`law.h`). `docs/magic-numbers-gap.md` lists what is left by module.
+
+### 2. Add or change a thing: records
+
+**Built for item templates and their groups; the tables in `docs/data.md` as before.** A table is rows by id; a mod's row with a new id adds a thing, with an id that exists changes only the fields it names.
+
+The game's own rule tables are still mostly C arrays generated from FALL.EXE (`tables/*data.h`, read through `*defs.c`). They move into MAIN.DAT table by table: the generated array becomes what the first run cooks from (as `classic.c` is), and the accessor reads the merged records. The accessor's signature does not change, so the rules do not.
+
+- **`TMPL` (`template`)**: FALL.EXE's 288 item templates by their index: name, weight, condition, value, variants, draw order, flags, the dropped and the inventory picture, rarity, capacity. A mod adds 288 and up.
+- **`IGRP` (`itemgroup`)**: which template is at each place of each of the 29 item groups, id = group × 256 + index, with the equipment slot the thing is worn or held in (`slot`; -1, a new row's default, for a thing that is not worn). FALL.EXE's rule for the slot (by group, and two tables for clothing) is worked out when the rows are cooked, so a mod's new armour, ring or shirt names its slot like any other. One template may be listed in several groups (classic lists the plants in two). A mod lists its template at the next free index of a group; `item_kinds(group)` grows, and everything that rolls "an item of this group" (shops' shelves, loot, the item maker) can roll it.
+- **Bound once:** after the last file is merged `templates_bind` copies the rows into the arrays `item_def`, `item_kinds`, `template_index` and `item_slot` read (`maindat_apply`). A lookup in play is an array read, as before.
+- **Limits:** `ITEM_TEMPLATES_MOST` 512 templates, `ITEM_GROUP_KINDS_MOST` 128 places a group (128 keeps an item's index in a signed byte wherever one is kept so). A row past a limit, a place that lists a template no file has, and a place after a gap in its group are not used, each with a log line.
+- **With no MAIN.DAT merged** (a test that reads an item before any) the lookups bind FALL.EXE's own rows, so they never answer from empty tables.
+- **What a mod's item does not have yet:** the numbers that are still arrays by a group's index. A new weapon has no damage, sound or skill (`weapon_damage` answers 0 past FALL.EXE's 19) and a new piece of clothing takes no special dye or style, until those tables are records too (next, below). A new template in an existing group is otherwise a full item: made, named, priced, weighed, described, stocked and worn.
+
+Next, in this order (each is the same three steps: schema, cook, bind): materials (the ten metals' shares, values, weights), the weapons' numbers (damage, sound, skill), the loot lists and the shops' stock lists, the clothing's styles and dyes, books, then the tables under `play/` that are still `static const` (the potions' recipes, the spell shop). The legacy tables `ITEM`, `WEAP`, `ARMR`, `MATL`, `LOOT` and `LDUN` are the retired first game's, by Daggerfall Unity's ids; only DATFALL's Items view reads them. They are replaced as the game's own tables arrive, and DATFALL moved to those.
+
+**Ids.** A record's id is an integer. In dfrec's text an id may be:
+- a number: `[enemy 200]`;
+- a sum of products: `[itemgroup 6*256+32]`, for the tables whose id is two numbers packed (group and index, month and day);
+- a name: `[setting dye_keep_chance]`, hashed. For settings only today; a table of named things (a mod's own) can use names the same way.
+
+Two mods that add the same new id overwrite each other's fields, the later winning. Until ids are namespaced, a mod's notes say which ids it takes; the base's free ranges are in each table's line above.
+
+### 3. Add a table of its own: extra tables
+
+**Built (kept and readable; nothing in the base game reads one yet).** A chunk whose tag no table of the program has is no longer dropped: it is merged by id and by field name into an **extra table**, as DATFALL's book already does. The first file that brings a tag gives the table its fields (a later file changes and adds records, but a field it adds is not taken). Game code, and later a script, reads it by tag and field name (`maindat_extra`, `extra_int`, `extra_text`; `maindat_find` answers for it too). Limits: `EXTRA_TABLES` 16 tables, `EXTRA_BYTES` 64 KB of rows in all, `EXTRA_ROW_MOST` 512 bytes a row, kept for the process; a chunk past them is not kept, and the merge's log line counts it.
+
+A table the program reads gets a row struct and a `RecSchema` (`docs/data.md`, The tables); `maindat.c`'s list of tables is one array of functions now, a line a table.
+
+dfrec builds a chunk for a table it has no schema for from a declaration in the text:
+
+```
+[table NOTE note]             # tag, name in text
+field = id u4                 # the id first: one integer
+field = words s32             # text of 32 bytes
+field = weight i2 3           # an array of three
+
+[note 1]
+words = Hello
+weight = 0, 7, 0
+```
+
+The types are `i1 i2 i4 u1 u2 u4 f4` and `sN`. A dump of a file that carries such a table prints the declaration from the chunk's own field list, so the text builds again.
+
+### 4. Bring pictures: `DATA\TEXTURES`
+
+**Built for `TEXTURE.###`.** A file `DATA\TEXTURES\TEXTURE.###` is read instead of ARENA2's of that name, or beside them when ARENA2 has none of that number. Item pictures, clothing, creatures, flats, walls: everything the game draws from a texture archive (`inventory_image` = archive × 128 + record).
+
+- **Scanned once:** `texture_mods_scan` (`formats/texture.c`) lists the folder at start (`maindat_start`) and keeps a bit a number. Opening a picture asks the bits, never the disk: a game with no mods pays nothing, and no open is tried twice. The names are matched whatever their case.
+- **Numbers:** the reader takes archives 0..511 (`FILE_CACHE`), and ARENA2 uses 472 of them. A mod's new archives go where ARENA2 has none, 40 numbers in the shipped game: 21, 32, 34, 51, 52, 78, 187..189, 191..193, 196, 219..232, 243, 244, 294, 367, 373, 421, 441, 471, 472, 496..499. Raising `FILE_CACHE` gives more (a table of that many entries, and three-digit names end at 999).
+- **Which picture an item shows** is its template's `dropped_image` and `inventory_image`, archive × 128 + record. For clothing and armour the worn picture is the first body shape's: the game adds one archive a body shape (0..3, `body_shape`), and four more for a man in armour, as FALL.EXE lays its archives out. A mod with worn pictures of its own ships an archive a shape, in a row of free numbers.
+- **Not verified:** a template whose picture names an archive no file has. Nothing in the tables refuses it; what the inventory screen draws for it has not been looked at on the host or the VM. The example mod uses FALL.EXE's own pictures for that reason.
+- **The card:** a mod's picture obeys the same limits as the game's (`AGENTS.md`, Textures): the 2 MB card's budget does not grow. hostcheck's sum is over the base game alone; a mod that fills a place's budget loses detail there first (`docs/memory.md`, Detail).
+- **Format:** Daggerfall's own `TEXTURE.###` layout, so the original tools and Daggerfall Unity's exporters work. A plainer format (a BMP a record) is a tool's job: `dfrec pack` (planned) builds the archive from pictures.
+
+Later, the same way: `DATA\MESHES` over ARCH3D.BSA (by the model's id), `DATA\SOUND` over DAGGER.SND, `DATA\MUSIC` over MIDI.BSA, `DATA\QUESTS` for `.QBN`/`.QRC` (the `QUES` table already names quest files).
+
+## What a save needs
+
+A save holds items by group and index and creatures by kind, so a save made with a mod that adds things needs that mod. Planned, not built: the save's header lists the files merged when it was made (`maindat_merged_name`), and a load with another list warns before it goes on. Today a missing mod's item is an item the tables do not have: `item_def` answers 0 and the screens show it without a name.
+
+## The order of a start
+
+1. `maindat_start`: MAIN.DAT read, or cooked when missing or stale (`MAINDAT_VERSION`); then each file of `LOADORDR.TXT`, in order, each after its `needs`.
+2. `maindat_apply`: the settings' values into `gs_int` and `gs_float` (`settings_bind`), the item templates and groups into their arrays (`templates_bind`), the weather's looks and the calendar to the engine.
+3. `texture_mods_scan`: the pictures a mod brought.
+4. The game starts. Nothing above runs again.
+
+## Tests
+
+- `check_dagger.c`, `check_extension`: every setting's default is its row in the cooked MAIN.DAT; no two names hash alike; a mod's value is read by the old `#define`'s name, and one past its limit is held; a mod's template and its place in a group are found by `item_def`, counted by `item_kinds` and worn in its slot, the base's 288 unchanged; a place of a template no file has is not listed; an extra table is kept with its fields and a second file changes one field of it; MAIN.DAT alone puts all of it back.
+- `check_combat.c`, `mod_clothing`: in play, a mod's kind of men's clothing is made by `item_create`, named and described by its template, and worn.
+- `check_game.c`, `check_mod_pictures`: a `TEXTURE.###` in `DATA\TEXTURES` is read for a number ARENA2 lacks, and wins over ARENA2's for a number it has; with the files gone ARENA2 is what it was.
+- `datacheck` (dfrec, `make hostcheck`): `tests/data/finery.txt`, the example above with a declared table, builds; its dump shows the setting by name and the product id as its number, and builds again to the same text.
+
+## Not yet
+
+- Removing a record (a mod can add and change, not delete).
+- Namespaced ids, so two mods cannot take the same new id.
+- The save's list of mods.
+- The rest of the C tables as records, and the rest of the rule numbers as settings (the order is above).
+- A mod's meshes, sounds, songs, quests and text (`TEXT.RSC` strings by id).
+- A construction set that writes: DATFALL shows every table and every merged mod, read-only.
+
+## Built on 2026-12-08, and what it changed
+
+- `tables/settings.def`, `settings.h`, `settings.c`: the settings; `GSET` in MAIN.DAT.
+- `tables/itemdefs.c`, `itemdefs.h`: `TMPL` and `IGRP`, `templates_bind`; `itemdata.h` (generated from FALL.EXE) is the importer's source only. `itemdefs.c` moved to the tables every program links (`TABLES_SRC`), since `maindat.c` names its tables.
+- `tables/maindat.c`: the table list as one array, the extra tables, `maindat_apply` binding the settings and the templates, the picture scan at the end of `maindat_start`. `MAINDAT_VERSION` 22: every MAIN.DAT is cooked again at the next start.
+- `formats/texture.c`: a mod's picture files.
+- `apps/dfrec`: ids as names and as products, a declared table, a dump that names settings and declares a mod's own table.
+- The game plays the same with no mod: every setting's default is the number its `#define` had, and the 288 templates and their groups come through the records unchanged (the suites pass unchanged).

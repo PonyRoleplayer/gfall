@@ -18,6 +18,23 @@
  * field is the schema's name; a list fills an array from its start;
  * text runs to the end of the line. # starts a comment line. An error
  * names the file and line, and nothing is written.
+ *
+ * An id (docs/extending.md, Ids) is a number, a sum of products of
+ * numbers for the tables whose id packs two (6*256+32), or a name, which
+ * is hashed (setting_id): [setting dye_keep_chance]. A dump prints the
+ * name where a record's id is its name's hash.
+ *
+ * A mod's own table, one the program has no schema for, is declared
+ * before its records (docs/extending.md, 3): its tag and its name in the
+ * text, then a line a field, the id first: a name, a type (i1 i2 i4 u1
+ * u2 u4 f4, or sN for text of N bytes) and, for an array, how many.
+ *
+ *   [table NOTE note]
+ *   field = id u4
+ *   field = words s32
+ *   field = weights i2 3
+ *   [note 1]
+ *   words = Hello
  */
 
 #include <stdio.h>
@@ -28,6 +45,7 @@
 #include "engine/assets/vfs.h"
 #include "engine/core/mem.h"
 #include "game/dagger/tables/maindat.h"
+#include "game/dagger/tables/settings.h"
 
 #define LINE 512
 /* Records one built file holds at most, and the needs it names. */
@@ -106,7 +124,10 @@ static int cmd_dump(const char *path, const char *only)
     df_u8 *b;
     df_u32 n;
     df_u32 pos;
+    /* The tags of the mod's own tables declared so far in this dump, each once. */
+    char declared[128];
 
+    declared[0] = 0;
     b = read_file(path, &n);
     if (!b) {
         return 1;
@@ -134,6 +155,29 @@ static int cmd_dump(const char *path, const char *only)
         t = maindat_find(c.tag);
         head = strcmp(c.tag, rec_head_schema.tag) == 0;
         table = t ? t->schema->table : c.tag;
+        if (!t && !head && !strstr(declared, c.tag) && strlen(declared) + 6 < sizeof(declared)) {
+            /* A table the program has no schema for: a mod's own. Its declaration, from the chunk's own field list, so the text builds again. */
+            int i;
+
+            strcat(declared, c.tag);
+            strcat(declared, " ");
+            printf("[table %s %s]\n", c.tag, c.tag);
+            for (i = 0; i < v.nfield; i++) {
+                char fname[REC_NAME];
+                int type;
+                int fsize;
+                int count;
+
+                rec_view_field(&v, i, fname, &type, &fsize, &count);
+                if (type == REC_TEXT) {
+                    printf("field = %s s%d\n", fname, fsize);
+                } else if (count > 1) {
+                    printf("field = %s %c%d %d\n", fname, type == REC_FLOAT ? 'f' : type == REC_INT ? 'i' : 'u', fsize, count);
+                } else {
+                    printf("field = %s %c%d\n", fname, type == REC_FLOAT ? 'f' : type == REC_INT ? 'i' : 'u', fsize);
+                }
+            }
+        }
         for (r = 0; r < v.nrow; r++) {
             df_i32 iv;
             float fv;
@@ -175,7 +219,36 @@ static int cmd_dump(const char *path, const char *only)
                 continue;
             }
             rec_view_value(&v, r, 0, 0, &iv, &fv, text, (int)sizeof(text));
-            printf("[%s %d]\n", table, (int)iv);
+            {
+                /* A record whose id is the hash of its own name is shown by the name, as a mod's text names it. */
+                df_i32 id = iv;
+                int named = 0;
+
+                for (i = 1; i < v.nfield && !named; i++) {
+                    char fname[REC_NAME];
+                    int type;
+                    int fsize;
+                    int count;
+
+                    rec_view_field(&v, i, fname, &type, &fsize, &count);
+                    if (type == REC_TEXT && strcmp(fname, "name") == 0) {
+                        rec_view_value(&v, r, i, 0, &iv, &fv, text, (int)sizeof(text));
+                        named = text[0] && !strchr(text, ' ') && (df_i32)setting_id(text) == id;
+                    }
+                }
+                /* A setting a mod changed carries its value alone: its name is the program's, found by the id. */
+                for (i = 0; !named && t == setting_table() && *settings_name(i); i++) {
+                    if ((df_i32)setting_id(settings_name(i)) == id) {
+                        strcpy(text, settings_name(i));
+                        named = 1;
+                    }
+                }
+                if (named) {
+                    printf("[%s %s]\n", table, text);
+                } else {
+                    printf("[%s %d]\n", table, (int)id);
+                }
+            }
             for (i = 1; i < v.nfield; i++) {
                 char fname[REC_NAME];
                 int type;
@@ -308,11 +381,145 @@ static int fail(const char *path, int line, const char *what, const char *s)
     return 0;
 }
 
+/*
+ * A mod's own tables, declared in the text ([table TAG name]): a schema made from the field lines, each field laid after the last (a number on its own size's boundary), as the
+ * game lays an extra table out when it meets the chunk (maindat.c, extra_for).
+ */
+#define DECLARED_MAX 16
+typedef struct Declared {
+    RecTable table;
+    RecSchema schema;
+    RecField field[REC_FIELDS];
+    char name[REC_FIELDS][REC_NAME];
+    char tag[5];
+    char text[REC_NAME];
+    int size;
+} Declared;
+static Declared g_declared[DECLARED_MAX];
+static int g_ndeclared;
+
+static RecTable *find_table(const char *name)
+{
+    RecTable *t;
+    int i;
+
+    t = maindat_find(name);
+    for (i = 0; !t && i < g_ndeclared; i++) {
+        if (strcmp(g_declared[i].tag, name) == 0 || strcmp(g_declared[i].text, name) == 0) {
+            t = &g_declared[i].table;
+        }
+    }
+    return t;
+}
+
+/* A declared table's next field from "name type [count]"; 0 when it is not one, or there is no room for it in a record. */
+static int declare_field(Declared *d, const char *val)
+{
+    char name[64];
+    char type[16];
+    RecField *f;
+    int count;
+    int size;
+    int kind;
+    int align;
+    int got;
+
+    count = 1;
+    got = sscanf(val, "%63s %15s %d", name, type, &count);
+    if (got < 2 || strlen(name) >= REC_NAME || d->schema.nfield == REC_FIELDS || count < 1) {
+        return 0;
+    }
+    size = atoi(type + 1);
+    if (type[0] == 's' && size >= 1 && size <= 255 && got == 2) {
+        kind = REC_TEXT;
+    } else if ((type[0] == 'i' || type[0] == 'u') && (size == 1 || size == 2 || size == 4)) {
+        kind = type[0] == 'i' ? REC_INT : REC_UINT;
+    } else if (type[0] == 'f' && size == 4) {
+        kind = REC_FLOAT;
+    } else {
+        return 0;
+    }
+    /* The id comes first and is one integer. */
+    if (d->schema.nfield == 0 && (kind == REC_TEXT || kind == REC_FLOAT || count != 1)) {
+        return 0;
+    }
+    align = kind == REC_TEXT ? 1 : size;
+    d->size = (d->size + align - 1) / align * align;
+    if (d->size + size * count > (int)sizeof(((Built *)0)->row)) {
+        return 0;
+    }
+    f = &d->field[d->schema.nfield];
+    strcpy(d->name[d->schema.nfield], name);
+    f->name = d->name[d->schema.nfield];
+    f->type = (df_u8)kind;
+    f->size = (df_u8)size;
+    f->count = (df_u16)count;
+    f->offset = (df_u16)d->size;
+    d->size += size * count;
+    d->schema.nfield++;
+    d->schema.row_size = (df_u16)((d->size + 3) / 4 * 4);
+    return 1;
+}
+
+/*
+ * A section's id: a number, a sum of products of numbers (6*256+32: an id that packs two), or a name, which is hashed as a setting's is (setting_id). 0 when it is none of them
+ * or out of an id's range.
+ */
+static int parse_id(const char *s, df_i32 *id)
+{
+    long long sum;
+    long long product;
+    char *end;
+
+    if (!*s) {
+        return 0;
+    }
+    if (!(*s >= '0' && *s <= '9') && *s != '-') {
+        if (strpbrk(s, " \t*+")) {
+            return 0;
+        }
+        *id = (df_i32)setting_id(s);
+        return 1;
+    }
+    sum = 0;
+    for (;;) {
+        product = 1;
+        for (;;) {
+            long long v;
+
+            v = strtoll(s, &end, 0);
+            if (end == s) {
+                return 0;
+            }
+            product *= v;
+            s = end;
+            while (*s == ' ') {
+                s++;
+            }
+            if (*s != '*') {
+                break;
+            }
+            s++;
+        }
+        sum += product;
+        if (*s != '+') {
+            break;
+        }
+        s++;
+    }
+    if (*s || sum < -2147483647LL - 1 || sum > 2147483647LL) {
+        return 0;
+    }
+    *id = (df_i32)sum;
+    return 1;
+}
+
 static int parse(const char *path)
 {
     FILE *f;
     char buf[LINE];
     Built *cur;
+    Declared *declaring;
     int line;
 
     f = fopen(path, "r");
@@ -321,6 +528,7 @@ static int parse(const char *path)
         return 0;
     }
     cur = 0;
+    declaring = 0;
     line = 0;
     while (fgets(buf, sizeof(buf), f)) {
         char *s;
@@ -337,19 +545,49 @@ static int parse(const char *path)
         }
         if (*s == '[') {
             char name[64];
-            long id;
+            char rest[128];
+            df_i32 id;
             RecTable *t;
+            size_t len;
 
-            if (sscanf(s, "[%63s %ld]", name, &id) != 2 || s[strlen(s) - 1] != ']') {
+            len = strlen(s);
+            rest[0] = 0;
+            if (len < 3 || s[len - 1] != ']' || sscanf(s, "[%63s %127[^]]", name, rest) != 2) {
                 fclose(f);
                 return fail(path, line, "a section is [table id]", s);
             }
-            t = maindat_find(name);
+            if (strcmp(name, "table") == 0) {
+                /* A mod's own table declared: its tag and its name in the text; its fields follow. */
+                char tag[16];
+                char text[64];
+
+                if (sscanf(rest, "%15s %63s", tag, text) != 2 || strlen(tag) != 4 || strlen(text) >= REC_NAME || find_table(tag) || find_table(text)
+                    || g_ndeclared == DECLARED_MAX) {
+                    fclose(f);
+                    return fail(path, line, "a declaration is [table TAG name], of a tag of four letters and a name no table has", s);
+                }
+                declaring = &g_declared[g_ndeclared++];
+                memset(declaring, 0, sizeof(*declaring));
+                strcpy(declaring->tag, tag);
+                strcpy(declaring->text, text);
+                declaring->schema.tag = declaring->tag;
+                declaring->schema.table = declaring->text;
+                declaring->schema.field = declaring->field;
+                declaring->table.schema = &declaring->schema;
+                cur = 0;
+                continue;
+            }
+            declaring = 0;
+            t = find_table(name);
             if (!t) {
                 fclose(f);
                 return fail(path, line, "no such table", name);
             }
-            cur = built_for(t, (df_i32)id);
+            if (!parse_id(trim(rest), &id)) {
+                fclose(f);
+                return fail(path, line, "an id is a number, a sum of products (6*256+32) or a name", rest);
+            }
+            cur = built_for(t, id);
             if (!cur) {
                 fclose(f);
                 return fail(path, line, "too many records, or an id out of range", 0);
@@ -364,6 +602,13 @@ static int parse(const char *path)
         *eq = 0;
         key = trim(s);
         val = trim(eq + 1);
+        if (declaring) {
+            if (strcmp(key, "field") == 0 && declare_field(declaring, val)) {
+                continue;
+            }
+            fclose(f);
+            return fail(path, line, "a declared table's line is field = name type [count], the id first: i1 i2 i4 u1 u2 u4 f4 or sN", val);
+        }
         if (!cur) {
             if (strcmp(key, "needs") == 0 && g_nneeds < NEEDS_MAX && strlen(val) < REC_NAME) {
                 strcpy(g_needs[g_nneeds++], val);

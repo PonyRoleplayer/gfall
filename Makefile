@@ -157,6 +157,8 @@ FORMATS_SRC := \
 # Daggerfall's rules for dressing a place.
 TABLES_SRC := \
 	src/game/dagger/tables/maindat.c \
+	src/game/dagger/tables/settings.c \
+	src/game/dagger/tables/itemdefs.c \
 	src/game/dagger/tables/classic.c \
 	src/game/dagger/tables/classic_enemies.c \
 	src/game/dagger/tables/classic_careers.c \
@@ -224,7 +226,6 @@ GFALL_GAME_SRC := \
 	src/game/dagger/formats/lore.c \
 	src/game/dagger/formats/interior.c \
 	src/game/dagger/tables/tables.c \
-	src/game/dagger/tables/itemdefs.c \
 	src/game/dagger/tables/shopdefs.c \
 	src/game/dagger/tables/datedefs.c \
 	src/game/dagger/tables/holidaydefs.c \
@@ -466,8 +467,9 @@ build/dfrec: apps/dfrec/main.c tests/host_card.c $(HOST_SRC) | deps-host
 	$(HOST_CC) $(HOST_CFLAGS) -o $@ apps/dfrec/main.c tests/host_card.c $(HOST_SRC)
 
 # MAIN.DAT cooked, dumped to text, built again from the text and merged
-# to the same records; the example mod built; a misspelled field fails
-# with its line.
+# to the same records; the example mods built (finery.txt is the extension
+# system's: a setting by name, an id as a product, a declared table), its
+# dump built again to the same records; a misspelled field fails with its line.
 datacheck: build/dfrec
 	mkdir -p build/data
 	./build/dfrec import daggerfall/DAGGER/ARENA2 build/data/MAIN.DAT
@@ -475,6 +477,15 @@ datacheck: build/dfrec
 	./build/dfrec build build/data/main.txt build/data/MAIN2.DAT
 	./build/dfrec same build/data/MAIN.DAT build/data/MAIN2.DAT
 	./build/dfrec build tests/data/goblins.txt build/data/GOBLINS.DAT
+	./build/dfrec build tests/data/finery.txt build/data/FINERY.DAT
+	./build/dfrec dump build/data/FINERY.DAT > build/data/finery.txt
+	grep -q '^\[setting dye_keep_chance\]' build/data/finery.txt
+	grep -q '^\[itemgroup 1577\]' build/data/finery.txt
+	grep -q '^\[table NOTE NOTE\]' build/data/finery.txt
+	./build/dfrec build build/data/finery.txt build/data/FINERY2.DAT
+	./build/dfrec dump build/data/FINERY2.DAT > build/data/finery2.txt
+	tail -n +2 build/data/finery.txt > build/data/finery.body
+	tail -n +2 build/data/finery2.txt | cmp - build/data/finery.body
 	! ./build/dfrec build tests/data/misspelled.txt build/data/BAD.DAT 2> build/data/bad.log
 	grep -q 'misspelled.txt:4: no such field' build/data/bad.log
 	test ! -e build/data/BAD.DAT
@@ -558,6 +569,8 @@ DAT_SRC := \
 	src/game/dagger/formats/spells.c \
 	src/game/dagger/formats/bsa.c \
 	src/game/dagger/tables/maindat.c \
+	src/game/dagger/tables/settings.c \
+	src/game/dagger/tables/itemdefs.c \
 	src/game/dagger/tables/classic.c \
 	src/game/dagger/tables/classic_enemies.c \
 	src/game/dagger/tables/classic_careers.c \

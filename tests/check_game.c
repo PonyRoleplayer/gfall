@@ -1,3 +1,5 @@
+#include "engine/platform/fs.h"
+#include "game/dagger/formats/texture.h"
 #include "check_world.h"
 #include "game/dagger/play/state.h"
 #include "../apps/gfall/seam.h"
@@ -1590,6 +1592,59 @@ static void events_off(void)
     config_set(&c);
 }
 
+/*
+ * A mod's pictures (docs/extending.md, 4): a TEXTURE.### in DATA\TEXTURES beside the program is read where ARENA2 has no archive of that number, and instead of ARENA2's where
+ * it has one. The folder is listed once (texture_mods_scan); with the files gone and the folder listed again ARENA2 is what it was. The suites' own folder beside the root
+ * (build/gfall-suite-data), never the install's. The rat's archive stands in for a mod's file, under a number ARENA2 leaves free and over the corpses' archive.
+ */
+#define MOD_PICTURE_NEW 499
+#define MOD_PICTURE_OVER 401
+#define MOD_PICTURE_FROM 255
+/* Room for a picture file's own name, TEXTURE.###. */
+#define MOD_PICTURE_NAME 12
+static int mod_picture_put(int file, const df_u8 *bytes, df_u32 n)
+{
+    char path[TEXTURE_PATH], name[MOD_PICTURE_NAME];
+
+    texture_filename(file, name, (int)sizeof(name));
+    snprintf(path, sizeof(path), "%s\\%s", TEXTURE_MODS_DIR, name);
+    return fs_create(path) && fs_append(bytes, n) && fs_finish();
+}
+static void mod_picture_drop(int file)
+{
+    char path[TEXTURE_PATH], name[MOD_PICTURE_NAME];
+
+    texture_filename(file, name, (int)sizeof(name));
+    snprintf(path, sizeof(path), "%s\\%s", TEXTURE_MODS_DIR, name);
+    fs_delete(path);
+}
+static void check_mod_pictures(void)
+{
+    const df_u8 *bytes;
+    df_u32 n;
+    int was_new, was_over, from, w = 0, h = 0, fw = 0, fh = 0, found;
+
+    mod_picture_drop(MOD_PICTURE_NEW); mod_picture_drop(MOD_PICTURE_OVER);
+    texture_mods_scan();
+    was_new = texture_record_count(MOD_PICTURE_NEW); was_over = texture_record_count(MOD_PICTURE_OVER); from = texture_record_count(MOD_PICTURE_FROM);
+    bytes = vfs_read("TEXTURE.255", &n);
+    check_expect(bytes && was_new == 0 && was_over > 0 && from > 0 && from != was_over && texture_size(MOD_PICTURE_FROM, 0, &fw, &fh),
+                 "mod pictures: ARENA2 is not as the check takes it (no archive 499, the rat's and the corpses' of different sizes)");
+    if (!bytes) { return; }
+    check_expect(fs_make_dirs(TEXTURE_MODS_DIR) && mod_picture_put(MOD_PICTURE_NEW, bytes, n) && mod_picture_put(MOD_PICTURE_OVER, bytes, n),
+                 "mod pictures: the files could not be written beside the suites' root");
+    found = texture_mods_scan();
+    check_expect(found == 2 && texture_mod(MOD_PICTURE_NEW) && texture_mod(MOD_PICTURE_OVER) && !texture_mod(MOD_PICTURE_FROM), "mod pictures: the scan did not find the two files, or found more");
+    check_expect(texture_record_count(MOD_PICTURE_NEW) == from && texture_size(MOD_PICTURE_NEW, 0, &w, &h) && w == fw && h == fh,
+                 "mod pictures: a mod's archive of a number ARENA2 lacks is not read");
+    check_expect(texture_record_count(MOD_PICTURE_OVER) == from, "mod pictures: a mod's archive does not win over ARENA2's of its number");
+    printf("mod pictures: %d files in %s, archive %d read with %d records, archive %d over ARENA2's %d\n", found, TEXTURE_MODS_DIR, MOD_PICTURE_NEW, from, MOD_PICTURE_OVER, was_over);
+    mod_picture_drop(MOD_PICTURE_NEW); mod_picture_drop(MOD_PICTURE_OVER);
+    fs_remove_dir(TEXTURE_MODS_DIR);
+    check_expect(texture_mods_scan() == 0 && texture_record_count(MOD_PICTURE_NEW) == 0 && texture_record_count(MOD_PICTURE_OVER) == was_over,
+                 "mod pictures: with the files gone ARENA2 is not what it was");
+}
+
 void check_game(const char *root)
 {
     int id;
@@ -1598,6 +1653,7 @@ void check_game(const char *root)
     pic_end();
     for (id = 1; id <= PIC_MAX; id++) { pic_free(id); }
     pic_begin(0, 384u * 1024u, &g_card);
+    check_mod_pictures();
     check_movie();
     check_scene();
     check_journey();

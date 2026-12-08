@@ -11,7 +11,10 @@
 #include "game/dagger/tables/names.h"
 #include "game/dagger/tables/quests.h"
 #include "game/dagger/tables/magic.h"
+#include "game/dagger/tables/settings.h"
+#include "game/dagger/tables/itemdefs.h"
 #include "game/dagger/formats/spells.h"
+#include "game/dagger/formats/texture.h"
 #include "game/dagger/formats/namegen.h"
 #include "game/dagger/formats/bsa.h"
 #include "game/dagger/formats/classcfg.h"
@@ -104,69 +107,27 @@ static RecTable g_head;
 static int g_damaged;
 static const char *g_error = "";
 
+/*
+ * The tables a .DAT may carry, in the order the importer writes them: a line a table (docs/data.md, The tables). The last three are the extension system's (docs/extending.md):
+ * the settings, and the item templates and groups FALL.EXE keeps as arrays.
+ */
+static RecTable *(*const g_tables[])(void) = {
+    enemy_table, encounter_table, weather_odds_table, weather_look_table, cal_month_table, cal_weekday_table, cal_info_table,
+    class_table, race_table, skill_table,
+    item_table, weapon_table, material_table, armor_table, loot_table, dungeon_loot_table,
+    building_table, crime_table, holiday_table, disease_table, guild_table, name_table, quest_table,
+    effect_table, spell_table, foe_spell_table,
+    setting_table, template_table, item_group_table
+};
+
 static RecTable *table_at(int i)
 {
-    switch (i) {
-    case 0:
-        return enemy_table();
-    case 1:
-        return encounter_table();
-    case 2:
-        return weather_odds_table();
-    case 3:
-        return weather_look_table();
-    case 4:
-        return cal_month_table();
-    case 5:
-        return cal_weekday_table();
-    case 6:
-        return cal_info_table();
-    case 7:
-        return class_table();
-    case 8:
-        return race_table();
-    case 9:
-        return skill_table();
-    case 10:
-        return item_table();
-    case 11:
-        return weapon_table();
-    case 12:
-        return material_table();
-    case 13:
-        return armor_table();
-    case 14:
-        return loot_table();
-    case 15:
-        return dungeon_loot_table();
-    case 16:
-        return building_table();
-    case 17:
-        return crime_table();
-    case 18:
-        return holiday_table();
-    case 19:
-        return disease_table();
-    case 20:
-        return guild_table();
-    case 21:
-        return name_table();
-    case 22:
-        return quest_table();
-    case 23:
-        return effect_table();
-    case 24:
-        return spell_table();
-    case 25:
-        return foe_spell_table();
-    default:
-        return 0;
-    }
+    return i >= 0 && i < maindat_table_count() ? g_tables[i]() : 0;
 }
 
 int maindat_table_count(void)
 {
-    return 26;
+    return (int)(sizeof(g_tables) / sizeof(g_tables[0]));
 }
 
 RecTable *maindat_table(int i)
@@ -204,7 +165,132 @@ RecTable *maindat_find(const char *tag_or_name)
             return t;
         }
     }
+    /* A table a mod brought (maindat_extra): by its tag. */
+    return maindat_extra(tag_or_name);
+}
+
+/*
+ * Extra tables (maindat.h; docs/extending.md, 3): a chunk whose tag no table of the program has. The first chunk of a tag gives the table its fields: a schema is made from the
+ * chunk's own field list (names kept for the process, each field laid after the last, a number on its own size's boundary), and from then on it is a table like any other:
+ * rec_merge adds and changes its rows by id and by field name. A field a later file adds to it is not taken (the merge counts it as not known).
+ */
+typedef struct ExtraTable {
+    RecTable table;
+    RecSchema schema;
+    RecField field[REC_FIELDS];
+    char name[REC_FIELDS][REC_NAME];
+    char tag[5];
+    int used;
+} ExtraTable;
+static ExtraTable *g_extra[EXTRA_TABLES];
+static int g_nextra;
+static df_u32 g_extra_bytes;
+
+RecTable *maindat_extra(const char *tag)
+{
+    int i;
+
+    for (i = 0; i < g_nextra; i++) {
+        if (g_extra[i]->used && df_eq(g_extra[i]->tag, tag)) { return &g_extra[i]->table; }
+    }
     return 0;
+}
+
+int maindat_extra_count(void)
+{
+    int i, n = 0;
+
+    for (i = 0; i < g_nextra; i++) { n += g_extra[i]->used; }
+    return n;
+}
+
+/* The slot of a tag, made from the chunk's fields the first time the tag is seen in the process; 0 when the chunk is no record chunk or there is no room. */
+static ExtraTable *extra_for(const RecChunk *c)
+{
+    ExtraTable *x;
+    RecView v;
+    int i, offset;
+
+    for (i = 0; i < g_nextra; i++) {
+        if (df_eq(g_extra[i]->tag, c->tag)) { g_extra[i]->used = 1; return g_extra[i]; }
+    }
+    if (g_nextra == EXTRA_TABLES || !rec_view(c, &v) || v.nfield < 1 || v.nfield > REC_FIELDS) { return 0; }
+    x = (ExtraTable *)mem_keep(sizeof(*x));
+    if (!x) { return 0; }
+    mem_zero(x, sizeof(*x));
+    offset = 0;
+    for (i = 0; i < v.nfield; i++) {
+        int type, size, count, align;
+
+        rec_view_field(&v, i, x->name[i], &type, &size, &count);
+        if (size < 1 || count < 1) { return 0; }
+        if (type == REC_TEXT) { count = 1; }
+        align = type == REC_TEXT ? 1 : size;
+        offset = (offset + align - 1) / align * align;
+        x->field[i].name = x->name[i]; x->field[i].type = (df_u8)type; x->field[i].size = (df_u8)size; x->field[i].count = (df_u16)count;
+        x->field[i].offset = (df_u16)offset;
+        offset += size * count;
+        if (offset > EXTRA_ROW_MOST) { return 0; }
+    }
+    df_copy(x->tag, c->tag, (int)sizeof(x->tag));
+    x->schema.tag = x->tag; x->schema.table = x->tag; x->schema.field = x->field; x->schema.nfield = v.nfield;
+    /* Whole rows on a four-byte boundary, as a struct of them would be. */
+    x->schema.row_size = (df_u16)((offset + 3) / 4 * 4);
+    if (!rec_table_init(&x->table, &x->schema, 16)) { return 0; }
+    x->used = 1;
+    g_extra[g_nextra++] = x;
+    return x;
+}
+
+static int extra_merge(const RecChunk *c, RecMerge *st)
+{
+    ExtraTable *x;
+    RecView v;
+
+    if (!rec_view(c, &v)) { return 0; }
+    x = extra_for(c);
+    if (!x) { return 0; }
+    if (g_extra_bytes + (df_u32)v.nrow * x->schema.row_size > EXTRA_BYTES) { return 0; }
+    if (!rec_merge(&x->table, c, st)) { return 0; }
+    g_extra_bytes += (df_u32)v.nrow * x->schema.row_size;
+    return 1;
+}
+
+static const RecField *extra_field(const RecTable *t, const char *field)
+{
+    int i;
+
+    for (i = 0; t && i < t->schema->nfield; i++) {
+        if (df_eq(t->schema->field[i].name, field)) { return &t->schema->field[i]; }
+    }
+    return 0;
+}
+
+int extra_int(const RecTable *t, df_i32 id, const char *field, int element, df_i32 *out)
+{
+    const RecField *f = extra_field(t, field);
+    const df_u8 *row = t ? (const df_u8 *)rec_row(t, id) : 0, *p;
+    float real;
+
+    if (!f || !row || f->type == REC_TEXT || element < 0 || element >= f->count) { return 0; }
+    p = row + f->offset + element * f->size;
+    if (f->type == REC_FLOAT) { mem_copy(&real, p, sizeof(real)); *out = df_iround(real); }
+    else if (f->size == 1) { *out = f->type == REC_INT ? (df_i32)(signed char)p[0] : (df_i32)p[0]; }
+    else if (f->size == 2) { *out = f->type == REC_INT ? (df_i32)df_ri16(p) : (df_i32)df_ru16(p); }
+    else { *out = (df_i32)df_ru32(p); }
+    return 1;
+}
+
+int extra_text(const RecTable *t, df_i32 id, const char *field, char *out, int cap)
+{
+    const RecField *f = extra_field(t, field);
+    const df_u8 *row = t ? (const df_u8 *)rec_row(t, id) : 0;
+    int i;
+
+    if (!f || !row || f->type != REC_TEXT || cap < 1) { return 0; }
+    for (i = 0; i < cap - 1 && i < f->size && row[f->offset + i]; i++) { out[i] = (char)row[f->offset + i]; }
+    out[i] = 0;
+    return 1;
 }
 
 static df_u32 source_size(const char *name)
@@ -294,6 +380,22 @@ static int put_magic(RecPut put, void *ctx)
         n++;
     }
     return rec_put_rows(put, ctx, &spell_schema, spells, n, 0, 0);
+}
+
+/* The extension system's tables (docs/extending.md): every setting at its default, FALL.EXE's item templates, and each place of its item groups. */
+static int put_extension(RecPut put, void *ctx)
+{
+    static RuleSetting settings[GS_COUNT];
+    static TemplateRow templates[ITEM_TEMPLATES_BASE];
+    static GroupRow places[ITEM_PLACES_CLASSIC_MOST];
+    int n;
+
+    n = settings_rows(settings, GS_COUNT);
+    if (!rec_put_rows(put, ctx, &setting_schema, settings, n, 0, 0)) { return 0; }
+    n = templates_classic(templates, ITEM_TEMPLATES_BASE);
+    if (!rec_put_rows(put, ctx, &template_schema, templates, n, 0, 0)) { return 0; }
+    n = item_groups_classic(places, ITEM_PLACES_CLASSIC_MOST);
+    return rec_put_rows(put, ctx, &item_group_schema, places, n, 0, 0);
 }
 
 int maindat_import(RecPut put, void *ctx)
@@ -497,7 +599,7 @@ int maindat_import(RecPut put, void *ctx)
                 if (!rec_put_rows(put, ctx, &quest_schema, quests, n, 0, 0)) {
                     return 0;
                 }
-                return put_magic(put, ctx);
+                return put_magic(put, ctx) && put_extension(put, ctx);
             }
         }
     }
@@ -556,6 +658,9 @@ void maindat_reset(void)
     for (i = 0; i < maindat_table_count(); i++) {
         rec_table_clear(table_at(i));
     }
+    /* A mod's own tables are gone with the files that brought them; the slots stay for the same tags (extra_for). */
+    for (i = 0; i < g_nextra; i++) { rec_table_clear(&g_extra[i]->table); g_extra[i]->used = 0; }
+    g_extra_bytes = 0;
     g_nmerged = 0;
     g_damaged = 0;
 }
@@ -570,7 +675,8 @@ int maindat_whole(void)
         && armor_table()->count > 0 && loot_table()->count > 0
         && building_table()->count > 0 && crime_table()->count > 0 && holiday_table()->count > 0
         && disease_table()->count == DISEASE_COUNT && guild_table()->count > 0 && quest_table()->count > 0
-        && material_table()->count == MATERIAL_COUNT && effect_table()->count > 0 && spell_table()->count > 0 && foe_spell_table()->count > 0;
+        && material_table()->count == MATERIAL_COUNT && effect_table()->count > 0 && spell_table()->count > 0 && foe_spell_table()->count > 0
+        && setting_table()->count >= GS_COUNT && template_table()->count >= ITEM_TEMPLATES_BASE && item_group_table()->count > 0;
 }
 
 const char *maindat_error(void)
@@ -624,7 +730,8 @@ int maindat_merge(const df_u8 *bytes, df_u32 n, const char *name)
         }
         t = maindat_find(c.tag);
         if (!t) {
-            unknown++;
+            /* No table of the program's: a mod's own, kept (extra tables); one that cannot be kept is counted. */
+            if (!extra_merge(&c, &st)) { unknown++; }
             continue;
         }
         if (!rec_merge(t, &c, &st)) {
@@ -635,7 +742,7 @@ int maindat_merge(const df_u8 *bytes, df_u32 n, const char *name)
     if (g_nmerged < MERGED_MAX) {
         df_copy(g_merged[g_nmerged++], name, REC_NAME);
     }
-    log_print(LOG_INFO, "data: %s merged, %d added, %d changed, %d fields and %d chunks not known",
+    log_print(LOG_INFO, "data: %s merged, %d added, %d changed, %d fields not known and %d chunks not kept",
               name, st.added, st.changed, st.skipped, unknown);
     return 1;
 }
@@ -652,6 +759,9 @@ const char *maindat_merged_name(int i)
 
 void maindat_apply(void)
 {
+    /* The game's own first (docs/extending.md, The order of a start): the settings' values into the arrays the rules read, the item templates and groups into the lookups'. */
+    settings_bind();
+    templates_bind();
     forecast_looks();
     calendar_apply();
 }
@@ -795,5 +905,8 @@ int maindat_start(void)
         maindat_merge(mod, mn, name);
     }
     maindat_apply();
+    /* The pictures a mod brought (docs/extending.md, 4): the folder is listed once, here. */
+    n = (df_u32)texture_mods_scan();
+    if (n) { log_print(LOG_INFO, "data: %d picture files in " TEXTURE_MODS_DIR, (int)n); }
     return 1;
 }
