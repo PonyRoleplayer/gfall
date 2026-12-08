@@ -97,7 +97,7 @@ Also by eye, with no row yet: the letters (long text, paging), the parchment tex
 
 Built: settings (`GSET`, 547: 46 by hand, 501 by `tools/settings-migrate.py`; of the named rule numbers only two stay constants, both array sizes), item templates and groups, weapon numbers, metals and loot lists as records (`TMPL`, `IGRP`, `WPNS`, `METL`, `LTBL`), every other table of plain numbers as a list (`LIST`, 225 arrays, the animation scripts and the hand-written tables among them), the tables of words (`TXTS`, 49 arrays, 1,204 strings), the creatures' and diseases' definitions (`FOED`, `DISD`), a mod's own tables, a mod's `TEXTURE.###` files, dfrec's name and product ids, the console's `setting`, `rec` and `modsave`, the save's list of mods (save version 32). Open, in order:
 - The limits of the migrated settings are guessed from their names: tighten the ones a rule is known to need (`tables/settings.def`). A list's numbers have no limits at all.
-- The rule numbers that have no name yet (`docs/magic-numbers-gap.md`): name them, then run the tool again.
+- Inline literals: counted 2026-12-08, the rule files hold almost none (the 2026-11 cleanup named them); what is inline is screen layout, fixed-point arithmetic and ids (`docs/extending.md`, Migration). Nothing to migrate until a new rule number is written.
 - Namespaced ids for mods; removing a record; a mod's meshes, sounds, songs, quests and text.
 - DATFALL: the Items view still reads the legacy `ITEM`/`WEAP`/`ARMR`/`MATL` tables (TOOLMAKER's). A construction set with windows that writes; today the console's `rec` and `modsave` and dfrec's text are the editors.
 - Run under wine in the target's code (`tools/modcheck`, every line ok on 2026-12-08); still to see on the 233:
