@@ -68,5 +68,11 @@ const char *settings_name(int i);
 int settings_is_float(int i);
 int settings_default(int i);
 float settings_default_real(int i);
+/* Its limits as settings.def gives them (an integer setting's, then a float's; the other kind's are 0), and its note: what a construction kit shows (docs/fallkit.md, 11). */
+int settings_least(int i);
+int settings_most(int i);
+float settings_least_real(int i);
+float settings_most_real(int i);
+const char *settings_note(int i);
 
 #endif

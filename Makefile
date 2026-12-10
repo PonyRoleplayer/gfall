@@ -388,7 +388,7 @@ HOST_SRC := $(ENGINE_HOST_SRC) \
 # The gfall game and its seam, without the Win32 entry. Hostcheck links these.
 GFALL_HOST_SRC := $(GFALL_APP_SRC) $(GFALL_GAME_SRC)
 
-.PHONY: all check clean hostcheck datacheck renderfall-check levelfall-check datfall-check pony97-check pony97-iso gfall gfall-check gfall-host deps deps-host layers
+.PHONY: all check clean hostcheck datacheck renderfall-check levelfall-check datfall-check fallkit fallkit-check pony97-check pony97-iso gfall gfall-check gfall-host deps deps-host layers
 
 # A bare make builds everything; deps alone is the first rule below.
 .DEFAULT_GOAL := all
@@ -432,7 +432,7 @@ deps-host: layers
 layers:
 	sh tools/check-layers
 
-all: deps check build/spintri.iso gfall-check renderfall-check levelfall-check datfall-check build/gfall.iso pony97-iso
+all: deps check build/spintri.iso gfall-check renderfall-check levelfall-check datfall-check fallkit-check build/gfall.iso pony97-iso
 
 build/SPINTRI.EXE: apps/spintri/main.c third_party/glide2/include/glide.h | deps
 	mkdir -p build
@@ -611,6 +611,44 @@ build/datfall-host: apps/datfall/check.c $(DAT_SRC) | deps-host
 datfall-check: build/DATFALL.EXE build/datfall-host
 	$(call pe_check,build/DATFALL.EXE,build/datfall.dump)
 	./build/datfall-host
+
+# FALLKIT, the construction kit (docs/fallkit.md): a native Linux program over GTK 3, never on a
+# disc. Its model (kit*.c, with DATFALL's windowless view.c, books.c, beast.c and made.c) is host C
+# like dfrec and is tested with no window on a game folder made under build/fallkit-data with no
+# MAIN.DAT, so the cook in memory is tested too. The window is built when GTK 3's development files
+# are here (pkg-config gtk+-3.0), else skipped with a note: GTK is optional for make all.
+FALLKIT_MODEL := apps/fallkit/kit.c apps/fallkit/kitref.c apps/fallkit/kitpic.c \
+	apps/datfall/view.c apps/datfall/books.c apps/datfall/beast.c apps/datfall/made.c
+FALLKIT_GUI := apps/fallkit/main.c apps/fallkit/form.c apps/fallkit/wins.c
+FALLKIT_HEADERS := apps/fallkit/kit.h apps/fallkit/kitref.h apps/fallkit/kitpic.h
+FALLKIT_GTK := $(shell pkg-config --exists gtk+-3.0 2>/dev/null && echo yes)
+# GLib's headers need C99; the window files call only the model, which keeps the project's gnu90.
+FALLKIT_GTK_CFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -O2 -DDF_HOST -Isrc
+
+build/fallkit-host: apps/fallkit/check.c $(FALLKIT_MODEL) $(FALLKIT_HEADERS) tests/host_card.c $(GFALL_HOST_SRC) $(HOST_SRC) | deps-host
+	mkdir -p build
+	$(HOST_CC) $(HOST_CFLAGS) -o $@ apps/fallkit/check.c $(FALLKIT_MODEL) tests/host_card.c $(GFALL_HOST_SRC) $(HOST_SRC)
+
+build/fallkit: $(FALLKIT_GUI) apps/fallkit/gui.h $(FALLKIT_MODEL) $(FALLKIT_HEADERS) tests/host_card.c $(GFALL_HOST_SRC) $(HOST_SRC) | deps-host
+	mkdir -p build
+	$(HOST_CC) $(FALLKIT_GTK_CFLAGS) $$(pkg-config --cflags gtk+-3.0) -o $@ $(FALLKIT_GUI) $(FALLKIT_MODEL) tests/host_card.c $(GFALL_HOST_SRC) $(HOST_SRC) $$(pkg-config --libs gtk+-3.0) -lm
+
+fallkit: build/fallkit
+
+# The plugin the test saves, exported as text and built again by dfrec, gives the same records
+# (the dumps compared without their # lines and the kit's own picture table, which the text leaves out).
+FALLKIT_DUMP_FILTER := grep -v -e '^\#' -e 'KITP' -e '^field = ' -e '^records = '
+
+fallkit-check: build/fallkit-host build/dfrec $(if $(FALLKIT_GTK),build/fallkit)
+	rm -rf build/fallkit-data
+	mkdir -p build/fallkit-data
+	ln -s $(CURDIR)/daggerfall/DAGGER/ARENA2 build/fallkit-data/ARENA2
+	./build/fallkit-host
+	./build/dfrec build build/fallkit-data/SWORDS.TXT build/fallkit-data/SWORDS2.DAT
+	./build/dfrec dump build/fallkit-data/DATA/SWORDS.DAT | $(FALLKIT_DUMP_FILTER) > build/fallkit-data/swords.dump
+	./build/dfrec dump build/fallkit-data/SWORDS2.DAT | $(FALLKIT_DUMP_FILTER) > build/fallkit-data/swords2.dump
+	cmp build/fallkit-data/swords.dump build/fallkit-data/swords2.dump
+	$(if $(FALLKIT_GTK),,@echo "fallkit: GTK 3's development files are not here; the window was not built")
 
 build/gfall.iso: build/GFALL.EXE build/RENDERFALL.EXE build/LEVELFALL.EXE build/DATFALL.EXE build/hostcheck | deps
 	./build/hostcheck

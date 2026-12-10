@@ -6,7 +6,8 @@
 /* See books.h. The merge is generic on purpose: rec_merge needs a schema. */
 
 #define TAGS 48
-#define MERGE_ROWS 1024
+/* Rows a table keeps at most: the game's text lists (TXTS) have some 1,200, and FALLKIT merges them too (docs/fallkit.md). A table's rows grow by doubling, so the cap costs nothing unused. */
+#define MERGE_ROWS 4096
 #define MERGE_ROW 1024
 
 typedef struct MField {

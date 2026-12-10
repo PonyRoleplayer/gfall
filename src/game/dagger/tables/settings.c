@@ -99,6 +99,11 @@ const char *settings_name(int i)
 int settings_is_float(int i) { return i >= 0 && i < GS_COUNT && g_def[i].kind == REC_FLOAT; }
 int settings_default(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].def : 0; }
 float settings_default_real(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].real : 0.0f; }
+int settings_least(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].least : 0; }
+int settings_most(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].most : 0; }
+float settings_least_real(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].real_least : 0.0f; }
+float settings_most_real(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].real_most : 0.0f; }
+const char *settings_note(int i) { return i >= 0 && i < GS_COUNT ? g_def[i].note : ""; }
 
 int settings_rows(RuleSetting *out, int cap)
 {

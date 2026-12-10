@@ -481,6 +481,28 @@ int dat_value(const DatFile *f, int kind, int row, int field, int elem, char *ds
     return 1;
 }
 
+int dat_number(const DatFile *f, int kind, int row, int field, int elem, df_i32 *iv, float *fv)
+{
+    const DatKind *k;
+    char name[REC_NAME];
+    char text[8];
+    int type;
+    int size;
+    int count;
+
+    *iv = 0;
+    *fv = 0.0f;
+    k = kind_at(f, kind);
+    if (!k || k->damaged || !dat_field(f, kind, field, name, (int)sizeof(name), &type, &size, &count) || type == REC_TEXT) {
+        return 0;
+    }
+    if (row < 0 || row >= k->view.nrow || elem < 0 || elem >= count) {
+        return 0;
+    }
+    rec_view_value(&k->view, row, field, elem, iv, fv, text, (int)sizeof(text));
+    return 1;
+}
+
 void dat_values(const DatFile *f, int kind, int row, int field, char *dst, int cap)
 {
     char name[REC_NAME];
