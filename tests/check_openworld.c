@@ -39,6 +39,24 @@
 #define PLANT_H 64
 #define PLANT_ODDS 3
 #define FLORA_CAP 40
+/* A made-up picture is one colour: this index past 0 for its key (index 0 never drawn, so a far texel of 0 is one no tile gave). */
+#define MADE_COLOURS 200u
+#define MADE_INDEX(key) ((df_u8)(1u + (key) % MADE_COLOURS))
+/* A wall of several frames: its key, how many, each one's ms. */
+#define FRAMES_KEY 77u
+#define FRAMES 3
+#define FRAME_MS 100
+/* A key nothing in the made-up world asks for: a slot registered and never held, for the restart to give back. */
+#define UNUSED_KEY 5000u
+/* The far ground's world: one flat over the south-west cell of chunk FAR_C, FAR_C, rock only under it, grass elsewhere. */
+#define FAR_C 10
+#define FAR_X0 ((double)FAR_C * STREAM_CHUNK)
+#define FAR_Z0 ((double)FAR_C * STREAM_CHUNK)
+#define FAR_X1 (FAR_X0 + LAND_CELL)
+#define FAR_Z1 (FAR_Z0 + LAND_CELL)
+#define CELL_SIDE_TILES (LAND_TILES / LAND_CELLS)
+#define FAR_RADIUS 1
+#define FAR_CHUNKS ((2 * FAR_RADIUS + 1) * (2 * FAR_RADIUS + 1))
 /* The world opened on chunk START, START: far from the corner, so the radius is all in it. */
 #define START 10
 #define RADIUS 2
@@ -133,8 +151,26 @@ static void made_drop(void *user, WorldChunk *chunk) { (void)user; g_drops += ch
 static void made_shift(void *user, float dx, float dz) { (void)user; (void)dx; (void)dz; g_shifts++; }
 static void made_changed(void *user, int slot, int loaded) { (void)user; (void)slot; g_changed_in += loaded; }
 
+/*
+ * The game's restart: how often, what the pool held then (every chunk
+ * dropped: nothing), and whether g_unused's slot still named UNUSED_KEY
+ * (the slots not yet given back).
+ */
+static int g_restarts, g_restart_held, g_restart_named, g_unused = -1;
+static void made_restart(void *user)
+{
+    df_u32 key;
+
+    (void)user;
+    g_restarts++;
+    picpool_stats(0, 0, 0, &g_restart_held);
+    g_restart_named = g_unused >= 0 && picpool_key(g_unused, &key, 0) && key == UNUSED_KEY;
+}
+
 /* Pictures drawn in memory: a wall of one colour a record, a plant padded in the corner of its square. */
 static int g_decodes;
+/* Bit k: frame k of a wall was decoded. */
+static unsigned int g_frames_read;
 static Image *made_decode(void *user, df_u32 key, int use, int frame)
 {
     Image *img = (Image *)mem_alloc(sizeof(Image));
@@ -142,7 +178,7 @@ static Image *made_decode(void *user, df_u32 key, int use, int frame)
     df_u8 *index, *pot;
 
     (void)user;
-    (void)frame;
+    g_frames_read |= 1u << frame;
     index = (df_u8 *)mem_alloc((df_u32)(w * h));
     pot = (df_u8 *)mem_alloc((df_u32)(side * side));
     if (!img || !index || !pot) {
@@ -151,7 +187,7 @@ static Image *made_decode(void *user, df_u32 key, int use, int frame)
     mem_zero(img, sizeof(Image));
     mem_zero(pot, (df_u32)(side * side));
     for (i = 0; i < w * h; i++) {
-        index[i] = (df_u8)(1 + (key % 200u));
+        index[i] = MADE_INDEX(key);
     }
     for (i = 0; i < h; i++) {
         mem_copy(pot + i * side, index + i * w, (df_u32)w);
@@ -165,6 +201,17 @@ static Image *made_decode(void *user, df_u32 key, int use, int frame)
     img->pot = pot;
     g_decodes++;
     return img;
+}
+
+/* FRAMES_KEY is a wall of FRAMES frames, every other picture still. */
+static int made_frames(void *user, df_u32 key, int *ms)
+{
+    (void)user;
+    if (key != FRAMES_KEY) {
+        return 1;
+    }
+    *ms = FRAME_MS;
+    return FRAMES;
 }
 
 static void check_land(void)
@@ -275,13 +322,15 @@ static void check_pool(void)
 {
     Level level;
     PicSource src;
-    int a, b, c, n = 0, given;
+    const Image *img;
+    int a, b, c, f, n = 0, given, held, read;
     df_u32 key;
     int use;
 
     mem_zero(&level, sizeof(level));
     mem_zero(&src, sizeof(src));
     src.decode = made_decode;
+    src.frames = made_frames;
     check_expect(picpool_begin(&src, &level) && level.images != 0, "picpool: a pool takes the level's picture arrays");
     a = picpool_slot(5u, PICPOOL_WALL);
     b = picpool_slot(5u, PICPOOL_SPRITE);
@@ -299,6 +348,26 @@ static void check_pool(void)
     picpool_release(b);
     given = picpool_reclaim();
     check_expect(given == 2 && level.nimages == 0, "picpool: slots nothing holds are given back");
+
+    /*
+     * A wall of several frames: at its frame 0's read, a run of slots past
+     * the last used one, held as frame 0 is; each frame read in turn; the
+     * draw told where they are (Image.wall_frames); released and given
+     * back with frame 0.
+     */
+    g_frames_read = 0;
+    f = picpool_slot(FRAMES_KEY, PICPOOL_WALL);
+    read = picpool_acquire(f);
+    img = picpool_image(f);
+    picpool_stats(0, 0, 0, &held);
+    check_expect(read && img && img->wall_frames == FRAMES && img->wall_first > f && img->wall_ms == FRAME_MS
+                 && level.nimages == img->wall_first + FRAMES - 1 && picpool_image(img->wall_first) && picpool_image(img->wall_first + FRAMES - 2),
+                 "picpool: a wall of several frames takes a run of slots past the last used one, each frame read");
+    check_expect(held == FRAMES && g_frames_read == (1u << FRAMES) - 1u, "picpool: a wall's frames are held with its frame 0, every frame decoded");
+    picpool_release(f);
+    picpool_stats(0, 0, 0, &held);
+    given = picpool_reclaim();
+    check_expect(held == 0 && given == FRAMES && level.nimages == 0, "picpool: a wall's frames are released and given back with its frame 0");
     picpool_end();
     check_expect(!picpool_active(), "picpool: ended");
 }
@@ -312,6 +381,7 @@ static void check_world(void)
     Camera cam;
     float x, z, y;
     int chunks, flora, pictures, k, i, ok, cx, cz;
+    df_u32 key;
     double wx = (double)START * STREAM_CHUNK + 100.0, wz = (double)START * STREAM_CHUNK + 100.0;
 
     for (i = 0; i < 256; i++) {
@@ -330,6 +400,7 @@ static void check_world(void)
     src.drop = made_drop;
     src.shift = made_shift;
     src.changed = made_changed;
+    src.restart = made_restart;
     src.flora_max = FLORA_CAP;
     src.flora_sight = 3072.0f;
     src.flora_clear = 1024.0f;
@@ -400,13 +471,103 @@ static void check_world(void)
     world_reload(&cam);
     world_stats(&chunks, 0, 0);
     check_expect(stream_missing(RADIUS) == 0 && chunks >= (2 * RADIUS + 1) * (2 * RADIUS + 1), "world: reloaded whole");
+    /*
+     * A restart: a slot nothing holds (registered, never read) is given
+     * back; the game is told once every chunk has let go and before the
+     * slots go; every picture is read again (reclaim frees what nothing
+     * holds, and the radius holds them again).
+     */
+    g_unused = picpool_slot(UNUSED_KEY, PICPOOL_WALL);
+    g_restarts = 0;
     k = g_decodes;
     world_restart(&cam);
     world_stats(&chunks, 0, 0);
-    check_expect(stream_missing(RADIUS) == 0 && chunks >= (2 * RADIUS + 1) * (2 * RADIUS + 1) && g_decodes >= k, "world: restarted with its slots given back");
+    check_expect(stream_missing(RADIUS) == 0 && chunks >= (2 * RADIUS + 1) * (2 * RADIUS + 1) && g_decodes > k, "world: restarted, its pictures read again");
+    check_expect(g_restarts == 1 && g_restart_held == 0 && g_restart_named, "world: the game's restart comes after every chunk let go and before the slots are given back");
+    check_expect(g_unused >= 0 && (!picpool_key(g_unused, &key, 0) || key != UNUSED_KEY), "world: a restart gives back a slot nothing holds");
+    g_unused = -1;
     i = g_drops;
     world_close();
     check_expect(!world_active() && !picpool_active() && !stream_active() && g_drops > i, "world: closed, every chunk's part dropped");
+}
+
+/* The far ground's world: its flat, given to the chunks round it (the land eases into it there). */
+static int far_flats(void *user, int cx, int cz, LandFlat *out, int cap)
+{
+    (void)user;
+    if (cap < 1 || cx < FAR_C - 1 || cx > FAR_C + 1 || cz < FAR_C - 1 || cz > FAR_C + 1) {
+        return 0;
+    }
+    out[0].x0 = FAR_X0;
+    out[0].z0 = FAR_Z0;
+    out[0].x1 = FAR_X1;
+    out[0].z1 = FAR_Z1;
+    out[0].y = (float)BASE;
+    return 1;
+}
+
+/* Rock at the corners of the flat's cell, grass elsewhere: a whole tile of rock only under the flat (a tile is its corners' mean). */
+static int far_material(void *user, int tx, int tz, float y)
+{
+    int x0 = FAR_C * LAND_TILES, z0 = FAR_C * LAND_TILES;
+
+    (void)user;
+    (void)y;
+    return tx >= x0 && tx <= x0 + CELL_SIDE_TILES && tz >= z0 && tz <= z0 + CELL_SIDE_TILES ? LAND_ROCK : LAND_GRASS;
+}
+
+/*
+ * The far ground over a flat's edge: the flat covers one cell of a chunk,
+ * whose rock tiles the near ground never asks for, and the far picture
+ * still bakes them (a far quad over the flat's edge shows them). Every
+ * far picture's texels come from its tiles: none is 0, which no made-up
+ * picture has, and the rock is among them. Before 2026-12-15 the covered
+ * tiles were never read and baked black. No palette: each texel is the
+ * middle of its tile's own picture, its index exactly (through a palette
+ * mip_nearest's 5-bit cells would make the made-up greys one).
+ */
+static void check_far_ground(void)
+{
+    static Level level;
+    WorldSource src;
+    PicSource pics;
+    Camera cam;
+    const LandChunk *land;
+    float x, z;
+    int i, t, far = 0, rock_tiles = 0, zero = 0, rock_texels = 0;
+    double wx = FAR_X0 + 0.5 * STREAM_CHUNK, wz = FAR_Z0 + 0.5 * STREAM_CHUNK;
+
+    mem_zero(&level, sizeof(level));
+    mem_zero(&src, sizeof(src));
+    src.land.height = made_height;
+    src.land.material = far_material;
+    src.tile_key = made_tile_key;
+    src.flats = far_flats;
+    mem_zero(&pics, sizeof(pics));
+    pics.decode = made_decode;
+    check_expect(world_open(&src, &pics, &level, wx, wz, FAR_RADIUS, &x, &z), "far ground: open");
+    camera_set(&cam, x, world_ground(wx, wz) + 64.0f, z, 0.0f, 0.0f);
+    world_fill(&cam);
+    land = world_land(FAR_C, FAR_C);
+    for (t = 0; land && t < LAND_TILES * LAND_TILES; t++) {
+        rock_tiles += (land->tiles[t] & LAND_RECORD) == LAND_ROCK;
+    }
+    check_expect(land && land->covered == 1u && rock_tiles == CELL_SIDE_TILES * CELL_SIDE_TILES, "far ground: the flat covers one cell, its tiles the only rock");
+    for (i = 0; i < level.nimages; i++) {
+        const Image *img = level.images[i];
+
+        if (!img || img->width != WORLD_FAR_SIDE || img->height != WORLD_FAR_SIDE) {
+            continue;
+        }
+        far++;
+        for (t = 0; t < WORLD_FAR_SIDE * WORLD_FAR_SIDE; t++) {
+            zero += img->index[t] == 0;
+            rock_texels += img->index[t] == MADE_INDEX(LAND_ROCK);
+        }
+    }
+    check_expect(far == FAR_CHUNKS && zero == 0 && rock_texels == CELL_SIDE_TILES * CELL_SIDE_TILES * WORLD_FAR_TILE * WORLD_FAR_TILE,
+                 "far ground: every far picture is baked from its tiles' pictures, a covered cell's too");
+    world_close();
 }
 
 void check_openworld(void)
@@ -415,4 +576,5 @@ void check_openworld(void)
     check_land_meshes();
     check_pool();
     check_world();
+    check_far_ground();
 }
