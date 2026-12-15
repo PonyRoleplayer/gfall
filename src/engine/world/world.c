@@ -121,6 +121,39 @@ static int near_slot_of(int record, void *user)
     return slot;
 }
 
+/* 1 when every cell of the chunk lies under a flat: no ground of the engine's there, near or far. */
+static int all_covered(const WChunk *c)
+{
+    return c->land.covered == (1u << (LAND_CELLS * LAND_CELLS)) - 1u;
+}
+
+/*
+ * Every tile record the far ground bakes, held, so STEP_PICTURES reads
+ * it with the near ground's. The near ground holds only the uncovered
+ * cells' tiles, but bake() takes all LAND_TILES x LAND_TILES, and a far
+ * quad over a flat's edge shows a covered cell's: a record found only
+ * under a flat was never read and baked as index 0, a black patch at a
+ * town's edge seen from afar. A chunk wholly under flats bakes nothing.
+ */
+static void hold_far_tiles(WChunk *c)
+{
+    df_u8 seen[LAND_RECORDS];
+    int t;
+
+    if (all_covered(c)) {
+        return;
+    }
+    mem_zero(seen, sizeof(seen));
+    for (t = 0; t < LAND_TILES * LAND_TILES; t++) {
+        int record = c->land.tiles[t] & LAND_RECORD;
+
+        if (!seen[record]) {
+            seen[record] = 1;
+            hold(c, tile_slot(c, record));
+        }
+    }
+}
+
 static void add_model(StreamOut *out, Mesh *mesh)
 {
     Instance *in;
@@ -142,12 +175,15 @@ static void add_model(StreamOut *out, Mesh *mesh)
 static const df_u8 *small_of(int slot)
 {
     const Image *img = picpool_image(slot);
-    int at = slot % SMALL_CACHE, i;
-    df_u8 *out = g_small[at];
+    int at, i;
+    df_u8 *out;
 
+    /* A slot of -1 (the pool full) is no index into the cache. */
     if (slot < 0 || !img || !img->index || img->width < WORLD_FAR_TILE || img->height < WORLD_FAR_TILE) {
         return 0;
     }
+    at = slot % SMALL_CACHE;
+    out = g_small[at];
     if (g_small_slot[at] == slot + 1) {
         return out;
     }
@@ -396,6 +432,7 @@ static int fill(void *user, int cx, int cz, StreamOut *out)
         add_model(out, land_near_mesh(&c->land, near_slot_of, &ctx));
         mem_heap_use(was);
         out->near_n = out->models_n;
+        hold_far_tiles(c);
         out->step = STEP_PICTURES;
         return 0;
     }
@@ -405,7 +442,7 @@ static int fill(void *user, int cx, int cz, StreamOut *out)
         }
         return 0;
     case STEP_FAR:
-        if (c->land.covered != (1u << (LAND_CELLS * LAND_CELLS)) - 1u) {
+        if (!all_covered(c)) {
             Image *img = bake(c);
 
             c->far_slot = img ? picpool_dynamic(img, (float)WORLD_FAR_SIDE / (float)LAND_CHUNK) : -1;
@@ -576,8 +613,16 @@ void world_restart(Camera *cam)
     if (!g_open) {
         return;
     }
-    /* Every chunk first: no chunk names a slot then, so every picture nothing else holds gives its slot back. */
+    /*
+     * Every chunk first: no chunk names a slot then. Then the game lets go
+     * of the numbers it keeps without holding them (a mesh cache shared by
+     * chunks: Daggerfall's wres_meshes_reset, on the branch dagger), so
+     * every picture nothing holds gives its slot back.
+     */
     stream_reload();
+    if (g_src.restart) {
+        g_src.restart(g_src.user);
+    }
     given = picpool_reclaim();
     small_reset();
     world_fill(cam);

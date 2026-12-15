@@ -81,6 +81,13 @@ typedef struct WorldSource {
     void (*shift)(void *user, float dx, float dz);
     /* A chunk is in the scene (loaded 1) or went (0): slot is its stream slot. May be 0. */
     void (*changed)(void *user, int slot, int loaded);
+    /*
+     * world_restart: every chunk has been dropped and the pool is about to
+     * give back each slot nothing holds. Let go of every slot number kept
+     * without holding it (a cache of meshes chunks share, painted with
+     * slots), or picpool_hold what must keep its number. May be 0.
+     */
+    void (*restart)(void *user);
     void *user;
     /* What the game's part may add to a chunk's slot, besides the engine's ground and flora. */
     StreamCaps caps;
@@ -109,7 +116,12 @@ void world_update(Camera *cam, float budget_ms);
 void world_fill(Camera *cam);
 /* Every chunk again (the season turned: the game's tile_key answers otherwise now), the whole radius before it returns. */
 void world_reload(Camera *cam);
-/* 1 when the pictures' slots are nearly all taken and a restart would win enough back; world_restart does it (hold the frame first). */
+/*
+ * 1 when the pictures' slots are nearly all taken and a restart would win
+ * enough back; world_restart does it (hold the frame first): every chunk
+ * dropped, the game's restart, the slots nothing holds given back, the
+ * radius read again.
+ */
 int world_crowded(void);
 void world_restart(Camera *cam);
 
