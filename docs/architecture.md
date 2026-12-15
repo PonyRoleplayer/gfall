@@ -4,7 +4,7 @@ How the tree is laid out, the one rule between its parts, and where new code goe
 
 ## The branches
 
-This branch, `main`, is the engine alone: a 3D engine for Windows 98 on period hardware (a Pentium MMX 233, a Voodoo 1 over Glide 2, an AWE64), with no game. Its games live on branches of their own, each the engine plus a game folder and its programs:
+`main` is the engine alone (this branch is `Pony98`: the engine and the blank game, `docs/pony98.md`): a 3D engine for Windows 98 on period hardware (a Pentium MMX 233, a Voodoo 1 over Glide 2, an AWE64), with no game. Its games live on branches of their own, each the engine plus a game folder and its programs:
 
 | Branch | What it holds |
 | --- | --- |
@@ -101,6 +101,7 @@ So a program and the engine are built with `-mstack-arg-probe`, overriding the c
 | --- | --- |
 | hostcheck | the plain-C engine and `tests/` |
 | SPINTRI | its own `main.c` alone |
-| a game's program | the engine (`ENGINE_SRC`) and its game's folder (the branch `Pony98` shows the least) |
+| PONY98 | the engine (`ENGINE_SRC`), `src/game/pony98/` and its own `main.c` (`docs/pony98.md`) |
+| a game's program | the engine (`ENGINE_SRC`) and its game's folder |
 
 Every executable passes the same PE check (`pe_check` in the Makefile): PE32, 80386, GUI, Windows 4.0, KERNEL32 and USER32 only, glide2x.dll bound at runtime, no P6 or SSE instruction.

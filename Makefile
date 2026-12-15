@@ -5,12 +5,14 @@
 # branch `dagger`; a blank game to start from on the branch `Pony98`.
 #
 # make                 the checks, the engine's host tests, the engine
-#                      cross-built for the target, and SPINTRI's disc
+#                      cross-built for the target, SPINTRI's disc, and
+#                      PONY98, the blank game (docs/pony98.md), and its disc
+# make pony98-check    PONY98.EXE built and checked, and the game's host test
 # make hostcheck       the engine's tests on the host: no Windows, no Glide
 # make engine-check    every engine file built for the target, its code scanned
 #
 # SPINTRI.EXE is the Glide text demo: mount build/spintri.iso and run
-# D:\SPINTRI.EXE. The guest needs the 3dfx Voodoo Graphics driver
+# D:\SPINTRI.EXE. PONY98.EXE is the blank game: build/pony98.iso, D:\PONY98.EXE. The guest needs the 3dfx Voodoo Graphics driver
 # (glide2x.dll), loaded at runtime; do not copy it onto a disc. Escape quits.
 #
 # Tools: sh tools/check-deps
@@ -136,7 +138,7 @@ ENGINE_OBJ := $(patsubst src/engine/%.c,build/engine/%.o,$(ENGINE_SRC))
 # The engine's host tests (docs/architecture.md, Tests).
 HOSTCHECK_SRC := tests/hostcheck.c tests/check_engine.c tests/check_openworld.c tests/check_util.c tests/host_card.c
 
-.PHONY: all check clean hostcheck engine-check deps deps-host layers
+.PHONY: all check clean hostcheck engine-check pony98 pony98-check deps deps-host layers
 
 # A bare make builds everything; deps alone is the first rule below.
 .DEFAULT_GOAL := all
@@ -175,7 +177,7 @@ deps-host: layers
 layers:
 	sh tools/check-layers
 
-all: deps check build/spintri.iso hostcheck engine-check
+all: deps check build/spintri.iso hostcheck engine-check pony98-check build/pony98.iso
 
 build/SPINTRI.EXE: apps/spintri/main.c third_party/glide2/include/glide.h | deps
 	mkdir -p build
@@ -212,6 +214,33 @@ engine-check: $(ENGINE_OBJ)
 	$(call insn_check,$(ENGINE_OBJ))
 	$(OBJDUMP) -d $(ENGINE_OBJ) > build/engine.code
 	sh tools/check-stack-probes build/engine.code
+
+# Pony98, the blank game (docs/pony98.md): its folder and its program, on the engine whole.
+PONY98_SRC := src/game/pony98/places/plain.c src/game/pony98/play/game.c
+PONY98_HEADERS := $(wildcard src/game/pony98/*/*.h)
+
+build/PONY98.EXE: apps/pony98/main.c $(PONY98_SRC) $(PONY98_HEADERS) $(ENGINE_SRC) $(ENGINE_HEADERS) Makefile third_party/glide2/include/glide.h | deps
+	mkdir -p build
+	$(CC) $(CFLAGS) -mstack-arg-probe -DBUILD_STAMP='"$(BUILD_STAMP)"' $(LDFLAGS) -o $@ apps/pony98/main.c $(PONY98_SRC) $(ENGINE_SRC) -luser32 -lkernel32 -lgcc
+
+build/pony98-host: tests/check_pony98.c tests/check_util.c tests/host_card.c $(PONY98_SRC) $(PONY98_HEADERS) $(ENGINE_HOST_SRC) $(ENGINE_HEADERS) | deps-host
+	mkdir -p build
+	$(HOST_CC) $(HOST_CFLAGS) -o $@ tests/check_pony98.c tests/check_util.c tests/host_card.c $(PONY98_SRC) $(ENGINE_HOST_SRC)
+
+pony98: build/PONY98.EXE
+
+pony98-check: build/PONY98.EXE build/pony98-host
+	$(call pe_check,build/PONY98.EXE,build/pony98.dump)
+	$(OBJDUMP) -d build/PONY98.EXE > build/pony98.code
+	sh tools/check-stack-probes build/pony98.code
+	./build/pony98-host
+
+build/pony98root/PONY98.EXE: build/PONY98.EXE
+	mkdir -p build/pony98root
+	cp build/PONY98.EXE $@
+
+build/pony98.iso: build/pony98root/PONY98.EXE | deps
+	$(XORRISO) -as mkisofs -o $@ -V PONY98 -J -iso-level 1 build/pony98root
 
 clean:
 	rm -rf build

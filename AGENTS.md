@@ -2,6 +2,7 @@
 
 ## Project
 - **Goal:** A 3D engine for Windows 98 on period hardware (Pentium MMX 233, 64 MB RAM, Voodoo 1, AWE64), for games made for that machine. Renders via 3dfx Glide 2; **glide2x.dll is loaded at runtime**.
+- **This branch:** `Pony98`, the engine (from `main`) and Pony98, a blank game to start from (`docs/pony98.md`): `PONY98.EXE` walks a plain of gentle hills streamed by the engine's world, and nothing else yet. Engine work is made on `main` and merged here; the game's work stays here.
 - **Status:** `main` is the engine alone, with its tests and SPINTRI (the Glide text demo): no game. Its games live on branches (`docs/architecture.md`, The branches): `dagger` holds Daggerfall, the engine's first game, whole (GFALL, LEVELFALL, RENDERFALL, DATFALL, dfrec, FALLKIT, their tests and docs, as `main` was on 2026-12-15); `Pony98` holds a blank game to start from. The streamed world moved from Daggerfall into the engine on 2026-12-15 (`src/engine/world/`, `docs/world.md`).
 - **Reference:** `docs/architecture.md` (the branches, the layers, where code goes), `docs/world.md` (the streamed world), `docs/records.md` (record files). The engine's other docs were written while Daggerfall was its game and name its files as examples; those are on `dagger`.
 
@@ -9,13 +10,14 @@
 **Required tools:** `i686-w64-mingw32-gcc` (or gcc-mingw-w64-i686-win32), `i686-w64-mingw32-objdump`, `xorriso`, `file`, and native `gcc` (for hostcheck). `sh tools/check-deps` names any that are missing. No game data is needed.
 
 **Primary targets:**
-- `make` / `make all` — Runs `tools/check-layers` and `tools/check-deps`, then `check` (SPINTRI's PE check), builds `build/spintri.iso`, runs `hostcheck` and `engine-check`.
+- `make` / `make all` — Runs `tools/check-layers` and `tools/check-deps`, then `check` (SPINTRI's PE check), builds `build/spintri.iso`, runs `hostcheck`, `engine-check` and `pony98-check`, and builds `build/pony98.iso`.
+- `make pony98-check` — `PONY98.EXE` built for the target with `-mstack-arg-probe` and checked (`pe_check`, `tools/check-stack-probes`), and the game's host test (`tests/check_pony98.c`) run. `make pony98` builds the exe alone.
 - `make hostcheck` — The engine's tests, native: `tests/check_engine.c` (record files, transforms, camera, culling, mips, loaders, VFS, console, clock, weather, sound, using things, entities, keep, streaming, spawn, pace and profile sums, the inventory and the character), `tests/check_openworld.c` (the streamed world over a made-up game), and the input harness (`tests/check_input.c`: the real `input.c` against `tests/input_win32/windows.h`). Does not touch Glide or Windows.
 - `make engine-check` — Every engine file (`ENGINE_SRC`) built for the target with `-mstack-arg-probe`, a file at a time into `build/engine/`, its code scanned: no SSE/P6 instruction (cmov/fcmov/fucomi/fcomi/movaps/movss/addps/xmm) or later MMX extension, and `tools/check-stack-probes` over the listing (`docs/architecture.md`, Windows 98 stack growth).
 - `make check` — SPINTRI's PE check (`pe_check`): PE32, 80386 GUI, Win95/NT4 subsystem/version, only `KERNEL32.dll` and `USER32.dll` imports, `LoadLibraryA`/`GetProcAddress` present, **no `glide2x.dll` import**, no SSE/P6 instruction.
 - `make layers` — `tools/check-layers` alone: no file includes a layer above its own (below). `make clean` removes `build/`.
 
-**Execution (target):** Mount `build/spintri.iso` and run `D:\SPINTRI.EXE`. **Do not copy glide2x.dll onto discs.** Escape quits.
+**Execution (target):** Mount `build/pony98.iso` and run `D:\PONY98.EXE`, or `build/spintri.iso` and `D:\SPINTRI.EXE`. **Do not copy glide2x.dll onto discs.** Escape quits.
 
 ## Architecture
 Read `docs/architecture.md` before adding a file or a folder. The tree is in layers. A file includes its own layer and the ones below it, never one above, and `make` fails otherwise (`tools/check-layers`):
@@ -26,6 +28,7 @@ Read `docs/architecture.md` before adding a file or a folder. The tree is in lay
 
 ## Codebase layout
 ### Programs (`apps/`)
+- `apps/pony98/main.c` — `PONY98.EXE`, the blank game's program: the window, the card, the plain opened and filled, the loop (pump, input, `pony_frame`, `gfx_frame`), Escape quits. Its menus, screens and keys go here; its rules in `src/game/pony98/`.
 - `apps/spintri/main.c` — `SPINTRI.EXE`, the Glide text demo; it links nothing else.
 ### Engine (`src/engine/`)
 - `src/engine/core/` — `df.h` types, endian helpers, x87 `df_sin`/`df_cos` (no libm), `df_iround`/`df_ifloor` (float to int without a rounding-mode switch; `df_ifloord` the same for a world double, outside a `df_fpu_single` pass), and `df_snap16` (the 1/16-pixel snap `glidedraw.c` applies to every vertex), the view's size (`view.c`: `df_view_w()`/`df_view_h()` and the centre, set when Glide opens its mode, 640 x 480 before; `DF_VIEW_W`/`DF_VIEW_H` the same under the old names; `DF_VIEW_MAX_W`/`_H` for static buffers; `docs/glide.md`, The screen's mode), and `df_fpu_single`/`df_fpu_restore` (the x87's precision control, `docs/glide.md`). `cpu.c` caches the guarded CPUID MMX capability for graphics and sound (non-x86 returns false; `docs/glide.md`, Runtime mip averaging). `mem.c` is the heap (stdlib malloc if `DF_HOST`, Win32 heap + CRT `memcpy`/`memmove`/`memset`/`strlen` replacements if not). `prof.c` is the frame profile by the cycle counter (`docs/profile.md`). `log.c` is the engine log: levels, a static line ring, a `printf` subset (`log_print`). Report through it, not `win_fail`, unless the program is about to stop.
@@ -41,14 +44,21 @@ Read `docs/architecture.md` before adding a file or a folder. The tree is in lay
 - `src/engine/scene/rpg.c`, `src/engine/ui/rpgview.c` — a character's numbers from rules the game gives: attributes spent from points, levels, vitals, one blow's to-hit and damage, and a screen drawn through the game's text call. No game uses them yet; host-tested. Read `docs/rpg.md` before editing either.
 - `src/engine/ui/shot.c` — BMP screenshots. Reads the front buffer, writes the file beside the program, and draws the fading note. `concmds.c` only dispatches `screenshot`, and `console.c` pumps F12. Read `docs/console.md` before editing `shot.c`.
 - `src/engine/ui/build.c` — the compile stamp in the bottom left. The Makefile passes the local time of the link as `BUILD_STAMP` (`YYYY-MM-DDTHH:MM:SS`). `version` turns the drawing on and off. Read `docs/console.md` before editing `build.c`.
+### Pony98 (`src/game/pony98/`)
+- `places/plain.c` — the plain: its height from two waves of `land_noise`, a palette of four ramps, a ground picture for each of the engine's four materials made in code, as a `WorldSource` and a `PicSource` (`docs/world.md`). No file is read.
+- `play/game.c` — the game proper: `pony_open` (the plain into a `Level`, the camera on it), `pony_fill`, `pony_frame` (look, walk, the world updated, the eye over the drawn ground), `pony_close`.
+- `formats/`, `tables/` — empty, a README each saying what goes there.
+
 ### Tests and tools
 - `tools/` — `check-deps` (the build's tools), `check-layers` (the layer rule, for any game folder), `check-stack-probes` (no unprobed large stack frame in an `objdump -d` listing).
 - `tests/hostcheck.c` runs `check_engine.c` and `check_openworld.c`, with `check_util.c` and `host_card.c` (the host's stand-in for texcache's uploads, the sky's bodies and the text) as helpers. `tests/check_input.c` and `tests/input_win32/windows.h` are the input harness, built apart (`build/input-check`).
 - `tests/check_engine.c` — the engine's tests (record file, transforms, camera, culling, mips, loaders, VFS, console, clock, weather, sound, using things, entities, keep, streaming, spawn, pace and profile sums, pack and rpg).
+- `tests/check_pony98.c` — the blank game's host test (`build/pony98-host`, run by `make pony98-check`): the palette, the plain opened and filled with no card, a second's walk north with the eye on the drawn ground, the look.
 - `tests/check_openworld.c` — the streamed world (`docs/world.md`, Tests): the land, its meshes, the picture pool, and a world opened, filled, walked past the origin's rebase, reloaded, restarted and closed, over a made-up game.
 
 ### Docs (`docs/`)
 - `docs/architecture.md` — the branches (`main`, `dagger`, `Pony98`), the layers, the rule between them, what each part does, where new code goes, the tests, Windows 98 stack growth. Read this before adding a file or a folder.
+- `docs/pony98.md` — the blank game: what is there, how to build and run it, the order a game grows in. Read this before adding to `src/game/pony98/` or `apps/pony98/`.
 - `docs/world.md` — the streamed world: the land, the picture pool, a chunk's steps, the session, what a game writes, the tests. Read this before editing `src/engine/world/` or opening a world from a game.
 - `docs/records.md` — record files: the format, merging, HEAD, the tests. Read this before editing `recfile.c` or `recfile.h`.
 - `docs/culling.md` — block spans, baked boxes, and face cull. Read this before editing `scene.c` or its parts, the far clip, or fog.
@@ -97,7 +107,7 @@ Read `docs/architecture.md` before adding a file or a folder. The tree is in lay
 - **Document the change:** Behavior a later edit has to preserve goes in `docs/` before the commit, and the layout list above gains a line if the doc is new. A commit that changes what the frame draws, what is loaded, or a budget the next change must respect, without its note, is incomplete.
 
 ## Working in parallel
-The trunk is `main`, the engine. A game's trunk is its branch: `dagger` for Daggerfall, `Pony98` for the blank game. Several agent sessions work on this repo at once, each in its own checkout. The shared checkout at the repo root has `main`; other sessions use worktrees beside it.
+On this branch the trunk is `Pony98`: rebase the game's work onto it and fast-forward it. The engine's trunk is `main`. A game's trunk is its branch: `dagger` for Daggerfall, `Pony98` for the blank game. Several agent sessions work on this repo at once, each in its own checkout. The shared checkout at the repo root has `main`; other sessions use worktrees beside it.
 - **Engine work goes on `main`; a game's work goes on its branch.** A session working on Daggerfall rebases onto `dagger` and fast-forwards `dagger`, never `main`: rebasing a Daggerfall branch onto `main` would delete the game in it. An engine change reaches a game by merging `main` into the game's branch.
 - **Never edit another session's checkout.** Two sessions in one working tree break each other's builds mid-edit and sweep each other's files into commits.
 - **Small slices, the trunk moves often.** Before committing, rebase onto your trunk and run a clean `make all` there.
