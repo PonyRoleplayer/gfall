@@ -1,5 +1,7 @@
 # Pictures on the screen
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 A game's 2D pictures, such as Daggerfall's IMG and CIF screens, the weapon's swing, the compass and the vitals, drawn into a screen rectangle. Read this before editing `src/engine/ui/pic.c`, the picture calls in `gfx.c` (`pictures_prepare`, `g_pic_ops`, `gfx_prepare(0)`), `draw_screen` in `draw.c`, `glide_tex_take`, `glide_pic_palette` or `glide_level_palette`.
 
 ## The calls

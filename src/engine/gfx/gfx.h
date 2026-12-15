@@ -135,7 +135,7 @@ void gfx_prime(const Level *level, const Camera *cam);
  * The last place's load on the card side, in cycles (prof_now): its
  * pictures (texcache_upload: sent, or put on residency with their chains
  * built), its light decals (light_build), and gfx_prime. A viewer turns
- * them into milliseconds (docs/viewers.md, the load line).
+ * them into milliseconds (a viewer's load line).
  */
 void gfx_load_times(df_u32 *card, df_u32 *lights, df_u32 *prime);
 /*

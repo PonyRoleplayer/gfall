@@ -16,7 +16,7 @@
  * One counts: to that one alone (beside a wall, whose side has no floor within reach; at a ledge, whose side drops away; on a step's edge).
  * Neither: level at the feet' height (a stair's middle, where both halves climb a riser, or a corner). So a disc is drawn wherever the feet
  * have a floor, never left out for its sides: the part that reaches into a wall or under the next step is hidden by the depth test, and
- * the part over a drop floats a step's height at most. Measured over Privateer's Hold before (2026-12-04, docs/fixed-bugs.md), a third of
+ * the part over a drop floats a step's height at most. Measured over Daggerfall's Privateer's Hold before (2026-12-04, the branch `dagger`), a third of
  * the floor beside walls and on stairs had none, and a creature walking there had its disc come and go.
  */
 

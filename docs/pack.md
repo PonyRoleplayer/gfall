@@ -1,5 +1,7 @@
 # The pack: a generic inventory
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 `src/engine/scene/pack.[ch]` is what someone or something carries: a player's bag, a chest, a body. `src/engine/ui/packview.[ch]` is a list screen over one pack or two side by side. Both belong to the engine and know no game: no item names, no rules, no pictures. Both are plain C, and hostcheck runs them (`check_pack`).
 
 No game calls them yet. GFALL's own `play/items/inventory.c` is separate and unchanged.

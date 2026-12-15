@@ -1,5 +1,7 @@
 # Interaction
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Looking at a thing and pressing the use key does something: a door swings, a lever starts what it is chained to, a house's door takes you inside, a dungeon's exit takes you out, a person says who they are. Read this before editing `src/engine/scene/interact.c`, `src/engine/scene/keep.c`, `src/game/dagger/places/doors.c`, `rmb_load_interior` in `rmb.c`, the action fields in `rdb.c`, or the passages in `apps/levelfall/main.c`.
 
 ## The parts

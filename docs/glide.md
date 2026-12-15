@@ -1,5 +1,7 @@
 # Glide
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 `src/engine/gfx/glide.c` and its parts (Glide's files, below) are the only files that call Glide. This note is the state it sets, what each choice costs the Pentium and the SST-1, and what a later change has to keep. Read it before editing the glide files, `drawmodel.c`'s submission, or anything that changes a combine, depth, or texture mode. Texture memory is `docs/memory.md`. The clipper and the 1/16-pixel snap are in `docs/culling.md`.
 
 ## Where a triangle's time goes

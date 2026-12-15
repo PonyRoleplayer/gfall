@@ -1,5 +1,7 @@
 # Pentium MMX 233 engine performance audit
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Source snapshot: `main`, `a066e04`, inspected 2026-11-01. Target: P55C Pentium MMX 233, 64 MB RAM, Voodoo 1 through Glide 2, AWE64, Windows 98.
 
 This is a source audit and a prioritized suggestions list. **No build, compiler, test, benchmark, implementation change, commit, merge or push was performed.** The new MMX kernels and their authored tests remain unvalidated as recorded in the existing documentation. Every proposed speedup below is unmeasured. Confidence describes the evidence for redundant work or a possible bottleneck, not a promised frame-rate increase. Links name the file; function names are the durable references, since line numbers move.

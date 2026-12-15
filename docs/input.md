@@ -1,5 +1,7 @@
 # Input
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 What `input_read` gives a program once a frame: the movement, the look, quit, and a game's actions. Read this before editing `src/engine/platform/input.c` or the use key in `draw.c`.
 
 ## The snapshot

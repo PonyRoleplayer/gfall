@@ -1,5 +1,7 @@
 # Files beside the program
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 How the engine reads and writes the files a game keeps beside the program: settings, saves, MAIN.DAT's cooked copy, screenshots. Read this before editing `src/engine/platform/fs.c`, or before writing a file of a game's own.
 
 ## Names

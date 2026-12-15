@@ -1,5 +1,7 @@
 # Entities
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Things that move about the world on their own, or stand where the game put them: townspeople, a dungeon's creatures; the player later. Read this before editing `src/engine/scene/entity.c`, `src/game/dagger/places/people.c`, `src/game/dagger/tables/enemies.c`, the creatures in `worldfoes.c`, the walking cells in `wildtown.c`, or the entity pass in `drawflat.c`.
 
 The engine does engine things: here is an entity, where it stands, which way it faces, its pictures; it draws it turning as it faces. It does not know friend from foe, or what anything does. That is the game's: the townspeople's walking is `people.c`, a creature's kind is `enemies.c`, and what a creature does about the player is later game logic.

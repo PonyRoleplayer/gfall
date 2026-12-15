@@ -1,5 +1,7 @@
 # Sound
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Music on the card's synthesizer, effects mixed by the CPU, and what each place sounds like. Read this before editing anything in `src/engine/sound/`, `src/engine/platform/winmm.c`, `src/game/dagger/formats/sndfile.c`, `hmi.c` or `sounds.c`, the sound call in `draw.c`, or the sound commands in `conworld.c`.
 
 The load is split: the AWE64's EMU8000 plays the music by itself, and the CPU only mixes the effects, at 11025 Hz, a few voices at a time, with MMX.

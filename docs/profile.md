@@ -1,5 +1,7 @@
 # Frame profile
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Where a frame's time goes, measured on the machine it runs on. Read this before editing `src/engine/core/prof.c` or the stage marks in `draw.c`, or before setting a budget anywhere (`docs/streaming.md` sets its own from these numbers).
 
 ## How it is measured

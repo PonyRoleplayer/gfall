@@ -1,5 +1,7 @@
 # Sprites
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Flats: the camera-facing pictures of torches, candles, furniture, plants, people and animals. Read this before editing how `worldpics.c` places and paints flats, `wld_make_sheet`, `draw_flat` in `drawflat.c`, or the frame code in `texture.c`.
 
 ## Upright

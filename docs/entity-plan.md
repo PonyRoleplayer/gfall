@@ -1,5 +1,7 @@
 # Entity management: a plan
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 A plan for the engine, written for the ENGINE implementer at the user's request (2026-11-11).
 
 **Status:** steps 1..4 and 8 are built on branch `entity-registry` (commits 46531ad, 688e67f, c97facd, 6846e68, 252b08c), on top of GFALL; `make all` and `gfall-host` pass. Sections 3.1..3.3 and 3.5 describe what was built. Steps 5..7 and 9..11 are not built, and GFALL's save does not yet carry the new keep fields (3.5).

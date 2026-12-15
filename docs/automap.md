@@ -1,5 +1,7 @@
 # The indoor automap
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Classic's dungeon map shows the rooms the player has seen, from above or from a camera turned about the player, and a floor at a time. The engine keeps which models were seen and draws them; the game owns the window: its chrome (AMAP00I0.IMG), its keys, the player's marker, and the camera it looks from.
 
 ## The parts

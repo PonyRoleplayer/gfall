@@ -1,5 +1,7 @@
 # Water
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 A place flooded to a level: a dungeon's lower rooms, later the sea and the rivers outdoors. Read this before editing `Water` in `scene.h`, the water queries in `scene.c`, `draw_water_pass` in `drawlight.c` or the underwater fog in `draw.c`, `glide_water`, or `wld_add_water` in `worldlights.c`.
 
 The engine draws water and says where it is and how deep a body stands in it. What water does to the player (swimming, holding breath, water breathing, the walker's motion in it) is the game's, later.

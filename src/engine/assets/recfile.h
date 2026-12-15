@@ -5,7 +5,7 @@
 
 /*
  * Record files: a game's tables as small binary files, read and merged
- * in a load order. Read docs/data.md before editing.
+ * in a load order. Read docs/records.md before editing.
  *
  * A file is "GDAT", a u32 format version, then chunks to its end: a
  * 4-character tag, a u32 size, the data, and a pad byte to an even

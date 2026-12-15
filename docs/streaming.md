@@ -1,5 +1,9 @@
 # Streaming the world (design)
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+>
+> The streamed world's land, pictures and session moved into the engine on 2026-12-15 (`src/engine/world/`, `docs/world.md`); the sections here on Daggerfall's world (`wild.c`, `terrain.c`, `wres.c`, LEVELFALL's Stream World) describe the branch `dagger`. The stream's chunk mechanics (`stream.c`) are this branch's.
+
 LEVELFALL's "Stream World": walk Daggerfall's whole map as one place, loaded around the camera as it moves, its ground from the world's height map and its climate. Read this before editing `src/engine/scene/stream.c`, `src/engine/gfx/texres.c`, the stream modes of `texcache.c` and `lightstream.c`, `src/game/dagger/formats/worldmap.c`, `wild.c` and its parts (`wildland.c`, `wildtown.c`, `wildflora.c`; what they share is `wild_internal.h`), `wres.c`, or LEVELFALL's stream view. Phases 0 to 4 are built (below): the land has its heights, its tiles and its flora; each phase ends in something testable on the 233.
 
 ## What it is

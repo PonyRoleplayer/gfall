@@ -1,5 +1,7 @@
 # Weather
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 The engine has weather: a kind of weather at a time, rolled from odds every few game hours, blending into the next, and what it does to the light, the fog, the sky, and the air. The game sets the odds for its place and season; the engine does the rest. Read this before editing `src/engine/scene/weather.c`, the weather code in `draw.c` (`fog_apply`) and `drawsky.c` (`draw_precip`, `dr_flash_tick`, `dr_weather_light`, `dr_flash_light`), `scene_set_fog_far`, or `src/game/dagger/tables/forecast.c`. The hour's light and the sky are `docs/daylight.md`.
 
 ## The kinds

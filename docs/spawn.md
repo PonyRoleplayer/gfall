@@ -1,5 +1,7 @@
 # Spawned entities
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 A place's entities are made when it is built: a dungeon's creatures from its blocks, a town's people from its pool, each in the array its builder gives the scene (`Scene.entities`). Some come later, while the player is there: a quest's ambush on a road, foes out of the wild. Those are spawned, into a small pool of the engine's beside the scene's own (`src/engine/scene/spawn.c`, `spawn.h`). The pool is now the registry's transient pool (`ent.h`, `docs/entities.md`, The registry), and `spawn_*` is a thin wrapper over it, kept while the games move their callers to `ent_*`.
 
 A town's guards are not this: they come from the people pool (`people_spawn_guard`). A dungeon's quest foes are not either: they come through the dungeon stream's hook as its blocks open.

@@ -1,5 +1,7 @@
 # Console
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 The console is three files:
 
 | File | Holds | Builds |

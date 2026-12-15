@@ -1,5 +1,7 @@
 # Lighting
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Dungeons are lit by the place's own lights. Outdoors, the same decals are the street lamps, lit only at night, and the sun and the moon light the rest: `docs/daylight.md`. Read this before editing `src/engine/scene/light.c` or its parts (The light's files, below), the light pass in `drawlight.c`, `glide_tint` or `glide_decal` in `glidedraw.c`, or the light records in `rdb.c`.
 
 ## Where the lights come from

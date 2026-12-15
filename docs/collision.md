@@ -1,5 +1,7 @@
 # Collision
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 `CollideHit.wall` and `wall_normal[3]` report the most horizontal contact
 normal from a slide (unit length in world space, absolute vertical component
 below 0.5). `Body.hit_wall` and `wall_normal` expose the horizontal walking

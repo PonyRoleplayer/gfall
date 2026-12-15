@@ -448,7 +448,7 @@ static int shadow_floor(const Level *level, const Entity *e, float r, float secs
         /*
          * The slot to give: an empty one, else the one asked for longest ago (an entity gone from the view or from the nearest twelve). Never one asked for in this frame: taking
          * the slot with the most age did, while a slot gone stale kept the age it had when last asked, and the entity robbed asked for five floors again the next frame, and
-         * robbed another (docs/fixed-bugs.md).
+         * robbed another (a bug found in Daggerfall's dungeons, the branch `dagger`'s docs/fixed-bugs.md).
          */
         if (!spare || (spare->e && (!at->e || at->seen < spare->seen))) { spare = at; }
     }

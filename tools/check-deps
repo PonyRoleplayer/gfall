@@ -1,5 +1,5 @@
 #!/bin/sh
-# Warn when the tools or game data for a build are missing.
+# Warn when the tools for a build are missing.
 #   sh tools/check-deps        full disc build (make)
 #   sh tools/check-deps host   native test only (make hostcheck)
 
@@ -40,26 +40,13 @@ need_cmd() {
     ok "$cmd"
 }
 
-need_file() {
-    rel=$1
-    if [ -f "$ROOT/$rel" ]; then
-        ok "$rel"
-    else
-        bad "$rel" "game data. hostcheck and the GFALL disc both read this tree"
-    fi
-}
-
-echo "gfall dependencies ($MODE)"
+echo "gfall engine dependencies ($MODE)"
 
 need_cmd gcc "native hostcheck" gcc
 need_cmd make "the build" make
 
-need_file daggerfall/DAGGER/ARENA2/ARCH3D.BSA
-need_file daggerfall/DAGGER/ARENA2/BLOCKS.BSA
-need_file daggerfall/DAGGER/ARENA2/ART_PAL.COL
-
 if [ "$MODE" = all ]; then
-    need_cmd i686-w64-mingw32-gcc "GFALL.EXE and SPINTRI.EXE" gcc-mingw-w64-i686
+    need_cmd i686-w64-mingw32-gcc "the engine for the target, and SPINTRI.EXE" gcc-mingw-w64-i686
     need_cmd i686-w64-mingw32-objdump "the PE checks" binutils-mingw-w64-i686
     need_cmd xorriso "the ISO images" xorriso
     need_cmd file "the PE checks" file
@@ -69,7 +56,7 @@ if [ "$MISSING" -ne 0 ]; then
     echo
     echo "Not ready to build."
     if [ "$MODE" = host ]; then
-        echo "make hostcheck needs gcc, make, and daggerfall/DAGGER/ARENA2."
+        echo "make hostcheck needs gcc and make."
     else
         echo "On Debian/Ubuntu:"
         echo "  sudo apt install build-essential file gcc-mingw-w64-i686 binutils-mingw-w64-i686 xorriso"

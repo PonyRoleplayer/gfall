@@ -1,5 +1,7 @@
 # MMX suggestions
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 These are ideas for later alongside the implemented mixer, optional mip averaging, cutout packing and indexed far-ground box sums. Their parity checks run in hostcheck against independent byte oracles and pass on an MMX host. Their speed on the target is unmeasured: they build mip levels at load and when the stream brings a picture in, so time them by the load line and the stream's worst step with each switch off and on (`docs/profile.md`, `docs/streaming.md`). `pe_check` refuses any instruction a Pentium MMX lacks (`docs/glide.md`).
 
 MMX is integer only. The float vertex path is 3DNow and is not in the table below.

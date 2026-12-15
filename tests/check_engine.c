@@ -7837,7 +7837,7 @@ static int rec_put_test(void *ctx, const void *src, df_u32 n)
 }
 
 /*
- * Record files (recfile.c, docs/data.md): rows written and merged back
+ * Record files (recfile.c, docs/records.md): rows written and merged back
  * the same; a chunk of some fields changes those alone; another
  * program's wider types are clamped, converted and cut; a field the
  * schema lacks is skipped; a damaged chunk is refused.

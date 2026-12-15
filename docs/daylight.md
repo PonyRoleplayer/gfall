@@ -1,5 +1,7 @@
 # Daylight
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 Outdoor places have a clock and a calendar, a sky, light by the hour (the sun by day, the moon by night, street lamps and lit windows after dark), and the season's pictures. Read this before editing `src/engine/scene/clock.c`, `daylight.c`, `src/engine/gfx/sky.c`, the sky pass (`drawsky.c`), the window pass (`drawmodel.c`) or the outdoor lighting in `draw.c` and `drawmodel.c`, `glide_sky` or `glide_glow` in `glidedraw.c`, `MIP_GLASS` in `mip.c` or `texture_smooth`, `src/game/dagger/formats/skyfile.c`, `swaps.c`, or the lamps in `worldlights.c` and the windows in `worldpics.c`. Dungeon lights are `docs/lighting.md`.
 
 ## The clock

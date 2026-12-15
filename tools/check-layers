@@ -3,7 +3,7 @@
 #   sh tools/check-layers
 #
 # The engine is shared. Each game is a folder under src/game/ (today
-# only dagger) with the same layers inside it. Lowest first; a file may
+# none on main; Daggerfall on the branch dagger) with the same layers inside it. Lowest first; a file may
 # include its own layer and any below it, never one above:
 #   0 src/engine/
 #   1 src/game/<game>/formats/
@@ -22,8 +22,8 @@ set -u
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd) || exit 1
 cd "$ROOT" || exit 1
 
-# fnt.c writes font0000.bmp with CreateFileA; it is not in hostcheck.
-WIN32_OK="src/game/dagger/formats/fnt.c"
+# None today (Daggerfall's formats/fnt.c was one, on the branch dagger).
+WIN32_OK=""
 
 # A path from the repo root, or an include path (relative to src/), as
 # the path under src/ alone, or apps/... as it is.

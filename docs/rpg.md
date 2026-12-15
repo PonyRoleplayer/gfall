@@ -1,5 +1,7 @@
 # A character's numbers
 
+> Written while Daggerfall was the engine's game: the Daggerfall files, programs and docs named here are on the branch `dagger` (`docs/architecture.md`, The branches). The engine's behaviour described is this branch's.
+
 `src/engine/scene/rpg.[ch]` holds a character's attributes, level, experience and vitals, and works out one blow's to-hit and damage. `src/engine/ui/rpgview.[ch]` is a screen over them. Both belong to the engine and know no game: every number comes from an `RpgRules` the game fills in. Both are plain C, and hostcheck runs them (`check_rpg`).
 
 No game calls them yet. GFALL's `play/character.c`, `rules.c` and `combat.c` are separate and unchanged.

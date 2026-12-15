@@ -1,7 +1,7 @@
 #include "engine/assets/recfile.h"
 #include "engine/core/mem.h"
 
-/* See recfile.h and docs/data.md. */
+/* See recfile.h and docs/records.md. */
 
 #define CHUNK_HEAD 12
 #define FIELD_BYTES 24
