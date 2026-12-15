@@ -151,7 +151,7 @@ Mods never cause a re-cook; they are merged at every start. Cooking reads no lar
 
 | Command | Does |
 | --- | --- |
-| `dfrec import ARENA2 OUT.DAT` | cooks MAIN.DAT |
+| `dfrec import ARENA2 OUT.DAT` | cooks MAIN.DAT, without the four tables the game registers itself (`LIST`, `TXTS`, `FOED`, `DISD`: `game_lists_register`), which dfrec does not call; FALLKIT does (`docs/fallkit.md`, 4) |
 | `dfrec dump FILE.DAT [TAG]` | prints every record as text |
 | `dfrec build IN.TXT OUT.DAT` | turns text into a `.DAT` that carries only the fields the text sets |
 | `dfrec same A.DAT B.DAT` | prints `same`, and exits 0, when both merge to the same records |
